@@ -2,7 +2,8 @@ extends SceneTree
 ## UI smoke test for the league (stages 2–3, M1/M2): menu [3] -> new career (pick the 4th player) -> hub tabs ->
 ## my series: map veto, lineup (4 选 3), hero draft (human choices made by this script), one map watched as a real match
 ## with a substitution in the first buy phase, one map skipped, watch / skip other series, messages, next week,
-## simulate to the end of the season, next season. Any SCRIPT ERROR is a bug.
+## simulate to the end of the season, next season. M3: the room / PC / phone shell, story scenes played through the
+## scene player, the market (sell, sign, coach) and finance pages. Any SCRIPT ERROR is a bug.
 ## godot --headless --fixed-fps 60 --script res://sim/smoke_league.gd
 const C = preload("res://game/consts.gd")
 const Draft = preload("res://game/league/draft.gd")
@@ -27,6 +28,27 @@ func key(k: Key) -> void:
 		ev.pressed = pressed
 		Input.parse_input_event(ev)
 
+## click through the scene on screen (first available choice)
+func drive_scene(lg) -> void:
+	var guard := 0
+	while lg.shell.playing() and guard < 60:
+		guard += 1
+		if lg.shell._phase == "choices":
+			for i in (lg.shell._desc["choices"] as Array).size():
+				if bool(lg.shell._desc["avail"][i]):
+					lg.shell._choose(i)
+					break
+		elif lg.shell._bi >= lg.shell._beats.size() and lg.shell._phase == "reply":
+			lg.shell._close()
+		else:
+			lg.shell._next()
+
+func resolve_all(lg) -> void:
+	var Story = load("res://game/story/story.gd")
+	for it in Story.pending(lg.season).duplicate():
+		lg._choose_event(int(it["uid"]), 0)
+		drive_scene(lg)
+
 func note(t: String) -> void:
 	print("f%d [%s] %s" % [f, phase, t])
 
@@ -44,7 +66,16 @@ func _process(_d: float) -> bool:
 				note("view %s, options %s" % [lg.view, str(load("res://game/league/world.gd").pick_options(lg.pick_world))])
 				lg._choose_pick(str(load("res://game/league/world.gd").pick_options(lg.pick_world)[0]))
 			elif f == 10:
-				for t in ["table", "teams", "stats", "news", "training", "inbox", "notes", "schedule"]:
+				note("room: device %s, scene playing %s (%s)" % [lg.shell.device, lg.shell.playing(), str(lg.shell._desc.get("title", ""))])
+				drive_scene(lg)
+				note("scene done, stage of hero_pc: %s" % load("res://game/story/scenes.gd").stage_of(lg.season, "hero_pc"))
+				lg.shell.set_device("phone")
+				for t in ["inbox", "notes", "news", "people"]:
+					lg._set_tab(t)
+				note("phone ok: %s, pending %d" % [lg.title.text, load("res://game/story/story.gd").pending(lg.season).size()])
+				resolve_all(lg)
+				lg.shell.set_device("pc")
+				for t in ["table", "teams", "stats", "training", "market", "finance", "schedule"]:
 					lg._set_tab(t)
 				note("hub ok: %s" % lg.title.text)
 				var tm = lg.season["world"]["teams"][0]
@@ -127,13 +158,31 @@ func _process(_d: float) -> bool:
 				lg._choose_event(int(it["uid"]), 0)
 			lg._advance()
 			note("week now %d, news %d" % [int(lg.season["week"]), (lg.season["news"] as Array).size()])
+			drive_scene(lg)
 			lg._sim_to_end()
-			for t in ["table", "teams", "stats", "news", "inbox", "notes", "schedule"]:
+			drive_scene(lg)
+			for t in ["table", "teams", "stats", "news", "inbox", "notes", "people", "market", "finance", "schedule"]:
 				lg._set_tab(t)
-			note("season %s champion %s" % [lg.season["phase"], lg.season["champion"]])
+			note("season %s champion %s, money %d, pending %d" % [lg.season["phase"], lg.season["champion"], load("res://game/league/finance.gd").money(lg.season["world"]), load("res://game/story/story.gd").pending(lg.season).size()])
 			lg._next_season()
+			note("next season blocked by messages: still S%d, tab %s" % [int(lg.season["no"]), lg.tab])
+			resolve_all(lg)
+			lg._set_tab("market")
+			var sell_pid := ""
+			for pid in load("res://game/league/world.gd").team(lg.season["world"], "spark")["players"]:
+				if str(pid) != "hero_pc":
+					sell_pid = str(pid)
+			lg._market_do("release", sell_pid)
+			note("market: %s" % lg.market_msg)
+			var fa: Array = load("res://game/league/market.gd").free_agents(lg.season)
+			lg._market_do("offer", str(fa[0]["pid"]))
+			note("market: %s" % lg.market_msg)
+			lg._market_do("coach", "qin")
+			note("market: %s" % lg.market_msg)
+			lg._next_season()
+			drive_scene(lg)
 			note("next season S%d, phase %s, human league %s" % [int(lg.season["no"]), lg.season["phase"], Season.human_league(lg.season)])
-			for t in ["table", "teams", "notes", "schedule"]:
+			for t in ["table", "teams", "notes", "schedule", "market", "finance"]:
 				lg._set_tab(t)
 			lg.new_season()
 			key(KEY_ESCAPE)

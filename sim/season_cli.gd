@@ -3,6 +3,10 @@ extends SceneTree
 ##   godot --headless --script res://sim/season_cli.gd -- [--seed N] [--full K] [--seasons S] [--out file.json]
 ##   --replay N   N careers of --years Y seasons (default 5) with no intervention: how often the original history
 ##                (game/story/events_db.gd TIMELINE) happens; --intervene 1 = the human club signs 秦岚 and Rex in S1
+##                also prints story-scene coverage (game/story/scenes.gd) and the club's money
+##   --personlog C  one S1 career (seed N) where the player takes choice strategy C: past (the original history) | alt
+##                (the first other available choice) | brothers (keep the brothers together); prints every scene played
+##                and the 人物志 of the core characters — for reviewing the story text
 ##   --full K     the human team's first K series are played as real matches (game/match.gd, AI on both sides)
 ##                instead of the instant resolver: exercises the draft -> match -> result path end to end
 ##   --seasons S  run S seasons (seeds N, N+1, ...) and print aggregate checks only
@@ -23,7 +27,7 @@ const C = preload("res://game/consts.gd")
 var gm: MatchT
 
 func _initialize() -> void:
-	var opt := {"seed": "1", "full": "0", "seasons": "1", "out": "", "calib": "0", "train": "", "replay": "0", "years": "5", "intervene": "0"}
+	var opt := {"seed": "1", "full": "0", "seasons": "1", "out": "", "calib": "0", "train": "", "replay": "0", "years": "5", "intervene": "0", "personlog": ""}
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -33,6 +37,10 @@ func _initialize() -> void:
 		i += 2
 	gm = MatchT.new()
 	root.add_child(gm)
+	if str(opt["personlog"]) != "":
+		_person_log(int(opt["seed"]), str(opt["personlog"]))
+		quit()
+		return
 	if int(opt["replay"]) > 0:
 		_replay(int(opt["replay"]), int(opt["seed"]), int(opt["years"]), int(opt["intervene"]) > 0)
 		quit()
@@ -145,6 +153,11 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 	var human_up := 0
 	var notes := {}
 	var errors := 0
+	var Scenes = load("res://game/story/scenes.gd")
+	var Finance = load("res://game/league/finance.gd")
+	var played := {}
+	var money_s1 := []
+	var broke := 0
 	for k in n:
 		var season: Dictionary = Season.create(seed0 + k)
 		if intervene:
@@ -155,6 +168,8 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 			champs["S%d %s" % [y + 1, lc]] = int(champs.get("S%d %s" % [y + 1, lc], 0)) + 1
 			if y == 0 and (season["moves"]["up"] as Array).has(str(season["human"])):
 				human_up += 1
+			if y == 0:
+				money_s1.append(Finance.money(season["world"]))
 			for t in season["world"]["teams"]:
 				if (t["players"] as Array).size() != 4:
 					errors += 1
@@ -162,6 +177,10 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 				season = Season.next_season(season)
 		Story.on_offseason(season, Season.rng_of(season))
 		var st: Dictionary = Story.state(season)
+		for id in Scenes.coverage(season)["played"]:
+			played[id] = int(played.get(id, 0)) + 1
+		if Finance.bankrupt(season["world"]):
+			broke += 1
 		for e in DB.TIMELINE:
 			var id: String = str(e["id"])
 			if int(e["s"]) > years:
@@ -194,6 +213,59 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 	var nk: Array = notes.keys()
 	nk.sort()
 	print("notes at the end: %s" % str(nk.map(func(x): return "%s=%d" % [x, notes[x]])))
+	var SDB = load("res://game/story/scenes_db.gd")
+	var cov := []
+	var per_career := 0.0
+	for id in SDB.SCENES:
+		cov.append("%s=%d%%" % [id, int(100.0 * int(played.get(id, 0)) / n)])
+		per_career += float(played.get(id, 0)) / n
+	print("scenes played (simulated, original choices): %.1f / %d per career  %s" % [per_career, SDB.SCENES.size(), ", ".join(cov)])
+	money_s1.sort()
+	print("money after S1: min %d  median %d  max %d   bankrupt careers %d" % [int(money_s1[0]), int(money_s1[money_s1.size() / 2]), int(money_s1[-1]), broke])
+
+## one S1 career, every scene printed as the player would see it, then the 人物志
+func _person_log(seed: int, strategy: String) -> void:
+	var Story = load("res://game/story/story.gd")
+	var Scenes = load("res://game/story/scenes.gd")
+	var SDB = load("res://game/story/scenes_db.gd")
+	var Finance = load("res://game/league/finance.gd")
+	var season: Dictionary = Season.create(seed)
+	var guard := 0
+	while guard < 60:
+		guard += 1
+		for it in Story.pending(season).duplicate():
+			var d: Dictionary = Story.describe(season, it)
+			if not bool(d.get("scene", false)):
+				Story.resolve(season, int(it["uid"]), 0)
+				continue
+			print("\n━━ %s 「%s」 (%s)" % [Story.when_tag(season), d["title"], it["event"]])
+			for b in d["beats"]:
+				print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
+			var ch := -1
+			var sc: Dictionary = SDB.SCENES[str(it["event"])]
+			if not (d["choices"] as Array).is_empty():
+				ch = Scenes.past_choice(sc)
+				if strategy != "past":
+					for i in (d["choices"] as Array).size():
+						if i != ch and bool(d["avail"][i]):
+							var lab: String = str(d["choices"][i])
+							if strategy == "alt" or not (lab.find("放他") >= 0 or lab.find("尊重") >= 0 or lab.find("睡") >= 0):
+								ch = i
+								break
+				for i in (d["choices"] as Array).size():
+					print("    %s %s%s" % ["▶" if i == ch else " ", d["choices"][i], "" if bool(d["avail"][i]) else "（不可选）"])
+			for b in Story.resolve(season, int(it["uid"]), ch):
+				print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
+		if str(season["phase"]) == "done":
+			break
+		Season.quick_rest(season, false)
+		Season.advance(season)
+	print("\n== 人物志 (strategy %s, seed %d, money %d, sec rank %s)" % [strategy, seed, Finance.money(season["world"]), str(Season.ranks(season).get("spark", []))])
+	for pid in ["hero_pc", "bear", "fish"]:
+		for line in Scenes.person_log(season, pid):
+			print(line)
+	var cov: Dictionary = Scenes.coverage(season)
+	print("scenes played %d / %d, missed %s" % [(cov["played"] as Array).size(), int(cov["total"]), str(cov["missed"])])
 
 ## quick resolver vs full simulation on the same drafted lineups
 func _calib(m: int, seed0: int) -> void:

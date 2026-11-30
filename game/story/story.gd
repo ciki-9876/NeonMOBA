@@ -7,6 +7,7 @@ extends RefCounted
 const DB = preload("res://game/story/events_db.gd")
 const Rules = preload("res://game/story/rules.gd")
 const World = preload("res://game/league/world.gd")
+const Scenes = preload("res://game/story/scenes.gd")
 
 const MAJOR_PER_WEEK := 1
 const MINOR_PER_WEEK := 2
@@ -41,7 +42,9 @@ static func on_new_season(season: Dictionary) -> void:
 		if wh.begins_with("season:") and int(wh.substr(7)) <= int(season["no"]):
 			st["known"][n["id"]] = true
 
-## start of a stage: due timeline entries, generic events, suspensions, week-triggered notes
+## start of a stage: due timeline entries, generic events, suspensions, week-triggered notes, then the scene director.
+## When the season is over ("done") the "end" and "off" entries run, so their choices reach the player before the
+## next season starts (on_offseason only catches what is left).
 static func on_stage_start(season: Dictionary) -> void:
 	var st := state(season)
 	var codes := []
@@ -53,10 +56,16 @@ static func on_stage_start(season: Dictionary) -> void:
 		"playoffs":
 			if (season["leagues"]["pro"]["playoffs"] as Array).size() == 1:
 				codes.append("po")
+		"done":
+			codes.append("end")
 	var rng := _rng(season, 1)
 	for e in DB.TIMELINE:
 		if int(e["s"]) == int(season["no"]) and codes.has(str(e["at"])):
 			_run_entry(season, e, rng)
+	if str(season["phase"]) == "done":
+		for e in DB.TIMELINE:
+			if int(e["s"]) == int(season["no"]) and str(e["at"]) == "off":
+				_run_entry(season, e, rng)
 	if str(season["phase"]) == "regular":
 		for n in DB.NOTES:
 			var wh: String = str(n["when"])
@@ -68,6 +77,7 @@ static func on_stage_start(season: Dictionary) -> void:
 				p["suspended"] = int(p["suspended"]) - 1
 		if int(season["week"]) >= 1:
 			_generic(season, _rng(season, 2))
+	Scenes.direct(season)
 
 ## a finished series: the human club meets people (notes "meet:<id>")
 static func on_series(season: Dictionary, s: Dictionary) -> void:
@@ -100,6 +110,7 @@ static func on_offseason(season: Dictionary, rng: RandomNumberGenerator) -> void
 			if int(e["s"]) == int(season["no"]) and str(e["at"]) == at:
 				_run_entry(season, e, rng)
 	auto_resolve(season)
+	Scenes.close_season(season)
 	# whatever of this season was never reached did not happen
 	for e in DB.TIMELINE:
 		var id: String = str(e["id"])
@@ -133,10 +144,12 @@ static func _run_entry(season: Dictionary, e: Dictionary, rng: RandomNumberGener
 ## offer a choice event: to the player when it concerns the human club, otherwise the original choice is taken
 static func raise(season: Dictionary, ev_id: String, ctx := {}, src := "") -> void:
 	var st := state(season)
-	var ev: Dictionary = DB.EVENTS.get(ev_id, {})
+	var ev: Dictionary = ev_def(ev_id)
 	if ev.is_empty():
 		push_warning("story: unknown event %s" % ev_id)
 		return
+	if Scenes.is_scene(ev_id):
+		Scenes.mark_offered(season, ev_id)
 	if bool(ev.get("auto", false)):
 		for b in ev.get("branches", []):
 			if Rules.all(season, b.get("if", []), ctx):
@@ -152,22 +165,30 @@ static func raise(season: Dictionary, ev_id: String, ctx := {}, src := "") -> vo
 	else:
 		_resolve_item(season, item, past_choice(ev))
 
+## a choice event (events_db) or a scene (scenes_db)
+static func ev_def(id: String) -> Dictionary:
+	if DB.EVENTS.has(id):
+		return DB.EVENTS[id]
+	return Scenes.get_scene(id)
+
 static func past_choice(ev: Dictionary) -> int:
+	if ev.has("beats"):
+		return Scenes.past_choice(ev)
 	var ch: Array = ev.get("choices", [])
 	for i in ch.size():
 		if bool(ch[i].get("past", false)):
 			return i
 	return 0
 
-## the player picks a choice of a pending event
-static func resolve(season: Dictionary, uid: int, choice: int) -> void:
+## the player picks a choice of a pending event (-1 for a scene without choices). Returns the reply beats of a scene.
+static func resolve(season: Dictionary, uid: int, choice: int) -> Array:
 	var st := state(season)
 	for i in (st["pending"] as Array).size():
 		var it: Dictionary = st["pending"][i]
 		if int(it["uid"]) == uid:
 			st["pending"].remove_at(i)
-			_resolve_item(season, it, choice)
-			return
+			return _resolve_item(season, it, choice)
+	return []
 
 ## every pending choice is taken the original way (simulate to the end, or the season is over)
 static func auto_resolve(season: Dictionary) -> void:
@@ -176,18 +197,28 @@ static func auto_resolve(season: Dictionary) -> void:
 	while not (st["pending"] as Array).is_empty() and guard < 50:
 		guard += 1
 		var it: Dictionary = st["pending"].pop_front()
-		_resolve_item(season, it, past_choice(DB.EVENTS.get(str(it["event"]), {})))
+		_resolve_item(season, it, past_choice(ev_def(str(it["event"]))))
 
-static func _resolve_item(season: Dictionary, it: Dictionary, choice: int) -> void:
+static func _resolve_item(season: Dictionary, it: Dictionary, choice: int) -> Array:
 	var st := state(season)
-	var ev: Dictionary = DB.EVENTS.get(str(it["event"]), {})
-	var ch: Array = ev.get("choices", [])
-	if ch.is_empty():
-		return
-	choice = clampi(choice, 0, ch.size() - 1)
-	var c: Dictionary = ch[choice]
+	var ev: Dictionary = ev_def(str(it["event"]))
 	var rng := _rng(season, 3 + int(it["uid"]))
-	_news(season, Rules.apply(season, c.get("effects", []), it.get("ctx", {}), rng))
+	var reply := []
+	var c: Dictionary = {}
+	if Scenes.is_scene(str(it["event"])):
+		var res: Array = Scenes.play(season, it, choice, rng)
+		_news(season, res[0])
+		reply = res[1]
+		choice = int(res[2])
+		if choice >= 0:
+			c = ev["choices"][choice]
+	else:
+		var ch: Array = ev.get("choices", [])
+		if ch.is_empty():
+			return []
+		choice = clampi(choice, 0, ch.size() - 1)
+		c = ch[choice]
+		_news(season, Rules.apply(season, c.get("effects", []), it.get("ctx", {}), rng))
 	var src: String = str(it.get("src", ""))
 	if src != "":
 		var e := entry(src)
@@ -198,8 +229,10 @@ static func _resolve_item(season: Dictionary, it: Dictionary, choice: int) -> vo
 			st["happened"][src] = str(it["key"])
 		else:
 			st["failed"][src] = str(it["key"])
+	var head: String = str(ev.get("title", "")) if ev.has("beats") else Rules.fill(season, str(ev.get("text", "")), it.get("ctx", {})).left(40)
 	st["log"].append({"s": int(season.get("no", 1)), "w": Rules.week_no(season),
-		"text": "%s → %s" % [Rules.fill(season, str(ev.get("text", "")), it.get("ctx", {})).left(40), Rules.fill(season, str(c.get("label", "")), it.get("ctx", {}))]})
+		"text": "%s → %s" % [head, Rules.fill(season, str(c.get("label", "（看完）")), it.get("ctx", {}))]})
+	return reply
 
 static func entry(id: String) -> Dictionary:
 	for e in DB.TIMELINE:
@@ -283,6 +316,8 @@ static func pending(season: Dictionary) -> Array:
 
 ## the text and choices of a pending item, names filled in
 static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
+	if Scenes.is_scene(str(it["event"])):
+		return Scenes.describe(season, it)
 	var ev: Dictionary = DB.EVENTS.get(str(it["event"]), {})
 	var labels := []
 	for c in ev.get("choices", []):

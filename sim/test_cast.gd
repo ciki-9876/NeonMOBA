@@ -4,6 +4,7 @@ extends SceneTree
 const Cast = preload("res://game/league/cast_db.gd")
 const World = preload("res://game/league/world.gd")
 const DB = preload("res://game/story/events_db.gd")
+const SDB = preload("res://game/story/scenes_db.gd")
 const Rules = preload("res://game/story/rules.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const RunesDB = preload("res://game/runes_db.gd")
@@ -125,7 +126,7 @@ func _initialize() -> void:
 		_conds(e.get("if", []), id, ids, errs)
 		_conds(e.get("result", []), id, ids, errs)
 		_effects(e.get("do", []), id, ids, errs)
-		if e.has("event") and not DB.EVENTS.has(str(e["event"])):
+		if e.has("event") and not DB.EVENTS.has(str(e["event"])) and not SDB.SCENES.has(str(e["event"])):
 			errs.append("%s event %s" % [id, e["event"]])
 	for ev in DB.EVENTS:
 		for c in DB.EVENTS[ev].get("choices", []):
@@ -138,6 +139,24 @@ func _initialize() -> void:
 			past += 1 if bool(c.get("past", false)) else 0
 		if not bool(DB.EVENTS[ev].get("auto", false)) and past != 1:
 			errs.append("%s: exactly one choice must be marked past (%d)" % [ev, past])
+	# story scenes (M3): conditions, effects, stages, speakers
+	for sid in SDB.SCENES:
+		var sc: Dictionary = SDB.SCENES[sid]
+		_conds(sc.get("if", []), sid, ids, errs)
+		_effects(sc.get("enter", []), sid, ids, errs)
+		for pid in sc.get("stage", {}):
+			if not (SDB.STAGES.get(pid, {}).get("all", []) as Array).has(str(sc["stage"][pid])):
+				errs.append("%s: stage %s of %s" % [sid, sc["stage"][pid], pid])
+		for b in sc.get("beats", []):
+			_conds(b.get("if", []), sid, ids, errs)
+			if str(b.get("s", "")) != "" and not ids.has(str(b["s"])):
+				errs.append("%s: speaker %s" % [sid, b["s"]])
+		for c in sc.get("choices", []):
+			_conds(c.get("if", []), sid, ids, errs)
+			_effects(c.get("effects", []), sid, ids, errs)
+			for b in c.get("reply", []):
+				if str(b.get("s", "")) != "" and not ids.has(str(b["s"])):
+					errs.append("%s: speaker %s" % [sid, b["s"]])
 	for g in DB.GENERIC:
 		if not DB.EVENTS.has(str(g["id"])):
 			errs.append("generic %s has no choice event" % g["id"])
@@ -202,6 +221,10 @@ func _effects(list: Array, where: String, ids: Dictionary, errs: Array) -> void:
 			continue
 		if name in ["chain"] and not DB.EVENTS.has(str(e[1])):
 			errs.append("%s: chain %s" % [where, e[1]])
+		elif name == "stage" and not (SDB.STAGES.get(str(e[1]), {}).get("all", []) as Array).has(str(e[2])):
+			errs.append("%s: stage %s of %s" % [where, e[2], e[1]])
+		elif name == "remember" and not SDB.CALLBACKS.has(str(e[2])):
+			errs.append("%s: memory %s has no callback line" % [where, e[2]])
 		elif name in ["move", "coach"]:
 			if not _ref_ok(e[1], ids) or (str(e[2]) != "" and not _ref_ok(e[2], ids)):
 				errs.append("%s: %s %s -> %s" % [where, name, e[1], e[2]])

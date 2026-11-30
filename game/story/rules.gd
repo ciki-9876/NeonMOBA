@@ -11,10 +11,11 @@ const People = preload("res://game/league/people.gd")
 
 const CONDITIONS := ["season", "week", "phase", "team_of", "same_team", "free_agent", "human_team", "league_of", "team_rank",
 	"made_playoffs", "champion", "streak", "attr_avg", "fame", "fatigue", "form", "satisfaction", "bench_streak", "age",
-	"persona", "contract_pay", "rel", "flag", "happened", "failed", "not", "any", "retired", "staff_free", "coach_of", "comm_low", "role", "suspended"]
+	"persona", "contract_pay", "rel", "flag", "happened", "failed", "not", "any", "retired", "staff_free", "coach_of", "comm_low", "role", "suspended",
+	"stage", "remembers", "team_wins", "mvp_count", "promoted", "money"]
 const EFFECTS := ["attr", "prof", "potential", "persona", "trait_add", "trait_remove", "fame", "form", "satisfaction", "respect",
 	"fatigue", "rel", "contract_pay", "move", "release", "retire", "coach", "flag", "unflag", "news", "chain", "recall", "money",
-	"suspend", "suspend_team", "relegate", "fold", "lang"]
+	"suspend", "suspend_team", "relegate", "fold", "lang", "stage", "remember", "renew", "leave", "loan", "sell_best"]
 
 static func arg(v, ctx: Dictionary):
 	if typeof(v) == TYPE_STRING and str(v).begins_with("$"):
@@ -110,6 +111,26 @@ static func test(season: Dictionary, c: Array, ctx := {}) -> bool:
 			return n > 0 and tot / n < float(a[2])
 		"role": return str(_p(season, a[1]).get("role", "")) == str(a[2])
 		"suspended": return int(_p(season, a[1]).get("suspended", 0)) > 0
+		"stage":
+			var Scenes = load("res://game/story/scenes.gd")
+			return Scenes.stage_of(season, str(a[1])) == str(a[2])
+		"remembers":
+			var Scenes2 = load("res://game/story/scenes.gd")
+			return Scenes2.remembers(season, str(a[1]), str(a[2]))
+		"team_wins":
+			var Season2 = load("res://game/league/season.gd")
+			var lg2: String = Season2.league_of(season, str(a[1]))
+			if lg2 == "":
+				return false
+			for r in Season2.standings(season, lg2):
+				if str(r["id"]) == str(a[1]):
+					return cmp(float(r["w"]), str(a[2]), float(a[3]))
+			return false
+		"mvp_count": return cmp(float(season.get("pstats", {}).get(str(a[1]), {}).get("mvp", 0)), str(a[2]), float(a[3]))
+		"promoted": return (season.get("moves", {}).get("up", []) as Array).has(str(a[1]))
+		"money":
+			var Finance = load("res://game/league/finance.gd")
+			return cmp(float(Finance.money(w)), str(a[1]), float(a[2]))
 	push_warning("story: unknown condition %s" % str(a[0]))
 	return false
 
@@ -223,7 +244,44 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 			var Story = load("res://game/story/story.gd")
 			Story.raise(season, str(a[1]), ctx)
 		"recall": st["known"][str(a[1])] = true
-		"money": season["money"] = int(season.get("money", 0)) + int(a[1])
+		"money":
+			var Finance = load("res://game/league/finance.gd")
+			Finance.book(season, int(a[1]), str(a[2]) if a.size() > 2 else "剧情")
+		"stage":
+			var Scenes = load("res://game/story/scenes.gd")
+			Scenes.set_stage(season, str(a[1]), str(a[2]))
+		"remember":
+			var Scenes2 = load("res://game/story/scenes.gd")
+			Scenes2.remember(season, str(a[1]), str(a[2]), float(a[3]) if a.size() > 3 else 1.0)
+		"renew":
+			if p.is_empty(): return ""
+			var Market = load("res://game/league/market.gd")
+			return Market.renew(season, str(a[1]), int(a[2]))
+		"leave":
+			if not p.is_empty():
+				p["leaving"] = true
+		"loan":
+			# ["loan", name, amount, total to pay back, pay days]
+			var Finance2 = load("res://game/league/finance.gd")
+			Finance2.book(season, int(a[2]), "借款 · %s" % str(a[1]))
+			Finance2.club(w)["loans"].append({"name": str(a[1]), "left": int(a[3]), "per": int(ceil(float(a[3]) / float(a[4])))})
+		"sell_best":
+			# sell the most valuable player of a club (crisis), the window does not matter
+			var Market2 = load("res://game/league/market.gd")
+			var best := ""
+			var bv := -1
+			for q in World.team(w, str(a[1]))["players"]:
+				if q != "hero_pc" and Market2.value(w["players"][q]) > bv and not Market2.buyer(season, str(q)).is_empty():
+					bv = Market2.value(w["players"][q])
+					best = str(q)
+			if best == "":
+				return "没有俱乐部愿意接手。"
+			var b: Dictionary = Market2.buyer(season, best)
+			var nm: String = str(w["players"][best]["name"])
+			World.move_player(w, best, str(b["tid"]))
+			_book(season, int(b["fee"]), "出售 · %s" % nm)
+			_refill(season, str(a[1]), rng)
+			return "%s 被卖给%s，转会费 %d。" % [nm, World.team(w, str(b["tid"]))["name"], int(b["fee"])]
 		"suspend":
 			if not p.is_empty():
 				p["suspended"] = int(a[2])
@@ -241,6 +299,10 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 		_:
 			push_warning("story: unknown effect %s" % str(a[0]))
 	return ""
+
+static func _book(season: Dictionary, amt: int, text: String) -> void:
+	var Finance = load("res://game/league/finance.gd")
+	Finance.book(season, amt, text)
 
 static func _refill(season: Dictionary, tid: String, rng: RandomNumberGenerator) -> void:
 	if tid == "":

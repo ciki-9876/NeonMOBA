@@ -4,8 +4,8 @@ extends RefCounted
 ## docs/design/角色设计规范.md; the story: docs/design/角色设定初稿_第一赛季.md.
 ##
 ## TIMELINE entry: {"id", "owner" (character id or "world"), "s": season, "at": "pre" | "w<N>" (start of week N) | "po"
-##   (playoffs start) | "end" (season over, before the off-season) | "off" (off-season), "if": [conditions], "p": chance,
-##   "do": [effects] | "event": choice event id (offered to the player when the human club is involved, otherwise the
+##   (playoffs start) | "end" / "off" (the season is over: both run when the season reaches "done", "end" first; the
+##   off-season catches any left), "if": [conditions], "p": chance, "do": [effects] | "event": choice event or scene id (offered to the player when the human club is involved, otherwise the
 ##   choice marked "past" is taken), "result": [conditions] judged after the choice (did the original outcome happen),
 ##   "check": true = only observes (e.g. who wins), "news": text when it happens}
 ## Conditions are states, not "event X happened", so the world keeps working when history diverges.
@@ -16,7 +16,7 @@ const TIMELINE := [
 		"p": 1.0, "event": "bear_family_call"},
 	{"id": "bear_quit", "owner": "bear", "s": 1, "at": "off", "p": 0.9,
 		"if": [["team_of", "bear", "spark"], ["not", ["flag", "bear_stayed"]], ["any", [["flag", "bear_leaving"], ["team_rank", "spark", ">=", 5]]]],
-		"do": [["retire", "bear"]], "news": "{bear} 退役，回家帮忙打理早餐店。"},
+		"do": [["retire", "bear"], ["stage", "bear", "回家的人"]], "news": "{bear} 退役，回家帮忙打理早餐店。"},
 	{"id": "fish_offer", "owner": "fish", "s": 1, "at": "off", "if": [["team_of", "fish", "spark"]], "p": 1.0, "event": "fish_sky_offer",
 		"result": [["team_of", "fish", "sky"]]},
 	{"id": "sky_s1_title", "owner": "world", "s": 1, "at": "end", "check": true, "if": [["champion", "pro", "sky"]]},
@@ -60,25 +60,32 @@ const TIMELINE := [
 
 ## choice events. "past": the choice the original history took (used when the AI decides, and by the replay test)
 const EVENTS := {
-	"bear_family_call": {"kind": "major", "show": "phone_chat", "who": "bear",
-		"text": "{bear}：阿驰……我妈又打电话了，家里的早餐店忙不过来，我爸身体也不好。她让我别打了，回去帮忙。",
-		"choices": [
-			{"label": "给他加薪", "effects": [["contract_pay", "bear", "mid"], ["persona", "bear", "loyalty", 1], ["satisfaction", "bear", 15], ["flag", "bear_stayed"]]},
-			{"label": "周末去他家帮忙，一起说服家里", "effects": [["rel", "bear", "hero_pc", 15], ["fatigue", "hero_pc", 15], ["satisfaction", "bear", 10], ["flag", "bear_stayed"]]},
-			{"label": "尊重他的决定，赛季结束后放他走", "past": true, "effects": [["flag", "bear_leaving"], ["form", "fish", -1], ["rel", "fish", "hero_pc", -10]]},
-		]},
-	"fish_sky_offer": {"kind": "major", "show": "phone_chat", "who": "fish",
-		"text": "{fish}：哥……天穹找我了，开的工资是这里的三倍。他们说我去了能学到很多……我该去吗？",
-		"choices": [
-			{"label": "留下来，我们一起打上去", "effects": [["persona", "fish", "loyalty", 1], ["satisfaction", "fish", 10], ["news", "{fish} 婉拒天穹的报价，留在{spark}。"]]},
-			{"label": "收下转会费，放他去天穹", "past": true, "effects": [["move", "fish", "sky"], ["money", 3000], ["form", "bear", -2], ["news", "{fish} 加盟天穹。"]]},
-			{"label": "让他自己决定", "effects": [["chain", "fish_decides"]]},
-		]},
+	# bear_family_call and fish_sky_offer are scenes (game/story/scenes_db.gd): a timeline "event" may name a scene
 	"fish_decides": {"kind": "minor", "show": "phone_chat", "who": "fish", "auto": true,
 		"text": "{fish} 想了一整晚。",
 		"branches": [
-			{"if": [["satisfaction", "fish", ">=", 60], ["rel", "fish", "hero_pc", ">=", 40]], "effects": [["news", "{fish}：我不走了。这里才是我的队。"], ["persona", "fish", "loyalty", 1]]},
-			{"if": [], "effects": [["move", "fish", "sky"], ["money", 3000], ["news", "{fish} 还是选择了天穹。"]]},
+			{"if": [["satisfaction", "fish", ">=", 60], ["rel", "fish", "hero_pc", ">=", 40]], "effects": [["news", "{fish}：我不走了。这里才是我的队。"],
+				["persona", "fish", "loyalty", 1], ["stage", "fish", "留下来的兄弟"], ["remember", "fish", "chose_to_stay", 3]]},
+			{"if": [], "effects": [["move", "fish", "sky"], ["money", 3000, "转会费（天穹）"], ["stage", "fish", "天穹的替补"], ["news", "{fish} 还是选择了天穹。"]]},
+		]},
+	# ---------------- club business (M3): money trouble and contracts. $p = the person concerned
+	"fin_crisis": {"kind": "major", "show": "phone_chat", "who": "$p",
+		"text": "财务提醒：俱乐部账户已经透支。连续 4 周发不出工资，星火就会破产。",
+		"choices": [
+			{"label": "求老周把网吧抵押出去（+8000）", "if": [["not", ["flag", "zhou_mortgage"]]],
+				"effects": [["money", 8000, "老周抵押网吧"], ["flag", "zhou_mortgage"], ["rel", "zhou", "hero_pc", -5],
+					["news", "老周把星火网咖抵押给了银行。他什么也没说，只是那天多抽了半包烟。"]]},
+			{"label": "向钱总借钱（+12000，分 10 周还 15000）", "past": true,
+				"effects": [["loan", "钱总", 12000, 15000, 10], ["flag", "qian_loan"], ["news", "钱总很爽快地打了款：「年轻人，我看好你们。」"]]},
+			{"label": "卖掉身价最高的队员", "effects": [["sell_best", "spark"]]},
+			{"label": "再撑一撑", "effects": []},
+		]},
+	"renew_talk": {"kind": "minor", "show": "phone_chat", "who": "$p",
+		"text": "{$p} 的合同到期了。他想知道俱乐部的打算。",
+		"choices": [
+			{"label": "按他的要求续约两年", "past": true, "effects": [["renew", "$p", 2]]},
+			{"label": "只续一年", "effects": [["renew", "$p", 1], ["satisfaction", "$p", -5]]},
+			{"label": "不续约，让他合同到期后离开", "effects": [["leave", "$p"], ["news", "{$p} 将在合同到期后离队。"]]},
 		]},
 	# ---------------- generic (state-driven) events offered to the player; $p / $q = the people involved
 	"gen_transfer_request": {"kind": "major", "show": "phone_chat", "who": "$p",

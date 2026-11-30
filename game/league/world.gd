@@ -119,6 +119,7 @@ static func assign_pick(world: Dictionary, pid: String) -> void:
 		return
 	move_player(world, pid, Cast.HUMAN_TEAM)
 	world["players"][pid]["wt"] = 0
+	world["players"][pid]["contract"] = {"years": 1, "pay": "low"}
 
 ## candidates for the 4th slot: the remembered names that are still free + the walk-ons
 static func pick_options(world: Dictionary) -> Array:

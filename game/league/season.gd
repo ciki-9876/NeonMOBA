@@ -17,6 +17,8 @@ const Training = preload("res://game/league/training.gd")
 const People = preload("res://game/league/people.gd")
 const Cast = preload("res://game/league/cast_db.gd")
 const Story = preload("res://game/story/story.gd")
+const Finance = preload("res://game/league/finance.gd")
+const Market = preload("res://game/league/market.gd")
 
 const LEAGUES := ["pro", "sec"]
 
@@ -168,6 +170,7 @@ static func finish_series(season: Dictionary, s: Dictionary) -> void:
 			ps["heroes"][r["hero"]] = int(ps["heroes"].get(r["hero"], 0)) + 1
 			season["pstats"][pid] = ps
 	People.after_series(season["world"], s)
+	Finance.on_series(season, s)
 	Stories.on_series(season, s)
 	Story.on_series(season, s)
 
@@ -197,6 +200,8 @@ static func advance(season: Dictionary) -> void:
 		playing[str(s["b"])] = true
 	People.weekly(season["world"], ranks(season), playing)
 	Stories.on_stage_end(season)
+	for line in Finance.pay_day(season):
+		Stories.add(season, str(line), "story")
 	match str(season["phase"]):
 		"regular":
 			season["week"] = int(season["week"]) + 1
@@ -239,6 +244,8 @@ static func advance(season: Dictionary) -> void:
 				season["moves"]["down"].append(str(pm["a"]))
 			season["phase"] = "done"
 			Stories.on_season_end(season)
+			Finance.on_season_end(season)
+			Market.on_season_done(season)
 	_open_stage(season)
 
 ## start of a stage: AI clubs train, the story looks at its calendar
@@ -310,6 +317,7 @@ static func next_season(season: Dictionary) -> Dictionary:
 				season["moves"]["up"].append(str(r["id"]))
 				break
 	var news: Array = People.offseason(world, rng, int(season["no"]))
+	news.append_array(Market.ai_offseason(world, rng))
 	for t in world["teams"]:
 		World.fix_roster(world, str(t["id"]), rng)
 		var lg: String = str(t["league"])

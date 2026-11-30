@@ -180,10 +180,18 @@ static func offseason(world: Dictionary, rng: RandomNumberGenerator, season_no :
 		p["form"] = 0.0
 		p["sat"] = lerpf(float(p.get("sat", 70.0)), 70.0, 0.5)
 		var c: Dictionary = p["contract"]
-		if str(p["team"]) != "":
+		if pid == Cast.PROTAGONIST:
+			p["contract"] = {"years": 1, "pay": "low"}   # the captain is the club's partner: he takes the lowest wage
+		elif str(p["team"]) != "":
 			c["years"] = int(c.get("years", 1)) - 1
-			if int(c["years"]) <= 0:
-				# automatic renewal until the transfer system (M3): pay follows the current level
+			if int(c["years"]) <= 0 and bool(p.get("leaving", false)):
+				# the human club did not renew (game/league/market.gd): he becomes a free agent
+				p.erase("leaving")
+				news.append("%s 合同到期，离开了%s。" % [p["name"], World.team(world, str(p["team"]))["name"]])
+				World.move_player(world, pid, "")
+				c["years"] = 0
+			elif int(c["years"]) <= 0:
+				# AI clubs (and anyone the human club forgot) renew automatically: pay follows the current level
 				c["years"] = 1 + rng.randi() % 2
 				c["pay"] = World.pay_for_rating(World.rating(p))
 		if pid == Cast.PROTAGONIST:
