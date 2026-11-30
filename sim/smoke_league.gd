@@ -67,6 +67,24 @@ func _process(_d: float) -> bool:
 				note("view %s, options %s" % [lg.view, str(load("res://game/league/world.gd").pick_options(lg.pick_world))])
 				lg._choose_pick(str(load("res://game/league/world.gd").pick_options(lg.pick_world)[0]))
 			elif f == 10:
+				note("prologue: stage %d, scene playing %s (%s)" % [lg.prologue_stage, lg.shell.playing(), str(lg.shell._desc.get("title", ""))])
+				# choose "skip the tutorial game" (the real game is covered by the headless test), then the two curtain scenes
+				var seen := []
+				var gp := 0
+				while lg.prologue_stage != 0 and gp < 12:
+					gp += 1
+					if lg.shell.playing():
+						seen.append(str(lg.shell._desc.get("title", "")))
+						var gq := 0
+						while lg.shell._phase == "beats" and gq < 20:
+							gq += 1
+							lg.shell._next()
+						if lg.shell._phase == "choices":
+							lg.shell._choose(1)
+						drive_scene(lg)
+					else:
+						break
+				note("prologue scenes %s, stage now %d, phase %s" % [str(seen), lg.prologue_stage, str(lg.season["phase"])])
 				note("room: device %s, scene playing %s (%s)" % [lg.shell.device, lg.shell.playing(), str(lg.shell._desc.get("title", ""))])
 				drive_scene(lg)
 				note("scene done, stage of hero_pc: %s" % load("res://game/story/scenes.gd").stage_of(lg.season, "hero_pc"))

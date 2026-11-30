@@ -162,6 +162,7 @@ static func week_no(season: Dictionary) -> int:
 		"regular": return int(season["week"]) + 1
 		"playoffs": return Season.n_weeks(season) + (season["leagues"]["pro"]["playoffs"] as Array).size()
 		"promo": return Season.n_weeks(season) + 3
+		"city": return 0
 	return Season.n_weeks(season) + 4
 
 static func rank_of(season: Dictionary, tid: String) -> int:

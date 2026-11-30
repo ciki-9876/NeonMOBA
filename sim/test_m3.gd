@@ -343,5 +343,43 @@ func _initialize() -> void:
 	take(sm, "wk_stream_end", -1)
 	check("the end card is read and nothing is left", Story.pending(sm).is_empty())
 
+	# M3-6 序章: the city cup, the tutorial game of the previous life
+	var pl: Dictionary = Season.create(31, {"pick": "mute", "prologue": true})
+	check("a prologue career opens in the city cup", str(pl["phase"]) == "city" and pl["city"]["teams"].size() == 4, str(pl["phase"]))
+	check("the city cup stage is week 0 for the story, the rebirth scene is offered", Rules.week_no(pl) == 0 and pending_ids(pl).has("sc_rebirth"), str(pending_ids(pl)))
+	var money_pl: int = Finance.money(pl["world"])
+	take(pl, "sc_rebirth", 0)
+	Story.auto_resolve(pl)
+	var Cal2 = load("res://game/league/calendar.gd")
+	var steps := 0
+	var seen_final := false
+	while str(pl["phase"]) == "city" and steps < 20:
+		steps += 1
+		Story.auto_resolve(pl)
+		var adv_r: String = Cal2.advance(pl)
+		if (pl["city"]["rounds"] as Array).size() == 2:
+			seen_final = true
+		if adv_r == "match":
+			Season.quick_rest(pl, false)
+	check("the city cup is semi + final and then the season starts", str(pl["phase"]) == "regular" and int(pl["week"]) == 0 and seen_final and str(pl["city"]["champion"]) != "", "%s champion %s" % [pl["phase"], pl["city"]["champion"]])
+	var fl: Dictionary = pl["world"]["story"]["flags"]
+	check("the city result is a story flag", fl.has("city_champ") or fl.has("city_runner") or fl.has("city_out"), str(fl))
+	check("no payroll was paid during the city cup (only prizes)", Finance.money(pl["world"]) >= money_pl, "%d -> %d" % [money_pl, Finance.money(pl["world"])])
+	check("the regular season follows, S1 league table is empty", Season.standings(pl, "sec")[0]["w"] == 0)
+	var plain: Dictionary = Season.create(32, {"pick": "mute"})
+	check("without the prologue a career opens in week 1 as before", str(plain["phase"]) == "regular" and not plain.has("city"))
+	var Pro = load("res://game/league/prologue.gd")
+	var tut: Dictionary = Pro.tutorial(plain["world"], "spark", 5)
+	var targs: Dictionary = tut["args"]
+	var base: Dictionary = Series.roles_of(tut["series"], plain["world"], 0)
+	var ours_n := 0.0
+	var base_n := 0.0
+	for ka in targs["setup"]["profiles"][0][0]["attrs"]:
+		ours_n += float(targs["setup"]["profiles"][0][0]["attrs"][ka])
+	for kb in base["tank"]["attrs"]:
+		base_n += float(base["tank"]["attrs"][kb])
+	check("the tutorial game is set: human plays, our side is handicapped", bool(targs["setup"]["human"]) and ours_n < base_n and (targs["a"] as Array).size() == 3 and (targs["b"] as Array).size() == 3, "%.1f < %.1f" % [ours_n, base_n])
+	check("the prologue scenes are well-formed", (Pro.intro()["choices"] as Array).size() == (Pro.intro()["avail"] as Array).size() and not (Pro.curtain()["beats"] as Array).is_empty() and not (Pro.epilogue()["beats"] as Array).is_empty())
+
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

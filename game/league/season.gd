@@ -39,9 +39,30 @@ static func create(seed: int, opts := {}) -> Dictionary:
 	for t in world["teams"]:
 		World.fix_roster(world, str(t["id"]), rng)
 	var season := _make(world, seed, 1, [])
+	if bool(opts.get("prologue", false)):
+		_start_city(season)
 	Story.start_career(season)
 	_open_stage(season)
 	return season
+
+## 序章城市赛 (opt-in, S1 only): the human club + 3 amateur clubs, single elimination, semi + final (BO3). Plays before week 1.
+const CITY_FIELD := ["ns", "rfx", "blg"]
+
+static func _start_city(season: Dictionary) -> void:
+	var h: String = str(season["human"])
+	var ids := [h]
+	for t in CITY_FIELD:
+		if World.team(season["world"], t).has("id"):
+			ids.append(t)
+	if ids.size() < 4:
+		return
+	var semi := []
+	for pair in [[0, 1, "semi1"], [2, 3, "semi2"]]:
+		var s: Dictionary = Series.create("city_%s" % pair[2], str(ids[pair[0]]), str(ids[pair[1]]), "semi", -2)
+		s["league"] = "city"
+		semi.append(s)
+	season["city"] = {"teams": ids, "rounds": [semi], "champion": "", "runner": ""}
+	season["phase"] = "city"
 
 static func _make(world: Dictionary, seed: int, no: int, history: Array) -> Dictionary:
 	var season := {"seed": seed, "no": no, "world": world, "week": 0, "phase": "regular", "leagues": {}, "promo": [], "done": [],
@@ -118,6 +139,9 @@ static func current_series(season: Dictionary) -> Array:
 						out.append_array(po[po.size() - 1])
 		"promo":
 			out.append_array(season["promo"])
+		"city":
+			var rd: Array = season["city"]["rounds"]
+			out.append_array(rd[rd.size() - 1])
 	return out
 
 static func human_series(season: Dictionary) -> Dictionary:
@@ -202,9 +226,23 @@ static func advance(season: Dictionary) -> void:
 		playing[str(s["b"])] = true
 	People.weekly(season["world"], ranks(season), playing)
 	Stories.on_stage_end(season)
-	for line in Finance.pay_day(season):
-		Stories.add(season, str(line), "story")
+	if str(season["phase"]) != "city":      # the amateur city cup has no payroll
+		for line in Finance.pay_day(season):
+			Stories.add(season, str(line), "story")
 	match str(season["phase"]):
+		"city":
+			var cy: Dictionary = season["city"]
+			var rds: Array = cy["rounds"]
+			if rds.size() == 1:
+				var f0: Dictionary = Series.create("city_final", str(rds[0][0]["winner"]), str(rds[0][1]["winner"]), "final", -1)
+				f0["league"] = "city"
+				rds.append([f0])
+			else:
+				var fin: Dictionary = rds[1][0]
+				cy["champion"] = str(fin["winner"])
+				cy["runner"] = str(fin["b"]) if str(fin["winner"]) == str(fin["a"]) else str(fin["a"])
+				season["phase"] = "regular"
+				Story.on_city_end(season)
 		"regular":
 			season["week"] = int(season["week"]) + 1
 			if int(season["week"]) >= n_weeks(season):

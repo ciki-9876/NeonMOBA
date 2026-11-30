@@ -35,6 +35,18 @@ static func start_career(season: Dictionary) -> void:
 		if str(n["when"]) == "start":
 			st["known"][n["id"]] = true
 
+## the prologue city cup is over: flags for the story, a line in the news
+static func on_city_end(season: Dictionary) -> void:
+	var st := state(season)
+	var h: String = str(season["human"])
+	var cy: Dictionary = season["city"]
+	if str(cy["champion"]) == h:
+		st["flags"]["city_champ"] = true
+	elif str(cy["runner"]) == h:
+		st["flags"]["city_runner"] = true
+	else:
+		st["flags"]["city_out"] = true
+
 static func on_new_season(season: Dictionary) -> void:
 	var st := state(season)
 	for n in DB.NOTES:

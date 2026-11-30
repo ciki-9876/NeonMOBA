@@ -28,6 +28,7 @@ const Scenes = preload("res://game/story/scenes.gd")
 const Weekend = preload("res://game/story/weekend.gd")
 const ShellT = preload("res://ui/shell.gd")
 const Calendar = preload("res://game/league/calendar.gd")
+const Prologue = preload("res://game/league/prologue.gd")
 var shell: ShellT
 
 const MatchT = preload("res://game/match.gd")
@@ -74,6 +75,8 @@ var cur: Dictionary = {}   # the series on screen
 var human_side := -1       # side of the human team in `cur` (-1: watching other teams)
 var match_swap := false    # series sides flipped in the running match (human team is match team 0)
 var in_match := false
+var prologue_stage := 0    # 0 = none, 1 = the previous life's tutorial game is running, 2 = the curtain scenes
+var prologue_pick := -1    # the choice made in the prologue intro (0 = play the tutorial game)
 var _step_timer: Timer
 
 var root: Control
@@ -146,7 +149,7 @@ func refresh_pick() -> void:
 	_clear(body)
 	_clear(actions)
 	title.text = "新生涯 · 星火网咖"
-	status.text = "城市赛冠军到手，次级联赛就要开始了。队里还缺一个人：前世记得的几个名字，现在还没人注意到他们。"
+	status.text = "先选好第四名队员，然后重新打一遍城市赛。队里还缺一个人：前世记得的几个名字，现在还没人注意到他们。"
 	body.add_child(_rt("[b]选择第四名队员[/b]（替补，每张图 4 选 3 登场，可以在购买阶段换人）", 18))
 	for pid in World.pick_options(pick_world):
 		var p: Dictionary = pick_world["players"][pid]
@@ -170,12 +173,62 @@ func refresh_pick() -> void:
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
 
 func _choose_pick(pid: String) -> void:
-	season = Season.create(pick_seed, {"pick": pid})
+	season = Season.create(pick_seed, {"pick": pid, "prologue": true})
 	pick_world = {}
 	view = "hub"
 	phone_tab = "inbox"
 	pc_tab = "schedule"
 	shell.set_device("room")       # the rebirth scene starts in the room
+	_prologue_begin()
+
+# ============================================================ 序章 (M3-6): the previous life's last game, the curtain, then 重生
+func _prologue_begin() -> void:
+	prologue_stage = 2
+	prologue_pick = -1
+	refresh()
+	shell.play_scene(Prologue.intro(), _prologue_intro_choice, _prologue_after_intro, false)
+
+func _prologue_intro_choice(ch: int) -> Array:
+	if ch < 0:
+		return []
+	prologue_pick = ch
+	return Prologue.intro_reply(ch)
+
+func _prologue_after_intro() -> void:
+	if prologue_pick == 0:
+		_prologue_match()
+	else:
+		_prologue_curtain()
+
+func _prologue_match() -> void:
+	var tut: Dictionary = Prologue.tutorial(season["world"], str(season["human"]), pick_seed)
+	var args: Dictionary = tut["args"]
+	cur = tut["series"]
+	human_side = 0
+	match_swap = bool(args["swap"])
+	args["setup"]["league"] = true
+	args["setup"]["league_watch"] = false
+	prologue_stage = 1
+	in_match = true
+	root.visible = false
+	hd.center_lbl.text = ""
+	hd.sub_lbl.text = ""
+	gm._start_rounds(args["a"], args["b"], 1, pick_seed % 1000000, args["setup"])
+
+func _prologue_curtain() -> void:
+	prologue_stage = 2
+	cur = {}
+	human_side = -1
+	root.visible = true
+	shell.play_scene(Prologue.curtain(), func(_c): return [], _prologue_epilogue, false)
+
+func _prologue_epilogue() -> void:
+	shell.play_scene(Prologue.epilogue(), func(_c): return [], _prologue_end, false)
+
+func _prologue_end() -> void:
+	prologue_stage = 0
+	_autosave()
+	refresh()      # the rebirth scene (a picture scene) starts by itself
 
 ## the arena drawing (floor, overlay) keeps the last frame until redrawn
 func _redraw_world() -> void:
@@ -339,6 +392,7 @@ func _stage_label() -> String:
 		"regular": return pre + "常规赛 第 %d / %d 周" % [int(season["week"]) + 1, Season.n_weeks(season)]
 		"playoffs": return pre + "季后赛 · %s" % ("半决赛" if (season["leagues"]["pro"]["playoffs"] as Array).size() == 1 else "总决赛")
 		"promo": return pre + "升降级附加赛"
+		"city": return "序章 · 城市赛 · %s" % ("半决赛" if (season["city"]["rounds"] as Array).size() == 1 else "决赛")
 	return pre + "赛季结束"
 
 # ============================================================ refresh
@@ -530,7 +584,7 @@ func _update_room() -> void:
 ## story scenes with a picture, and the weekend's cards and mini-game rounds (auto), start by themselves; the other
 ## phone chats wait in 消息
 func _play_pending_scene() -> void:
-	if shell.playing() or view != "hub":
+	if shell.playing() or view != "hub" or prologue_stage != 0:
 		return
 	for it in Story.pending(season):
 		var d: Dictionary = Story.describe(season, it)
@@ -785,8 +839,8 @@ func _show_schedule() -> void:
 	if done.is_empty():
 		txt += "[color=#8a92b8]暂无[/color]\n"
 	for s in done.slice(0, 24):
-		var wk := "第 %d 周" % (int(s["week"]) + 1) if str(s["kind"]) == "regular" else "季后赛"
-		txt += "[color=#8a92b8]%s %s[/color]   %s\n" % [World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2), wk, _series_line(s)]
+		var wk := "第 %d 周" % (int(s["week"]) + 1) if str(s["kind"]) == "regular" else ("决赛" if str(s.get("league", "")) == "city" and str(s["kind"]) == "final" else "季后赛")
+		txt += "[color=#8a92b8]%s %s[/color]   %s\n" % ["城市" if str(s.get("league", "")) == "city" else World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2), wk, _series_line(s)]
 	body.add_child(_rt(txt, 14))
 	# the rest of the regular season
 	if str(season["phase"]) == "regular":
@@ -1381,6 +1435,16 @@ func on_match_done(abandon := false) -> void:
 	if not in_match:
 		return
 	in_match = false
+	if prologue_stage == 1:       # the tutorial game of the previous life: the result does not count
+		gm.state = C.S.SELECT
+		gm._clear_world()
+		_redraw_world()
+		hd.hud.visible = false
+		hd.center_lbl.text = ""
+		hd.sub_lbl.text = ""
+		shp._close_shop()
+		_prologue_curtain()
+		return
 	var res: Dictionary
 	if abandon or gm.state != C.S.END:
 		# leaving early: the rest of the map is decided by the instant resolver

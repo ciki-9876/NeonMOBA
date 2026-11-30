@@ -229,6 +229,72 @@ def cg_cafe_night():
     return img
 
 
+def cg_empty_cafe():
+    """前世 · 解散之后的星火网咖：空荡的座位、熄灭的屏幕、一张解约通知"""
+    rng = random.Random(31)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, H, hexc("0c0c14"), hexc("050508"))
+    for x in range(20, W - 20, 52):                       # dead monitors
+        d.rectangle([x, 70, x + 36, 100], fill=hexc("14141c"))
+        d.rectangle([x + 2, 72, x + 34, 98], fill=hexc("0a0a10"))
+        d.rectangle([x + 14, 100, x + 22, 108], fill=hexc("1c1c26"))
+        d.rectangle([x - 4, 108, x + 40, 112], fill=hexc("1c1c26"))
+        d.rectangle([x + 4, 128, x + 32, 150], fill=hexc("181820"))   # empty chair
+    d.rectangle([130, 20, 190, 50], fill=hexc("c8c8c0"))   # the notice on the wall
+    for y in range(25, 48, 5):
+        d.line([(136, y), (184, y)], fill=hexc("6a6a70"))
+    d.polygon([(0, 0), (60, 0), (0, 40)], fill=hexc("0a0a10"))
+    glow(img, 160, 36, 60, hexc("3a4a7a"), 0.18)
+    return img
+
+
+def cg_trophy_tv():
+    """前世 · 多年后，网管室里的小电视：Zero 捧起冠军奖杯"""
+    rng = random.Random(37)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, H, hexc("0a0a12"), hexc("14121e"))
+    d.rectangle([70, 24, 250, 130], fill=hexc("1c1c28"))       # the TV
+    d.rectangle([76, 30, 244, 124], fill=hexc("1a3a6a"))
+    vgrad(d, 76, 30, 244, 124, hexc("1a4a8a"), hexc("0a1a3a"))
+    for i in range(60):                                          # confetti
+        x, y = rng.randint(78, 242), rng.randint(32, 122)
+        d.point((x, y), fill=hexc(rng.choice(["ffd23f", "ff5a8a", "6aff8a", "6ab0ff"])))
+    d.rectangle([154, 70, 166, 100], fill=hexc("ffd23f"))     # trophy
+    d.polygon([(148, 60), (172, 60), (166, 74), (154, 74)], fill=hexc("ffd23f"))
+    d.rectangle([150, 100, 170, 106], fill=hexc("c89a20"))
+    d.ellipse([140, 44, 152, 58], fill=hexc("f4d0b0"))        # the winner, tiny
+    d.rectangle([138, 56, 154, 74], fill=hexc("2a6ab0"))
+    glow(img, 160, 80, 90, hexc("4a8aff"), 0.25)
+    d = ImageDraw.Draw(img)
+    d.rectangle([40, 140, 280, 150], fill=hexc("1c1820"))      # the desk with instant noodles
+    d.ellipse([60, 130, 84, 142], fill=hexc("e8d8a8"))
+    return img
+
+
+def cg_city_stage():
+    """城市赛 · 商场中庭搭的小舞台"""
+    rng = random.Random(41)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, H, hexc("1a1230"), hexc("0a0816"))
+    d.rectangle([40, 60, 280, 126], fill=hexc("221a3a"))
+    d.rectangle([44, 64, 276, 122], fill=hexc("14102a"))
+    for x in range(52, 270, 22):                                  # banner lights
+        d.ellipse([x, 52, x + 6, 58], fill=hexc(rng.choice(["ff5a8a", "6ab0ff", "ffd23f"])))
+        glow(img, x + 3, 55, 12, hexc("ff7ab0"), 0.3)
+        d = ImageDraw.Draw(img)
+    for x in (80, 130, 190, 240):                                 # four desks, one per club
+        d.rectangle([x, 100, x + 26, 108], fill=hexc("3a3a50"))
+        d.rectangle([x + 6, 90, x + 20, 100], fill=hexc("0a0a14"))
+    d.rectangle([20, 130, 300, 180], fill=hexc("120e1e"))
+    for i in range(70):                                            # the crowd
+        x, y = rng.randint(24, 296), rng.randint(132, 176)
+        d.ellipse([x, y, x + 4, y + 4], fill=hexc(rng.choice(["2a2a3a", "3a2a4a", "2a3a4a"])))
+    return img
+
+
 # ------------------------------------------------------------------ portraits 48x48
 FACES = {
     # id: skin, hair, hair style, shirt, accent, extra
@@ -238,6 +304,14 @@ FACES = {
     "zhou": ("e0b088", "8a8a8a", "bald", "6a5a4a", "ffffff", "glasses"),
     "zero": ("f4d0b0", "101018", "slick", "2a6ab0", "e0e8ff", "glasses"),
     "qin": ("f0c8a8", "1a1418", "bob", "8a1a2a", "f0f0f0", ""),
+    # M3-7: the people of the weekend events and the prologue
+    "rin": ("f8d8c0", "c0507a", "bob", "2a2a3a", "ff8ab0", ""),
+    "rock": ("d8a880", "1a1a1a", "buzz", "4a5a4a", "c8c8c8", "big"),
+    "king": ("e8c098", "5a5a60", "slick", "2a8a6a", "e0ffe8", ""),
+    "rex": ("c89870", "2a1a10", "messy", "e0c030", "20a040", "big"),
+    "polar": ("fae0d0", "e8e0b0", "fringe", "e8f0ff", "6ab0e0", "phones"),
+    "mute": ("f0d0c0", "2a2a3a", "fringe", "3a3a4a", "9a8ab0", ""),
+    "stranger": ("d8b898", "9a9a9a", "bald", "4a4030", "c0a060", "glasses"),
 }
 
 
@@ -382,6 +456,9 @@ def main():
     cg_bbq().save(os.path.join(OUT, "cg_bbq.png"))
     cg_breakfast().save(os.path.join(OUT, "cg_breakfast.png"))
     cg_cafe_night().save(os.path.join(OUT, "cg_cafe_night.png"))
+    cg_empty_cafe().save(os.path.join(OUT, "cg_empty_cafe.png"))
+    cg_trophy_tv().save(os.path.join(OUT, "cg_trophy_tv.png"))
+    cg_city_stage().save(os.path.join(OUT, "cg_city_stage.png"))
     wallpaper().save(os.path.join(OUT, "wallpaper.png"))
     for k, im in icons().items():
         im.save(os.path.join(OUT, "app_%s.png" % k))
