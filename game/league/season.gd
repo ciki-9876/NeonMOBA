@@ -20,8 +20,10 @@ const Story = preload("res://game/story/story.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Market = preload("res://game/league/market.gd")
 const Calendar = preload("res://game/league/calendar.gd")
+const Worlds = preload("res://game/league/worlds.gd")
 
 const LEAGUES := ["pro", "sec"]
+const LAST_SEASON := 6        # the career ends after S6 (M4-1)
 
 ## a new career at S1. opts: {"pick": 4th player of the human team, "random": true = 平行世界 (random world)}
 static func create(seed: int, opts := {}) -> Dictionary:
@@ -142,6 +144,8 @@ static func current_series(season: Dictionary) -> Array:
 		"city":
 			var rd: Array = season["city"]["rounds"]
 			out.append_array(rd[rd.size() - 1])
+		"worlds":
+			out.append_array(Worlds.current(season))
 	return out
 
 static func human_series(season: Dictionary) -> Dictionary:
@@ -168,6 +172,9 @@ static func quick_rest(season: Dictionary, skip_human := true) -> void:
 
 ## bookkeeping of a finished series (call exactly once per series)
 static func finish_series(season: Dictionary, s: Dictionary) -> void:
+	if str(s.get("league", "")) == "worlds":      # 世界赛: no domestic stats, no series prize (placing prizes at the end)
+		Worlds.finish(season, s)
+		return
 	season["done"].append(s)
 	for m in s["maps"]:
 		for side in 2:
@@ -282,10 +289,22 @@ static func advance(season: Dictionary) -> void:
 			if str(pm["winner"]) != str(pm["a"]):
 				season["moves"]["up"].append(str(pm["winner"]))
 				season["moves"]["down"].append(str(pm["a"]))
-			season["phase"] = "done"
 			Stories.on_season_end(season)
 			Finance.on_season_end(season)
 			Market.on_season_done(season)
+			# 世界赛: played week by week if the human club qualified, otherwise resolved at once
+			if Worlds.qualifiers(season).has(str(season["human"])) and str(season["human"]) != "":
+				Worlds.setup(season)
+				season["phase"] = "worlds"
+			else:
+				var wr := rng_of(season)
+				Worlds.run_quick(season, wr)
+				save_rng(season, wr)
+				season["phase"] = "done"
+		"worlds":
+			if Worlds.next_round(season):
+				Worlds.teardown(season)
+				season["phase"] = "done"
 	_open_stage(season)
 
 ## start of a stage: AI clubs train, the story looks at its calendar
@@ -377,9 +396,44 @@ static func next_season(season: Dictionary) -> Dictionary:
 	_open_stage(nxt)
 	return nxt
 
+## the human club's season in one record (history, 生涯结算): league, rank, playoffs, moves, 世界赛
+static func human_record(season: Dictionary) -> Dictionary:
+	var h: String = str(season.get("human", ""))
+	var lg := league_of(season, h)
+	var rec := {"tid": h, "league": lg, "rank": 0, "teams": 8, "playoff": "", "up": false, "down": false, "worlds": Worlds.human_place(season),
+		"city": ""}
+	if lg == "":
+		return rec
+	var st := standings(season, lg)
+	for i in st.size():
+		if str(st[i]["id"]) == h:
+			rec["rank"] = i + 1
+	var L: Dictionary = season["leagues"][lg]
+	if str(L.get("champion", "")) == h:
+		rec["playoff"] = "冠军"
+	elif str(L.get("runner", "")) == h:
+		rec["playoff"] = "亚军"
+	elif rec["rank"] >= 1 and int(rec["rank"]) <= 4 and not (L.get("playoffs", []) as Array).is_empty():
+		rec["playoff"] = "四强"
+	rec["up"] = (season.get("moves", {}).get("up", []) as Array).has(h)
+	rec["down"] = (season.get("moves", {}).get("down", []) as Array).has(h)
+	if season.has("city"):
+		var cy: Dictionary = season["city"]
+		rec["city"] = "冠军" if str(cy["champion"]) == h else ("亚军" if str(cy["runner"]) == h else "四强")
+	return rec
+
+## the career is over: S6 has ended, or the club went bankrupt
+static func career_over(season: Dictionary) -> bool:
+	return Finance.bankrupt(season["world"]) or (str(season["phase"]) == "done" and int(season["no"]) >= LAST_SEASON)
+
 ## what the history keeps of a finished season
 static func summary(season: Dictionary) -> Dictionary:
-	var out := {"no": int(season["no"]), "champions": {}, "runners": {}, "tables": {}, "moves": season.get("moves", {}).duplicate(true), "awards": season.get("awards", {}).duplicate()}
+	var out := {"no": int(season["no"]), "champions": {}, "runners": {}, "tables": {}, "moves": season.get("moves", {}).duplicate(true), "awards": season.get("awards", {}).duplicate(),
+		"human": human_record(season)}
+	if season.has("worlds"):
+		var W: Dictionary = season["worlds"]
+		out["worlds"] = {"champion": str(W["champion"]), "runner": str(W["runner"]), "names": (W["names"] as Dictionary).duplicate(),
+			"human": Worlds.human_place(season)}
 	for lg in LEAGUES:
 		out["champions"][lg] = str(season["leagues"][lg]["champion"])
 		out["runners"][lg] = str(season["leagues"][lg]["runner"])

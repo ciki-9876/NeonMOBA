@@ -82,6 +82,9 @@ static func week_index(season: Dictionary) -> int:
 		"playoffs": return Season.n_weeks(season) + (season["leagues"]["pro"]["playoffs"] as Array).size() - 1
 		"promo": return Season.n_weeks(season) + 2
 		"city": return -2 + (season["city"]["rounds"] as Array).size() - 1
+		"worlds": return Season.n_weeks(season) + 3 + (season["worlds"]["rounds"] as Array).size() - 1
+	if season.has("worlds") and (season["worlds"]["teams"] as Array).has(str(season.get("human", ""))):
+		return Season.n_weeks(season) + 3 + (season["worlds"]["rounds"] as Array).size()
 	return Season.n_weeks(season) + 3
 
 ## {"m", "d", "text"} of a day: season N starts on the first Monday of March

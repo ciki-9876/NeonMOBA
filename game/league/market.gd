@@ -189,7 +189,7 @@ static func buyer(season: Dictionary, pid: String) -> Dictionary:
 	var best := {}
 	var best_gain := 0.3
 	for t in w["teams"]:
-		if bool(t.get("human", false)) or budget(w, str(t["id"])) < fee:
+		if bool(t.get("human", false)) or str(t.get("league", "")) == "intl" or budget(w, str(t["id"])) < fee:
 			continue
 		var ids: Array = t["players"]
 		var gain: float = World._roster_strength(w, _with(ids, pid, w)) - World._roster_strength(w, ids)
@@ -353,7 +353,7 @@ static func targets(season: Dictionary, league := "") -> Array:
 	var h: String = str(season["human"])
 	var out := []
 	for t in w["teams"]:
-		if str(t["id"]) == h or (league != "" and str(t["league"]) != league):
+		if str(t["id"]) == h or str(t["league"]) == "intl" or (league != "" and str(t["league"]) != league):
 			continue
 		for pid in t["players"]:
 			var p: Dictionary = w["players"][pid]

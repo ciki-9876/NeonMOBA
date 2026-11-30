@@ -27,9 +27,13 @@ static func new_veto() -> Dictionary:
 	return {"pool": Maps.POOL.duplicate(), "maps": [], "bans": [], "step": 0}
 
 static func veto_side(v: Dictionary) -> int:
+	if int(v.get("bo", 3)) == 1:      # BO1 (世界赛小组赛): A picks the one map
+		return 0 if int(v["step"]) == 0 else -1
 	return [0, 1, 0, -1][mini(int(v["step"]), 3)]
 
 static func veto_action(v: Dictionary) -> String:
+	if int(v.get("bo", 3)) == 1:
+		return "pick" if int(v["step"]) == 0 else "done"
 	return ["pick", "pick", "ban", "done"][mini(int(v["step"]), 3)]
 
 static func veto_left(v: Dictionary) -> Array:
