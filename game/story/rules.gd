@@ -12,10 +12,11 @@ const People = preload("res://game/league/people.gd")
 const CONDITIONS := ["season", "week", "phase", "team_of", "same_team", "free_agent", "human_team", "league_of", "team_rank",
 	"made_playoffs", "champion", "streak", "attr_avg", "fame", "fatigue", "form", "satisfaction", "bench_streak", "age",
 	"persona", "contract_pay", "rel", "flag", "happened", "failed", "not", "any", "retired", "staff_free", "coach_of", "comm_low", "role", "suspended",
-	"stage", "remembers", "team_wins", "mvp_count", "promoted", "money"]
+	"stage", "remembers", "team_wins", "mvp_count", "promoted", "money", "counter", "team_fatigue", "team_sat", "wk_seen"]
 const EFFECTS := ["attr", "prof", "potential", "persona", "trait_add", "trait_remove", "fame", "form", "satisfaction", "respect",
 	"fatigue", "rel", "contract_pay", "move", "release", "retire", "coach", "flag", "unflag", "news", "chain", "recall", "money",
-	"suspend", "suspend_team", "relegate", "fold", "lang", "stage", "remember", "renew", "leave", "loan", "sell_best"]
+	"suspend", "suspend_team", "relegate", "fold", "lang", "stage", "remember", "renew", "leave", "loan", "sell_best",
+	"t_sat", "t_rel", "t_fatigue", "t_form", "t_fame", "count", "roll", "minigame", "wk_go", "wk_rest", "stream_next"]
 
 static func arg(v, ctx: Dictionary):
 	if typeof(v) == TYPE_STRING and str(v).begins_with("$"):
@@ -126,6 +127,10 @@ static func test(season: Dictionary, c: Array, ctx := {}) -> bool:
 				if str(r["id"]) == str(a[1]):
 					return cmp(float(r["w"]), str(a[2]), float(a[3]))
 			return false
+		"counter": return cmp(float(st.get("counters", {}).get(str(a[1]), 0)), str(a[2]), float(a[3]))
+		"team_fatigue": return cmp(_team_avg(season, "fatigue", 0.0), str(a[1]), float(a[2]))
+		"team_sat": return cmp(_team_avg(season, "sat", 70.0), str(a[1]), float(a[2]))
+		"wk_seen": return st.get("wk_seen", {}).has(str(a[1]))
 		"mvp_count": return cmp(float(season.get("pstats", {}).get(str(a[1]), {}).get("mvp", 0)), str(a[2]), float(a[3]))
 		"promoted": return (season.get("moves", {}).get("up", []) as Array).has(str(a[1]))
 		"money":
@@ -135,6 +140,22 @@ static func test(season: Dictionary, c: Array, ctx := {}) -> bool:
 	return false
 
 ## 1-based regular-season week; playoffs and later count on after the last week
+## the human club's average of a player value
+static func _team_avg(season: Dictionary, key: String, dflt: float) -> float:
+	var ids: Array = _human_ids(season)
+	if ids.is_empty():
+		return dflt
+	var t := 0.0
+	for pid in ids:
+		t += float(season["world"]["players"][pid].get(key, dflt))
+	return t / float(ids.size())
+
+static func _human_ids(season: Dictionary) -> Array:
+	if str(season.get("human", "")) == "":
+		return []
+	return World.team(season["world"], str(season["human"])).get("players", [])
+
+
 static func week_no(season: Dictionary) -> int:
 	var Season = load("res://game/league/season.gd")
 	match str(season["phase"]):
@@ -296,6 +317,39 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 		"lang":
 			if not p.is_empty():
 				p["langs"][str(a[2])] = clampi(int(p["langs"].get(str(a[2]), 0)) + int(a[3]), 0, 3)
+		"t_sat":
+			for pid in _human_ids(season):
+				var q: Dictionary = _p(season, pid)
+				q["sat"] = clampf(float(q.get("sat", 70.0)) + float(a[1]), 0.0, 100.0)
+		"t_fatigue":
+			for pid in _human_ids(season):
+				var q2: Dictionary = _p(season, pid)
+				q2["fatigue"] = clampf(float(q2.get("fatigue", 0.0)) + float(a[1]), 0.0, 100.0)
+		"t_form":
+			for pid in _human_ids(season):
+				var q3: Dictionary = _p(season, pid)
+				q3["form"] = clampf(float(q3.get("form", 0.0)) + float(a[1]), -3.0, 3.0)
+		"t_fame":
+			for pid in _human_ids(season):
+				var q4: Dictionary = _p(season, pid)
+				q4["fame"] = clampi(int(q4.get("fame", 0)) + int(a[1]), 0, 100)
+		"t_rel":
+			var ids: Array = _human_ids(season)
+			for i in ids.size():
+				for j in range(i + 1, ids.size()):
+					World.add_rel(w, str(ids[i]), str(ids[j]), float(a[1]))
+		"count":
+			if not st.has("counters"):
+				st["counters"] = {}
+			st["counters"][str(a[1])] = int(st["counters"].get(str(a[1]), 0)) + int(a[2])
+		"roll":
+			## ["roll", chance, [effects if it happens], [effects if not]]
+			var rr: RandomNumberGenerator = rng if rng != null else RandomNumberGenerator.new()
+			var branch: Array = a[2] if rr.randf() < float(a[1]) else (a[3] if a.size() > 3 else [])
+			return "；".join(PackedStringArray(apply(season, branch, ctx, rr)))
+		"minigame", "wk_go", "wk_rest", "stream_next":
+			var Weekend = load("res://game/story/weekend.gd")
+			return Weekend.effect(season, str(a[0]), a, ctx, rng)
 		_:
 			push_warning("story: unknown effect %s" % str(a[0]))
 	return ""

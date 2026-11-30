@@ -6,6 +6,7 @@ extends RefCounted
 ##   "scenes": {scene id: "S1W3" played or offered}, "scene_missed": {scene id: tag}, "scene_last": {pid: week index}
 ## Design: docs/design/剧情文本方案评估.md (方案 D) and docs/design/剧情场景规范.md.
 const DB = preload("res://game/story/scenes_db.gd")
+const WK = preload("res://game/story/weekend_db.gd")
 const Rules = preload("res://game/story/rules.gd")
 const World = preload("res://game/league/world.gd")
 
@@ -23,10 +24,20 @@ static func st(season: Dictionary) -> Dictionary:
 	return s
 
 static func is_scene(id: String) -> bool:
-	return DB.SCENES.has(id)
+	return DB.SCENES.has(id) or WK.EVENTS.has(id)
 
 static func get_scene(id: String) -> Dictionary:
-	return DB.SCENES.get(id, {})
+	return DB.SCENES.get(id, WK.EVENTS.get(id, {}))
+
+## a pending item is a scene: a written one (scenes_db / weekend_db) or a generated one carried in its context
+static func is_scene_item(it: Dictionary) -> bool:
+	return (it.get("ctx", {}) as Dictionary).has("scene") or is_scene(str(it["event"]))
+
+static func scene_of(it: Dictionary) -> Dictionary:
+	var ctx: Dictionary = it.get("ctx", {})
+	if ctx.has("scene"):
+		return ctx["scene"]
+	return get_scene(str(it["event"]))
 
 # ============================================================ stages and memories
 static func stage_of(season: Dictionary, pid: String) -> String:
@@ -133,7 +144,7 @@ static func mark_offered(season: Dictionary, id: String) -> void:
 	var s := st(season)
 	var Story = load("res://game/story/story.gd")
 	s["scenes"][id] = Story.when_tag(season)
-	var who: String = str(DB.SCENES[id].get("who", ""))
+	var who: String = str(get_scene(id).get("who", ""))
 	if who != "":
 		s["scene_last"][who] = Rules.week_no(season) + 100 * int(season.get("no", 1))
 
@@ -151,7 +162,7 @@ static func close_season(season: Dictionary) -> void:
 ##  "choices": [label], "avail": [bool], "kind": "major"}
 static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
 	var id: String = str(it["event"])
-	var sc: Dictionary = DB.SCENES[id]
+	var sc: Dictionary = scene_of(it)
 	var ctx: Dictionary = it.get("ctx", {})
 	var labels := []
 	var avail := []
@@ -160,7 +171,7 @@ static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
 		avail.append(Rules.all(season, c.get("if", []), ctx))
 	return {"scene": true, "id": id, "title": str(sc.get("title", "")), "show": str(sc.get("show", "cg")), "bg": str(sc.get("bg", "")),
 		"cast": sc.get("cast", []), "beats": beats(season, sc.get("beats", []), id, ctx), "choices": labels, "avail": avail, "kind": "major",
-		"text": str(sc.get("title", ""))}
+		"text": str(sc.get("title", "")), "auto": bool(sc.get("auto", WK.EVENTS.has(id)))}
 
 ## beats with conditions checked, variants picked (fixed per career), callbacks and names filled in
 static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Array:
@@ -183,7 +194,7 @@ static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Ar
 				text = str(b["alt"])
 			else:
 				text = text.replace("{cb}", str(DB.CALLBACKS[cbk]))
-		var spk: String = str(b.get("s", ""))
+		var spk: String = str(Rules.arg(b.get("s", ""), ctx))
 		var row := {"s": spk, "name": str(World.person(season["world"], spk).get("handle", World.display_name(season["world"], spk))) if spk != "" else "", "t": Rules.fill(season, text, ctx)}
 		if cbk != "":
 			row["cb"] = cbk
@@ -200,7 +211,7 @@ static func past_choice(sc: Dictionary) -> int:
 
 ## play a scene with a choice (-1 = none): enter effects, then the choice. Returns [news lines, reply beats].
 static func play(season: Dictionary, it: Dictionary, choice: int, rng: RandomNumberGenerator) -> Array:
-	var sc: Dictionary = DB.SCENES[str(it["event"])]
+	var sc: Dictionary = scene_of(it)
 	var ctx: Dictionary = it.get("ctx", {})
 	var used: Dictionary = st(season)["cb_used"]
 	for b in beats(season, sc.get("beats", []), str(it["event"]), ctx):
@@ -209,7 +220,9 @@ static func play(season: Dictionary, it: Dictionary, choice: int, rng: RandomNum
 	var lines: Array = Rules.apply(season, sc.get("enter", []), ctx, rng)
 	var ch: Array = sc.get("choices", [])
 	var reply := []
-	if not ch.is_empty():
+	if ch.is_empty():
+		choice = -1
+	else:
 		if choice < 0 or choice >= ch.size() or not Rules.all(season, ch[choice].get("if", []), ctx):
 			choice = past_choice(sc)
 		var c: Dictionary = ch[choice]

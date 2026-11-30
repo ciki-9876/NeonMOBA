@@ -188,6 +188,25 @@ func _process(_d: float) -> bool:
 			lg._advance()
 			note("week now %d, news %d" % [int(lg.season["week"]), (lg.season["news"] as Array).size()])
 			drive_scene(lg)
+			# M3-5: the weekend of week 2 through the task bar: the club chat comes by itself, a card is played
+			var CalW = load("res://game/league/calendar.gd")
+			var WkS = load("res://game/story/weekend.gd")
+			lg._back_to_hub()
+			var gw := 0
+			while gw < 30 and not (lg.shell.playing() and str(lg.shell._desc.get("title", "")) == "星火战队群"):
+				gw += 1
+				if lg.shell.playing():
+					drive_scene(lg)
+				elif not load("res://game/story/story.gd").pending(lg.season).is_empty():
+					resolve_all(lg)
+				elif CalW.day(lg.season) == CalW.MATCH_DAY and not Series.done(Season.human_series(lg.season)):
+					lg._quick_my_series()
+				else:
+					lg._advance_cal()
+			note("weekend chat: playing %s, %d cards, week %d day %d" % [lg.shell.playing(), (lg.shell._desc.get("choices", []) as Array).size() - 1, int(lg.season["week"]), CalW.day(lg.season)])
+			drive_scene(lg)
+			note("weekend picked: %s (state %s), pending %d" % [str(WkS.state(lg.season)["picked"]), str(WkS.state(lg.season)["state"]), load("res://game/story/story.gd").pending(lg.season).size()])
+			lg._set_tab("calendar")
 			lg._sim_to_end()
 			drive_scene(lg)
 			for t in ["table", "teams", "stats", "news", "chat", "notes", "people", "market", "finance", "calendar", "schedule"]:

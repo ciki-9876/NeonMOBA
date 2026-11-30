@@ -12,6 +12,7 @@ extends RefCounted
 const World = preload("res://game/league/world.gd")
 const Training = preload("res://game/league/training.gd")
 const Finance = preload("res://game/league/finance.gd")
+const Weekend = preload("res://game/story/weekend.gd")
 
 const DAY_NAMES := ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const MATCH_DAY := 5
@@ -108,7 +109,7 @@ static func run_day(season: Dictionary) -> void:
 	var ids: Array = World.team(w, str(season["human"]))["players"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([int(season["seed"]), int(c["key"]), d, 77])
-	var act: String = "rest" if d == FREE_DAY else str(c["plan"][d])
+	var act: String = str(c["plan"][d]) if d != FREE_DAY else ("weekend" if Weekend.active(season) else "rest")
 	var lines := []
 	# team-level effects (once a day)
 	if act == "stream":
@@ -163,7 +164,7 @@ static func run_day(season: Dictionary) -> void:
 		for pid in ids:
 			var q: Dictionary = w["players"][pid]
 			q["form"] = clampf(float(q.get("form", 0.0)) + SCOUT_FORM, -3.0, 3.0)
-	c["log"].append({"day": d, "text": "%s · %s%s" % [DAY_NAMES[d], ACTS.get(act, {}).get("name", "休息"), ("：" + "；".join(PackedStringArray(lines))) if not lines.is_empty() else ""]})
+	c["log"].append({"day": d, "text": "%s · %s%s" % [DAY_NAMES[d], "周末活动" if act == "weekend" else ACTS.get(act, {}).get("name", "休息"), ("：" + "；".join(PackedStringArray(lines))) if not lines.is_empty() else ""]})
 	c["day"] = d + 1
 
 ## the week's training focus of a player: his plan, else an automatic one (fixed for the week)
@@ -230,6 +231,9 @@ static func step(season: Dictionary) -> String:
 		Season.quick_rest(season, true)
 		ensure(season)["day"] = FREE_DAY
 		return "day"
+	if Weekend.waiting(season):      # Sunday of a weekend week: the teammates propose what to do
+		Weekend.offer(season)
+		return "messages"
 	Season.quick_rest(season, true)
 	Season.advance(season)         # runs Sunday (end_week) and opens the next stage
 	return "done" if str(season["phase"]) == "done" else "week"

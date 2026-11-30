@@ -25,6 +25,7 @@ const Cast = preload("res://game/league/cast_db.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Market = preload("res://game/league/market.gd")
 const Scenes = preload("res://game/story/scenes.gd")
+const Weekend = preload("res://game/story/weekend.gd")
 const ShellT = preload("res://ui/shell.gd")
 const Calendar = preload("res://game/league/calendar.gd")
 var shell: ShellT
@@ -469,7 +470,7 @@ func _advance_cal() -> void:
 	match r:
 		"match": cal_msg = "今天是比赛日。"
 		"week": cal_msg = "新的一周开始了，安排一下日程吧。"
-		"messages": cal_msg = "有新消息。"
+		"messages": cal_msg = "周末到了，群里在约安排。" if str(Weekend.state(season)["state"]) == "offered" else "有新消息。"
 		"done": cal_msg = "赛季结束了。"
 		_: cal_msg = ""
 	if r == "week":
@@ -481,7 +482,7 @@ func _advance_cal() -> void:
 ## one day only
 func _next_day() -> void:
 	var r: String = Calendar.step(season)
-	cal_msg = {"match": "今天是比赛日。", "week": "新的一周开始了，安排一下日程吧。", "done": "赛季结束了。"}.get(r, "")
+	cal_msg = {"match": "今天是比赛日。", "week": "新的一周开始了，安排一下日程吧。", "done": "赛季结束了。", "messages": "周末到了，群里在约安排。"}.get(r, "")
 	_autosave()
 	refresh()
 
@@ -526,15 +527,28 @@ func _update_room() -> void:
 		hint = "赛季结束了。打开电脑进入下一赛季。"
 	shell.set_room_info(info, hint, pend)
 
-## story scenes with a picture start by themselves; phone chats wait in 消息
+## story scenes with a picture, and the weekend's cards and mini-game rounds (auto), start by themselves; the other
+## phone chats wait in 消息
 func _play_pending_scene() -> void:
 	if shell.playing() or view != "hub":
 		return
 	for it in Story.pending(season):
 		var d: Dictionary = Story.describe(season, it)
-		if bool(d.get("scene", false)) and str(d.get("show", "cg")) == "cg":
+		if bool(d.get("scene", false)) and (str(d.get("show", "cg")) == "cg" or bool(d.get("auto", false))):
 			_play_scene(it)
 			return
+
+## the Sunday cell of the calendar: rest day, or the weekend's state
+func _sunday_text() -> String:
+	var wk: Dictionary = Weekend.state(season)
+	if not Weekend.due(season):
+		return "[color=#8a92b8]休息日[/color]"
+	match str(wk["state"]):
+		"offered": return "[color=#ffd23f][b]周末[/b][/color]\n群里在约，\n等你选"
+		"done":
+			var pk: String = str(wk["picked"])
+			return "[color=#6aff8a][b]周末[/b][/color]\n" + ("宅着休息" if pk == "rest" else str(Weekend.DB.EVENTS.get(pk, {}).get("title", "")))
+	return "[color=#ffd23f][b]周末[/b][/color]\n比赛后有安排" if not Weekend.is_prep(season) else "[color=#ffd23f][b]备战周末[/b][/color]\n比赛后有安排"
 
 func _play_scene(it: Dictionary) -> void:
 	shell.play_scene(Story.describe(season, it), _scene_choice.bind(int(it["uid"])), refresh, shell.device == "pc")
@@ -626,7 +640,7 @@ func _show_calendar() -> void:
 				mt += "\n%d:%d" % [int(hs["score"][0]), int(hs["score"][1])]
 			grid.add_child(_cell(mt, 104))
 		elif d == Calendar.FREE_DAY:
-			grid.add_child(_cell("[color=#8a92b8]休息日[/color]", 104))
+			grid.add_child(_cell(_sunday_text(), 104))
 		elif d < today:
 			grid.add_child(_cell("[color=#6a7090]%s ✓[/color]" % Calendar.ACTS[Calendar.activity(season, d)]["name"], 104))
 		else:

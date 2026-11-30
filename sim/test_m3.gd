@@ -11,6 +11,7 @@ const Rules = preload("res://game/story/rules.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Market = preload("res://game/league/market.gd")
 var fails := 0
+const RARITIES_OK := ["common", "rare", "legend"]
 
 func check(name: String, ok: bool, info := "") -> void:
 	print(("PASS " if ok else "FAIL ") + name + ("" if info == "" else "  (" + info + ")"))
@@ -218,6 +219,129 @@ func _initialize() -> void:
 	r = Cal.advance(k)
 	check("after the match: the next week begins on Monday", (r == "week" or r == "messages") and int(k["week"]) == 1 and Cal.day(k) == 0, "%s week %d day %d" % [r, int(k["week"]), Cal.day(k)])
 	check("the week's plan carries over", Cal.activity(k, 0) == "rest")
+
+	# ---------------------------------------------------------------- weekend (M3-5)
+	var WK = load("res://game/story/weekend.gd")
+	var WDB = load("res://game/story/weekend_db.gd")
+	var bad_wk := []
+	for id in WDB.EVENTS:
+		var e: Dictionary = WDB.EVENTS[id]
+		if not ["team", "role", "social", "minigame", "adventure", "prep"].has(str(e.get("type", ""))) or not RARITIES_OK.has(str(e.get("rarity", ""))):
+			bad_wk.append(str(id) + ": type/rarity")
+		var chs: Array = e.get("choices", [])
+		var pasts := 0
+		for ch in chs:
+			if bool(ch.get("past", false)):
+				pasts += 1
+			for ef in ch.get("effects", []):
+				if not Rules.EFFECTS.has(str(ef[0])):
+					bad_wk.append("%s: effect %s" % [id, ef[0]])
+		if pasts != 1:
+			bad_wk.append("%s: %d past choices" % [id, pasts])
+		for ef in e.get("enter", []):
+			if not Rules.EFFECTS.has(str(ef[0])):
+				bad_wk.append("%s: enter effect %s" % [id, ef[0]])
+		for cnd in e.get("if", []):
+			if not Rules.CONDITIONS.has(str(cnd[0])):
+				bad_wk.append("%s: condition %s" % [id, cnd[0]])
+		if str(e.get("title", "")) == "" or (e.get("beats", []) as Array).is_empty():
+			bad_wk.append(str(id) + ": no title or beats")
+	check("weekend events: vocabulary, one past choice each", bad_wk.is_empty(), str(bad_wk))
+	# the cards: the same weekend always draws the same cards; 2–3 cards of different types where possible
+	var wk1: Dictionary = Season.create(21, {"pick": "mute"})
+	Story.auto_resolve(wk1)
+	check("week 1 has no weekend (every second week)", not WK.due(wk1))
+	wk1["week"] = 1
+	Cal.ensure(wk1)
+	check("week 2 is a weekend week", WK.due(wk1) and not WK.is_prep(wk1))
+	var cards_a: Array = WK.draw(wk1.duplicate(true), WK._rng(wk1, 1))
+	var cards_b: Array = WK.draw(wk1.duplicate(true), WK._rng(wk1, 1))
+	check("the draw is reproducible and offers 2–3 cards", cards_a == cards_b and cards_a.size() >= 2 and cards_a.size() <= 3, str(cards_a))
+	var ty := {}
+	for id in cards_a:
+		ty[str(WDB.EVENTS[id]["type"])] = true
+	check("the cards are of different types", ty.size() == cards_a.size(), str(cards_a))
+	var n_rare := 0
+	var seed_rng := RandomNumberGenerator.new()
+	var pity_w: Dictionary = wk1.duplicate(true)
+	pity_w["world"]["story"]["wk_pity"] = 3
+	check("pity: a rare card after 3 weekends without one", WK._has_rare(WK.draw(pity_w, WK._rng(pity_w, 5))))
+	var last: Dictionary = wk1.duplicate(true)
+	last["week"] = Season.n_weeks(last) - 1
+	check("the last regular week is the prep weekend", WK.due(last) and WK.is_prep(last))
+	var pc: Array = WK.candidates(last)
+	check("prep weekends offer the prep events; others do not", pc.has("wk_prep_tapes") and not WK.candidates(wk1).has("wk_prep_tapes"))
+	# playing a weekend through the calendar
+	var wk2: Dictionary = Season.create(22, {"pick": "mute"})
+	Story.auto_resolve(wk2)
+	var rr: String = Cal.advance(wk2)       # to week 1's match day
+	var hs3 := Season.human_series(wk2)
+	Series.quick_play(hs3, wk2, Season.rng_of(wk2))
+	Season.finish_series(wk2, hs3)
+	Story.auto_resolve(wk2)
+	rr = Cal.advance(wk2)                    # week 2 begins
+	check("week 1 passes without a weekend", rr == "week" and int(wk2["week"]) == 1, rr)
+	rr = Cal.advance(wk2)
+	hs3 = Season.human_series(wk2)
+	Series.quick_play(hs3, wk2, Season.rng_of(wk2))
+	Season.finish_series(wk2, hs3)
+	Story.auto_resolve(wk2)
+	rr = Cal.advance(wk2)
+	check("after the match of week 2: the weekend is offered", rr == "messages" and pending_ids(wk2).has("wk_pick"), "%s %s" % [rr, str(pending_ids(wk2))])
+	var dsc: Dictionary = {}
+	for it3 in Story.pending(wk2):
+		if str(it3["event"]) == "wk_pick":
+			dsc = Story.describe(wk2, it3)
+	check("the chat has the cards and 宅着休息 last, and it plays by itself", (dsc["choices"] as Array).size() >= 3 and str(dsc["choices"][-1]) == "宅着休息" and bool(dsc["auto"]))
+	var wk_rest: Dictionary = wk2.duplicate(true)
+	var fat0: float = float(wk2["world"]["players"]["bear"]["fatigue"])
+	take(wk2, "wk_pick", 0)
+	var picked: String = str(WK.state(wk2)["picked"])
+	check("the first card was picked and its event is waiting", picked != "" and picked != "rest" and pending_ids(wk2).has(picked), "%s %s" % [picked, str(pending_ids(wk2))])
+	var evd: Dictionary = {}
+	for it2 in Story.pending(wk2):
+		if str(it2["event"]) == picked:
+			evd = Story.describe(wk2, it2)
+	check("the event shows names for $a / $b", str(evd["beats"]).find("$") < 0, str(evd["beats"]))
+	take(wk2, picked, int(Scenes.past_choice(Scenes.get_scene(picked))))
+	rr = Cal.advance(wk2)
+	check("then the next week starts", rr == "week" and int(wk2["week"]) == 2, "%s %d" % [rr, int(wk2["week"])])
+	# staying home rests more than any activity
+	take(wk_rest, "wk_pick", int(Story.describe(wk_rest, Story.pending(wk_rest)[0])["choices"].size()) - 1)
+	check("staying home is recorded", str(WK.state(wk_rest)["picked"]) == "rest" and not WK.active(wk_rest))
+	Cal.advance(wk_rest)
+	var f_home: float = float(wk_rest["world"]["players"]["bear"]["fatigue"])
+	check("staying home rests about 20 on top (fatigue %.1f vs %.1f)" % [f_home, fat0], f_home < fat0 - 10.0)
+	# simulating through a weekend takes the original choice (stay home)
+	var wk3: Dictionary = wk2.duplicate(true)
+	wk3["week"] = 3
+	wk3["cal"] = {}
+	Cal.ensure(wk3)
+	WK.offer(wk3)
+	Story.auto_resolve(wk3)
+	check("auto-resolving a weekend stays at home", str(WK.state(wk3)["picked"]) == "rest" and Story.pending(wk3).is_empty())
+	# the exhibition
+	var ex: Dictionary = Season.create(23, {"pick": "mute"})
+	Story.auto_resolve(ex)
+	var money_ex: int = Finance.money(ex["world"])
+	var fame_ex: int = int(ex["world"]["players"]["hero_pc"]["fame"]) if ex["world"]["players"].has("hero_pc") else 0
+	Story.offer(ex, "wk_exhibition", {"$a": "bear", "$b": "fish"})
+	var rep_ex: Array = take(ex, "wk_exhibition", 0)
+	check("the exhibition pays, and the reply tells the result", Finance.money(ex["world"]) > money_ex and str(rep_ex).find("表演赛") >= 0 and str(rep_ex).find("{game}") < 0, str(rep_ex))
+	# the stream: three rounds then the end card
+	var sm: Dictionary = Season.create(24, {"pick": "mute"})
+	Story.auto_resolve(sm)
+	Story.offer(sm, "wk_stream", {"$a": "bear", "$b": "fish"})
+	take(sm, "wk_stream", 0)
+	var rounds_n := 0
+	var guard_n := 0
+	while pending_ids(sm).has("wk_stream_round") and guard_n < 6:
+		guard_n += 1
+		rounds_n += 1
+		take(sm, "wk_stream_round", 0)
+	check("the stream has 3 rounds and then an end card", rounds_n == 3 and pending_ids(sm).has("wk_stream_end"), "%d %s" % [rounds_n, str(pending_ids(sm))])
+	take(sm, "wk_stream_end", -1)
+	check("the end card is read and nothing is left", Story.pending(sm).is_empty())
 
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

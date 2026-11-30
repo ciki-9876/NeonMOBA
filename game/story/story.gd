@@ -165,6 +165,22 @@ static func raise(season: Dictionary, ev_id: String, ctx := {}, src := "") -> vo
 	else:
 		_resolve_item(season, item, past_choice(ev))
 
+## offer a scene to the player right away (weekend cards and mini-games): a written one by id, or a generated one
+## ("scene" given, carried in the item's context)
+static func offer(season: Dictionary, ev_id: String, ctx := {}, scene := {}) -> void:
+	var st := state(season)
+	var c: Dictionary = ctx.duplicate()
+	if not scene.is_empty():
+		c["scene"] = scene
+	st["uid"] = int(st["uid"]) + 1
+	st["pending"].append({"uid": int(st["uid"]), "event": ev_id, "ctx": c, "src": "", "key": when_tag(season)})
+
+## the definition behind a pending item
+static func item_def(it: Dictionary) -> Dictionary:
+	if (it.get("ctx", {}) as Dictionary).has("scene"):
+		return it["ctx"]["scene"]
+	return ev_def(str(it["event"]))
+
 ## a choice event (events_db) or a scene (scenes_db)
 static func ev_def(id: String) -> Dictionary:
 	if DB.EVENTS.has(id):
@@ -197,15 +213,15 @@ static func auto_resolve(season: Dictionary) -> void:
 	while not (st["pending"] as Array).is_empty() and guard < 50:
 		guard += 1
 		var it: Dictionary = st["pending"].pop_front()
-		_resolve_item(season, it, past_choice(ev_def(str(it["event"]))))
+		_resolve_item(season, it, past_choice(item_def(it)))
 
 static func _resolve_item(season: Dictionary, it: Dictionary, choice: int) -> Array:
 	var st := state(season)
-	var ev: Dictionary = ev_def(str(it["event"]))
+	var ev: Dictionary = item_def(it)
 	var rng := _rng(season, 3 + int(it["uid"]))
 	var reply := []
 	var c: Dictionary = {}
-	if Scenes.is_scene(str(it["event"])):
+	if Scenes.is_scene_item(it):
 		var res: Array = Scenes.play(season, it, choice, rng)
 		_news(season, res[0])
 		reply = res[1]
@@ -316,7 +332,7 @@ static func pending(season: Dictionary) -> Array:
 
 ## the text and choices of a pending item, names filled in
 static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
-	if Scenes.is_scene(str(it["event"])):
+	if Scenes.is_scene_item(it):
 		return Scenes.describe(season, it)
 	var ev: Dictionary = DB.EVENTS.get(str(it["event"]), {})
 	var labels := []
