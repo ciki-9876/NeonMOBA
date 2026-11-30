@@ -261,12 +261,16 @@ def cg_trophy_tv():
     for i in range(60):                                          # confetti
         x, y = rng.randint(78, 242), rng.randint(32, 122)
         d.point((x, y), fill=hexc(rng.choice(["ffd23f", "ff5a8a", "6aff8a", "6ab0ff"])))
-    d.rectangle([154, 70, 166, 100], fill=hexc("ffd23f"))     # trophy
-    d.polygon([(148, 60), (172, 60), (166, 74), (154, 74)], fill=hexc("ffd23f"))
-    d.rectangle([150, 100, 170, 106], fill=hexc("c89a20"))
-    d.ellipse([140, 44, 152, 58], fill=hexc("f4d0b0"))        # the winner, tiny
-    d.rectangle([138, 56, 154, 74], fill=hexc("2a6ab0"))
-    glow(img, 160, 80, 90, hexc("4a8aff"), 0.25)
+    # the winner (left) lifts the trophy (right of him), clearly separated
+    d.ellipse([112, 52, 126, 66], fill=hexc("f4d0b0"))          # head
+    d.rectangle([108, 66, 130, 96], fill=hexc("2a6ab0"))        # body
+    d.rectangle([128, 62, 134, 72], fill=hexc("f4d0b0"))        # raised arm
+    d.polygon([(130, 40), (162, 40), (158, 60), (148, 68), (144, 68), (134, 60)], fill=hexc("ffd23f"))  # cup
+    d.rectangle([144, 68, 148, 84], fill=hexc("e0b020"))        # stem
+    d.rectangle([136, 84, 156, 90], fill=hexc("c89a20"))        # base
+    d.rectangle([128, 44, 132, 54], fill=hexc("ffd23f"))        # handles
+    d.rectangle([162, 44, 166, 54], fill=hexc("ffd23f"))
+    glow(img, 148, 60, 70, hexc("ffd23f"), 0.2)
     d = ImageDraw.Draw(img)
     d.rectangle([40, 140, 280, 150], fill=hexc("1c1820"))      # the desk with instant noodles
     d.ellipse([60, 130, 84, 142], fill=hexc("e8d8a8"))

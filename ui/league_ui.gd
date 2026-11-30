@@ -813,7 +813,7 @@ func _show_schedule() -> void:
 	for s in cur_list:
 		if str(s.get("league", "")) != last_lg:
 			last_lg = str(s.get("league", ""))
-			body.add_child(_rt("[color=#8ad8ff]%s[/color]" % World.LEAGUE_NAMES.get(last_lg, "升降级附加赛"), 15))
+			body.add_child(_rt("[color=#8ad8ff]%s[/color]" % "城市赛" if last_lg == "city" else World.LEAGUE_NAMES.get(last_lg, "升降级附加赛"), 15))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var l := _rt(_series_line(s), 16)
@@ -852,7 +852,24 @@ func _show_schedule() -> void:
 					t2 += "第 %d 周   %s\n" % [w + 1, _series_line(s)]
 		body.add_child(_rt(t2, 14))
 
+func _show_city_bracket() -> void:
+	var cy: Dictionary = season["city"]
+	var txt := "[b]城市赛对阵[/b]（单败淘汰，半决赛 + 决赛，都是 BO3）\n"
+	var names := ["半决赛", "决赛"]
+	for r in (cy["rounds"] as Array).size():
+		txt += "\n[color=#8ad8ff]%s[/color]\n" % names[r]
+		for s in cy["rounds"][r]:
+			var res := ""
+			if str(s.get("winner", "")) != "":
+				res = "   [color=#6aff8a]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
+			txt += "%s vs %s%s\n" % [_team_bb(str(s["a"])), _team_bb(str(s["b"])), res]
+	txt += "\n[color=#8a92b8]城市赛是重生后的第一个目标：冠军有奖金和名声。无论结果如何，之后都会进入次级联赛。[/color]"
+	body.add_child(_rt(txt, 16))
+
 func _show_table() -> void:
+	if str(season["phase"]) == "city":
+		_show_city_bracket()
+		return
 	for lg in Season.LEAGUES:
 		var txt := "[b]%s积分榜[/b]（系列赛胜负 → 小分差；前四名进入季后赛；%s）\n[table=6]" % [World.LEAGUE_NAMES[lg],
 			"第 8 名降级、第 7 名打升降级附加赛" if lg == "pro" else "冠军升级、亚军打升降级附加赛"]
