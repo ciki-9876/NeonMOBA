@@ -18,10 +18,10 @@ extends RefCounted
 const C = preload("res://game/consts.gd")
 
 const ROUNDS_TO_WIN := 4
-const BUY_TIME := 15.0
-const FIRST_BUY_TIME := 25.0
+const BUY_TIME := 10.0
+const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
-const CORE_UNLOCK := 20.0
+const CORE_UNLOCK := 10.0
 const OVERTIME_AT := 60.0
 const POST_TIME := 4.0
 const CORE_R := 230.0

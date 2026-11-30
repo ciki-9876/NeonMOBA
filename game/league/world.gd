@@ -31,8 +31,6 @@ const ROSTER := 4
 # ============================================================ fixed world
 ## pick: the 4th player of the human team (a Cast.CANDIDATES id or a walk-on id); "" = leave the slot open
 static func build_fixed(run_seed: int, pick := "") -> Dictionary:
-	var cast_rng := RandomNumberGenerator.new()
-	cast_rng.seed = Cast.CAST_SEED
 	var run := RandomNumberGenerator.new()
 	run.seed = run_seed
 	var world := {"seed": run_seed, "fixed": true, "teams": [], "players": {}, "staff": {}, "rels": {}, "free": [], "walkons": [], "story": {}}
@@ -59,29 +57,33 @@ static func build_fixed(run_seed: int, pick := "") -> Dictionary:
 	for pid in Cast.REGULAR:
 		var r: Dictionary = Cast.REGULAR[pid]
 		var mean: float = float(Cast.TEAMS[r["team"]]["mean"]) + float(r.get("boost", 0.0)) - (0.8 if str(r["slot"]) == "bench" else 0.0)
-		var p := _gen_player(cast_rng, pid, str(r["handle"]), str(r["role"]), mean, int(r["age"]), str(r["gender"]), str(r["nation"]))
+		var prng := keyed_rng(pid)     # one stream per person: adding heroes or people does not change anyone else
+		var p := _gen_player(prng, pid, str(r["handle"]), str(r["role"]), mean, int(r["age"]), str(r["gender"]), str(r["nation"]))
 		if r.has("langs"):
 			p["langs"] = (r["langs"] as Dictionary).duplicate()
 		p["team"] = r["team"]
 		p["cast"] = "regular"
-		p["fame"] = _fame_for(cast_rng, int(Cast.TEAMS[r["team"]]["tier"]), str(r["slot"]) == "bench", str(Cast.TEAMS[r["team"]]["league"]))
+		p["fame"] = _fame_for(prng, int(Cast.TEAMS[r["team"]]["tier"]), str(r["slot"]) == "bench", str(Cast.TEAMS[r["team"]]["league"]))
 		used[p["name"]] = true
 		_add_player(world, p, str(r["slot"]))
 	# 次级联赛 clubs: four generated players each (fixed by the cast rng)
-	var n := 0
 	for tid in Cast.TEAMS:
 		if str(Cast.TEAMS[tid]["league"]) != "sec" or tid == Cast.HUMAN_TEAM:
 			continue
+		var trng := keyed_rng(tid)    # the club's own stream: roles, nations, names
 		var roles: Array = ROLES.duplicate()
-		roles.append(ROLES[cast_rng.randi() % 3])
+		roles.append(ROLES[trng.randi() % 3])
 		for i in 4:
-			n += 1
-			var nat := _rand_nation(cast_rng, 0.25)
-			var p := _gen_player(cast_rng, "g%d" % n, _rand_name(cast_rng, nat, used), str(roles[i]), float(Cast.TEAMS[tid]["mean"]) - (0.8 if i == 3 else 0.0),
-				18 + cast_rng.randi() % 8, "f" if cast_rng.randf() < 0.34 else "m", nat)
+			var gid := "%s_%d" % [tid, i + 1]
+			var nat := _rand_nation(trng, 0.25)
+			var nm := _rand_name(trng, nat, used)
+			var age := 18 + trng.randi() % 8
+			var gender := "f" if trng.randf() < 0.34 else "m"
+			var prng := keyed_rng(gid)
+			var p := _gen_player(prng, gid, nm, str(roles[i]), float(Cast.TEAMS[tid]["mean"]) - (0.8 if i == 3 else 0.0), age, gender, nat)
 			p["team"] = tid
 			p["cast"] = "gen"
-			p["fame"] = _fame_for(cast_rng, 3, i == 3, "sec")
+			p["fame"] = _fame_for(prng, 3, i == 3, "sec")
 			_add_player(world, p, "bench" if i == 3 else "starter")
 	# staff
 	for sid in Cast.STAFF:
@@ -192,7 +194,16 @@ static func _add_player(world: Dictionary, p: Dictionary, slot: String) -> void:
 				at += 1
 		t["players"].insert(mini(at, (t["players"] as Array).size()), p["id"])
 
+## a random stream fixed by the cast seed and a key (a person or club id)
+static func keyed_rng(key: String) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([Cast.CAST_SEED, key])
+	return r
+
 static func _gen_player(rng: RandomNumberGenerator, pid: String, nm: String, role: String, mean: float, age: int, gender: String, nation: String) -> Dictionary:
+	# the hero pool uses its own stream, so a new hero changes pools but not abilities or personality
+	var pool_rng := RandomNumberGenerator.new()
+	pool_rng.seed = rng.randi()
 	var p: Dictionary = Profiles.random(rng, nm, mean, 2.0)
 	p["id"] = pid
 	p["real"] = nm
@@ -213,21 +224,21 @@ static func _gen_player(rng: RandomNumberGenerator, pid: String, nm: String, rol
 	var other := []
 	for id in HeroesDB.ORDER:
 		(own if str(HeroesDB.HEROES[id]["role"]) == role else other).append(id)
-	_shuffle(rng, own)
+	_shuffle(pool_rng, own)
 	var prof := {}
 	var sig := {}
-	var n_sig := 1 + (1 if rng.randf() < 0.35 else 0)
+	var n_sig := 1 + (1 if pool_rng.randf() < 0.35 else 0)
 	for i in own.size():
 		var hid: String = own[i]
 		if i < n_sig:
-			prof[hid] = 70 + rng.randi() % 28
+			prof[hid] = 70 + pool_rng.randi() % 28
 			var abil := _sig_for(hid)
-			sig[hid] = str(abil[rng.randi() % abil.size()]) if not abil.is_empty() else ""
+			sig[hid] = str(abil[pool_rng.randi() % abil.size()]) if not abil.is_empty() else ""
 		else:
-			prof[hid] = 20 + rng.randi() % 55
-	_shuffle(rng, other)
+			prof[hid] = 20 + pool_rng.randi() % 55
+	_shuffle(pool_rng, other)
 	for i in 2:
-		prof[other[i]] = 5 + rng.randi() % 40
+		prof[other[i]] = 5 + pool_rng.randi() % 40
 	p["prof"] = prof
 	p["sig"] = sig
 	p["traits"] = [str(TRAITS.keys()[rng.randi() % TRAITS.size()])] if rng.randf() < 0.3 else []

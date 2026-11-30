@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --script res://sim/test_items.gd      prints PASS/FAIL lines, exit code 1 on any failure
 const MatchT = preload("res://game/match.gd")
 const C = preload("res://game/consts.gd")
+const Tune = preload("res://game/tuning.gd")   # global attack-speed / attack-damage multipliers (2026-11-27)
 var gm: MatchT
 var fails := 0
 
@@ -24,7 +25,7 @@ func _initialize() -> void:
 	# fixed panel: no attributes, levels don't change stats
 	check("defense curve", near(gm.def_mult(100.0), 0.5) and near(gm.def_mult(0.0), 1.0) and gm.def_mult(-50.0) > 1.0)
 	check("aegis panel def", near(a.armor_val(), 53.0), str(a.armor_val()))
-	check("drift interval (E passive +40%)", near(d.atk_interval(), 0.97 / (float(d.ST["as"]) / 100.0)), str(d.atk_interval()))
+	check("drift interval (E passive +40%)", near(d.atk_interval(), 0.97 / (float(d.ST["as"]) / 100.0 * Tune.ATTACK_SPEED_MULT)), str(d.atk_interval()))
 	var as0: float = float(d.ST["as"])
 	var hp0: float = a.max_hp
 	a.level += 5
@@ -33,8 +34,8 @@ func _initialize() -> void:
 	# items: stats
 	d.inv = ["chip", "blade", "core"]
 	d.recalc()
-	check("as +15% shortens the interval", near(d.atk_interval(), 0.97 / ((as0 + 15.0) / 100.0)), str(d.atk_interval()))
-	check("atk +10", near(d.atk_dmg(), 96.0), str(d.atk_dmg()))
+	check("as +15% shortens the interval", near(d.atk_interval(), 0.97 / ((as0 + 15.0) / 100.0 * Tune.ATTACK_SPEED_MULT)), str(d.atk_interval()))
+	check("atk +10", near(d.atk_dmg(), 96.0 * Tune.ATTACK_DAMAGE_MULT), str(d.atk_dmg()))
 	check("pow +10%", near(d.pow_mult(), 1.1))
 	# skill power applies to skill damage, not to attacks
 	e.hp = e.max_hp
