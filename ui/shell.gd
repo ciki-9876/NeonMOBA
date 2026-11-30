@@ -4,6 +4,8 @@ extends Node
 ## builds and switches them. Design: docs/design/界面形态设计.md.
 ##
 ## A frame = {"root": Control, "title": Label, "status": Label, "tabs": HBoxContainer, "scroll", "body", "actions"}.
+## The PC frame is a desktop (wallpaper, app icons, task bar with the date and the time controls) and the frame's
+## title / tabs / body live in an app window that opens over it; extra keys: "win", "icons", "clock", "task".
 
 const BASE := "res://art/m3/base_spark.png"
 ## hotspots of the base room as fractions of the 320x180 picture: [x0, y0, x1, y1, label]
@@ -44,6 +46,7 @@ var _on_close: Callable
 var _phase := ""                  # beats | choices | reply
 
 signal device_changed(dev: String)
+signal close_window
 
 # ============================================================ build
 func build(parent: Control) -> void:
@@ -106,7 +109,7 @@ func build(parent: Control) -> void:
 	room_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_frac(room_hint, 0.1, 0.9, 0.9, 0.99)
 	room.add_child(room_hint)
-	pc = _make_frame("pc")
+	pc = _make_desktop()
 	phone = _make_frame("phone")
 	_build_cg()
 	set_device("room")
@@ -187,6 +190,153 @@ func _make_frame(kind: String) -> Dictionary:
 		tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.add_child(tabs)               # phone: the app row at the bottom
 	return {"root": f, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions}
+
+## the PC: a monitor bezel around a desktop with a wallpaper, app icons on the left, a window and a task bar
+func _make_desktop() -> Dictionary:
+	var bezel := PanelContainer.new()
+	var sb: StyleBoxFlat = hd._panel_style(Color(0.03, 0.03, 0.06, 1.0), Color(0.16, 0.16, 0.2))
+	sb.set_border_width_all(10)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(0)
+	sb.shadow_color = Color(0.2, 0.6, 1.0, 0.25)
+	sb.shadow_size = 18
+	bezel.add_theme_stylebox_override("panel", sb)
+	bezel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bezel.offset_left = 20
+	bezel.offset_top = 12
+	bezel.offset_right = -20
+	bezel.offset_bottom = -12
+	root.add_child(bezel)
+	var screen := Control.new()
+	screen.clip_contents = true
+	bezel.add_child(screen)
+	var wall := TextureRect.new()
+	wall.texture = load("res://art/m3/wallpaper.png")
+	wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	wall.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(wall)
+	var icons := GridContainer.new()
+	icons.columns = 2
+	icons.add_theme_constant_override("h_separation", 6)
+	icons.add_theme_constant_override("v_separation", 8)
+	hd._place(icons, Control.PRESET_TOP_LEFT, 12, 12, 170, 520)
+	screen.add_child(icons)
+	# task bar
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", hd._panel_style(Color(0.04, 0.03, 0.1, 0.92), Color(0.3, 0.8, 1.0, 0.35)))
+	bar.anchor_left = 0.0
+	bar.anchor_right = 1.0
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_top = -46
+	screen.add_child(bar)
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 10)
+	bar.add_child(bh)
+	var os_lbl: Label = hd._label(15, Color(1.0, 0.72, 0.4))
+	os_lbl.text = "星火 OS"
+	bh.add_child(os_lbl)
+	var close: Button = shp._small_btn("关机", 56)
+	close.pressed.connect(set_device.bind("room"))
+	bh.add_child(close)
+	var task := HBoxContainer.new()
+	task.add_theme_constant_override("separation", 8)
+	task.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	task.alignment = BoxContainer.ALIGNMENT_END
+	bh.add_child(task)
+	var clock: Label = hd._label(16, Color(0.9, 0.95, 1.0))
+	clock.custom_minimum_size = Vector2(150, 0)
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bh.add_child(clock)
+	# the app window
+	var win := PanelContainer.new()
+	var ws: StyleBoxFlat = hd._panel_style(Color(0.03, 0.03, 0.08, 0.97), Color(0.35, 0.75, 1.0, 0.8))
+	ws.set_corner_radius_all(6)
+	ws.set_content_margin_all(10)
+	win.add_theme_stylebox_override("panel", ws)
+	win.set_anchors_preset(Control.PRESET_FULL_RECT)
+	win.offset_left = 196
+	win.offset_top = 10
+	win.offset_right = -10
+	win.offset_bottom = -54
+	win.visible = false
+	screen.add_child(win)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	win.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	v.add_child(top)
+	var title: Label = hd._label(20, Color(1.0, 0.85, 0.35))
+	title.clip_text = true
+	title.custom_minimum_size = Vector2(160, 0)
+	top.add_child(title)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(tabs)
+	var x: Button = shp._small_btn("×", 34)
+	x.pressed.connect(func(): close_window.emit())
+	top.add_child(x)
+	var status: Label = hd._label(15, Color(0.75, 0.85, 1.0))
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(status)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(actions)
+	return {"root": bezel, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions,
+		"win": win, "icons": icons, "clock": clock, "task": task}
+
+## a desktop icon (64 px picture + name); returns the badge label (unread counts)
+func add_desktop_app(label: String, icon: String, cb: Callable) -> Label:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(80, 92)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(0.4, 0.7, 1.0, 0.18)
+	hover.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("pressed", hover)
+	b.pressed.connect(cb)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	b.add_child(v)
+	var t := TextureRect.new()
+	t.texture = load(icon)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.custom_minimum_size = Vector2(56, 56)
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	var l: Label = hd._label(14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+	l.text = label
+	v.add_child(l)
+	var badge: Label = hd._label(13, Color(1.0, 0.45, 0.45), HORIZONTAL_ALIGNMENT_RIGHT)
+	hd._place(badge, Control.PRESET_TOP_RIGHT, -34, 0, 34, 18)
+	b.add_child(badge)
+	pc["icons"].add_child(b)
+	return badge
+
+func show_window(on: bool) -> void:
+	pc["win"].visible = on
 
 func add_app(frame: Dictionary, label: String, cb: Callable, w := 80.0) -> Button:
 	var b: Button = shp._small_btn(label, w)
@@ -305,7 +455,8 @@ func _build_cg() -> void:
 
 ## play a scene (Story.describe of a scene). on_choice(choice) resolves it and returns the reply beats; on_close()
 ## is called when the player has read everything.
-func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable) -> void:
+func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc := false) -> void:
+	_style_chat(on_pc)
 	_desc = desc
 	_on_choice = on_choice
 	_on_close = on_close
@@ -316,14 +467,29 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable) -> vo
 	var bg: String = str(desc.get("bg", ""))
 	var tex_path: String = CG_DIR % bg if bg != "" else BASE
 	cg_bg.texture = load(tex_path) if ResourceLoader.exists(tex_path) else load(BASE)
+	if is_chat and on_pc:
+		cg_bg.texture = load("res://art/m3/wallpaper.png")
 	cg_bg.modulate = Color(0.4, 0.38, 0.5) if is_chat else Color(1, 1, 1)
-	cg_title.text = ("手机 · " if is_chat else "") + str(desc.get("title", ""))
+	cg_title.text = (("飞讯 · " if on_pc else "手机 · ") if is_chat else "") + str(desc.get("title", ""))
 	cg_box.visible = not is_chat
 	chat_box.visible = is_chat
 	for n in chat_list.get_children():
 		n.queue_free()
 	cg.visible = true
 	_show_beat()
+
+## phone chats in a phone; on the PC the same chat opens in the desktop chat app's window
+func _style_chat(on_pc: bool) -> void:
+	var sb: StyleBoxFlat = hd._panel_style(Color(0.05, 0.06, 0.1, 0.98), Color(0.25, 0.25, 0.3) if not on_pc else Color(0.1, 0.63, 0.82))
+	sb.set_border_width_all(12 if not on_pc else 3)
+	sb.set_corner_radius_all(28 if not on_pc else 6)
+	sb.set_content_margin_all(16)
+	chat_box.add_theme_stylebox_override("panel", sb)
+	var half: float = 230.0 if not on_pc else 400.0
+	chat_box.offset_left = -half
+	chat_box.offset_right = half
+	chat_box.offset_top = 14 if not on_pc else 60
+	chat_box.offset_bottom = -14 if not on_pc else -60
 
 func playing() -> bool:
 	return cg != null and cg.visible
@@ -438,7 +604,7 @@ func _chat_line(b: Dictionary) -> void:
 	chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
 
 func _add_btn(text: String, cb: Callable) -> void:
-	var b: Button = shp._small_btn(text, 380 if _is_chat() else 520)
+	var b: Button = shp._small_btn(text, (chat_box.offset_right * 2.0 - 80.0) if _is_chat() else 520.0)
 	b.custom_minimum_size.y = 36
 	b.pressed.connect(cb)
 	(chat_btns if _is_chat() else cg_btns).add_child(b)

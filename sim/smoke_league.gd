@@ -14,6 +14,7 @@ var f := 0
 var phase := "start"
 var wait := 0
 var subbed := false
+var skipped := false
 
 func _initialize() -> void:
 	load("res://game/save.gd").delete()     # start from a fresh season, not from an old autosave
@@ -75,17 +76,31 @@ func _process(_d: float) -> bool:
 				note("phone ok: %s, pending %d" % [lg.title.text, load("res://game/story/story.gd").pending(lg.season).size()])
 				resolve_all(lg)
 				lg.shell.set_device("pc")
-				for t in ["table", "teams", "stats", "training", "market", "finance", "schedule"]:
-					lg._set_tab(t)
-				note("hub ok: %s" % lg.title.text)
+				note("desktop: window %s" % lg.shell.pc["win"].visible)
+				for a in lg.PC_APPS:
+					lg._open_app(str(a[0]))
+					for pg in a[2]:
+						lg._set_tab(str(pg[0]))
+				lg._close_app()
+				note("apps ok, window %s" % lg.shell.pc["win"].visible)
+				var Cal = load("res://game/league/calendar.gd")
+				lg._open_app("cal")
+				lg._set_day_act(4, 1)                   # Tuesday: team building
+				lg._toggle_off(str(lg.season["world"]["players"].keys()[0]) if false else str(load("res://game/league/world.gd").team(lg.season["world"], "spark")["players"][1]), 2)
+				var money0: int = load("res://game/league/finance.gd").money(lg.season["world"])
+				lg._advance_cal()
+				note("advance -> %s, day %d, msg %s" % [Cal.today_text(lg.season), Cal.day(lg.season), lg.cal_msg])
+				resolve_all(lg)
+				var g := 0
+				while Cal.day(lg.season) < Cal.MATCH_DAY and g < 10:
+					g += 1
+					lg._advance_cal()
+					resolve_all(lg)
+				note("match day: %s, log %d lines, money %d -> %d" % [Cal.today_text(lg.season), (Cal.ensure(lg.season)["log"] as Array).size(), money0, load("res://game/league/finance.gd").money(lg.season["world"])])
 				var tm = lg.season["world"]["teams"][0]
-				lg._set_tab("training")
 				load("res://game/league/training.gd").set_plan(lg.season, str(tm["players"][0]), "attr:reaction")
-				lg._set_tab("training")
 				lg._open_series(Season.human_series(lg.season))
 				note("trained: %s" % str(load("res://game/league/training.gd").committed(lg.season)))
-				lg._set_tab("training")
-				lg._open_series(Season.human_series(lg.season))
 				phase = "veto"
 		"veto":
 			var v: Dictionary = lg.cur["veto"]
@@ -130,9 +145,23 @@ func _process(_d: float) -> bool:
 				phase = "draft2"
 			else:
 				phase = "hub"
+		"watch2":
+			note("watching map 2: skip button visible %s (autopilot %s)" % [lg.skip_btn.visible, main.gm.autopilot])
+			lg._skip_live_map()
+			note("skipped -> score %s, in_match %s" % [str(lg.cur["score"]), lg.in_match])
+			if Series.done(lg.cur):
+				phase = "hub"
+			else:
+				lg._start_map_draft()
+				phase = "draft2"
 		"draft2":
 			var d2: Dictionary = lg.cur["draft"]
-			if Draft.done(d2):
+			if Draft.done(d2) and not skipped:
+				skipped = true
+				lg._play_map(false)
+				phase = "watch2"
+				wait = 120
+			elif Draft.done(d2):
 				lg._quick_map()
 				note("quick map -> score %s" % str(lg.cur["score"]))
 				if Series.done(lg.cur):
@@ -161,7 +190,7 @@ func _process(_d: float) -> bool:
 			drive_scene(lg)
 			lg._sim_to_end()
 			drive_scene(lg)
-			for t in ["table", "teams", "stats", "news", "inbox", "notes", "people", "market", "finance", "schedule"]:
+			for t in ["table", "teams", "stats", "news", "chat", "notes", "people", "market", "finance", "calendar", "schedule"]:
 				lg._set_tab(t)
 			note("season %s champion %s, money %d, pending %d" % [lg.season["phase"], lg.season["champion"], load("res://game/league/finance.gd").money(lg.season["world"]), load("res://game/story/story.gd").pending(lg.season).size()])
 			lg._next_season()
@@ -182,7 +211,7 @@ func _process(_d: float) -> bool:
 			lg._next_season()
 			drive_scene(lg)
 			note("next season S%d, phase %s, human league %s" % [int(lg.season["no"]), lg.season["phase"], Season.human_league(lg.season)])
-			for t in ["table", "teams", "notes", "schedule", "market", "finance"]:
+			for t in ["table", "teams", "notes", "schedule", "market", "finance", "calendar"]:
 				lg._set_tab(t)
 			lg.new_season()
 			key(KEY_ESCAPE)

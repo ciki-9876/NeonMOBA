@@ -10,7 +10,8 @@ extends RefCounted
 ## the players who were on the field). Above 40 training gets less effective,
 ## and at ≥70 / ≥90 the player is 1 / 2 ability points below his sheet in matches (see in_form). Heroes a player
 ## does not train slowly lose proficiency (0.5 / week, signature 0.25; only above 60).
-## AI teams follow the same rules with auto_plan(); the human team uses the plan set by the UI (or auto_plan).
+## AI teams follow the same rules with auto_plan(). M3: the human team lives day by day on the calendar
+## (game/league/calendar.gd): the plan is each player's training focus, applied on every training day (apply_session).
 ## Design: docs/design/经营与养成设计.md, 赛事层设计.md.
 const Profiles = preload("res://game/profiles.gd")
 const World = preload("res://game/league/world.gd")
@@ -115,7 +116,37 @@ static func plan_text(plan: String) -> String:
 
 # --- applying a week ---------------------------------------------------------------------------------
 
-## one player's week. Returns {"pid", "plan", "text"} (text: what happened, for the UI)
+## one training session of size `growth` (a calendar day = 0.25): experience or proficiency only, no fatigue.
+## Returns {"up": text when an ability point or a proficiency stage was gained, else ""}
+static func apply_session(p: Dictionary, plan: String, rng: RandomNumberGenerator, growth: float) -> Dictionary:
+	var eff := efficiency(p) * growth
+	if plan.begins_with("attr:"):
+		var k := plan.substr(5)
+		var v: int = int(p["attrs"][k])
+		var xp: Dictionary = p["xp"]
+		var gain := ATTR_XP * age_factor(p) * eff * rng.randf_range(0.8, 1.2)
+		if World.rating(p) >= float(p.get("pot", 20.0)):
+			gain = 0.0
+		xp[k] = float(xp.get(k, 0.0)) + gain
+		var up := 0
+		while v < MAX_ATTR and float(xp[k]) >= need(v):
+			xp[k] = float(xp[k]) - need(v)
+			v += 1
+			up += 1
+		p["attrs"][k] = v
+		return {"up": ("%s +%d" % [Profiles.ATTR_NAMES[k], up]) if up > 0 else ""}
+	if plan.begins_with("hero:"):
+		var hid := plan.substr(5)
+		var pr: float = float(p["prof"].get(hid, 0.0))
+		var mult: float = Profiles.SIG_PROF_BONUS if (p["sig"] as Dictionary).has(hid) else 1.0
+		var g := HERO_GAIN * mult * (1.0 - pr / 130.0) * eff * rng.randf_range(0.8, 1.2)
+		var before: String = str(Profiles.stage(p, hid)[1])
+		p["prof"][hid] = minf(100.0, pr + g)
+		var after: String = str(Profiles.stage(p, hid)[1])
+		return {"up": ("%s 升到「%s」" % [HeroesDB.HEROES[hid]["name"], after]) if after != before else ""}
+	return {"up": ""}
+
+## one player's week (AI clubs). Returns {"pid", "plan", "text"} (text: what happened, for the UI)
 static func apply_plan(p: Dictionary, plan: String, rng: RandomNumberGenerator, growth := 1.0) -> Dictionary:
 	var eff := efficiency(p) * growth
 	var text := ""
@@ -183,25 +214,17 @@ static func start_stage(season: Dictionary) -> void:
 			var p: Dictionary = season["world"]["players"][pid]
 			apply_plan(p, auto_plan(p, rng), rng, AI_GROWTH)
 
-## the human team's players train (idempotent per stage); a player without a set plan gets auto_plan.
-## Returns the report lines [{pid, plan, text}] (also stored in season["train"]["log"])
+## the human team: every weekday up to match day is lived on the calendar (idempotent per stage); the player's
+## training focus (plans) stays until he changes it. Returns the week's calendar log lines [{"day", "text"}]
 static func commit_human(season: Dictionary) -> Array:
 	var tr := ensure(season)
 	var key := stage_key(season)
 	if key < 0 or str(season["human"]) == "" or int(tr["human_key"]) == key:
 		return []
+	var Calendar = load("res://game/league/calendar.gd")
+	Calendar.run_to(season, Calendar.MATCH_DAY)
 	tr["human_key"] = key
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(season["seed"]) * 977 + key * 31 + 9
-	var lines := []
-	var team: Dictionary = World.team(season["world"], str(season["human"]))
-	for pid in team["players"]:
-		var p: Dictionary = season["world"]["players"][pid]
-		var plan: String = str(tr["plans"].get(pid, ""))
-		if plan == "":
-			plan = auto_plan(p, rng)
-		lines.append(apply_plan(p, plan, rng))
-	tr["plans"] = {}
+	var lines: Array = Calendar.ensure(season)["log"]
 	tr["log"] = lines
 	tr["log_key"] = key
 	return lines

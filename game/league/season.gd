@@ -19,6 +19,7 @@ const Cast = preload("res://game/league/cast_db.gd")
 const Story = preload("res://game/story/story.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Market = preload("res://game/league/market.gd")
+const Calendar = preload("res://game/league/calendar.gd")
 
 const LEAGUES := ["pro", "sec"]
 
@@ -194,6 +195,7 @@ static func advance(season: Dictionary) -> void:
 	if not stage_done(season):
 		return
 	Training.commit_human(season)
+	Calendar.end_week(season)
 	var playing := {}
 	for s in current_series(season):
 		playing[str(s["a"])] = true

@@ -292,6 +292,89 @@ def face(fid):
     return img
 
 
+# ------------------------------------------------------------------ PC desktop: wallpaper and app icons
+def wallpaper():
+    rng = random.Random(41)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, H, hexc("1a0f3a"), hexc("08060f"))
+    for _ in range(140):
+        d.point((rng.randint(0, W - 1), rng.randint(0, 110)), fill=hexc("ffffff", rng.randint(40, 160)))
+    for x in range(0, W, 20):                         # neon grid floor
+        d.line([(160, 110), (x * 3 - 320, H)], fill=hexc("ff3ad0", 90))
+    for i, y in enumerate([112, 118, 127, 140, 158]):
+        d.line([(0, y), (W, y)], fill=hexc("ff3ad0", 70 + i * 20))
+    d.ellipse([130, 52, 190, 112], fill=hexc("ff8a3d"))   # setting sun with stripes
+    for y in range(86, 112, 5):
+        d.rectangle([130, y, 190, y + 1], fill=hexc("1a0f3a"))
+    glow(img, 160, 82, 70, hexc("ff5a2a"), 0.25)
+    d = ImageDraw.Draw(img)
+    city(d, 112, rng, [hexc("0f0a22"), hexc("150e2e")], [hexc("ff7ad9"), hexc("7af0ff")], 30)
+    return img
+
+
+def _icon_base(col):
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([1, 1, 30, 30], radius=6, fill=hexc(col))
+    d.rounded_rectangle([1, 1, 30, 30], radius=6, outline=hexc("ffffff", 90))
+    return img, d
+
+
+def icons():
+    out = {}
+    img, d = _icon_base("e8e8f0")                          # calendar
+    d.rectangle([1, 1, 30, 9], fill=hexc("e04040"))
+    d.rectangle([8, 0, 10, 4], fill=hexc("303040"))
+    d.rectangle([21, 0, 23, 4], fill=hexc("303040"))
+    for y in range(13, 28, 5):
+        for x in range(5, 27, 6):
+            d.rectangle([x, y, x + 3, y + 2], fill=hexc("8088a0"))
+    d.rectangle([17, 18, 20, 20], fill=hexc("e04040"))
+    out["cal"] = img
+    img, d = _icon_base("2a5ab0")                          # league: trophy
+    d.polygon([(9, 7), (23, 7), (21, 17), (11, 17)], fill=hexc("ffd23f"))
+    d.rectangle([14, 17, 18, 22], fill=hexc("ffd23f"))
+    d.rectangle([10, 22, 22, 25], fill=hexc("c89a20"))
+    d.arc([4, 7, 12, 15], 90, 270, fill=hexc("ffd23f"))
+    d.arc([20, 7, 28, 15], 270, 90, fill=hexc("ffd23f"))
+    out["league"] = img
+    img, d = _icon_base("2a8a5a")                          # team: three heads
+    for i, x in enumerate([6, 13, 20]):
+        d.ellipse([x, 8 + (0 if i == 1 else 3), x + 6, 14 + (0 if i == 1 else 3)], fill=hexc("f0d0b0"))
+        d.rectangle([x - 1, 16 + (0 if i == 1 else 3), x + 7, 26], fill=hexc(["6ab0ff", "ff8a6a", "6aff9a"][i]))
+    out["team"] = img
+    img, d = _icon_base("8a3ab0")                          # market: swap arrows
+    d.polygon([(6, 11), (20, 11), (20, 7), (27, 13), (20, 19), (20, 15), (6, 15)], fill=hexc("ffffff"))
+    d.polygon([(26, 21), (12, 21), (12, 17), (5, 23), (12, 29), (12, 25), (26, 25)], fill=hexc("ffd23f"))
+    out["market"] = img
+    img, d = _icon_base("2a7a3a")                          # finance: coin stack
+    for i, y in enumerate([22, 18, 14, 10]):
+        d.ellipse([8, y, 24, y + 6], fill=hexc("ffd23f"), outline=hexc("b08010"))
+    d.text((13, 9), "$", fill=hexc("7a5a00"))
+    out["finance"] = img
+    img, d = _icon_base("1a2a4a")                          # web browser: globe
+    d.ellipse([6, 6, 26, 26], outline=hexc("6ad8ff"), width=2)
+    d.line([(16, 6), (16, 26)], fill=hexc("6ad8ff"))
+    d.line([(6, 16), (26, 16)], fill=hexc("6ad8ff"))
+    d.arc([10, 6, 22, 26], 0, 360, fill=hexc("6ad8ff"))
+    out["web"] = img
+    img, d = _icon_base("1aa0d0")                          # chat: bubbles
+    d.rounded_rectangle([5, 6, 22, 18], radius=4, fill=hexc("ffffff"))
+    d.polygon([(8, 18), (12, 18), (7, 23)], fill=hexc("ffffff"))
+    d.rounded_rectangle([12, 14, 27, 25], radius=4, fill=hexc("bfefff"))
+    for x in (9, 13, 17):
+        d.rectangle([x, 11, x + 1, 12], fill=hexc("1aa0d0"))
+    out["chat"] = img
+    img, d = _icon_base("f0e0a0")                          # notes: notepad
+    d.rectangle([8, 5, 24, 27], fill=hexc("fffbe8"))
+    for y in range(10, 26, 4):
+        d.line([(10, y), (22, y)], fill=hexc("8090c0"))
+    d.rectangle([8, 5, 24, 7], fill=hexc("e06060"))
+    out["notes"] = img
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     base_spark().save(os.path.join(OUT, "base_spark.png"))
@@ -299,6 +382,9 @@ def main():
     cg_bbq().save(os.path.join(OUT, "cg_bbq.png"))
     cg_breakfast().save(os.path.join(OUT, "cg_breakfast.png"))
     cg_cafe_night().save(os.path.join(OUT, "cg_cafe_night.png"))
+    wallpaper().save(os.path.join(OUT, "wallpaper.png"))
+    for k, im in icons().items():
+        im.save(os.path.join(OUT, "app_%s.png" % k))
     for fid in FACES:
         face(fid).save(os.path.join(OUT, "face_%s.png" % fid))
     print("wrote", sorted(os.listdir(OUT)))
