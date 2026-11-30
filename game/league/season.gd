@@ -21,21 +21,25 @@ const Finance = preload("res://game/league/finance.gd")
 const Market = preload("res://game/league/market.gd")
 const Calendar = preload("res://game/league/calendar.gd")
 const Worlds = preload("res://game/league/worlds.gd")
+const Meta = preload("res://game/league/meta.gd")
 
 const LEAGUES := ["pro", "sec"]
 const LAST_SEASON := 6        # the career ends after S6 (M4-1)
 
-## a new career at S1. opts: {"pick": 4th player of the human team, "random": true = 平行世界 (random world)}
+## a new career at S1. opts: {"pick": 4th player of the human team, "random": true = 平行世界 (random world), "prologue": bool,
+## "meta": [unlocked nodes switched on, see game/league/meta.gd], "career_id": id of this life (settled once into the archive)}
 static func create(seed: int, opts := {}) -> Dictionary:
 	var world: Dictionary
+	var pick_id := ""
 	if bool(opts.get("random", false)):
 		world = World.generate(seed)
 	else:
-		world = World.build_fixed(seed)
+		world = World.build_fixed(seed, "", (opts.get("meta", []) as Array).has("eye"))
 		var pick: String = str(opts.get("pick", ""))
 		if pick == "":
 			pick = str(Cast.CANDIDATES[absi(seed) % Cast.CANDIDATES.size()])
 		World.assign_pick(world, pick)
+		pick_id = pick
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 7919 + 13
 	for t in world["teams"]:
@@ -44,6 +48,9 @@ static func create(seed: int, opts := {}) -> Dictionary:
 	if bool(opts.get("prologue", false)):
 		_start_city(season)
 	Story.start_career(season)
+	var nodes: Array = (opts.get("meta", []) as Array).duplicate()
+	season["career"] = {"id": str(opts.get("career_id", "c%d" % seed)), "meta": nodes, "pick": pick_id}
+	Meta.apply(season, nodes)
 	_open_stage(season)
 	return season
 
@@ -382,6 +389,7 @@ static func next_season(season: Dictionary) -> Dictionary:
 		var lg: String = str(t["league"])
 		t["tier"] = clampi(int(t["tier"]), 1, 3) if lg == "pro" else 3
 	var nxt := _make(world, int(season["seed"]), int(season["no"]) + 1, hist)
+	nxt["career"] = season.get("career", {})
 	nxt["train"] = season.get("train", {})
 	nxt["train"]["ai_key"] = -1
 	nxt["train"]["human_key"] = -1

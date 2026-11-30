@@ -31,6 +31,7 @@ const Calendar = preload("res://game/league/calendar.gd")
 const Prologue = preload("res://game/league/prologue.gd")
 const Worlds = preload("res://game/league/worlds.gd")
 const Career = preload("res://game/league/career.gd")
+const Meta = preload("res://game/league/meta.gd")
 var shell: ShellT
 
 const MatchT = preload("res://game/match.gd")
@@ -48,7 +49,13 @@ var app: Node = null
 const ROLE_COL := {"tank": "#6ab0ff", "carry": "#ff8a6a", "support": "#6aff9a"}
 
 var season: Dictionary = {}
-var view := "hub"          # hub | series | pick (4th player of a new career)
+var view := "hub"          # hub | series | pick (4th player of a new career) | meta (记忆空间, M4-2)
+var meta_arch: Dictionary = {}       # the archive user://meta.sav while the 记忆空间 is open
+var meta_tab := "unlock"             # unlock | hall | settle
+var meta_res: Dictionary = {}        # the settlement shown on the 本世结算 page
+var meta_new := false                # true = on the way to a new career (the toggles of this life are chosen here)
+var meta_nodes: Array = []           # the unlocks switched on for the career being started
+var meta_confirm := ""               # the node waiting for a second click
 var pick_seed := 0
 var pick_world: Dictionary = {}
 var my_lineup: Dictionary = {}   # the human lineup being edited before a map ({role: pid})
@@ -133,7 +140,7 @@ func open() -> void:
 	hd.sub_lbl.text = ""
 	root.visible = true
 	if season.is_empty():
-		_begin_pick()
+		new_season()           # the first career goes straight to the pick; later ones pass the 记忆空间
 		return
 	Training.ensure(season)
 	view = "hub"
@@ -142,7 +149,9 @@ func open() -> void:
 ## a new career: first the 4th player of 星火 (the remembered names or a walk-on)
 func _begin_pick() -> void:
 	pick_seed = int(Time.get_unix_time_from_system()) % 1000000
-	pick_world = World.build_fixed(pick_seed)
+	var arch := Meta.load_archive()
+	meta_nodes = Meta.usable(arch, arch["enabled"])
+	pick_world = World.build_fixed(pick_seed, "", meta_nodes.has("eye"))
 	season = {}
 	view = "pick"
 	refresh()
@@ -168,6 +177,9 @@ func refresh_pick() -> void:
 			Cast.NATION_NAMES.get(p["nation"], p["nation"]), World.rating(p), "  ".join(PackedStringArray(attrs)),
 			"、".join(PackedStringArray(heroes.slice(0, 3).map(func(h): return _hero_name(h)))),
 			("[color=#ffd23f]前世记忆：%s[/color]" % str(p.get("tagline", ""))) if known else "[color=#8a92b8]路人：不在记忆里的面孔[/color]"], 14)
+		if meta_nodes.has("eye"):
+			var pr: Array = p.get("pot_range", [0, 0])
+			l.text += "\n[color=#6aff9a]看人的眼光：潜力 %.1f – %.1f[/color]" % [float(pr[0]), float(pr[1])]
 		l.custom_minimum_size = Vector2(760, 86)
 		row.add_child(l)
 		row.add_child(_btn("选择", _choose_pick.bind(pid), 100))
@@ -175,13 +187,168 @@ func refresh_pick() -> void:
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
 
 func _choose_pick(pid: String) -> void:
-	season = Season.create(pick_seed, {"pick": pid, "prologue": true})
+	season = Season.create(pick_seed, {"pick": pid, "prologue": true, "meta": meta_nodes,
+		"career_id": "%d-%d" % [pick_seed, int(Time.get_unix_time_from_system())]})
 	pick_world = {}
 	view = "hub"
 	phone_tab = "inbox"
 	pc_tab = "schedule"
 	shell.set_device("room")       # the rebirth scene starts in the room
 	_prologue_begin()
+
+# ============================================================ 记忆空间 (M4-2): 前世记忆, the unlock tree, the hall of fame
+## settle the finished career into the archive (once per career id); keeps the result for the 本世结算 page
+func _meta_claim() -> void:
+	meta_arch = Meta.load_archive()
+	var res := Meta.claim(season, meta_arch, int(Time.get_unix_time_from_system()))
+	if bool(res["claimed"]):
+		Meta.save_archive(meta_arch)
+	meta_res = res
+
+## from the 生涯结算 page: settle, then show the settlement
+func _open_meta_end() -> void:
+	_meta_claim()
+	meta_new = false
+	meta_tab = "settle"
+	meta_confirm = ""
+	view = "meta"
+	refresh()
+
+## on the way to a new career (new = true): buy nodes, choose which ones this life uses, then 开始新的一世
+func _open_meta(new: bool) -> void:
+	meta_arch = Meta.load_archive()
+	meta_new = new
+	meta_tab = "unlock"
+	meta_confirm = ""
+	if new:
+		meta_res = {}
+	view = "meta"
+	refresh()
+
+func _meta_tab(t: String) -> void:
+	meta_tab = t
+	meta_confirm = ""
+	refresh()
+
+func _meta_buy(id: String) -> void:
+	if meta_confirm != id:
+		meta_confirm = id
+		refresh()
+		return
+	meta_confirm = ""
+	if Meta.buy(meta_arch, id):
+		Meta.save_archive(meta_arch)
+	refresh()
+
+func _meta_toggle(id: String) -> void:
+	var en: Array = meta_arch["enabled"]
+	if en.has(id):
+		en.erase(id)
+	else:
+		en.append(id)
+	Meta.save_archive(meta_arch)
+	refresh()
+
+func _meta_start() -> void:
+	Meta.save_archive(meta_arch)
+	view = "hub"
+	_begin_pick()
+
+func _meta_back() -> void:
+	if meta_new:
+		_to_menu()
+		return
+	view = "hub"
+	if not season.is_empty() and Season.career_over(season):
+		_show_career_end()
+	else:
+		refresh()
+
+func refresh_meta() -> void:
+	_clear(body)
+	_clear(actions)
+	title.text = "记忆空间"
+	status.text = "前世记忆 %d 点 · 已走过 %d 世 · 结局 %d / %d" % [int(meta_arch["memory"]), int(meta_arch["lives"]), int(Meta.records(meta_arch)["endings_seen"]), Meta.ENDING_ORDER.size()]
+	if not meta_res.is_empty():
+		_btn_tab("settle", "本世结算")
+	_btn_tab("unlock", "解锁")
+	_btn_tab("hall", "名人堂")
+	match meta_tab:
+		"settle": _meta_settle_page()
+		"hall": _meta_hall_page()
+		_: _meta_unlock_page()
+	if meta_new:
+		actions.add_child(_btn("开始新的一世", _meta_start, 170))
+		actions.add_child(_btn("返回主菜单", _to_menu, 150))
+	else:
+		actions.add_child(_btn("返回", _meta_back, 120))
+
+func _btn_tab(id: String, text: String) -> void:
+	var b := _btn(("● " if meta_tab == id else "") + text, _meta_tab.bind(id), 120)
+	tabs_box.add_child(b)
+
+func _meta_unlock_page() -> void:
+	body.add_child(_rt("[color=#8a92b8]买下的节点永久有效，不会被收回。每次开新的一世，可以逐项关闭已解锁的节点（想「裸开」就全关）。节点只影响开局，不改比赛规则。[/color]", 14))
+	var branch := ""
+	for id in Meta.visible_nodes():
+		var n: Dictionary = Meta.NODES[id]
+		if str(n["branch"]) != branch:
+			branch = str(n["branch"])
+			body.add_child(_rt("[b][color=#ffd23f]%s[/color][/b]" % branch, 16))
+		var st := Meta.node_state(meta_arch, id)
+		var tag := ""
+		match st:
+			"unlocked": tag = "[color=#6aff9a]已解锁[/color]"
+			"buyable": tag = "[color=#ffd23f]%d 点[/color]" % int(n["cost"])
+			"poor": tag = "[color=#8a92b8]%d 点（还差 %d）[/color]" % [int(n["cost"]), int(n["cost"]) - int(meta_arch["memory"])]
+			_: tag = "[color=#8a92b8]需要先解锁「%s」[/color]" % str(Meta.NODES[str(n["req"])]["name"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var l := _rt("[b]%s[/b]  %s\n[color=#c8c8d8]%s[/color]" % [n["name"], tag, n["desc"]], 14)
+		l.custom_minimum_size = Vector2(640, 60)
+		row.add_child(l)
+		if st == "buyable":
+			row.add_child(_btn("确认购买？" if meta_confirm == id else "购买", _meta_buy.bind(id), 110))
+		elif st == "unlocked" and meta_new:
+			var on: bool = (meta_arch["enabled"] as Array).has(id)
+			row.add_child(_btn("本世：开启" if on else "本世：关闭", _meta_toggle.bind(id), 110))
+		body.add_child(row)
+
+func _meta_hall_page() -> void:
+	var rc := Meta.records(meta_arch)
+	if (meta_arch["hall"] as Array).is_empty():
+		body.add_child(_rt("[color=#8a92b8]名人堂还是空的。打完一世生涯，这里会留下它的结局。[/color]", 15))
+		return
+	var best: String = str(rc["best_ending"])
+	var naked: String = str(rc["naked_best"])
+	body.add_child(_rt("[b]纪录[/b]\n最好的结局：%s · 世界赛冠军最多 %d 个 · 一世里改写了 %d 条历史 · 裸开最好的结局：%s\n结局收集：%d / %d" % [
+		_ending_title(best), int(rc["worlds_titles"]), int(rc["changed"]), _ending_title(naked) if naked != "" else "—", int(rc["endings_seen"]), Meta.ENDING_ORDER.size()], 15))
+	var hall: Array = meta_arch["hall"]
+	for i in range(hall.size() - 1, -1, -1):
+		var e: Dictionary = hall[i]
+		var nodes := []
+		for id in e["nodes"]:
+			nodes.append(str(Meta.NODES.get(id, {}).get("name", id)))
+		body.add_child(_rt("[b]第 %d 世[/b]  [color=#ffd23f]%s[/color]  打到 S%d · 世界赛冠军 %d · 职业联赛冠军 %d · 次级联赛冠军 %d\n第四人：%s · 大熊：%s · 小鱼：%s · 改写历史 %d 条 · 前世记忆 +%d\n开局：%s" % [
+			int(e["life"]), e["title"], int(e["seasons"]), int(e["worlds_titles"]), int(e["pro_titles"]), int(e["sec_titles"]),
+			str(e["pick"]) if str(e["pick"]) != "" else "—", e["bear"], e["fish"], int(e["changed"]), int(e["points"]),
+			"、".join(PackedStringArray(nodes)) if not nodes.is_empty() else "裸开"], 14))
+
+func _ending_title(id: String) -> String:
+	for e in Career.ENDINGS:
+		if str(e["id"]) == id:
+			return str(e["title"])
+	return str(Career.BANKRUPT["title"]) if id == "bankrupt" else "—"
+
+func _meta_settle_page() -> void:
+	var r := meta_res
+	var lines := []
+	for l in r["lines"]:
+		lines.append("%s    [color=#ffd23f]%s%d[/color]" % [l[0], "+" if int(l[1]) >= 0 else "", int(l[1])])
+	body.add_child(_rt("[center][font_size=26]%s[/font_size]\n[color=#ffd23f]前世记忆 +%d[/color][/center]" % [r["ending_title"], int(r["total"])], 18))
+	body.add_child(_rt("\n".join(PackedStringArray(lines)), 15))
+	if not bool(r.get("claimed", true)):
+		body.add_child(_rt("[color=#8a92b8]这一世已经结算过了，不会重复加点。[/color]", 14))
 
 # ============================================================ 序章 (M3-6): the previous life's last game, the curtain, then 重生
 func _prologue_begin() -> void:
@@ -247,7 +414,13 @@ func _to_menu() -> void:
 
 func new_season() -> void:
 	confirm_new = false
-	_begin_pick()
+	if not season.is_empty() and Season.career_over(season):
+		_meta_claim()            # a finished career is settled even when the page was skipped
+	var arch := Meta.load_archive()
+	if Meta.is_new(arch):        # the first career: no memory space yet
+		_begin_pick()
+		return
+	_open_meta(true)
 
 func _next_season() -> void:
 	if not Story.pending(season).is_empty():
@@ -320,7 +493,7 @@ func _open_app(id: String) -> void:
 	refresh()
 
 func _close_app() -> void:
-	if view == "series" or view == "pick":
+	if view == "series" or view == "pick" or view == "meta":
 		return
 	pc_app = ""
 	refresh()
@@ -402,18 +575,21 @@ func _stage_label() -> String:
 func refresh() -> void:
 	if root == null:
 		return
-	if view == "pick" or view == "series":
+	if view == "pick" or view == "series" or view == "meta":
 		if shell.device != "pc":
 			shell.device = "pc"
 			shell.pc["root"].visible = true
 			shell.phone["root"].visible = false
 		_use(shell.pc)
-	if view == "pick":
+	if view == "pick" or view == "meta":
 		shell.show_window(true)
 		_clear(tabs_box)
 		_clear(shell.pc["task"])
 		shell.pc["clock"].text = ""
-		refresh_pick()
+		if view == "meta":
+			refresh_meta()
+		else:
+			refresh_pick()
 		return
 	if season.is_empty():
 		return
@@ -662,6 +838,7 @@ func _career_body() -> void:
 	body.add_child(_rt("[b]人物志[/b]", 18))
 	for pid in Scenes.DB.STAGES:
 		body.add_child(_rt("\n".join(PackedStringArray(Scenes.person_log(season, str(pid)))), 14))
+	actions.add_child(_btn("进入记忆空间", _open_meta_end, 150))
 	actions.add_child(_btn("开始新生涯", new_season, 150))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
 

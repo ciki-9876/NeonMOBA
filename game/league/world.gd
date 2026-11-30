@@ -30,7 +30,7 @@ const ROSTER := 4
 
 # ============================================================ fixed world
 ## pick: the 4th player of the human team (a Cast.CANDIDATES id or a walk-on id); "" = leave the slot open
-static func build_fixed(run_seed: int, pick := "") -> Dictionary:
+static func build_fixed(run_seed: int, pick := "", extra_walkon := false) -> Dictionary:
 	var run := RandomNumberGenerator.new()
 	run.seed = run_seed
 	var world := {"seed": run_seed, "fixed": true, "teams": [], "players": {}, "staff": {}, "rels": {}, "free": [], "walkons": [], "story": {}}
@@ -107,6 +107,9 @@ static func build_fixed(run_seed: int, pick := "") -> Dictionary:
 		world["walkons"].append(w)
 	for i in 6:
 		new_walkon(world, run, ROLES[i % 3], used)
+	if extra_walkon:     # 看人的眼光 (M4-2): one more candidate, from its own stream so nobody else changes
+		var xr := keyed_rng("meta_extra_walkon_%d" % run_seed)
+		world["walkons"].append(new_walkon(world, xr, ROLES[xr.randi() % 3], used))
 	for t in world["teams"]:
 		t["runes"] = _rune_pages(int(t["tier"]) if str(t["league"]) == "pro" else 3, t, world["players"])
 	if pick != "":
