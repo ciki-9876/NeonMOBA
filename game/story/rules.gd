@@ -160,6 +160,7 @@ static func week_no(season: Dictionary) -> int:
 	var Season = load("res://game/league/season.gd")
 	match str(season["phase"]):
 		"regular": return int(season["week"]) + 1
+		"cup": return int(season["week"])          # the cup week sits between two regular weeks (M4-3)
 		"playoffs": return Season.n_weeks(season) + (season["leagues"]["pro"]["playoffs"] as Array).size()
 		"promo": return Season.n_weeks(season) + 3
 		"city": return 0

@@ -30,6 +30,7 @@ const ShellT = preload("res://ui/shell.gd")
 const Calendar = preload("res://game/league/calendar.gd")
 const Prologue = preload("res://game/league/prologue.gd")
 const Worlds = preload("res://game/league/worlds.gd")
+const Cup = preload("res://game/league/cup.gd")
 const Career = preload("res://game/league/career.gd")
 const Meta = preload("res://game/league/meta.gd")
 var shell: ShellT
@@ -569,6 +570,7 @@ func _stage_label() -> String:
 		"promo": return pre + "升降级附加赛"
 		"city": return "序章 · 城市赛 · %s" % ("半决赛" if (season["city"]["rounds"] as Array).size() == 1 else "决赛")
 		"worlds": return "S%d 世界赛 · %s" % [int(season.get("no", 1)), Worlds.round_name(season)]
+		"cup": return "S%d %s" % [int(season.get("no", 1)), Cup.round_name(season)]
 	return pre + "赛季结束"
 
 # ============================================================ refresh
@@ -1019,7 +1021,7 @@ func _series_line(s: Dictionary) -> String:
 	var sc := ""
 	if Series.done(s) or (s["maps"] as Array).size() > 0:
 		sc = "  [b]%d : %d[/b]" % [int(s["score"][0]), int(s["score"][1])]
-	var kind: String = str({"regular": "", "semi": "半决赛  ", "final": "总决赛  ", "promo": "升降级附加赛  ", "group": "小组赛 BO1  "}.get(str(s["kind"]), ""))
+	var kind: String = str({"regular": "", "semi": "半决赛  ", "final": "总决赛  ", "promo": "升降级附加赛  ", "group": "小组赛 BO1  ", "cup": ""}.get(str(s["kind"]), ""))
 	return "%s%s  vs  %s%s" % [kind, _team_bb(str(s["a"])), _team_bb(str(s["b"])), sc]
 
 func _show_schedule() -> void:
@@ -1029,7 +1031,7 @@ func _show_schedule() -> void:
 	for s in cur_list:
 		if str(s.get("league", "")) != last_lg:
 			last_lg = str(s.get("league", ""))
-			body.add_child(_rt("[color=#8ad8ff]%s[/color]" % {"city": "城市赛", "worlds": "世界赛"}.get(last_lg, World.LEAGUE_NAMES.get(last_lg, "升降级附加赛")), 15))
+			body.add_child(_rt("[color=#8ad8ff]%s[/color]" % {"city": "城市赛", "worlds": "世界赛", "cup": "联赛杯"}.get(last_lg, World.LEAGUE_NAMES.get(last_lg, "升降级附加赛")), 15))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var l := _rt(_series_line(s), 16)
@@ -1055,8 +1057,9 @@ func _show_schedule() -> void:
 	if done.is_empty():
 		txt += "[color=#8a92b8]暂无[/color]\n"
 	for s in done.slice(0, 24):
-		var wk := "第 %d 周" % (int(s["week"]) + 1) if str(s["kind"]) == "regular" else ("决赛" if str(s.get("league", "")) == "city" and str(s["kind"]) == "final" else "季后赛")
-		txt += "[color=#8a92b8]%s %s[/color]   %s\n" % ["城市" if str(s.get("league", "")) == "city" else World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2), wk, _series_line(s)]
+		var is_cup: bool = str(s.get("league", "")) == "cup"
+		var wk: String = "第 %d 周" % (int(s["week"]) + 1) if str(s["kind"]) == "regular" else ("决赛" if str(s.get("league", "")) == "city" and str(s["kind"]) == "final" else (Cup.ROUND_NAMES[int(s.get("round", 0))] if is_cup else "季后赛"))
+		txt += "[color=#8a92b8]%s %s[/color]   %s\n" % ["城市" if str(s.get("league", "")) == "city" else ("联赛杯" if is_cup else World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2)), wk, _series_line(s)]
 	body.add_child(_rt(txt, 14))
 	# the rest of the regular season
 	if str(season["phase"]) == "regular":
@@ -1067,6 +1070,24 @@ func _show_schedule() -> void:
 				if str(s["a"]) == str(season["human"]) or str(s["b"]) == str(season["human"]):
 					t2 += "第 %d 周   %s\n" % [w + 1, _series_line(s)]
 		body.add_child(_rt(t2, 14))
+
+## 联赛杯 (M4-3): the bracket, round by round
+func _show_cup() -> void:
+	var C: Dictionary = season["cup"]
+	var txt := "[b]S%d 联赛杯[/b]（16 队单败淘汰：第一轮职业联赛对次级联赛；16 强、8 强 BO1，半决赛、决赛 BO3）\n" % int(season["no"])
+	for r in (C["rounds"] as Array).size():
+		txt += "\n[color=#8ad8ff]%s[/color]\n" % Cup.ROUND_NAMES[r]
+		for s in C["rounds"][r]:
+			var res := ""
+			if str(s.get("winner", "")) != "":
+				res = "   [color=#6aff8a]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
+			txt += "%s vs %s%s\n" % [_team_bb(str(s["a"])), _team_bb(str(s["b"])), res]
+	if str(C["champion"]) != "":
+		txt += "\n[b]冠军：%s[/b]   亚军：%s\n" % [_team_bb(str(C["champion"])), _team_bb(str(C["runner"]))]
+	var hp := Cup.human_place(season)
+	if hp != "":
+		txt += "[color=#ffd23f]星火：%s[/color]\n" % hp
+	body.add_child(_rt(txt, 15))
 
 func _show_city_bracket() -> void:
 	var cy: Dictionary = season["city"]
@@ -1120,6 +1141,9 @@ func _show_table() -> void:
 	if str(season["phase"]) == "worlds":
 		_show_worlds()
 		return
+	if str(season["phase"]) == "cup":
+		_show_cup()
+		return
 	for lg in Season.LEAGUES:
 		var txt := "[b]%s积分榜[/b]（系列赛胜负 → 小分差；前四名进入季后赛；%s）\n[table=6]" % [World.LEAGUE_NAMES[lg],
 			"第 8 名降级、第 7 名打升降级附加赛" if lg == "pro" else "冠军升级、亚军打升降级附加赛"]
@@ -1135,6 +1159,8 @@ func _show_table() -> void:
 			i += 1
 		txt += "[/table]\n"
 		body.add_child(_rt(txt, 15))
+	if Cup.has(season):
+		_show_cup()
 	if season.has("worlds"):
 		_show_worlds()
 	var hist: Array = season.get("history", [])
@@ -1517,7 +1543,7 @@ func _show_lineup_picker() -> void:
 func _show_series() -> void:
 	var w: Dictionary = season["world"]
 	var head := "[b]%s  %d : %d  %s[/b]   [color=#8a92b8]BO%d · %s[/color]" % [_team_bb(str(cur["a"])), int(cur["score"][0]), int(cur["score"][1]),
-		_team_bb(str(cur["b"])), int(cur.get("best_of", 3)), ("世界赛" if str(cur.get("league", "")) == "worlds" else "") + str({"regular": "常规赛", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛"}.get(str(cur["kind"]), ""))]
+		_team_bb(str(cur["b"])), int(cur.get("best_of", 3)), ("世界赛" if str(cur.get("league", "")) == "worlds" else "") + str({"regular": "常规赛", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛", "cup": "联赛杯 · %s" % Cup.ROUND_NAMES[int(cur.get("round", 0))]}.get(str(cur["kind"]), ""))]
 	body.add_child(_rt(head, 20))
 	# finished maps
 	var i := 1

@@ -77,15 +77,18 @@ static func toggle_off(season: Dictionary, pid: String, d: int) -> void:
 ## calendar week index within the season (regular weeks first, then playoff rounds, the promotion series, the off-season)
 static func week_index(season: Dictionary) -> int:
 	var Season = load("res://game/league/season.gd")
+	var Cup = load("res://game/league/cup.gd")
+	var cw: int = Cup.stages(season)       # calendar weeks the 联赛杯 took from the human club (M4-3)
 	match str(season["phase"]):
-		"regular": return int(season["week"])
-		"playoffs": return Season.n_weeks(season) + (season["leagues"]["pro"]["playoffs"] as Array).size() - 1
-		"promo": return Season.n_weeks(season) + 2
+		"regular": return int(season["week"]) + cw
+		"cup": return int(season["week"]) + cw - 1
+		"playoffs": return Season.n_weeks(season) + cw + (season["leagues"]["pro"]["playoffs"] as Array).size() - 1
+		"promo": return Season.n_weeks(season) + cw + 2
 		"city": return -2 + (season["city"]["rounds"] as Array).size() - 1
-		"worlds": return Season.n_weeks(season) + 3 + (season["worlds"]["rounds"] as Array).size() - 1
+		"worlds": return Season.n_weeks(season) + cw + 3 + (season["worlds"]["rounds"] as Array).size() - 1
 	if season.has("worlds") and (season["worlds"]["teams"] as Array).has(str(season.get("human", ""))):
-		return Season.n_weeks(season) + 3 + (season["worlds"]["rounds"] as Array).size()
-	return Season.n_weeks(season) + 3
+		return Season.n_weeks(season) + cw + 3 + (season["worlds"]["rounds"] as Array).size()
+	return Season.n_weeks(season) + cw + 3
 
 ## {"m", "d", "text"} of a day: season N starts on the first Monday of March
 static func date(season: Dictionary, week: int, d: int) -> Dictionary:

@@ -49,6 +49,7 @@ static func stage_key(season: Dictionary) -> int:
 		"promo": return base + 200
 		"city": return base + 300 + (season["city"]["rounds"] as Array).size()
 		"worlds": return base + 400 + (season["worlds"]["rounds"] as Array).size()
+		"cup": return base + 500 + (season["cup"]["rounds"] as Array).size()
 	return -1
 
 static func need(v: int) -> float:

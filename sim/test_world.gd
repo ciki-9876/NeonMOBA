@@ -58,7 +58,9 @@ func _initialize() -> void:
 	var s: Dictionary = Season.create(42, {"pick": "mute"})
 	var ages: int = int(s["world"]["players"]["zero"]["age"])
 	# S1 week 5: the bear event is offered to the player
-	for i in 4:
+	var guard := 0
+	while not (str(s["phase"]) == "regular" and int(s["week"]) >= 4) and guard < 12:   # cup weeks (M4-3) sit between the regular weeks
+		guard += 1
 		Season.quick_rest(s, true)
 		for hs in [Season.human_series(s)]:
 			if not hs.is_empty() and not Series.done(hs):

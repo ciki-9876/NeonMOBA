@@ -94,7 +94,7 @@ func _init() -> void:
 	var uniq := {}
 	for k in keys:
 		uniq[k] = true
-	check("each round is its own calendar week and training stage", uniq.size() == 5 and idx == [10, 11, 12, 13, 14], str(idx))
+	check("each round is its own calendar week and training stage", uniq.size() == 5 and idx == [idx[0], idx[0] + 1, idx[0] + 2, idx[0] + 3, idx[0] + 4], str(idx))
 	var pl := Worlds.human_place(t)
 	check("the human club gets a placing and its prize", pl != "" and t["worlds"]["place"].size() == 8, pl)
 	check("the foreign clubs are gone afterwards, names kept", n_teams(t) == 16 and Worlds.name_of(t, "x_hwk") == "苍鹰")

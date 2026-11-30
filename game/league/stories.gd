@@ -42,7 +42,7 @@ static func on_series(season: Dictionary, s: Dictionary) -> void:
 	ws.sort()
 	ws.reverse()
 	var gap: float = team_rating(season, l) - team_rating(season, w)
-	var stage: String = str({"regular": "", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛"}.get(str(s["kind"]), ""))
+	var stage: String = str({"regular": "", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛", "cup": "联赛杯"}.get(str(s["kind"]), ""))
 	var tag := ("%s：" % stage) if stage != "" else ""
 	if gap >= 1.8:
 		add(season, "%s爆冷！%s %d:%d 击败实力更强的 %s。" % [tag, team_name(season, w), ws[0], ws[1], team_name(season, l)], "upset")

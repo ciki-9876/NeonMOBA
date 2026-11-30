@@ -20,7 +20,7 @@ func _initialize() -> void:
 		Season.advance(a)
 	check("save succeeds", Save.save_season(a, "test"))
 	var peek: Dictionary = Save.peek("test")
-	check("peek header", str(peek.get("phase", "")) == "regular" and int(peek.get("week", -1)) == 2, str(peek))
+	check("peek header", str(peek.get("phase", "")) == "cup" and int(peek.get("week", -1)) == 2, str(peek))
 	var b: Dictionary = Save.load_season("test")
 	check("load returns the season", not b.is_empty())
 	check("identical after the round trip", var_to_str(a) == var_to_str(b))

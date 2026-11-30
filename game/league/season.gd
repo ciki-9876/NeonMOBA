@@ -22,6 +22,7 @@ const Market = preload("res://game/league/market.gd")
 const Calendar = preload("res://game/league/calendar.gd")
 const Worlds = preload("res://game/league/worlds.gd")
 const Meta = preload("res://game/league/meta.gd")
+const Cup = preload("res://game/league/cup.gd")
 
 const LEAGUES := ["pro", "sec"]
 const LAST_SEASON := 6        # the career ends after S6 (M4-1)
@@ -153,6 +154,8 @@ static func current_series(season: Dictionary) -> Array:
 			out.append_array(rd[rd.size() - 1])
 		"worlds":
 			out.append_array(Worlds.current(season))
+		"cup":
+			out.append_array(Cup.current(season))
 	return out
 
 static func human_series(season: Dictionary) -> Dictionary:
@@ -179,6 +182,9 @@ static func quick_rest(season: Dictionary, skip_human := true) -> void:
 
 ## bookkeeping of a finished series (call exactly once per series)
 static func finish_series(season: Dictionary, s: Dictionary) -> void:
+	if str(s.get("league", "")) == "cup":         # 联赛杯: own prizes, no standings, no domestic stats
+		Cup.finish(season, s)
+		return
 	if str(s.get("league", "")) == "worlds":      # 世界赛: no domestic stats, no series prize (placing prizes at the end)
 		Worlds.finish(season, s)
 		return
@@ -257,9 +263,19 @@ static func advance(season: Dictionary) -> void:
 				cy["runner"] = str(fin["b"]) if str(fin["winner"]) == str(fin["a"]) else str(fin["a"])
 				season["phase"] = "regular"
 				Story.on_city_end(season)
+		"cup":
+			var cr := rng_of(season)
+			Cup.after_stage(season, cr)
+			save_rng(season, cr)
+			season["phase"] = "regular"
 		"regular":
 			season["week"] = int(season["week"]) + 1
-			if int(season["week"]) >= n_weeks(season):
+			var kr := rng_of(season)
+			var cup_week: bool = Cup.on_week(season, kr)
+			save_rng(season, kr)
+			if cup_week:
+				season["phase"] = "cup"
+			elif int(season["week"]) >= n_weeks(season):
 				season["phase"] = "playoffs"
 				for lg in LEAGUES:
 					var st := standings(season, lg)
@@ -409,7 +425,7 @@ static func human_record(season: Dictionary) -> Dictionary:
 	var h: String = str(season.get("human", ""))
 	var lg := league_of(season, h)
 	var rec := {"tid": h, "league": lg, "rank": 0, "teams": 8, "playoff": "", "up": false, "down": false, "worlds": Worlds.human_place(season),
-		"city": ""}
+		"city": "", "cup": Cup.human_place(season)}
 	if lg == "":
 		return rec
 	var st := standings(season, lg)
@@ -436,7 +452,8 @@ static func career_over(season: Dictionary) -> bool:
 
 ## what the history keeps of a finished season
 static func summary(season: Dictionary) -> Dictionary:
-	var out := {"no": int(season["no"]), "champions": {}, "runners": {}, "tables": {}, "moves": season.get("moves", {}).duplicate(true), "awards": season.get("awards", {}).duplicate(),
+	var out := {"no": int(season["no"]), "cup": {"champion": str(season.get("cup", {}).get("champion", "")), "runner": str(season.get("cup", {}).get("runner", "")), "human": Cup.human_place(season)},
+		"champions": {}, "runners": {}, "tables": {}, "moves": season.get("moves", {}).duplicate(true), "awards": season.get("awards", {}).duplicate(),
 		"human": human_record(season)}
 	if season.has("worlds"):
 		var W: Dictionary = season["worlds"]
