@@ -9,6 +9,7 @@ const HeroAI = preload("res://hero_ai.gd")
 const TeamAI = preload("res://team_ai.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const ItemsDB = preload("res://items_db.gd")
+const Commentary = preload("res://game/league/commentary.gd")
 const Grid = preload("res://view/grid.gd")
 const Ring = preload("res://view/ring.gd")
 
@@ -64,6 +65,22 @@ var minimap: Control
 var respawn_lbl: Label
 var sub_box: VBoxContainer      # league 4 选 3: substitutions in the buy phase
 var _sub_sig := ""
+# ---- M4-5 转播 HUD of league maps: scorebug (all league maps); economy panel and commentary (watched maps only)
+var bc_on := false
+var bc_watch := false
+var bc_info: Dictionary = {}
+var bc_bug_bg: Panel
+var bc_bug: RichTextLabel
+var bc_eco_bg: Panel
+var bc_eco: RichTextLabel
+var bc_lead_back: ColorRect
+var bc_lead_a: ColorRect
+var bc_cmt_bg: Panel
+var bc_cmt: Label
+var bc_cmt_prev: Label
+var bc_cmt_t := 0.0
+var bc_cap_said := [false, false]
+var bc_core_said := false
 func _label(size: int, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
 	l.label_settings = vw._ls(size, col)
@@ -251,6 +268,7 @@ func _build_ui() -> void:
 	sub_lbl = _label(20, Color(0.9, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	_place(sub_lbl, Control.PRESET_CENTER, -640, -160, 1280, 360)
 	ui_root.add_child(sub_lbl)
+	_build_broadcast()
 
 func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	var box := Control.new()
@@ -343,6 +361,9 @@ func _hud_match_ended(win: bool) -> void:
 	sub_lbl.modulate.a = 1.0
 	center_lbl.label_settings.font_size = 92
 	respawn_lbl.text = ""
+	if bc_watch and gm.rounds != null:
+		_broadcast_map_end()
+		return
 	if win:
 		center_lbl.label_settings.font_color = Color(1.0, 0.9, 0.4)
 		center_lbl.text = "VICTORY"
@@ -523,6 +544,7 @@ func _hud_match_started() -> void:
 	score_rt.visible = true
 	time_lbl.visible = false
 	kills_lbl.visible = false
+	_broadcast_start()
 
 # ============================================================ round mode
 ## team name without the trailing 队 (霓虹队 -> 霓虹)
@@ -553,6 +575,7 @@ func _update_rounds_hud(p) -> void:
 	if b0 != null and r.phase == "live":
 		txt += "   ·   队伍指令：" + str({"group": "集结推进", "fight": "开团！", "hold": "等待", "retreat": "撤退", "setup": "卡位等待核心开放"}.get(b0.intent, ""))
 	event_lbl.text = txt
+	_update_broadcast(r)
 	var rv := ""
 	if p.dead and gm.state == C.S.PLAY and r.phase == "live":
 		if p.revive_t >= 0.0:
@@ -604,6 +627,10 @@ func _update_subs() -> void:
 func _hud_round_started(n: int) -> void:
 	_announce("第 %d 回合" % n, Color(0.6, 1.4, 2.0), 1.2)
 	shp._refresh_inv()
+	bc_cap_said = [false, false]
+	bc_core_said = false
+	if bc_watch:
+		comment("第 %d 回合，双方进入购买阶段。%s" % [n, Commentary.economy(_short(gm.team_names[0]), _short(gm.team_names[1]), _gold_lead())])
 
 func _hud_round_live(_n: int) -> void:
 	_announce("开战！", Color(1.0, 0.85, 0.35), 0.9)
@@ -615,8 +642,176 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 	var col := Color(0.4, 1.6, 2.0) if w == 0 else (Color(2.0, 0.5, 0.5) if w == 1 else Color(1.4, 1.4, 1.4))
 	var who: String = str(gm.team_names[w]) if w in [0, 1] else "双方"
 	_announce("%s 赢下本回合（%s）" % [who, reason] if w >= 0 else "平局（%s）" % reason, col, 2.0)
+	if bc_watch:
+		comment(Commentary.round_end(_short(gm.team_names[w]) if w in [0, 1] else "", reason, r.score, r.ROUNDS_TO_WIN, _cn()))
 	if gm.player != null:
 		var streak: int = r.loss_streak[gm.player.team]
 		var pay: float = r.WIN_PAY if w == gm.player.team else r.loss_pay(streak)
 		toast("回合收入 +%d 金%s" % [int(pay), "（连败 %d，补偿递增；下回合可原价卖出一件装备）" % streak if w != gm.player.team else ""], Color(1.0, 0.85, 0.3), 4.0)
 
+# ============================================================ M4-5 转播 HUD
+const BC_CYAN := Color(0.37, 0.91, 1.0)
+const BC_RED := Color(1.0, 0.42, 0.42)
+
+func _build_broadcast() -> void:
+	bc_bug_bg = Panel.new()
+	bc_bug_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.9), Color(1.0, 0.82, 0.25, 0.8)))
+	bc_bug_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(bc_bug_bg, Control.PRESET_CENTER_TOP, -330, 4, 660, 62)
+	hud.add_child(bc_bug_bg)
+	bc_bug = shp._rt(26)
+	bc_bug.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_place(bc_bug, Control.PRESET_CENTER_TOP, -322, 6, 644, 56)
+	hud.add_child(bc_bug)
+	bc_eco_bg = Panel.new()
+	bc_eco_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.88), Color(0.3, 0.8, 1.0, 0.6)))
+	bc_eco_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(bc_eco_bg, Control.PRESET_TOP_LEFT, 12, 8, 300, 96)
+	hud.add_child(bc_eco_bg)
+	bc_eco = shp._rt(14)
+	bc_eco.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_place(bc_eco, Control.PRESET_TOP_LEFT, 20, 12, 284, 60)
+	hud.add_child(bc_eco)
+	bc_lead_back = ColorRect.new()
+	bc_lead_back.color = BC_RED
+	bc_lead_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(bc_lead_back, Control.PRESET_TOP_LEFT, 22, 86, 276, 6)
+	hud.add_child(bc_lead_back)
+	bc_lead_a = ColorRect.new()
+	bc_lead_a.color = BC_CYAN
+	bc_lead_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bc_lead_back.add_child(bc_lead_a)
+	bc_cmt_bg = Panel.new()
+	bc_cmt_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.82), Color(1.0, 0.82, 0.25, 0.5)))
+	bc_cmt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(bc_cmt_bg, Control.PRESET_CENTER_BOTTOM, -400, -250, 800, 76)
+	hud.add_child(bc_cmt_bg)
+	bc_cmt_prev = _label(15, Color(0.7, 0.72, 0.85, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(bc_cmt_prev, Control.PRESET_CENTER_BOTTOM, -392, -246, 784, 24)
+	hud.add_child(bc_cmt_prev)
+	bc_cmt = _label(21, Color(1.0, 0.95, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+	_place(bc_cmt, Control.PRESET_CENTER_BOTTOM, -392, -218, 784, 36)
+	hud.add_child(bc_cmt)
+	_broadcast_visible(false, false)
+
+func _broadcast_visible(on: bool, watch: bool) -> void:
+	for c in [bc_bug_bg, bc_bug]:
+		c.visible = on
+	for c in [bc_eco_bg, bc_eco, bc_lead_back, bc_cmt, bc_cmt_prev]:
+		c.visible = watch
+	bc_cmt_bg.visible = false
+
+## the match setup's "broadcast" block (made by ui/league_ui.gd) switches the league HUD on
+func _broadcast_start() -> void:
+	bc_info = (gm.last_cfg.get("setup", {}) as Dictionary).get("broadcast", {})
+	bc_on = not bc_info.is_empty()
+	bc_watch = bc_on and bool(bc_info.get("watch", false))
+	_broadcast_visible(bc_on, bc_watch)
+	score_rt.visible = not bc_on
+	buff_lbl.visible = not bc_watch
+	bc_cmt.text = ""
+	bc_cmt_prev.text = ""
+	bc_cap_said = [false, false]
+	bc_core_said = false
+	feed_box.offset_top = 244.0 if bc_watch else 214.0
+	feed_box.offset_bottom = feed_box.offset_top + 220.0
+	if bc_on:
+		event_lbl.offset_top = 70.0
+		event_lbl.offset_bottom = 94.0
+	else:
+		event_lbl.offset_top = 46.0
+		event_lbl.offset_bottom = 70.0
+	if bc_watch:
+		comment("%s 对阵 %s，第 %d 图 · %s。" % [_short(gm.team_names[0]), _short(gm.team_names[1]), int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", ""))])
+
+func _cn() -> int:
+	return int(gm.team_kills[0]) + int(gm.team_kills[1]) + (gm.rounds.round_n if gm.rounds != null else 0)
+
+## the hero's player name with the hero in brackets ("阿杰（烬线）")
+func cname(h) -> String:
+	var pn: String = str(h.profile.get("name", ""))
+	return ("%s（%s）" % [pn, h.display_name()]) if pn != "" else str(h.display_name())
+
+## net worth of a team: gold in hand and the price of the items
+func _worth(tm: int) -> int:
+	var v := 0.0
+	for h in gm.heroes:
+		if h.team != tm:
+			continue
+		v += float(h.gold)
+		for id in h.inv:
+			v += float(ItemsDB.DB[id]["cost"])
+	return int(v)
+
+func _gold_lead() -> int:
+	return _worth(0) - _worth(1)
+
+## one line of commentary (watched league maps only); the previous line stays above it for a while
+func comment(text: String) -> void:
+	if not bc_watch:
+		return
+	bc_cmt_prev.text = bc_cmt.text
+	bc_cmt.text = text
+	bc_cmt_bg.visible = true
+	bc_cmt_t = 8.0
+	bc_cmt.modulate.a = 1.0
+
+func _pips(n: int, total: int, col: String) -> String:
+	var out := ""
+	for i in total:
+		out += ("[color=%s]●[/color]" % col) if i < n else "[color=#3a3f5c]●[/color]"
+	return out
+
+func _update_broadcast(r) -> void:
+	if not bc_on:
+		return
+	var to_win: int = r.ROUNDS_TO_WIN
+	var ss: Array = bc_info.get("series_score", [0, 0])
+	bc_bug.text = "[center][color=#5fe8ff]%s[/color]  %s  [b][color=#ffd23f]%d : %d[/color][/b]  %s  [color=#ff6a6a]%s[/color][/center]\n[center][font_size=14][color=#8a92b8]第 %d 图 · %s · 第 %d 回合 %s · %s %d : %d[/color][/font_size][/center]" % [
+		_short(gm.team_names[0]), _pips(r.score[0], to_win, "#5fe8ff"), r.score[0], r.score[1], _pips(r.score[1], to_win, "#ff6a6a"), _short(gm.team_names[1]),
+		int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", "")), r.round_n, _fmt(maxf(0.0, r.time_left())), str(bc_info.get("label", "")), int(ss[0]), int(ss[1])]
+	if not bc_watch:
+		return
+	var lines := ""
+	var w0 := _worth(0)
+	var w1 := _worth(1)
+	for tm in 2:
+		var lv := 0.0
+		var n := 0
+		for h in gm.heroes:
+			if h.team == tm:
+				lv += float(h.level)
+				n += 1
+		lines += "[color=%s]%s[/color]  经济 %d   击倒 %d   均级 %.1f\n" % ["#5fe8ff" if tm == 0 else "#ff6a6a", _short(gm.team_names[tm]), w0 if tm == 0 else w1, int(gm.team_kills[tm]), lv / maxf(1.0, float(n))]
+	bc_eco.text = lines
+	bc_lead_a.size = Vector2(276.0 * clampf(float(w0) / maxf(1.0, float(w0 + w1)), 0.0, 1.0), 6.0)
+	if r.phase == "live":
+		if r.core_open() and not bc_core_said:
+			bc_core_said = true
+			comment(Commentary.core_open())
+		for tm in 2:
+			if float(r.capture[tm]) >= 0.7 and not bool(bc_cap_said[tm]):
+				bc_cap_said[tm] = true
+				comment(Commentary.capture_close(_short(gm.team_names[tm]), int(float(r.capture[tm]) * 100.0)))
+	if bc_cmt_t > 0.0:
+		bc_cmt_t -= get_process_delta_time()
+		if bc_cmt_t < 1.0:
+			bc_cmt.modulate.a = clampf(bc_cmt_t, 0.0, 1.0)
+			bc_cmt_prev.modulate.a = clampf(bc_cmt_t, 0.0, 1.0)
+		if bc_cmt_t <= 0.0:
+			bc_cmt.text = ""
+			bc_cmt_prev.text = ""
+			bc_cmt_bg.visible = false
+			bc_cmt_prev.modulate.a = 1.0
+
+## the end of a watched map: the winner and the series standing
+func _broadcast_map_end() -> void:
+	var w: int = int(gm.winner)
+	var wn: String = _short(gm.team_names[w]) if w in [0, 1] else "双方"
+	center_lbl.label_settings.font_size = 60
+	center_lbl.label_settings.font_color = BC_CYAN if w == 0 else BC_RED
+	center_lbl.text = "%s 拿下第 %d 图" % [wn, int(bc_info.get("map_no", 1))]
+	sub_lbl.text = "回合比分  %s  %d : %d  %s     用时 %s\n\n%s\n\n[ 回车 继续 ]" % [gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
+		Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1]))]
+	comment(Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1])))
+	_flash(Color(1, 1, 1, 0.25))

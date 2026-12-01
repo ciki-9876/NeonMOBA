@@ -177,3 +177,67 @@ static func map_record(season: Dictionary, t: String) -> Dictionary:
 				r[0 if int(m["winner"]) == side else 1] += 1
 				out[m["map"]] = r
 	return out
+
+## ------------------------------------------------------------ M4-5 broadcast: series statistics
+## per-player totals over all maps: {pid: {"side", "k", "d", "a", "dmg", "heal", "maps", "wins", "heroes": {hid: n}, "score"}}
+## "score" is the MVP score (the per-map formula of mvp(), summed, plus 6 per map won)
+static func series_stats(s: Dictionary) -> Dictionary:
+	var out := {}
+	for m in s["maps"]:
+		for pid in m["players"]:
+			var r: Dictionary = m["players"][pid]
+			var e: Dictionary = out.get(pid, {"side": int(r.get("side", 0)), "k": 0, "d": 0, "a": 0, "dmg": 0.0, "heal": 0.0, "maps": 0, "wins": 0, "heroes": {}, "score": 0.0})
+			e["k"] = int(e["k"]) + int(r["k"])
+			e["d"] = int(e["d"]) + int(r["d"])
+			e["a"] = int(e["a"]) + int(r["a"])
+			e["dmg"] = float(e["dmg"]) + float(r["dmg"])
+			e["heal"] = float(e["heal"]) + float(r["heal"])
+			e["maps"] = int(e["maps"]) + 1
+			var won: bool = int(r.get("side", 0)) == int(m["winner"])
+			e["wins"] = int(e["wins"]) + (1 if won else 0)
+			var hid: String = str(r.get("hero", ""))
+			if hid != "":
+				e["heroes"][hid] = int(e["heroes"].get(hid, 0)) + 1
+			e["score"] = float(e["score"]) + float(r["k"]) * 3.0 + float(r["a"]) * 1.5 - float(r["d"]) + float(r["dmg"]) / 1500.0 + float(r["heal"]) / 1500.0 + (6.0 if won else 0.0)
+			out[pid] = e
+	return out
+
+## MVP of the whole series: the best score on the winning side ("" while no map is played)
+static func series_mvp(s: Dictionary) -> String:
+	var st := series_stats(s)
+	var best := ""
+	var best_v := -1e9
+	var win_side: int = 0 if str(s["winner"]) == str(s["a"]) else 1
+	for pid in st:
+		var e: Dictionary = st[pid]
+		if str(s["winner"]) != "" and int(e["side"]) != win_side:
+			continue
+		if float(e["score"]) > best_v:
+			best_v = float(e["score"])
+			best = str(pid)
+	return best
+
+## heroes a team picked this season ("研究对手"): {hid: times} from the finished series of the season
+static func hero_usage(season: Dictionary, t: String, what := "picks") -> Dictionary:
+	var out := {}
+	for s in season.get("done", []):
+		for side in 2:
+			if tid(s, side) != t:
+				continue
+			for m in s["maps"]:
+				var list: Array = []
+				if what == "picks":
+					list = m["picks"][side]
+				else:
+					list = m["bans"][side]
+				for hid in list:
+					out[str(hid)] = int(out.get(str(hid), 0)) + 1
+	return out
+
+## the n most used heroes of a usage table: [[hid, times]...]
+static func top_heroes(usage: Dictionary, n := 3) -> Array:
+	var arr := []
+	for hid in usage:
+		arr.append([str(hid), int(usage[hid])])
+	arr.sort_custom(func(a, b): return int(a[1]) > int(b[1]) or (int(a[1]) == int(b[1]) and str(a[0]) < str(b[0])))
+	return arr.slice(0, n)

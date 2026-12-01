@@ -16,6 +16,7 @@ const Profiles = preload("res://game/profiles.gd")
 const RunesDB = preload("res://game/runes_db.gd")
 const Terrain = preload("res://game/terrain.gd")
 const Maps = preload("res://game/maps.gd")
+const Commentary = preload("res://game/league/commentary.gd")
 
 signal world_cleared
 signal match_started
@@ -731,6 +732,8 @@ func _hero_died(v, killer) -> void:
 
 func _announce_revive(h) -> void:
 	var n: String = str(team_names[h.team]).trim_suffix("队")
+	if hd != null and hd.bc_watch:
+		hd.comment(Commentary.revive(n, hd.cname(h), int(rounds.revives_left[h.team])))
 	_feed("%s %s 开始读秒复活（%d 秒，全队剩余 %d 次）" % [n, ("你" if h.is_player and not autopilot else h.display_name()), int(rounds.REVIVE_TIME), int(rounds.revives_left[h.team])],
 		Color(0.6, 1.8, 1.2) if h.team == 0 else Color(1.8, 1.0, 0.6))
 
@@ -742,6 +745,11 @@ func _kill_feed(v, k, kt: int) -> void:
 	var n0: String = str(team_names[0]).trim_suffix("队")
 	var n1: String = str(team_names[1]).trim_suffix("队")
 	_feed("%s %s 击倒了 %s %s" % [(n0 if kt == 0 else n1), who_k, (n1 if kt == 0 else n0), who_v], fc)
+	if hd != null and hd.bc_watch:
+		if k != null:
+			hd.comment(Commentary.kill(n0 if kt == 0 else n1, hd.cname(k), hd.cname(v), str(k.display_name()), int(k.streak), not first_blood, team_kills[0] + team_kills[1]))
+		else:
+			hd.comment(Commentary.fall(hd.cname(v)))
 	if not first_blood:
 		first_blood = true
 		_announce("第一滴血！", Color(1.0, 0.3, 0.35), 1.4)

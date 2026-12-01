@@ -27,6 +27,7 @@ const Market = preload("res://game/league/market.gd")
 const Scenes = preload("res://game/story/scenes.gd")
 const Weekend = preload("res://game/story/weekend.gd")
 const ShellT = preload("res://ui/shell.gd")
+const BroadcastT = preload("res://ui/broadcast.gd")
 const Calendar = preload("res://game/league/calendar.gd")
 const Prologue = preload("res://game/league/prologue.gd")
 const Worlds = preload("res://game/league/worlds.gd")
@@ -35,6 +36,7 @@ const Career = preload("res://game/league/career.gd")
 const Meta = preload("res://game/league/meta.gd")
 const Coach = preload("res://game/league/coach.gd")
 var shell: ShellT
+var bc: BroadcastT            # M4-5: the full-screen broadcast screens of a series (禁选界面, 系列赛结算)
 
 const MatchT = preload("res://game/match.gd")
 var gm: MatchT
@@ -116,10 +118,13 @@ func build() -> void:
 	for t in PHONE_TABS:
 		shell.add_app(shell.phone, t[1], _set_tab.bind(t[0]), 88)
 	_use(shell.pc)
+	bc = BroadcastT.new()
+	bc.lg = self
+	bc.build(hd.ui_root)
 	# watching a league map (nobody controlled by the player): skip it, the rest is decided by the instant resolver
 	skip_btn = shp._small_btn("跳过本局，直接出结果", 200)
 	skip_btn.custom_minimum_size.y = 34
-	hd._place(skip_btn, Control.PRESET_TOP_RIGHT, -216, 64, 200, 34)
+	hd._place(skip_btn, Control.PRESET_TOP_RIGHT, -216, 204, 200, 34)
 	skip_btn.visible = false
 	skip_btn.pressed.connect(_skip_live_map)
 	hd.ui_root.add_child(skip_btn)
@@ -579,6 +584,8 @@ func _stage_label() -> String:
 func refresh() -> void:
 	if root == null:
 		return
+	if view != "series" and bc != null:
+		bc.hide_all()
 	if view == "pick" or view == "series" or view == "meta":
 		if shell.device != "pc":
 			shell.device = "pc"
@@ -600,6 +607,8 @@ func refresh() -> void:
 	_update_room()
 	_update_taskbar()
 	if Finance.bankrupt(season["world"]):
+		if bc != null:
+			bc.hide_all()
 		_show_bankrupt()
 		return
 	var me: Dictionary = World.team(season["world"], str(season["human"]))
@@ -739,6 +748,8 @@ func _quick_my_series() -> void:
 	refresh()
 
 func _process(_d: float) -> void:
+	if bc != null:
+		bc.tick(_d)
 	if skip_btn == null:
 		return
 	skip_btn.visible = in_match and gm.state == C.S.PLAY and gm.autopilot
@@ -1567,14 +1578,14 @@ func _set_lineup(role: String, pid: String) -> void:
 	refresh()
 
 ## 4 选 3: the human picks the three starters of the next map (default: the AI suggestion)
-func _show_lineup_picker() -> void:
+func _show_lineup_picker(parent: Control) -> void:
 	var w: Dictionary = season["world"]
 	var tid: String = Series.tid(cur, human_side)
 	if not Series.valid_lineup(w, tid, my_lineup):
 		my_lineup = People.best_lineup(w, tid)
 	var mates: Array = [str(my_lineup["tank"]), str(my_lineup["carry"]), str(my_lineup["support"])]
 	var info: Dictionary = People.lineup_info(w, mates)
-	body.add_child(_rt("[b]首发（4 选 3）[/b]  [color=#8a92b8]队内沟通 %.1f / 3 · 比赛中每回合购买阶段都可以换人[/color]" % float(info["comm"]), 16))
+	parent.add_child(_rt("[b]首发（4 选 3）[/b]  [color=#8a92b8]队内沟通 %.1f / 3 · 比赛中每回合购买阶段都可以换人[/color]" % float(info["comm"]), 16))
 	for role in Series.ROLE_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -1593,149 +1604,64 @@ func _show_lineup_picker() -> void:
 			row.add_child(b)
 		var mod_txt := "配合修正 %+.1f" % float(info["mods"].get(str(my_lineup[role]), 0.0))
 		row.add_child(_rt("[color=#8a92b8]%s[/color]" % mod_txt, 13))
-		body.add_child(row)
+		parent.add_child(row)
 
-func _show_series() -> void:
-	var w: Dictionary = season["world"]
-	var head := "[b]%s  %d : %d  %s[/b]   [color=#8a92b8]BO%d · %s[/color]" % [_team_bb(str(cur["a"])), int(cur["score"][0]), int(cur["score"][1]),
-		_team_bb(str(cur["b"])), int(cur.get("best_of", 3)), ("世界赛" if str(cur.get("league", "")) == "worlds" else "") + str({"regular": "常规赛", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛", "cup": "联赛杯 · %s" % Cup.ROUND_NAMES[int(cur.get("round", 0))]}.get(str(cur["kind"]), ""))]
-	body.add_child(_rt(head, 20))
-	# finished maps
-	var i := 1
-	for m in cur["maps"]:
-		var mvp: String = Stories.player_name(season, str(m["mvp"]))
-		var picks := ["", ""]
-		for side in 2:
-			var names := []
-			for hid in m["picks"][side]:
-				names.append(_hero_name(hid))
-			picks[side] = "、".join(PackedStringArray(names))
-		body.add_child(_rt("第 %d 图 %s   %s [b]%d:%d[/b] %s   （%s 对 %s）  MVP %s  [color=#8a92b8]%s[/color]" % [i, _map_name(str(m["map"])),
-			_team_bb(str(cur["a"])), m["score"][0], m["score"][1], _team_bb(str(cur["b"])), picks[0], picks[1], mvp,
-			"实机" if str(m.get("mode", "")) == "full" else "直接出结果"], 14))
-		i += 1
+## the kind of a series for the headline: "世界赛小组赛", "常规赛", "联赛杯 · 决赛" ...
+func _series_label(s: Dictionary) -> String:
+	var kinds := {"regular": "常规赛", "semi": "半决赛", "final": "总决赛", "promo": "升降级附加赛", "group": "小组赛"}
+	var k: String = str(s.get("kind", ""))
+	var name: String = ("联赛杯 · %s" % Cup.ROUND_NAMES[int(s.get("round", 0))]) if k == "cup" else str(kinds.get(k, ""))
+	return "BO%d · %s%s" % [int(s.get("best_of", 3)), "世界赛 " if str(s.get("league", "")) == "worlds" else "", name]
+
+## the status line of the series screens (also what a screen reader / test sees)
+func _series_status() -> String:
 	if Series.done(cur):
-		status.text = "系列赛结束：%s 获胜。" % _tname(str(cur["winner"]))
-		actions.add_child(_btn("返回赛程", _back_to_hub, 150))
-		return
-	# map veto
+		return "系列赛结束：%s 获胜。" % _tname(str(cur["winner"]))
 	var v: Dictionary = cur["veto"]
-	var vt := "[b]地图[/b]  "
-	var vm := []
-	for k in (v["maps"] as Array).size():
-		vm.append("第 %d 图 %s" % [k + 1, _map_name(str(v["maps"][k]))])
-	vt += "   ".join(PackedStringArray(vm))
-	if not (v["bans"] as Array).is_empty():
-		vt += "   [color=#8a92b8]（禁用 %s）[/color]" % _map_name(str(v["bans"][0]))
-	body.add_child(_rt(vt, 15))
 	if Draft.veto_action(v) != "done":
 		var vside: int = Draft.veto_side(v)
 		var verb: String = "选择" if Draft.veto_action(v) == "pick" else "禁用"
 		if vside == human_side:
-			status.text = "轮到你%s地图（%s）。" % [verb, ["第 1 图", "第 2 图", "一张，剩下的一张作为决胜图"][int(v["step"])]]
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			for m in Draft.veto_left(v):
-				row.add_child(_btn("%s %s" % [verb, _map_name(m)], _human_veto.bind(m), 170))
-			body.add_child(row)
-			for m in Draft.veto_left(v):
-				var rec: Array = Series.map_record(season, str(season["human"])).get(m, [0, 0])
-				body.add_child(_rt("  [color=#8a92b8]%s：%s  我方本赛季 %d 胜 %d 负[/color]" % [_map_name(m), Maps.MAPS[m]["desc"], rec[0], rec[1]], 13))
-		else:
-			status.text = "%s 正在%s地图……" % [_tname(Series.tid(cur, vside)), verb]
-		return
-	# hero draft of the next map
+			return "轮到你%s地图（%s）。" % [verb, ["第 1 图", "第 2 图", "一张，剩下的一张作为决胜图"][int(v["step"])]]
+		return "%s 正在%s地图……" % [_tname(Series.tid(cur, vside)), verb]
+	var map_no: int = (cur["maps"] as Array).size() + 1
 	var d: Dictionary = cur["draft"]
 	if d.is_empty():
-		status.text = "第 %d 图：%s。%s准备禁选英雄。" % [(cur["maps"] as Array).size() + 1, _map_name(Series.next_map(cur)), "先定首发，再" if human_side >= 0 else ""]
-		if human_side >= 0:
-			_show_lineup_picker()
-		actions.add_child(_btn("开始禁选", _start_map_draft, 150))
-		if human_side < 0:
-			actions.add_child(_btn("整个系列赛直接出结果", _skip_series, 200))
-		actions.add_child(_btn("返回赛程", _back_to_hub, 120))
-		return
-	_show_draft(d, w)
-
-func _show_draft(d: Dictionary, w: Dictionary) -> void:
-	var map_no: int = (cur["maps"] as Array).size() + 1
-	var roles := [Series.roles_of(cur, w, 0), Series.roles_of(cur, w, 1)]
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 24)
-	body.add_child(cols)
-	for side in 2:
-		var txt := "%s%s\n" % [_team_bb(Series.tid(cur, side)), "  [color=#8a92b8]（先手）[/color]" if int(d.get("first", 0)) == side else ""]
-		var bans := []
-		for hid in d["bans"][side]:
-			bans.append(_hero_name(hid))
-		txt += "禁用：%s\n" % ("、".join(PackedStringArray(bans)) if not bans.is_empty() else "—")
-		for role in Series.ROLE_ORDER:
-			var p: Dictionary = roles[side][role]
-			var hid: String = str(d["picks"][side].get(role, ""))
-			var pick: String = "[b]%s[/b] %s" % [_hero_name(hid), Profiles.stage(p, hid)[1]] if hid != "" else "[color=#8a92b8]…[/color]"
-			var sig := []
-			for sh in p["sig"]:
-				sig.append(_hero_name(sh))
-			txt += "[color=%s]%s[/color] %s：%s   [color=#8a92b8]招牌 %s[/color]\n" % [ROLE_COL[role], HeroesDB.ROLE_NAMES[role], p["name"], pick, "、".join(PackedStringArray(sig))]
-		var r := _rt(txt, 15)
-		r.custom_minimum_size.x = 580
-		cols.add_child(r)
+		return "第 %d 图：%s。%s准备禁选英雄。" % [map_no, _map_name(Series.next_map(cur)), "先定首发，再" if human_side >= 0 else ""]
 	if Draft.done(d):
-		status.text = "第 %d 图 %s：禁选完成。" % [map_no, _map_name(Series.next_map(cur))]
-		if human_side >= 0:
-			var cap_role := ""
-			for r in cur["lineup"][human_side]:
-				if str(cur["lineup"][human_side][r]) == Cast.PROTAGONIST:
-					cap_role = str(r)
-			if cap_role != "":
-				actions.add_child(_btn("亲自上场（操控 %s）" % _hero_name(str(d["picks"][human_side][cap_role])), _play_map.bind(true), 230))
-				actions.add_child(_btn("观战（AI 代打）", _play_map.bind(false), 170))
-			else:
-				actions.add_child(_btn("观战（队长在替补席）", _play_map.bind(false), 200))
-		else:
-			actions.add_child(_btn("观战本图", _play_map.bind(false), 140))
-		actions.add_child(_btn("跳过（直接出结果）", _quick_map, 190))
-		if human_side < 0:
-			actions.add_child(_btn("返回赛程", _back_to_hub, 120))
+		return "第 %d 图 %s：禁选完成。" % [map_no, _map_name(Series.next_map(cur))]
+	var step: Array = Draft.current(d)
+	var verb2: String = "禁用" if str(step[0]) == "ban" else "选择"
+	if int(step[1]) != human_side:
+		return "第 %d 图 %s：%s 正在%s英雄……" % [map_no, _map_name(Series.next_map(cur)), _tname(Series.tid(cur, int(step[1]))), verb2]
+	return "第 %d 图 %s：轮到你%s英雄。%s" % [map_no, _map_name(Series.next_map(cur)), verb2,
+		"每个职业选 1 个，由对应职业的选手使用。" if str(step[0]) == "pick" else "禁掉对手最擅长的英雄。"]
+
+## M4-5: the series is shown by the full-screen broadcast screens (ui/broadcast.gd)
+func _show_series() -> void:
+	status.text = _series_status()
+	bc.show_series()
+
+## the countdown of a human step ran out: play what the AI would play for the club
+func _auto_human_step() -> void:
+	if view != "series" or cur.is_empty() or human_side < 0 or in_match:
 		return
-	var cur_step: Array = Draft.current(d)
-	var action: String = str(cur_step[0])
-	var side3: int = int(cur_step[1])
-	var verb: String = "禁用" if action == "ban" else "选择"
-	if side3 != human_side:
-		status.text = "第 %d 图 %s：%s 正在%s英雄……" % [map_no, _map_name(Series.next_map(cur)), _tname(Series.tid(cur, side3)), verb]
+	var rng := Season.rng_of(season)
+	var v: Dictionary = cur["veto"]
+	if Draft.veto_action(v) != "done":
+		if Draft.veto_side(v) != human_side:
+			return
+		var m: String = Draft.veto_ai(v, human_side, Series.map_record(season, Series.tid(cur, human_side)), rng)
+		Season.save_rng(season, rng)
+		_human_veto(m)
 		return
-	status.text = "第 %d 图 %s：轮到你%s英雄。%s" % [map_no, _map_name(Series.next_map(cur)), verb,
-		"每个职业选 1 个，由对应职业的选手使用。" if action == "pick" else "禁掉对手最擅长的英雄。"]
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	body.add_child(grid)
-	var ok := Draft.available(d, side3, action)
-	var mine: Dictionary = roles[side3]
-	var theirs: Dictionary = roles[1 - side3]
-	for hid in HeroesDB.ORDER:
-		var role: String = str(HeroesDB.HEROES[hid]["role"])
-		var who: Dictionary = mine[role] if action == "pick" else theirs[role]
-		var note := "%s %s" % [who["name"], Profiles.stage(who, hid)[1]]
-		if (who["sig"] as Dictionary).has(hid):
-			note = "★" + note
-		var b := shp._small_btn("%s · %s\n%s" % [_hero_name(hid), HeroesDB.ROLE_NAMES[role], note], 190)
-		b.custom_minimum_size.y = 52
-		var tex_key: String = str(HeroesDB.HEROES[hid]["sprite"]) + "_0"
-		if gm.TEX.has(tex_key):
-			b.icon = gm.TEX[tex_key]
-			b.expand_icon = false
-		if d["taken"].has(hid):
-			b.disabled = true
-			b.modulate = Color(0.45, 0.45, 0.5)
-		elif not ok.has(hid):
-			b.disabled = true
-			b.modulate = Color(0.65, 0.65, 0.7)
-		else:
-			b.pressed.connect(_human_draft.bind(hid))
-		grid.add_child(b)
+	var d: Dictionary = cur["draft"]
+	if d.is_empty() or Draft.done(d) or int(Draft.current(d)[1]) != human_side:
+		return
+	var roles := [Series.roles_of(cur, season["world"], 0), Series.roles_of(cur, season["world"], 1)]
+	var hid: String = Draft.ai_choice(d, human_side, roles[human_side], roles[1 - human_side], rng, 0.2)
+	Season.save_rng(season, rng)
+	_human_draft(hid)
 
 func _back_to_hub() -> void:
 	view = "hub"
@@ -1772,8 +1698,14 @@ func _play_map(human_plays: bool) -> void:
 	match_swap = bool(args["swap"])
 	args["setup"]["league"] = true
 	args["setup"]["league_watch"] = not human_plays
+	var sc: Array = (cur["score"] as Array).duplicate()
+	if match_swap:
+		sc.reverse()
+	args["setup"]["broadcast"] = {"watch": not human_plays, "label": _series_label(cur), "series_score": sc,
+		"map_no": (cur["maps"] as Array).size() + 1, "map_name": _map_name(Series.next_map(cur))}
 	in_match = true
 	root.visible = false
+	bc.hide_all()
 	var rng := Season.rng_of(season)
 	var mseed: int = rng.randi() % 1000000
 	Season.save_rng(season, rng)
