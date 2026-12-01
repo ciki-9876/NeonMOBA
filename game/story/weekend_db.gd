@@ -232,7 +232,7 @@ const EVENTS := {
 		]},
 
 	"wk_old_man": {"type": "adventure", "loc": "网咖", "rarity": "legend", "unique": true, "title": "网吧角落里的老人", "show": "cg", "bg": "cg_cafe_night",
-		"cast": ["stranger"], "if": [["week", ">=", 3]], "proposer": "",
+		"cast": ["stranger"], "if": [["week", ">=", 3], ["staff_free", "oldman"]], "proposer": "",
 		"pitch": "周叔说这几天网吧角落里总坐着个老头，天天只打一个英雄，要不要去看看？",
 		"beats": [
 			{"s": "", "t": "靠窗的角落，一个戴老花镜的老人坐在最旧的那台机子前，面前放着一杯没喝完的浓茶。"},

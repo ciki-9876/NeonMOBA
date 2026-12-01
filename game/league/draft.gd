@@ -184,13 +184,8 @@ static func lineup(d: Dictionary, side: int, roles: Dictionary, order: Array) ->
 		profs.append(roles[role])
 	return [heroes, profs]
 
-## noise of a team's drafting (coach quality): tier 1 drafts sharply, tier 3 makes mistakes
-## a coach with the 禁选大师 skill removes the mistakes (game/league/cast_db.gd COACH_SKILLS)
+## noise of a team's drafting: the head coach's 战术 (M4-4, game/league/coach.gd draft_noise); without a coach the
+## tier decides (tier 1 drafts sharply, tier 3 makes mistakes)
 static func noise_for(team: Dictionary, world := {}) -> float:
-	var coach: String = str(team.get("coach", ""))
-	if coach != "" and not world.is_empty():
-		var sk: String = str(world.get("staff", {}).get(coach, {}).get("skill", ""))
-		var Cast = load("res://game/league/cast_db.gd")
-		if Cast.COACH_SKILLS.has(sk):
-			return float(Cast.COACH_SKILLS[sk]["draft_noise"])
-	return {1: 0.3, 2: 0.6, 3: 1.0}.get(int(team["tier"]), 0.6)
+	var Coach = load("res://game/league/coach.gd")
+	return Coach.draft_noise(world, team)

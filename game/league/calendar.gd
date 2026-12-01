@@ -13,6 +13,7 @@ const World = preload("res://game/league/world.gd")
 const Training = preload("res://game/league/training.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Weekend = preload("res://game/story/weekend.gd")
+const Coach = preload("res://game/league/coach.gd")
 
 const DAY_NAMES := ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const MATCH_DAY := 5
@@ -128,12 +129,13 @@ static func run_day(season: Dictionary) -> void:
 		Finance.book(season, amt, "直播收入")
 		lines.append("直播收入 +%d" % amt)
 	elif act == "bond":
-		Finance.book(season, -BOND_COST, "团建")
+		var bc: int = int(BOND_COST * Coach.cost_mult(w, str(season["human"])))
+		Finance.book(season, -bc, "团建")
 		for i in ids.size():
 			for j in range(i + 1, ids.size()):
 				if not is_off(season, str(ids[i]), d) and not is_off(season, str(ids[j]), d):
 					World.add_rel(w, str(ids[i]), str(ids[j]), 2.0)
-		lines.append("团建 -%d，关系变好了" % BOND_COST)
+		lines.append("团建 -%d，关系变好了" % bc)
 	elif act == "scout":
 		c["scouted"] = true
 		lines.append("研究了下一个对手的录像")
@@ -147,8 +149,8 @@ static func run_day(season: Dictionary) -> void:
 				if focus == "rest":
 					f -= REST
 				else:
-					var r: Dictionary = Training.apply_session(p, focus, rng, DAY_TRAIN)
-					f = float(p.get("fatigue", 0.0)) + TRAIN_FATIGUE
+					var r: Dictionary = Training.apply_session(p, focus, rng, DAY_TRAIN * Coach.train_mult(w, str(season["human"]), p, focus))
+					f = float(p.get("fatigue", 0.0)) + TRAIN_FATIGUE + Coach.train_fatigue_extra(w, str(season["human"]))
 					if focus.begins_with("hero:"):
 						var tr: Dictionary = c["trained"].get(str(pid), {})
 						tr[focus.substr(5)] = true
@@ -170,7 +172,7 @@ static func run_day(season: Dictionary) -> void:
 	elif d == WORK_DAYS - 1 and bool(c["scouted"]):
 		for pid in ids:
 			var q: Dictionary = w["players"][pid]
-			q["form"] = clampf(float(q.get("form", 0.0)) + SCOUT_FORM, -3.0, 3.0)
+			q["form"] = clampf(float(q.get("form", 0.0)) + SCOUT_FORM * Coach.scout_mult(w, str(season["human"])), -3.0, 3.0)
 	c["log"].append({"day": d, "text": "%s · %s%s" % [DAY_NAMES[d], "周末活动" if act == "weekend" else ACTS.get(act, {}).get("name", "休息"), ("：" + "；".join(PackedStringArray(lines))) if not lines.is_empty() else ""]})
 	c["day"] = d + 1
 
@@ -191,6 +193,7 @@ static func _focus(season: Dictionary, pid: String, rng: RandomNumberGenerator) 
 ## heroes nobody trained this week slowly lose proficiency (as in the weekly model)
 static func _week_decay(season: Dictionary, ids: Array) -> void:
 	var c := ensure(season)
+	var dm: float = Coach.decay_mult(season["world"], str(season["human"]))
 	for pid in ids:
 		var p: Dictionary = season["world"]["players"][pid]
 		var tr: Dictionary = c["trained"].get(str(pid), {})
@@ -199,7 +202,7 @@ static func _week_decay(season: Dictionary, ids: Array) -> void:
 				continue
 			var pr: float = float(p["prof"][hid])
 			if pr > 60.0:
-				p["prof"][hid] = maxf(60.0, pr - (Training.DECAY * 0.5 if (p["sig"] as Dictionary).has(hid) else Training.DECAY))
+				p["prof"][hid] = maxf(60.0, pr - dm * (Training.DECAY * 0.5 if (p["sig"] as Dictionary).has(hid) else Training.DECAY))
 
 ## live every day up to (not including) day `to`
 static func run_to(season: Dictionary, to: int) -> void:

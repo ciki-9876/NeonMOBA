@@ -8,7 +8,6 @@ const Finance = preload("res://game/league/finance.gd")
 
 const WINDOW_WEEKS := [1, 3, 4]                 # regular-season weeks (1-based) with an open window; plus the off-season
 const AI_BUDGET := {"pro": {1: 60000, 2: 35000, 3: 20000}, "sec": 12000}
-const COACH_PAY := {"qin": "mid"}
 const WILL_LABELS := [[65.0, "很想来"], [45.0, "考虑"], [-999.0, "不愿意"]]
 const ACCEPT := 45.0                            # willingness needed to accept
 
@@ -261,33 +260,12 @@ static func renew(season: Dictionary, pid: String, years: int) -> String:
 	p.erase("leaving")
 	return "%s 续约 %d 年。" % [p["name"], years]
 
-# ============================================================ coaches
+# ============================================================ coaches (M4-4: game/league/coach.gd)
 static func coach_available(season: Dictionary, sid: String) -> Dictionary:
-	var w: Dictionary = season["world"]
-	var s: Dictionary = w["staff"].get(sid, {})
-	if s.is_empty() or str(s.get("kind", "")) != "coach":
-		return {"ok": false, "why": ""}
-	if str(s.get("team", "")) != "":
-		return {"ok": false, "why": "已在%s执教。" % World.team(w, str(s["team"])).get("name", "")}
-	if sid == "qin":
-		var flags: Dictionary = w.get("story", {}).get("flags", {})
-		var h: String = str(season["human"])
-		if not flags.has("qin_interest") and str(World.team(w, h).get("league", "")) != "pro":
-			return {"ok": false, "why": "她不认识你，也看不上一支次级联赛的队。"}
-	return {"ok": true, "why": "周薪 %d" % int(Finance.PAY[COACH_PAY.get(sid, "mid")])}
+	return load("res://game/league/coach.gd").available(season, sid)
 
 static func hire_coach(season: Dictionary, sid: String) -> Dictionary:
-	var av := coach_available(season, sid)
-	if not bool(av["ok"]):
-		return av
-	var w: Dictionary = season["world"]
-	var h: String = str(season["human"])
-	var Rules = load("res://game/story/rules.gd")
-	Rules.apply_one(season, ["coach", sid, h], {}, null)
-	Finance.club(w)["staff_pay"][sid] = str(COACH_PAY.get(sid, "mid"))
-	var Stories = load("res://game/league/stories.gd")
-	Stories.add(season, "%s 出任%s主教练。" % [World.display_name(w, sid), World.team(w, h)["name"]], "story")
-	return {"ok": true, "why": "%s 加入了！" % World.display_name(w, sid)}
+	return load("res://game/league/coach.gd").hire(season, sid)
 
 # ============================================================ AI clubs
 static func budget(world: Dictionary, tid: String) -> int:

@@ -15,8 +15,8 @@ const HALL_MAX := 50
 static var path := "user://meta.sav"
 
 ## ending id -> points, best first
-const ENDING_POINTS := {"world_champ": 60, "world_final": 45, "world_stage": 35, "pro_champ": 30, "pro_team": 20, "sec_team": 10, "bankrupt": 5}
-const ENDING_ORDER := ["world_champ", "world_final", "world_stage", "pro_champ", "pro_team", "sec_team", "bankrupt"]
+const ENDING_POINTS := {"world_champ": 60, "world_final": 45, "pro_champ": 35, "world_stage": 30, "pro_team": 20, "sec_team": 10, "bankrupt": 5}
+const ENDING_ORDER := ["world_champ", "world_final", "pro_champ", "world_stage", "pro_team", "sec_team", "bankrupt"]
 const FIRST_BONUS := 0.5       # +50% of the ending points the first time that ending is reached
 const BANKRUPT_MULT := 0.5
 
@@ -39,8 +39,8 @@ const NODES := {
 		"desc": "选第四人时能看到每个候选人的潜力范围；路人候选人多 1 名。"},
 	"bond": {"name": "兄弟情", "branch": "羁绊", "cost": 20, "req": "", "ready": true,
 		"desc": "开局时江驰和大熊、小鱼的关系 +15，两人的满意度 +10。"},
-	"oldman": {"name": "网吧老人的笔记", "branch": "教练", "cost": 40, "req": "recall1", "ready": false,
-		"desc": "网吧角落里的老人可以作为教练聘请。（教练系统完成后开放）"},
+	"oldman": {"name": "网吧老人的笔记", "branch": "教练", "cost": 40, "req": "recall1", "ready": true,
+		"desc": "网吧角落里的老人「钟伯」开局就可以聘为主教练：周薪最低，训练 17、心态 18，技能「静水」「百变」。"},
 }
 const NODE_ORDER := ["recall1", "recall2", "money1", "money2", "feel1", "feel2", "eye", "bond", "oldman"]
 

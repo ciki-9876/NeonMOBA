@@ -238,6 +238,7 @@ static func ranks(season: Dictionary) -> Dictionary:
 static func advance(season: Dictionary) -> void:
 	if not stage_done(season):
 		return
+	load("res://game/league/coach.gd").ensure(season["world"])     # old saves: the M4-4 coaches
 	Training.commit_human(season)
 	Calendar.end_week(season)
 	var playing := {}
@@ -400,6 +401,7 @@ static func next_season(season: Dictionary) -> Dictionary:
 				break
 	var news: Array = People.offseason(world, rng, int(season["no"]))
 	news.append_array(Market.ai_offseason(world, rng))
+	news.append_array(load("res://game/league/coach.gd").ai_offseason(world))
 	for t in world["teams"]:
 		World.fix_roster(world, str(t["id"]), rng)
 		var lg: String = str(t["league"])

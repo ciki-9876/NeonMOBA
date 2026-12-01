@@ -111,20 +111,50 @@ const REGULAR := {
 	"rook": {"handle": "Rook", "role": "tank", "team": "tdl", "slot": "bench", "gender": "m", "nation": "PH", "age": 19, "langs": {"en": 3, "tl": 3}},
 }
 
-## staff and other people (no match numbers yet; coaches have a placeholder skill)
+## staff and other people: owners, media, and the head coaches (M4-4)
 const STAFF := {
 	"qin": {"name": "秦岚", "handle": "秦岚", "kind": "coach", "team": "", "gender": "f", "nation": "CN", "age": 29,
-		"skill": "bp_master", "persona": [8, 6, 4, 6, 7], "tagline": "被老板开除的最好的教练"},
+		"persona": [8, 6, 4, 6, 7], "tagline": "被老板开除的最好的教练", "story": true,
+		"coach": {"t": 17, "r": 15, "m": 12, "skills": ["bp_master"], "pay": "high", "req": ""}},
 	"zhou": {"name": "周建国", "handle": "老周", "kind": "owner", "team": "spark", "gender": "m", "nation": "CN", "age": 52,
 		"persona": [3, 9, 3, 4, 8], "tagline": "抠门、嘴硬、心软的网吧老板"},
 	"qian": {"name": "钱满", "handle": "钱总", "kind": "owner", "team": "phm", "gender": "m", "nation": "CN", "age": 45,
 		"persona": [9, 2, 10, 8, 5], "tagline": "一掷千金的金主，钱来路不明"},
 	"ake": {"name": "阿珂", "handle": "阿珂", "kind": "media", "team": "", "gender": "f", "nation": "CN", "age": 26,
 		"persona": [6, 5, 5, 6, 9], "tagline": "毒舌但讲理的解说"},
+	# --- head coaches (M4-4, docs/design/教练系统设计.md). coach: t 战术 / r 训练 / m 心态 (1–20), skills (Coach.SKILLS),
+	#     pay tier, req "pro" = only joins a 职业联赛 club. "story": moves only through the story; "unlock": a 局外成长 node.
+	"oldman": {"name": "钟远山", "handle": "钟伯", "kind": "coach", "team": "", "gender": "m", "nation": "CN", "age": 67,
+		"persona": [3, 9, 1, 4, 5], "tagline": "网吧角落里的老人，第一代职业选手", "story": true, "unlock": "oldman",
+		"coach": {"t": 13, "r": 17, "m": 18, "skills": ["still", "pool"], "pay": "low", "req": ""}},
+	"lin": {"name": "林泽", "handle": "林泽", "kind": "coach", "team": "sky", "gender": "m", "nation": "CN", "age": 41,
+		"persona": [6, 7, 5, 6, 5], "tagline": "天穹的老帅，求稳", "coach": {"t": 15, "r": 11, "m": 13, "skills": ["calm"], "pay": "high", "req": "pro"}},
+	"park": {"name": "朴成浩", "handle": "Park", "kind": "coach", "team": "aur", "gender": "m", "nation": "KR", "age": 38,
+		"persona": [8, 6, 6, 7, 4], "tagline": "把 King 捧成王的人", "coach": {"t": 16, "r": 12, "m": 11, "skills": ["star"], "pay": "top", "req": "pro"}},
+	"zhao": {"name": "赵铁", "handle": "赵铁", "kind": "coach", "team": "rf", "gender": "m", "nation": "CN", "age": 45,
+		"persona": [6, 5, 4, 8, 3], "tagline": "严厉，迷信加练", "coach": {"t": 12, "r": 13, "m": 9, "skills": ["drill"], "pay": "mid", "req": ""}},
+	"erik": {"name": "Erik", "handle": "Erik", "kind": "coach", "team": "ds", "gender": "m", "nation": "SE", "age": 35,
+		"persona": [6, 6, 5, 5, 6], "tagline": "数据流教练，看录像比看人多", "coach": {"t": 13, "r": 12, "m": 12, "skills": ["pool"], "pay": "mid", "req": "pro"}},
+	"ma": {"name": "马冲", "handle": "马冲", "kind": "coach", "team": "thd", "gender": "m", "nation": "CN", "age": 50,
+		"persona": [4, 6, 6, 5, 7], "tagline": "雷霆老板的远房亲戚", "coach": {"t": 9, "r": 11, "m": 8, "skills": ["thrift"], "pay": "mid", "req": ""}},
+	"roger": {"name": "Roger", "handle": "Roger", "kind": "coach", "team": "phm", "gender": "m", "nation": "US", "age": 33,
+		"persona": [8, 3, 8, 7, 6], "tagline": "钱总高薪挖来的美国教练", "coach": {"t": 12, "r": 10, "m": 10, "skills": ["star"], "pay": "top", "req": "pro"}},
+	"gu": {"name": "顾长河", "handle": "老顾", "kind": "coach", "team": "owl", "gender": "m", "nation": "CN", "age": 55,
+		"persona": [3, 9, 3, 4, 6], "tagline": "带过三代选手的老教练", "coach": {"t": 11, "r": 12, "m": 14, "skills": ["calm"], "pay": "mid", "req": ""}},
+	"hemin": {"name": "何敏", "handle": "何敏", "kind": "coach", "team": "tdl", "gender": "f", "nation": "CN", "age": 31,
+		"persona": [6, 7, 4, 5, 7], "tagline": "青训出身，擅长带新人", "coach": {"t": 11, "r": 14, "m": 11, "skills": ["youth"], "pay": "mid", "req": ""}},
+	"suqing": {"name": "苏晴", "handle": "苏晴", "kind": "coach", "team": "zp", "gender": "f", "nation": "CN", "age": 27,
+		"persona": [8, 5, 5, 6, 6], "tagline": "零点的少帅", "coach": {"t": 12, "r": 12, "m": 10, "skills": ["gel"], "pay": "mid", "req": ""}},
+	"wangmeng": {"name": "王猛", "handle": "王猛", "kind": "coach", "team": "iw", "gender": "m", "nation": "CN", "age": 40,
+		"persona": [5, 8, 4, 6, 4], "tagline": "钢铁意志就是他练出来的", "coach": {"t": 9, "r": 13, "m": 8, "skills": ["drill"], "pay": "low", "req": ""}},
+	"chenmo": {"name": "陈默", "handle": "陈默", "kind": "coach", "team": "", "gender": "m", "nation": "CN", "age": 33,
+		"persona": [4, 7, 3, 4, 5], "tagline": "次级联赛退下来的助教，话少", "coach": {"t": 9, "r": 11, "m": 10, "skills": ["gel"], "pay": "low", "req": ""}},
+	"ali": {"name": "李丽", "handle": "阿丽", "kind": "coach", "team": "", "gender": "f", "nation": "CN", "age": 26,
+		"persona": [7, 6, 3, 5, 8], "tagline": "前青训教练，想带一支自己的队", "coach": {"t": 8, "r": 13, "m": 11, "skills": ["youth"], "pay": "low", "req": ""}},
+	"hans": {"name": "Hans", "handle": "Hans", "kind": "coach", "team": "", "gender": "m", "nation": "DE", "age": 47,
+		"persona": [7, 5, 6, 7, 5], "tagline": "欧洲回流的老教练", "coach": {"t": 13, "r": 9, "m": 11, "skills": ["comeback"], "pay": "mid", "req": "pro"}},
 }
 
-## coach skills (placeholder until the coach system): bp_master = the team drafts without mistakes
-const COACH_SKILLS := {"bp_master": {"name": "禁选大师", "draft_noise": 0.0}}
 
 ## relations at the start (both directions). lv 1..3; conflict types are negative.
 const LINKS := [

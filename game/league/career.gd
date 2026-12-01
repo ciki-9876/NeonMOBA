@@ -8,8 +8,8 @@ const World = preload("res://game/league/world.gd")
 const ENDINGS := [
 	{"id": "world_champ", "title": "世界之巅", "text": "前世，你在网管室的小电视上看别人捧杯。这一世，捧杯的人是你。"},
 	{"id": "world_final", "title": "差一步的世界", "text": "你站上了世界赛总决赛的舞台。奖杯离你只有一步，可那一步，你还是没有迈过去。"},
-	{"id": "world_stage", "title": "走出国门", "text": "星火的队旗出现在世界赛的赛场上。网吧里的那群人，终于被全世界看见了。"},
 	{"id": "pro_champ", "title": "国内王者", "text": "职业联赛的冠军奖杯摆在了星火网咖的前台。周叔每天擦一遍，谁都不许碰。"},
+	{"id": "world_stage", "title": "走出国门", "text": "星火的队旗出现在世界赛的赛场上。网吧里的那群人，终于被全世界看见了。"},
 	{"id": "pro_team", "title": "站稳职业联赛", "text": "星火在职业联赛里站住了脚。没有冠军，但再也没有人叫你们「网吧队」。"},
 	{"id": "sec_team", "title": "未完成的梦", "text": "六年过去，星火始终没能走出次级联赛。这一世比前世好一点——至少，你们一直在一起。"},
 ]
@@ -33,16 +33,16 @@ static func ending(season: Dictionary) -> Dictionary:
 	var recs := seasons(season)
 	var best := ENDINGS.size() - 1
 	for r in recs:
+		# a domestic title ranks above a 世界赛 appearance (the champion always qualifies, 难度平衡 2026-11-30)
 		var k := ENDINGS.size() - 1
 		match str(r.get("worlds", "")):
 			"冠军": k = 0
 			"亚军": k = 1
-			"四强", "小组赛": k = 2
-		if k > 2:
-			if str(r.get("league", "")) == "pro" and str(r.get("playoff", "")) == "冠军":
-				k = 3
-			elif str(r.get("league", "")) == "pro" or bool(r.get("up", false)):
-				k = 4
+			"四强", "小组赛": k = 3
+		if str(r.get("league", "")) == "pro" and str(r.get("playoff", "")) == "冠军":
+			k = mini(k, 2)
+		elif k > 3 and (str(r.get("league", "")) == "pro" or bool(r.get("up", false))):
+			k = 4
 		best = mini(best, k)
 	return ENDINGS[best]
 

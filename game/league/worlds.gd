@@ -13,21 +13,23 @@ const People = preload("res://game/league/people.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Cast = preload("res://game/league/cast_db.gd")
 
-## the 6 clubs of other regions, strongest first. players: [handle, role, gender]
+## the 6 clubs of other regions, strongest first. players: [handle, role, gender]. mean = ability mean in S1; the other
+## regions get stronger every season (MEAN_GROWTH, 难度平衡 2026-11-30: before, the 世界赛 was easier than the home league)
 const INTL := {
-	"x_hwk": {"name": "苍鹰", "short": "HWK", "region": "韩国赛区", "nation": "KR", "mean": 14.0, "col": Color(0.4, 0.6, 1.0),
+	"x_hwk": {"name": "苍鹰", "short": "HWK", "region": "韩国赛区", "nation": "KR", "mean": 16.0, "col": Color(0.4, 0.6, 1.0),
 		"players": [["Doran", "tank", "m"], ["Kael", "carry", "m"], ["Minji", "support", "f"], ["Seo", "carry", "m"]]},
-	"x_vlk": {"name": "维京", "short": "VLK", "region": "欧洲赛区", "nation": "DE", "mean": 13.3, "col": Color(0.85, 0.55, 0.3),
+	"x_vlk": {"name": "维京", "short": "VLK", "region": "欧洲赛区", "nation": "DE", "mean": 15.5, "col": Color(0.85, 0.55, 0.3),
 		"players": [["Bjorn", "tank", "m"], ["Felix", "carry", "m"], ["Mira", "support", "f"], ["Lars", "tank", "m"]]},
-	"x_szr": {"name": "旋风", "short": "SZR", "region": "日本赛区", "nation": "JP", "mean": 12.8, "col": Color(0.95, 0.4, 0.5),
+	"x_szr": {"name": "旋风", "short": "SZR", "region": "日本赛区", "nation": "JP", "mean": 15.1, "col": Color(0.95, 0.4, 0.5),
 		"players": [["Kenta", "tank", "m"], ["Haru", "carry", "m"], ["Mei", "support", "f"], ["Ren", "support", "m"]]},
-	"x_cdr": {"name": "秃鹫", "short": "CDR", "region": "北美赛区", "nation": "US", "mean": 12.6, "col": Color(0.6, 0.8, 0.4),
+	"x_cdr": {"name": "秃鹫", "short": "CDR", "region": "北美赛区", "nation": "US", "mean": 14.8, "col": Color(0.6, 0.8, 0.4),
 		"players": [["Ryder", "tank", "m"], ["Ace", "carry", "m"], ["Skye", "support", "f"], ["Max", "carry", "m"]]},
-	"x_jgr": {"name": "美洲豹", "short": "JGR", "region": "巴西赛区", "nation": "BR", "mean": 12.2, "col": Color(0.95, 0.8, 0.2),
+	"x_jgr": {"name": "美洲豹", "short": "JGR", "region": "巴西赛区", "nation": "BR", "mean": 14.4, "col": Color(0.95, 0.8, 0.2),
 		"players": [["Tico", "tank", "m"], ["Duda", "carry", "f"], ["Luna", "support", "f"], ["Caio", "tank", "m"]]},
-	"x_nga": {"name": "那伽", "short": "NGA", "region": "东南亚赛区", "nation": "VN", "mean": 11.8, "col": Color(0.4, 0.85, 0.75),
+	"x_nga": {"name": "那伽", "short": "NGA", "region": "东南亚赛区", "nation": "VN", "mean": 14.0, "col": Color(0.4, 0.85, 0.75),
 		"players": [["Bao", "tank", "m"], ["Nam", "carry", "m"], ["Linh", "support", "f"], ["Ploy", "carry", "f"]]},
 }
+const MEAN_GROWTH := 0.3
 const GROUP_PAIRS := [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]
 const ROUND_NAMES := ["小组赛第 1 轮", "小组赛第 2 轮", "小组赛第 3 轮", "半决赛", "总决赛"]
 const N_ROUNDS := 5
@@ -78,10 +80,11 @@ static func _add_club(world: Dictionary, tid: String, season_no: int) -> void:
 		var pid := "%s_%d" % [tid, i + 1]
 		var prng := World.keyed_rng(pid)
 		var age: int = 19 + prng.randi() % 6 + season_no - 1
-		var p := World._gen_player(prng, pid, str(pd[0]), str(pd[1]), float(td["mean"]) - (0.8 if i == 3 else 0.0), age, str(pd[2]), str(td["nation"]))
+		var p := World._gen_player(prng, pid, str(pd[0]), str(pd[1]), float(td["mean"]) + MEAN_GROWTH * (season_no - 1) - (0.8 if i == 3 else 0.0), age, str(pd[2]), str(td["nation"]))
 		p["team"] = tid
 		p["cast"] = "intl"
 		p["fame"] = 40
+		p["wt"] = 52        # an established team: no 磨合 penalty
 		World._add_player(world, p, "bench" if i == 3 else "starter")
 		i += 1
 	t["runes"] = World._rune_pages(1, t, world["players"])

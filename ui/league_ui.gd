@@ -33,6 +33,7 @@ const Worlds = preload("res://game/league/worlds.gd")
 const Cup = preload("res://game/league/cup.gd")
 const Career = preload("res://game/league/career.gd")
 const Meta = preload("res://game/league/meta.gd")
+const Coach = preload("res://game/league/coach.gd")
 var shell: ShellT
 
 const MatchT = preload("res://game/match.gd")
@@ -80,6 +81,7 @@ var skip_btn: Button
 var cal_msg := ""
 var phone_tab := "inbox"
 var market_msg := ""
+var coach_fire_armed := false      # 解雇主教练 needs a second click
 var market_league := "sec"
 var cur: Dictionary = {}   # the series on screen
 var human_side := -1       # side of the human team in `cur` (-1: watching other teams)
@@ -1181,8 +1183,10 @@ func _show_teams() -> void:
 		var t := World.team(season["world"], tid)
 		var coach: String = str(t.get("coach", ""))
 		var txt := "[b]%s[/b]  [color=#8a92b8]%s · 平均能力 %.1f%s[/color]\n" % [_team_bb(tid), World.LEAGUE_NAMES.get(str(t["league"]), ""),
-			Stories.team_rating(season, tid), ("  · 主教练 " + World.display_name(season["world"], coach)) if coach != "" else ""]
+			Stories.team_rating(season, tid), ("  · 主教练 " + Coach.line(season["world"], coach)) if coach != "" else "  · 没有主教练"]
 		var mine: bool = tid == str(season["human"])
+		if mine:
+			txt += _coach_card(tid)
 		for pid in t["players"]:
 			var p: Dictionary = season["world"]["players"][pid]
 			var pool := []
@@ -1304,18 +1308,30 @@ func _show_market() -> void:
 			row.add_child(sb)
 			row.add_child(_btn("解约（赔 %d）" % Market.release_cost(p), _market_do.bind("release", str(pid)), 150))
 		body.add_child(row)
-	body.add_child(_rt("\n[b]教练[/b]", 17))
-	for sid in w["staff"]:
-		var st: Dictionary = w["staff"][sid]
-		if str(st.get("kind", "")) != "coach":
+	body.add_child(_rt("\n[b]主教练[/b]  [color=#8a92b8]随时可以换帅；新教练前 4 周属性效果打折（50%% → 100%%）；解雇要赔 %d 周工资[/color]" % Coach.FIRE_WEEKS, 17))
+	var cur := Coach.of(w, h)
+	if not cur.is_empty():
+		var frow := HBoxContainer.new()
+		frow.add_theme_constant_override("separation", 8)
+		frow.add_child(_coach_cell(str(cur["id"]), "现任 · 周薪 %d" % Coach.pay_of(cur)))
+		frow.add_child(_btn("确认解雇（赔 %d）" % Coach.fire_cost(season) if coach_fire_armed else "解雇（赔 %d）" % Coach.fire_cost(season), _coach_fire, 170))
+		body.add_child(frow)
+	else:
+		body.add_child(_rt("[color=#ff9a6a]现在没有主教练[/color]：禁选容易失误，比赛中全员能力 -0.4，训练成长 ×0.85，队员满意度偏低。", 14))
+	var ids: Array = (w["staff"] as Dictionary).keys()
+	ids.sort()
+	for sid in ids:
+		if str(sid) == str(cur.get("id", "")):
 			continue
 		var av: Dictionary = Market.coach_available(season, str(sid))
+		if not bool(av.get("show", false)):
+			continue
 		var row2 := HBoxContainer.new()
-		row2.add_child(_rt("[b]%s[/b]  %s  [color=#8a92b8]%s[/color]" % [st["name"], str(st.get("tagline", "")), str(av["why"])], 14))
-		if str(st.get("team", "")) != h:
-			var hb := _btn("聘请", _market_do.bind("coach", str(sid)), 100)
-			hb.disabled = not bool(av["ok"])
-			row2.add_child(hb)
+		row2.add_theme_constant_override("separation", 8)
+		row2.add_child(_coach_cell(str(sid), str(av["why"])))
+		var hb := _btn("聘请" if cur.is_empty() else "换帅（赔 %d）" % Coach.fire_cost(season), _market_do.bind("coach", str(sid)), 150)
+		hb.disabled = not bool(av["ok"])
+		row2.add_child(hb)
 		body.add_child(row2)
 	body.add_child(_rt("\n[b]自由球员[/b]  [color=#8a92b8]签字费 = 身价的 30%；工资按他的要求，合同 2 年[/color]", 17))
 	for x in Market.free_agents(season, 14):
@@ -1330,6 +1346,43 @@ func _show_market() -> void:
 	body.add_child(lg_row)
 	for x in Market.targets(season, market_league).slice(0, 20):
 		body.add_child(_market_row(x, open))
+
+func _coach_cell(sid: String, extra: String) -> RichTextLabel:
+	var st: Dictionary = season["world"]["staff"][sid]
+	var b: Dictionary = Coach.block(st)
+	var skills := []
+	for sk in b.get("skills", []):
+		skills.append("[color=#ffd23f]%s[/color]" % Coach.SKILLS[sk]["name"])
+	var l := _rt("[b]%s[/b] %d 岁 · 战术 %d · 训练 %d · 心态 %d · %s   [color=#8a92b8]%s · %s[/color]" % [st["name"], int(st.get("age", 0)), int(b.get("t", 0)),
+		int(b.get("r", 0)), int(b.get("m", 0)), "、".join(PackedStringArray(skills)), str(st.get("tagline", "")), extra], 14)
+	l.custom_minimum_size = Vector2(700, 0)
+	return l
+
+func _coach_fire() -> void:
+	if not coach_fire_armed:
+		coach_fire_armed = true
+		market_msg = "再点一次确认解雇。"
+		refresh()
+		return
+	coach_fire_armed = false
+	market_msg = str(Coach.fire(season)["why"])
+	_autosave()
+	refresh()
+
+## the human club's head coach for the 战队 page: attributes, what they do, skills, settling in
+func _coach_card(tid: String) -> String:
+	var w: Dictionary = season["world"]
+	var st := Coach.of(w, tid)
+	if st.is_empty():
+		return "  [color=#ff9a6a]没有主教练[/color]  [color=#8a92b8]（电脑 · 转会 里可以聘请。没有教练时禁选容易失误、比赛中全员能力 -0.4、训练成长 ×0.85）[/color]\n"
+	var b: Dictionary = Coach.block(st)
+	var out := "  [b]主教练 %s[/b]  [color=#8a92b8]%s · 周薪 %d · 执教 %d 周%s[/color]\n" % [st["name"], str(st.get("tagline", "")), Coach.pay_of(st), int(st.get("wt", 0)),
+		("（磨合中，属性效果 %d%%）" % int(round(100.0 * Coach.ramp(st)))) if Coach.ramp(st) < 1.0 else ""]
+	for k in Coach.ATTRS:
+		out += "      %s %d  [color=#8a92b8]%s[/color]\n" % [Coach.ATTR_NAMES[k], int(b.get(k, 10)), Coach.ATTR_DESC[k]]
+	for sk in b.get("skills", []):
+		out += "      [color=#ffd23f]%s[/color]  [color=#8a92b8]%s[/color]\n" % [Coach.SKILLS[sk]["name"], Coach.SKILLS[sk]["desc"]]
+	return out + "\n"
 
 func _set_market_league(lg: String) -> void:
 	market_league = lg
@@ -1358,7 +1411,9 @@ func _market_do(what: String, id: String) -> void:
 	match what:
 		"sell": r = Market.sell(season, id)
 		"release": r = Market.release(season, id)
-		"coach": r = Market.hire_coach(season, id)
+		"coach":
+			coach_fire_armed = false
+			r = Market.hire_coach(season, id)
 		"offer":
 			var p: Dictionary = season["world"]["players"][id]
 			var fee: int = Market.asking_price(season["world"], id) if str(p["team"]) != "" else Market.signing_fee(p)

@@ -37,9 +37,12 @@ static func fatigue_penalty(p: Dictionary) -> float:
 
 ## teamwork change of one player in a lineup: team communication + his own 磨合 + relations with the other two
 static func teamwork_mod(world: Dictionary, pid: String, mates: Array) -> float:
-	var m: float = comm_mod(world, mates)
 	var p: Dictionary = world["players"][pid]
-	m -= GEL_MALUS * maxf(0.0, GEL_WEEKS - float(p.get("wt", 0))) / GEL_WEEKS
+	var Coach = load("res://game/league/coach.gd")
+	var tid: String = str(p.get("team", ""))
+	var gw: float = Coach.gel_weeks(world, tid) if tid != "" else GEL_WEEKS
+	var m: float = comm_mod(world, mates) * (Coach.comm_mult(world, tid) if tid != "" else 1.0)
+	m -= GEL_MALUS * maxf(0.0, gw - float(p.get("wt", 0))) / gw
 	for q in mates:
 		if str(q) == pid:
 			continue
@@ -115,6 +118,8 @@ static func after_series(world: Dictionary, s: Dictionary) -> void:
 
 ## end of a week (stage): form fades, bench streaks, 磨合, satisfaction. ranks: {tid: [rank, teams in league]}
 static func weekly(world: Dictionary, ranks: Dictionary, playing: Dictionary) -> void:
+	var Coach = load("res://game/league/coach.gd")
+	Coach.weekly(world)
 	for pid in world["players"]:
 		var p: Dictionary = world["players"][pid]
 		if bool(p.get("retired", false)):
@@ -128,6 +133,8 @@ static func weekly(world: Dictionary, ranks: Dictionary, playing: Dictionary) ->
 		p["played_wk"] = false
 		p["respect"] = lerpf(float(p.get("respect", 70.0)), 70.0, 0.2)
 		var target := sat_target(world, p, ranks)
+		if tid != "":
+			target = clampf(target + Coach.sat_bonus(world, tid), 0.0, 100.0)
 		var cur: float = float(p.get("sat", 70.0))
 		var rate := 0.3
 		if target < cur:

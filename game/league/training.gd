@@ -17,8 +17,8 @@ const Profiles = preload("res://game/profiles.gd")
 const World = preload("res://game/league/world.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 
-const ATTR_XP := 4.5          # experience of one attribute session at age factor 1 and no fatigue
-const HERO_GAIN := 10.0       # proficiency of one hero session (before signature ×2 and the slow-down near 100)
+const ATTR_XP := 4.0          # experience of one attribute session at age factor 1 and no fatigue
+const HERO_GAIN := 8.5        # proficiency of one hero session (before signature ×2 and the slow-down near 100)
 const TRAIN_FATIGUE := 14.0
 const RECOVER := 12.0
 const REST_RECOVER := 35.0
@@ -213,9 +213,11 @@ static func start_stage(season: Dictionary) -> void:
 	for t in season["world"]["teams"]:
 		if str(t["id"]) == str(season["human"]):
 			continue
+		var Coach = load("res://game/league/coach.gd")
 		for pid in t["players"]:
 			var p: Dictionary = season["world"]["players"][pid]
-			apply_plan(p, auto_plan(p, rng), rng, AI_GROWTH)
+			var plan := auto_plan(p, rng)
+			apply_plan(p, plan, rng, AI_GROWTH * Coach.train_mult(season["world"], str(t["id"]), p, plan))
 
 ## the human team: every weekday up to match day is lived on the calendar (idempotent per stage); the player's
 ## training focus (plans) stays until he changes it. Returns the week's calendar log lines [{"day", "text"}]

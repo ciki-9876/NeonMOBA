@@ -253,14 +253,9 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 			World.retire(w, str(a[1]))
 			_refill(season, old3, rng)
 		"coach":
-			var sid: String = str(a[1])
-			if w["staff"].has(sid):
-				var prev: String = str(w["staff"][sid].get("team", ""))
-				if prev != "":
-					World.team(w, prev)["coach"] = ""
-				w["staff"][sid]["team"] = str(a[2])
-				if str(a[2]) != "":
-					World.team(w, str(a[2]))["coach"] = sid
+			var Coach = load("res://game/league/coach.gd")
+			Coach.ensure(w)
+			Coach.assign(w, str(a[1]), str(a[2]))     # the club's previous coach becomes free (M4-4)
 		"flag": st["flags"][str(a[1])] = true
 		"unflag": st["flags"].erase(str(a[1]))
 		"news": return fill(season, str(a[1]), ctx)

@@ -62,7 +62,8 @@ static func weekly_sheet(season: Dictionary) -> Dictionary:
 	for sid in c["staff_pay"]:
 		if str(w["staff"].get(sid, {}).get("team", "")) == h:
 			cost.append(["工资 · %s" % World.display_name(w, str(sid)), int(PAY.get(str(c["staff_pay"][sid]), 1200))])
-	cost.append(["场地与日常开销", UPKEEP])
+	var Coach = load("res://game/league/coach.gd")
+	cost.append(["场地与日常开销", int(UPKEEP * Coach.cost_mult(w, h))])
 	for l in c["loans"]:
 		cost.append(["还款 · %s" % l["name"], mini(int(l["per"]), int(l["left"]))])
 	var net := 0

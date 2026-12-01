@@ -104,8 +104,8 @@ func _init() -> void:
 	check("records: best ending, titles", r["best_ending"] == "world_champ" and int(r["worlds_titles"]) == 1 and int(r["endings_seen"]) == 1 and r["naked_best"] == "world_champ")
 	# ---- the tree
 	var t := Meta.empty()
-	check("tree: 8 nodes shown, 225 points", Meta.visible_nodes().size() == 8 and Meta.total_cost() == 225, str(Meta.total_cost()))
-	check("tree: 老人 hidden until the coach system", not Meta.visible_nodes().has("oldman"))
+	check("tree: 9 nodes shown, 265 points", Meta.visible_nodes().size() == 9 and Meta.total_cost() == 265, str(Meta.total_cost()))
+	check("tree: 老人 is open since the coach system (M4-4)", Meta.visible_nodes().has("oldman"))
 	t["memory"] = 30
 	var poor := Meta.empty()
 	poor["memory"] = 10

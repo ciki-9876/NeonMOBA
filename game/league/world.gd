@@ -96,6 +96,8 @@ static func build_fixed(run_seed: int, pick := "", extra_walkon := false) -> Dic
 		world["staff"][sid] = st
 		if str(st["kind"]) == "coach" and str(st["team"]) != "":
 			team(world, str(st["team"]))["coach"] = sid
+			st["wt"] = 4      # settled in (game/league/coach.gd RAMP_WEEKS)
+	world["coach_v"] = true
 	# relations
 	for l in Cast.LINKS:
 		set_rel(world, str(l[0]), str(l[1]), float(Cast.LINK_VALUE[str(l[2])]) * (0.5 + 0.5 * float(l[3])))
@@ -272,7 +274,7 @@ static func _fame_for(rng: RandomNumberGenerator, tier: int, bench: bool, league
 	return maxi(0, base + rng.randi() % 25 - (20 if bench else 0))
 
 static func pay_for_rating(r: float) -> String:
-	return "low" if r < 9.5 else ("mid" if r < 11.5 else ("high" if r < 13.5 else "top"))
+	return "low" if r < 10.0 else ("mid" if r < 12.5 else ("high" if r < 14.5 else "top"))     # 难度平衡 2026-11-30: top = real stars
 
 static func _rand_nation(rng: RandomNumberGenerator, foreign: float) -> String:
 	if rng.randf() >= foreign:
