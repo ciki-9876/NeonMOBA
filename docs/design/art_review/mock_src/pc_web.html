@@ -1,0 +1,61 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="os.css"><style>
+.win{left:24px;top:16px;width:1232px;height:644px}
+.tabs{height:34px;background:#100E22;display:flex;align-items:flex-end;padding-left:8px;gap:2px}
+.tab{height:28px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);background:#16142C}
+.tab.on{background:var(--bg1);color:var(--t1)}
+.addr{height:36px;background:var(--bg1);display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--t3)}
+.addr .u{flex:1;height:26px;background:var(--bg0);display:flex;align-items:center;padding:0 12px;color:var(--t2)}
+.site{height:538px;background:#0E0C1F;overflow:hidden}
+.top{height:48px;background:#1A1636;display:flex;align-items:center;padding:0 24px;gap:28px;font-size:14px;color:var(--t2)}
+.logo{font-family:Px;font-size:24px;color:var(--pink)}
+.top .on{color:var(--t1);border-bottom:2px solid var(--pink);padding-bottom:4px}
+.cols{display:grid;grid-template-columns:230px 1fr 270px;gap:16px;padding:16px 24px}
+.box{background:var(--bg1);border:1px solid var(--line)}
+.box h3{font-size:13px;font-weight:400;color:var(--t2);padding:8px 12px;border-bottom:1px solid var(--line);background:#191635}
+.rk{display:flex;align-items:center;padding:6px 12px;font-size:13px;gap:8px}
+.rk .no{font-family:Px;font-size:12px;width:16px;color:var(--t3)}
+.rk .pt{margin-left:auto;font-family:Px;font-size:12px;color:var(--t2)}
+.rk.me{background:#FFB54718;color:var(--amber)}
+.hero{position:relative;height:220px;overflow:hidden}
+.hero img{width:100%;height:220px;object-fit:cover}
+.hero .cap{position:absolute;left:0;right:0;bottom:0;padding:16px;background:linear-gradient(transparent,#0B0A18EE)}
+.hero .tag{font-size:11px;background:var(--amber);color:#1a1200;padding:1px 6px}
+.hero h2{font-size:22px;font-weight:700;margin-top:6px}
+.news{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #221f42;font-size:14px}
+.news .t{font-size:11px;padding:1px 6px;background:var(--bg2);color:var(--t2)}
+.news .tm{margin-left:auto;font-size:11px;color:var(--t3)}
+.news .c{font-size:11px;color:var(--t3)}
+.mt{padding:8px 12px;border-bottom:1px solid #221f42;font-size:13px}
+.mt .lg{font-size:11px;color:var(--t3);display:flex}
+.mt .lg span{margin-left:auto}
+.mt .r{display:flex;align-items:center;margin-top:4px}
+.mt .r b{margin-left:auto;font-family:Px;font-size:12px;font-weight:400}
+.w{color:var(--win)}.l{color:var(--t3)}
+.live{color:var(--lose)}
+</style></head><body>
+<div class="desk"></div>
+<div class="win"><div class="titlebar"><img src="app_web.png">浏览器<div class="ctl"><span>—</span><span>☐</span><span>✕</span></div></div>
+<div class="tabs"><div class="tab on">电竞网 · 首页　✕</div><div class="tab">夜枭 战队资料　✕</div><div class="tab">＋</div></div>
+<div class="addr">← → ⟳<div class="u">电竞网 › 首页</div>☆</div>
+<div class="site"><div class="top"><span class="logo">电竞网</span><span class="on">新闻</span><span>赛程</span><span>排名</span><span>选手</span><span>转会</span><span>论坛</span></div>
+<div class="cols">
+<div><div class="box"><h3>职业联赛 积分</h3>
+<div class="rk"><span class="no">1</span>天穹<span class="pt">9</span></div><div class="rk"><span class="no">2</span>赤焰<span class="pt">9</span></div><div class="rk me"><span class="no">3</span>星火<span class="pt">6</span></div><div class="rk"><span class="no">4</span>极光<span class="pt">6</span></div><div class="rk"><span class="no">5</span>零点<span class="pt">3</span></div><div class="rk"><span class="no">6</span>深空<span class="pt">3</span></div><div class="rk"><span class="no">7</span>狂澜<span class="pt">0</span></div><div class="rk"><span class="no">8</span>夜枭<span class="pt">0</span></div></div></div>
+<div><div class="box hero"><img src="cg_city_stage.png"><div class="cap"><span class="tag">头条 · 星火</span><h2>网吧出身的星火 2:0 横扫夜枭，联赛杯挺进 8 强</h2></div></div>
+<div class="box" style="margin-top:12px">
+<div class="news"><span class="t">爆冷</span>赤焰 2:0 击败实力更强的极光<span class="c">128 评论</span><span class="tm">2 小时前</span></div>
+<div class="news"><span class="t">转会</span>天穹宣布前教练秦岚加盟教练组<span class="c">342 评论</span><span class="tm">昨天</span></div>
+<div class="news"><span class="t">数据</span>本周最佳：老K 用鹰隼打出 10/2/4<span class="c">56 评论</span><span class="tm">昨天</span></div>
+<div class="news"><span class="t">次级</span>北极星 3 连胜领跑次级联赛<span class="c">31 评论</span><span class="tm">2 天前</span></div>
+</div></div>
+<div><div class="box"><h3>比赛</h3>
+<div class="mt"><div class="lg">联赛杯 8 强<span>周六 19:00</span></div><div class="r">星火 vs 夜枭</div></div>
+<div class="mt"><div class="lg">联赛杯 8 强<span>周六 21:00</span></div><div class="r">零点 vs 狂澜</div></div>
+<div class="mt"><div class="lg">职业联赛 第 3 周<span>已结束</span></div><div class="r"><span class="w">星火</span><b class="w">2</b></div><div class="r"><span class="l">夜枭</span><b class="l">0</b></div></div>
+<div class="mt"><div class="lg">职业联赛 第 3 周<span>已结束</span></div><div class="r"><span class="w">天穹</span><b class="w">2</b></div><div class="r"><span class="l">狂澜</span><b class="l">1</b></div></div>
+</div></div>
+</div></div></div>
+<div class="taskbar"><div class="tb-start">星火</div>
+<div class="tb-app"><img src="app_cal.png"></div><div class="tb-app"><img src="app_league.png"></div><div class="tb-app"><img src="app_team.png"></div><div class="tb-app"><img src="app_market.png"></div><div class="tb-app"><img src="app_finance.png"></div><div class="tb-app act"><img src="app_web.png"></div><div class="tb-app"><img src="app_chat.png"><span class="bd">3</span></div><div class="tb-app"><img src="app_notes.png"></div>
+<div class="tray"><span>资金 <span class="money">67,905</span></span><span class="bell">🔔<b>2</b></span><span>4月3日 周一 09:30</span><span class="next">下一件事 ▶</span></div></div>
+</body></html>

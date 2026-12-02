@@ -1,0 +1,18 @@
+.desk{position:absolute;inset:0;background:radial-gradient(ellipse at 70% 30%,#1c1840 0%,#0B0A18 70%)}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;background:#100E22F2;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:6px}
+.tb-start{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--amber);color:#1a1200;font-family:Px;font-size:12px}
+.tb-app{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.tb-app img{width:32px;height:32px}
+.tb-app.run::after{content:"";position:absolute;bottom:2px;left:14px;width:12px;height:3px;background:var(--t3)}
+.tb-app.act::after{content:"";position:absolute;bottom:2px;left:10px;width:20px;height:3px;background:var(--amber)}
+.tb-app .bd{position:absolute;top:2px;right:0;background:var(--lose);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;text-align:center;line-height:16px;padding:0 4px}
+.tray{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:13px;color:var(--t2)}
+.tray .money{font-family:Px;font-size:12px;color:var(--t1)}
+.tray .next{height:32px;padding:0 12px;display:flex;align-items:center;background:var(--amber);color:#1a1200;font-weight:700;font-size:13px}
+.tray .bell{position:relative}
+.tray .bell b{position:absolute;top:-6px;right:-10px;background:var(--lose);color:#fff;font-size:10px;border-radius:8px;padding:0 4px;font-weight:400}
+.win{position:absolute;background:var(--bg1);border:1px solid var(--line);box-shadow:0 12px 40px #0008}
+.titlebar{height:36px;display:flex;align-items:center;padding-left:12px;gap:10px;background:#100E22;border-bottom:1px solid var(--line);font-size:13px;color:var(--t2)}
+.titlebar img{width:16px;height:16px}
+.titlebar .ctl{margin-left:auto;display:flex}
+.titlebar .ctl span{width:44px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--t3)}
