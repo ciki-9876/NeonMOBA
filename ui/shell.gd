@@ -526,17 +526,40 @@ func _show_beat() -> void:
 		return
 	if _phase == "beats" and not (_desc.get("choices", []) as Array).is_empty():
 		_phase = "choices"
+		_choices_at = Time.get_ticks_msec()
 		for i in (_desc["choices"] as Array).size():
 			if not bool(_desc["avail"][i]):
 				continue
-			_add_btn(str(_desc["choices"][i]), _choose.bind(i))
+			var cb := _add_btn(str(_desc["choices"][i]), _choose.bind(i))
+			# the first option appears right where the 「继续」 button was: lock them briefly so a click that was
+			# meant to advance the previous line cannot pick an answer (playtest 2026-12-01)
+			cb.disabled = true
+			cb.modulate.a = 0.45
+			_unlock_later(cb)
 		return
 	if _phase == "beats":
 		_phase = "reply"
 		_on_choice.call(-1)
 	_add_btn("结束", _close)
 
+const CHOICE_LOCK_MS := 600
+## the lock only makes sense for a human (the headless smoke tests answer at once)
+var choice_lock_ms: int = 0 if DisplayServer.get_name() == "headless" else CHOICE_LOCK_MS
+var _choices_at := 0
+
+func _unlock_later(b: Button) -> void:
+	if choice_lock_ms <= 0:
+		b.disabled = false
+		b.modulate.a = 1.0
+		return
+	await get_tree().create_timer(choice_lock_ms / 1000.0).timeout
+	if is_instance_valid(b):
+		b.disabled = false
+		b.modulate.a = 1.0
+
 func _choose(i: int) -> void:
+	if _phase != "choices" or Time.get_ticks_msec() - _choices_at < choice_lock_ms:
+		return
 	_phase = "reply"
 	if _is_chat():
 		_chat_line({"s": "hero_pc", "name": "", "t": str(_desc["choices"][i])})
@@ -603,11 +626,12 @@ func _chat_line(b: Dictionary) -> void:
 	await get_tree().process_frame
 	chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
 
-func _add_btn(text: String, cb: Callable) -> void:
+func _add_btn(text: String, cb: Callable) -> Button:
 	var b: Button = shp._small_btn(text, (chat_box.offset_right * 2.0 - 80.0) if _is_chat() else 520.0)
 	b.custom_minimum_size.y = 36
 	b.pressed.connect(cb)
 	(chat_btns if _is_chat() else cg_btns).add_child(b)
+	return b
 
 func _hint(text: String) -> Label:
 	var l: Label = hd._label(13, Color(0.6, 0.62, 0.75))

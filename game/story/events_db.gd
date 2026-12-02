@@ -23,6 +23,9 @@ const TIMELINE := [
 		"result": [["team_of", "fish", "sky"]]},
 	{"id": "sky_s1_title", "owner": "world", "s": 1, "at": "end", "check": true, "if": [["champion", "pro", "sky"]]},
 	{"id": "zp_s1_up", "owner": "world", "s": 1, "at": "end", "check": true, "if": [["champion", "sec", "zp"]]},
+	# S1 result for the player's club: the celebration scenes (offered once; the "end" entries only run when the season is done)
+	{"id": "spark_s1_title", "owner": "hero_pc", "s": 1, "at": "end", "if": [["champion", "sec", "spark"]], "p": 1.0, "event": "sc_s1_title"},
+	{"id": "spark_s1_up", "owner": "hero_pc", "s": 1, "at": "end", "if": [["promoted", "spark"], ["not", ["champion", "sec", "spark"]]], "p": 1.0, "event": "sc_s1_up"},
 	# ---------------- S2
 	{"id": "qin_to_sky", "owner": "qin", "s": 2, "at": "pre", "if": [["staff_free", "qin"]], "p": 1.0,
 		"do": [["coach", "qin", "sky"]], "news": "天穹宣布前雷霆主教练{qin}出任主教练。"},
@@ -137,30 +140,30 @@ const EVENTS := {
 			{"label": "再撑一撑", "effects": []},
 		]},
 	"renew_talk": {"kind": "minor", "show": "phone_chat", "who": "$p",
-		"text": "{$p} 的合同到期了。他想知道俱乐部的打算。",
+		"text": "{$p} 的合同到期了。{他@$p}想知道俱乐部的打算。",
 		"choices": [
-			{"label": "按他的要求续约两年", "past": true, "effects": [["renew", "$p", 2]]},
+			{"label": "按{他@$p}的要求续约两年", "past": true, "effects": [["renew", "$p", 2]]},
 			{"label": "只续一年", "effects": [["renew", "$p", 1], ["satisfaction", "$p", -5]]},
-			{"label": "不续约，让他合同到期后离开", "effects": [["leave", "$p"], ["news", "{$p} 将在合同到期后离队。"]]},
+			{"label": "不续约，让{他@$p}合同到期后离开", "effects": [["leave", "$p"], ["news", "{$p} 将在合同到期后离队。"]]},
 		]},
 	# ---------------- generic (state-driven) events offered to the player; $p / $q = the people involved
 	"gen_transfer_request": {"kind": "major", "show": "phone_chat", "who": "$p",
 		"text": "{$p}：我想换个环境。如果有队要我，希望你放我走。",
 		"choices": [
-			{"label": "同意，把他挂牌（解约成为自由身）", "past": true, "effects": [["release", "$p"], ["news", "{$p} 与战队解约。"]]},
-			{"label": "找他谈心，承诺更多机会", "effects": [["satisfaction", "$p", 20], ["respect", "$p", 10]]},
+			{"label": "同意，把{他@$p}挂牌（解约成为自由身）", "past": true, "effects": [["release", "$p"], ["news", "{$p} 与战队解约。"]]},
+			{"label": "找{他@$p}谈心，承诺更多机会", "effects": [["satisfaction", "$p", 20], ["respect", "$p", 10]]},
 			{"label": "不理会", "effects": [["satisfaction", "$p", -10], ["form", "$p", -1]]},
 		]},
 	"gen_bench_unhappy": {"kind": "minor", "show": "phone_chat", "who": "$p",
 		"text": "{$p}：已经好几周没上场了……我是不是哪里做得不好？",
 		"choices": [
-			{"label": "安抚他：下场给你机会", "effects": [["satisfaction", "$p", 8], ["respect", "$p", 5]]},
-			{"label": "让他继续等", "past": true, "effects": [["satisfaction", "$p", -5]]},
+			{"label": "安抚{他@$p}：下场给你机会", "effects": [["satisfaction", "$p", 8], ["respect", "$p", 5]]},
+			{"label": "让{他@$p}继续等", "past": true, "effects": [["satisfaction", "$p", -5]]},
 		]},
 	"gen_homesick": {"kind": "minor", "show": "phone_chat", "who": "$p",
 		"text": "{$p} 最近总是一个人发呆，翻看家乡的照片。",
 		"choices": [
-			{"label": "带他去吃家乡菜", "effects": [["satisfaction", "$p", 10], ["lang", "$p", "zh", 1]]},
+			{"label": "带{他@$p}去吃家乡菜", "effects": [["satisfaction", "$p", 10], ["lang", "$p", "zh", 1]]},
 			{"label": "放两天假", "past": true, "effects": [["fatigue", "$p", -20], ["satisfaction", "$p", 5]]},
 		]},
 	"gen_quarrel": {"kind": "major", "show": "phone_chat", "who": "$p",

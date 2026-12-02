@@ -604,7 +604,7 @@ func _show_result(s: Dictionary) -> void:
 		var mside: int = int(m["winner"])
 		_box(content, x, y, mw, 130, Color(0.05, 0.04, 0.12, 0.92), Color(scol(mside).r, scol(mside).g, scol(mside).b, 0.7))
 		_lbl(content, "第 %d 图  %s" % [i + 1, lg._map_name(str(m["map"]))], 16, INK, x + 12, y + 6, 250)
-		_lbl(content, "实机" if str(m.get("mode", "")) == "full" else "直接出结果", 12, DIM, x + 270, y + 9, 110, HORIZONTAL_ALIGNMENT_RIGHT)
+		_lbl(content, {"full": "实机", "mixed": "实机+续算"}.get(str(m.get("mode", "")), "直接出结果"), 12, DIM, x + 270, y + 9, 110, HORIZONTAL_ALIGNMENT_RIGHT)
 		_lbl(content, "%d : %d" % [int(m["score"][0]), int(m["score"][1])], 34, GOLD, x + 12, y + 30, 120)
 		_lbl(content, "%s 获胜" % lg._tname(Series.tid(s, mside)), 14, scol(mside), x + 130, y + 42, 250)
 		for side in 2:

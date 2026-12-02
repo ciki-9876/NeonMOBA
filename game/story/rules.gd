@@ -418,6 +418,17 @@ static func fill(season: Dictionary, text: String, ctx := {}) -> String:
 		if j < 0:
 			break
 		var key := out.substr(i + 1, j - i - 1)
+		if key.begins_with("他@"):
+			# gendered pronoun: {他@$p} -> 他 / 她 by the gender of the person bound to $p
+			var pk := key.substr(2)
+			var pid := str(ctx.get(pk, pk))
+			var g := "m"
+			if w["players"].has(pid):
+				g = str(w["players"][pid].get("gender", "m"))
+			elif w["staff"].has(pid):
+				g = str(w["staff"][pid].get("gender", "m"))
+			out = out.substr(0, i) + ("她" if g == "f" else "他") + out.substr(j + 1)
+			continue
 		var id := str(ctx.get(key, key))
 		var nm := id
 		if w["players"].has(id) or w["staff"].has(id):

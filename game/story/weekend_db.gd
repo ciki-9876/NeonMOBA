@@ -78,13 +78,13 @@ const EVENTS := {
 		"pitch": "极光这周末有比赛……Polar 会上。你……想不想一起去看？",
 		"beats": [
 			{"s": "", "t": "联赛场馆的观众席，灯光暗下去，选手入场。"},
-			{"s": "fish", "t": "是 Polar。他的站位……每一步都像提前算好的。"},
+			{"s": "fish", "t": "是 Polar。她的站位……每一步都像提前算好的。"},
 			{"s": "fish", "t": ["我要是也能……不，不可能的。", "我连开团的时候都会手抖。"]},
 		],
 		"choices": [
 			{"label": "赛后带他去选手通道，试着打个招呼", "effects": [["rel", "fish", "hero_pc", 8], ["remember", "fish", "polar_tapes", 2],
 				["roll", 0.5, [["form", "fish", 0.6], ["satisfaction", "fish", 6]], [["rel", "fish", "hero_pc", 2]]]],
-				"reply": [{"s": "fish", "t": "他、他居然对我点了点头……我可以三天不洗手了！"}]},
+				"reply": [{"s": "fish", "t": "她、她居然对我点了点头……我可以三天不洗手了！"}]},
 			{"label": "坐在座位上，陪他把比赛看完再聊", "past": true, "effects": [["rel", "fish", "hero_pc", 5], ["form", "fish", 0.5], ["remember", "fish", "polar_tapes", 1]],
 				"reply": [{"s": "fish", "t": "谢谢……有你在，我觉得没那么怕了。"}]},
 		]},

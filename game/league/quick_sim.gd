@@ -33,7 +33,10 @@ static func strength(side: Dictionary) -> float:
 		s += float(stacks) * RUNE_PER_STACK
 	return s / 3.0
 
-static func play_map(a: Dictionary, b: Dictionary, map_id: String, rng: RandomNumberGenerator) -> Dictionary:
+## `from` (optional) = a map that is already running, as game/league/match_bridge.gd result_from gives it
+## ({"score", "players", "rounds"}): the instant resolver then only plays the rounds that are left, from that score
+## and with the numbers already earned, so skipping never throws away a lead (playtest 2026-12-01).
+static func play_map(a: Dictionary, b: Dictionary, map_id: String, rng: RandomNumberGenerator, from := {}) -> Dictionary:
 	var sa: float = strength(a) + rng.randfn(0.0, FORM_SD)
 	var sb: float = strength(b) + rng.randfn(0.0, FORM_SD)
 	var p: float = 1.0 / (1.0 + exp(-K_ROUND * (sa - sb)))
@@ -44,6 +47,13 @@ static func play_map(a: Dictionary, b: Dictionary, map_id: String, rng: RandomNu
 		for i in 3:
 			st[str(side["profiles"][i]["id"])] = {"hero": str(side["heroes"][i]), "k": 0, "d": 0, "a": 0, "dmg": 0.0, "heal": 0.0, "side": si}
 	var rounds := []
+	var live_rounds := 0
+	if not from.is_empty():
+		score = [int(from["score"][0]), int(from["score"][1])]
+		for pid in from["players"]:
+			st[str(pid)] = (from["players"][pid] as Dictionary).duplicate()
+		rounds = (from["rounds"] as Array).duplicate()
+		live_rounds = rounds.size()
 	while score[0] < Rounds.ROUNDS_TO_WIN and score[1] < Rounds.ROUNDS_TO_WIN:
 		var w: int = 0 if rng.randf() < p else 1
 		score[w] += 1
@@ -65,7 +75,7 @@ static func play_map(a: Dictionary, b: Dictionary, map_id: String, rng: RandomNu
 				r["heal"] = float(r["heal"]) + float(HEAL_PER_ROUND.get(side["heroes"][i], 0.0)) * rng.randf_range(0.7, 1.3)
 		rounds.append({"winner": w, "reason": "全歼" if wipe else "占领核心"})
 	var win: int = 0 if score[0] > score[1] else 1
-	return {"map": map_id, "score": score, "winner": win, "players": st, "rounds": rounds, "mode": "quick"}
+	return {"map": map_id, "score": score, "winner": win, "players": st, "rounds": rounds, "mode": "quick" if live_rounds == 0 else "mixed"}
 
 ## n deaths on `victims`, each credited to a killer (and assisters) of `killers`
 static func _deaths(victims: Dictionary, killers: Dictionary, n: int, st: Dictionary, rng: RandomNumberGenerator) -> void:

@@ -122,7 +122,7 @@ func build() -> void:
 	bc.lg = self
 	bc.build(hd.ui_root)
 	# watching a league map (nobody controlled by the player): skip it, the rest is decided by the instant resolver
-	skip_btn = shp._small_btn("跳过本局，直接出结果", 200)
+	skip_btn = shp._small_btn("按当前比分快进本局", 200)
 	skip_btn.custom_minimum_size.y = 34
 	hd._place(skip_btn, Control.PRESET_TOP_RIGHT, -216, 204, 200, 34)
 	skip_btn.visible = false
@@ -1737,10 +1737,14 @@ func on_match_done(abandon := false) -> void:
 		return
 	var res: Dictionary
 	if abandon or gm.state != C.S.END:
-		# leaving early: the rest of the map is decided by the instant resolver
+		# leaving early: the rest of the map is decided by the instant resolver, continuing from the live score
 		var rng := Season.rng_of(season)
 		var lu := Series.lineups(cur, season["world"])
-		res = QuickSim.play_map(lu[0], lu[1], Series.next_map(cur), rng)
+		var live := {}
+		if gm.rounds != null and (int(gm.rounds.score[0]) + int(gm.rounds.score[1])) > 0 and gm.state != C.S.END:
+			var part: Dictionary = Bridge.result_from(gm, cur, match_swap)
+			live = {"score": part["score"], "players": part["players"], "rounds": part["rounds"]}
+		res = QuickSim.play_map(lu[0], lu[1], Series.next_map(cur), rng, live)
 		res["winner_tid"] = Series.tid(cur, int(res["winner"]))
 		Season.save_rng(season, rng)
 	else:

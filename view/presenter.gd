@@ -30,7 +30,7 @@ var SND := {}
 ## cosmetic randomness only (never the match RNG, so watching a match cannot change its result)
 var rng := RandomNumberGenerator.new()
 var fade_grad: Gradient
-var ui_font: SystemFont
+var ui_font: Font
 var label_set: LabelSettings
 var label_skill: LabelSettings
 var label_big: LabelSettings

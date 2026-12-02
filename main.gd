@@ -51,9 +51,16 @@ func _ready() -> void:
 				m.set(f, get(f))
 		if "app" in m:
 			m.app = self
-	vw.ui_font = SystemFont.new()
-	vw.ui_font.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
-	vw.ui_font.font_weight = 600
+	# bundled simplified-Chinese font (the project must not depend on system fonts: simplified-only glyphs showed as boxes)
+	var sys_font := SystemFont.new()
+	sys_font.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
+	sys_font.font_weight = 600
+	var bundled: Font = load("res://art/fonts/NotoSansSC-Medium-subset.otf") as Font
+	if bundled != null:
+		bundled.fallbacks = [sys_font]   # emoji / rare symbols the subset lacks still fall back to the system
+		vw.ui_font = bundled
+	else:
+		vw.ui_font = sys_font
 	ThemeDB.fallback_font = vw.ui_font
 	world = Node2D.new()
 	add_child(world)
