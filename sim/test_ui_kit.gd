@@ -61,7 +61,7 @@ func _init() -> void:
 	var gen := UITheme.build(null, null)
 	var saved: Theme = load("res://ui/kit/neon.tres") as Theme
 	ok(saved != null, "neon.tres loads")
-	for ty in ["ButtonPrimary", "ButtonDanger", "ButtonText", "PanelL2", "PanelFloat", "PanelBar", "ChipOk", "ChipBad", "ChipWarn", "ChipInfo", "LabelH", "LabelBody", "LabelT2", "LabelHint", "LabelTitle", "LabelBig", "BarWarn", "BarDanger", "BarFatigue"]:
+	for ty in ["ButtonPrimary", "ButtonDanger", "ButtonText", "PanelL2", "PanelFloat", "PanelBar", "ChipOk", "ChipBad", "ChipWarn", "ChipInfo", "LabelH", "LabelBody", "LabelT2", "LabelHint", "LabelTitle", "LabelBig", "BarWarn", "BarDanger", "BarFatigue", "ButtonTab", "ButtonTabOn", "ButtonTask", "ButtonWinClose", "PanelGlass", "PanelCard"]:
 		ok(gen.get_type_list().has(ty), "variant " + ty)
 	if saved != null:
 		ok(saved.get_type_list().size() == gen.get_type_list().size(), "neon.tres is current (re-run tools/gen_theme.gd if this fails)")

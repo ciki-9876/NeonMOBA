@@ -7,6 +7,8 @@ extends RefCounted
 ##   Label:   (default = 14 t1)     LabelH 20 / LabelBody 16 / LabelHint 12 t3 / LabelT2 / LabelTitle pixel 24 / LabelBig pixel 36
 ##   Chip:    ChipOk / ChipBad / ChipWarn / ChipInfo (PanelContainer variants, put a LabelHint inside)
 ##   Bar:     (default cyan) BarWarn / BarDanger / BarFatigue
+##   Shell:   ButtonTab / ButtonTabOn (page tabs) · ButtonTask (taskbar / dock icon) · ButtonWinClose (title-bar ×)
+##            PanelGlass (taskbar, start menu, notification centre) · PanelCard (notification / widget card)
 
 const SANS_PATH := "res://art/fonts/NotoSansSC-Medium-subset.otf"
 const PIXEL_PATH := "res://art/fonts/FusionPixel-12-sc-subset.otf"
@@ -26,7 +28,8 @@ static func _btn(th: Theme, type: String, base: String, bg: Color, border: Color
 	th.set_stylebox("hover", type, _box(hover_bg, hover_border, Tok.RADIUS, Tok.SP_8))
 	th.set_stylebox("pressed", type, _box(Tok.BG0, hover_border, Tok.RADIUS, Tok.SP_8))
 	th.set_stylebox("focus", type, _box(Color(0, 0, 0, 0), Tok.CYAN, Tok.RADIUS, Tok.SP_8))
-	th.set_stylebox("disabled", type, _box(Tok.BG1, Tok.LINE, Tok.RADIUS, Tok.SP_8))
+	# flat variants stay flat when disabled (a disabled 最大化 must not grow a box)
+	th.set_stylebox("disabled", type, _box(Tok.BG1, Tok.LINE, Tok.RADIUS, Tok.SP_8) if bg.a > 0.0 else _box(bg, border, Tok.RADIUS, Tok.SP_8))
 	th.set_color("font_color", type, fg)
 	th.set_color("font_hover_color", type, fg)
 	th.set_color("font_pressed_color", type, fg)
@@ -76,6 +79,20 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 	_btn(th, "ButtonDanger", "Button", Color(0, 0, 0, 0), Tok.LOSE, Tok.LOSE, Tok.a(Tok.LOSE, 0.2), Tok.LOSE)
 	_btn(th, "ButtonText", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T2, Tok.BG2, Tok.BG2)
 
+	# Shell (2a): page tabs, taskbar icon buttons, the window's close button
+	_btn(th, "ButtonTab", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T2, Tok.BG2, Tok.BG2)
+	var on := _box(Tok.BG2, Tok.CYAN, Tok.RADIUS, Tok.SP_8, 0)
+	on.border_width_bottom = Tok.BORDER
+	_btn(th, "ButtonTabOn", "Button", Tok.BG2, Tok.CYAN, Tok.T1, Tok.BG2, Tok.CYAN)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		th.set_stylebox(st, "ButtonTabOn", on)
+	_btn(th, "ButtonTask", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T1, Tok.a(Tok.T1, 0.08), Tok.a(Tok.T1, 0.08))
+	for st in ["normal", "hover", "pressed"]:
+		var sb: StyleBoxFlat = th.get_stylebox(st, "ButtonTask")
+		sb.set_content_margin_all(Tok.SP_4)
+	_btn(th, "ButtonWinClose", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T2, Tok.LOSE, Tok.LOSE)
+	th.set_color("font_hover_color", "ButtonWinClose", Tok.T1)
+
 	# Panels: L1 (default) / L2 (flat, no border) / float (accent border + shadow) / bar (taskbar-like strip)
 	th.set_stylebox("panel", "PanelContainer", _box(Tok.BG1, Tok.LINE))
 	th.set_stylebox("panel", "Panel", _box(Tok.BG1, Tok.LINE))
@@ -87,7 +104,21 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 	fl.shadow_size = 8
 	th.set_stylebox("panel", "PanelFloat", fl)
 	th.set_type_variation("PanelBar", "PanelContainer")
-	th.set_stylebox("panel", "PanelBar", _box(Tok.a(Tok.BG0, 0.94), Tok.LINE, 0, Tok.SP_8, 1))
+	var pb := _box(Tok.a(Tok.BG0, 0.94), Tok.LINE, 0, Tok.SP_8, 1)
+	pb.content_margin_top = Tok.SP_4
+	pb.content_margin_bottom = Tok.SP_4
+	pb.border_width_left = 0
+	pb.border_width_right = 0
+	pb.border_width_bottom = 0
+	th.set_stylebox("panel", "PanelBar", pb)
+
+	th.set_type_variation("PanelGlass", "PanelContainer")
+	var gl := _box(Tok.a(Tok.BG1, 0.96), Tok.LINE, Tok.RADIUS * 2, Tok.SP_12, 1)
+	gl.shadow_color = Color(0, 0, 0, 0.45)
+	gl.shadow_size = 12
+	th.set_stylebox("panel", "PanelGlass", gl)
+	th.set_type_variation("PanelCard", "PanelContainer")
+	th.set_stylebox("panel", "PanelCard", _box(Tok.a(Tok.BG2, 0.92), Tok.a(Tok.LINE, 0.0), Tok.RADIUS * 2, Tok.SP_12, 0))
 
 	# Chips
 	_chip(th, "ChipOk", Tok.WIN)
