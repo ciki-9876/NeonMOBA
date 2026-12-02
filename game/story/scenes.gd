@@ -201,7 +201,8 @@ static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Ar
 		var b: Dictionary = src[i]
 		if not Rules.all(season, b.get("if", []), ctx):
 			continue
-		var t = b.get("t", "")
+		var spk: String = str(Rules.arg(b.get("s", ""), ctx))
+		var t = Rules.voice(b.get("t", ""), spk)
 		if typeof(t) == TYPE_ARRAY:
 			var arr: Array = t
 			t = arr[abs(hash([int(season["world"].get("seed", 0)), salt, i])) % arr.size()]
@@ -215,7 +216,6 @@ static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Ar
 				text = str(b["alt"])
 			else:
 				text = text.replace("{cb}", str(DB.CALLBACKS[cbk]))
-		var spk: String = str(Rules.arg(b.get("s", ""), ctx))
 		var row := {"s": spk, "name": str(World.person(season["world"], spk).get("handle", World.display_name(season["world"], spk))) if spk != "" else "", "t": Rules.fill(season, text, ctx)}
 		if cbk != "":
 			row["cb"] = cbk

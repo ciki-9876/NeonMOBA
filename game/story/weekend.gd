@@ -168,8 +168,9 @@ static func offer(season: Dictionary) -> void:
 		var who: String = str(e.get("proposer", ""))
 		if who == "" or World.person(season["world"], who).is_empty():
 			who = "$a"
-		if str(e.get("pitch", "")) != "":
-			beats.append({"s": who, "t": str(e["pitch"])})
+		var pitch := str(Rules.voice(e.get("pitch", ""), str(ctx.get(who, who))))
+		if pitch != "":
+			beats.append({"s": who, "t": pitch})
 		var mark: String = "★ " if str(e.get("rarity", "common")) != "common" else ""
 		choices.append({"label": "【%s】%s%s" % [type_name(str(e["type"])), mark, e["title"]], "effects": [["wk_go", id]]})
 	beats.append({"s": "", "t": "去哪儿？（不去的话，就在基地好好休息）"})

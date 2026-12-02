@@ -131,9 +131,9 @@ const EVENTS := {
 	"fin_crisis": {"kind": "major", "show": "phone_chat", "who": "$p",
 		"text": "财务提醒：俱乐部账户已经透支。连续 4 周发不出工资，星火就会破产。",
 		"choices": [
-			{"label": "求老周把网吧抵押出去（+8000）", "if": [["not", ["flag", "zhou_mortgage"]]],
-				"effects": [["money", 8000, "老周抵押网吧"], ["flag", "zhou_mortgage"], ["rel", "zhou", "hero_pc", -5],
-					["news", "老周把星火网咖抵押给了银行。他什么也没说，只是那天多抽了半包烟。"]]},
+			{"label": "求周叔把网吧抵押出去（+8000）", "if": [["not", ["flag", "zhou_mortgage"]]],
+				"effects": [["money", 8000, "周叔抵押网吧"], ["flag", "zhou_mortgage"], ["rel", "zhou", "hero_pc", -5],
+					["news", "周叔把星火网咖抵押给了银行。他什么也没说，只是那天多抽了半包烟。"]]},
 			{"label": "向钱总借钱（+12000，分 10 周还 15000）", "past": true,
 				"effects": [["loan", "钱总", 12000, 15000, 10], ["flag", "qian_loan"], ["news", "钱总很爽快地打了款：「年轻人，我看好你们。」"]]},
 			{"label": "卖掉身价最高的队员", "effects": [["sell_best", "spark"]]},
@@ -148,14 +148,14 @@ const EVENTS := {
 		]},
 	# ---------------- generic (state-driven) events offered to the player; $p / $q = the people involved
 	"gen_transfer_request": {"kind": "major", "show": "phone_chat", "who": "$p",
-		"text": "{$p}：我想换个环境。如果有队要我，希望你放我走。",
+		"text": {"rin": "{$p}：想换个环境。有队要的话 放我走", "*": "{$p}：我想换个环境。如果有队要我，希望你放我走。"},
 		"choices": [
 			{"label": "同意，把{他@$p}挂牌（解约成为自由身）", "past": true, "effects": [["release", "$p"], ["news", "{$p} 与战队解约。"]]},
 			{"label": "找{他@$p}谈心，承诺更多机会", "effects": [["satisfaction", "$p", 20], ["respect", "$p", 10]]},
 			{"label": "不理会", "effects": [["satisfaction", "$p", -10], ["form", "$p", -1]]},
 		]},
 	"gen_bench_unhappy": {"kind": "minor", "show": "phone_chat", "who": "$p",
-		"text": "{$p}：已经好几周没上场了……我是不是哪里做得不好？",
+		"text": {"rin": "{$p}：好几周没上场了。理由", "*": "{$p}：已经好几周没上场了……我是不是哪里做得不好？"},
 		"choices": [
 			{"label": "安抚{他@$p}：下场给你机会", "effects": [["satisfaction", "$p", 8], ["respect", "$p", 5]]},
 			{"label": "让{他@$p}继续等", "past": true, "effects": [["satisfaction", "$p", -5]]},

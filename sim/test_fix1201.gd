@@ -8,6 +8,9 @@ const World = preload("res://game/league/world.gd")
 const Story = preload("res://game/story/story.gd")
 const SDB = preload("res://game/story/scenes_db.gd")
 const Rules = preload("res://game/story/rules.gd")
+const Scenes = preload("res://game/story/scenes.gd")
+const WKDB = preload("res://game/story/weekend_db.gd")
+const Prologue = preload("res://game/league/prologue.gd")
 const QuickSim = preload("res://game/league/quick_sim.gd")
 const Series = preload("res://game/league/series.gd")
 var fails := 0
@@ -153,5 +156,42 @@ func _initialize() -> void:
 			if f2 != null and not f2.has_char(ch.unicode_at(0)):
 				miss.append(ch)
 		check("the font has the glyphs that showed as boxes (稳 远 敌 杀) and the usual UI text", miss.is_empty(), str(miss))
+	# ---------------------------------------------------------------- text pass (2026-12-02, 第五节第 8 项)
+	var wc: Dictionary = Season.create(31, {"pick": "mute"})
+	var rows: Array = Scenes.beats(wc, WKDB.EVENTS["wk_overnight"]["beats"], "wk_overnight", {"$a": "rin", "$b": "fish"})
+	var rin_line := ""
+	var other_line := ""
+	for r in rows:
+		if str(r["s"]) == "rin":
+			rin_line = str(r["t"])
+	rows = Scenes.beats(wc, WKDB.EVENTS["wk_overnight"]["beats"], "wk_overnight", {"$a": "bear", "$b": "fish"})
+	for r in rows:
+		if str(r["s"]) == "bear":
+			other_line = str(r["t"])
+	check("Rin speaks in her own short voice (%s) and others keep theirs (%s)" % [rin_line, other_line], rin_line != "" and rin_line.find("！") < 0 and rin_line.length() <= 14 and other_line != "" and other_line != rin_line)
+	var pitch_ok := true
+	for id in WKDB.EVENTS:
+		var pt = WKDB.EVENTS[id].get("pitch", "")
+		if typeof(pt) == TYPE_DICTIONARY:
+			pitch_ok = pitch_ok and pt.has("rin") and pt.has("*") and str(pt["rin"]).find("！") < 0
+	check("per-person pitches always have a Rin entry and a default", pitch_ok)
+	var bench_rin: String = Rules.voice(Story.ev_def("gen_bench_unhappy")["text"], "rin")
+	var bench_all: String = Rules.voice(Story.ev_def("gen_bench_unhappy")["text"], "fish")
+	check("the generic bench event has a Rin version", bench_rin != bench_all and bench_rin.find("我是不是") < 0)
+	var db_text := ""
+	for id in SDB.SCENES:
+		db_text += JSON.stringify(SDB.SCENES[id])
+	var prol := JSON.stringify([Prologue.intro(), Prologue.curtain(), Prologue.epilogue()])
+	check("one name for the owner: no 老周 left (周叔 everywhere)", db_text.find("老周") < 0 and prol.find("老周") < 0 and str(load("res://game/league/cast_db.gd").STAFF["zhou"]["handle"]) == "周叔")
+	check("the prologue says 'protagonist' by his handle, not 主角", prol.find("主角") < 0)
+	check("the prologue matches the canon (次级联赛 / 星火网咖当网管), not 三年职业联赛 / 另一座城市", prol.find("三年职业联赛") < 0 and prol.find("另一座城市") < 0 and prol.find("次级联赛") >= 0 and prol.find("星火网咖") >= 0)
+	check("Zero's media-day line agrees with the 天穹青训 canon", db_text.find("从来没有面对面说过话") < 0 and db_text.find("天穹青训营") >= 0)
+	check("Prince's offer: a title that makes sense, and the offer in plain words", db_text.find("三倍工资（另一份）") < 0 and db_text.find("我出三倍，来我这儿打") >= 0)
+	var bg_bad := []
+	for id in WKDB.EVENTS:
+		var e: Dictionary = WKDB.EVENTS[id]
+		if str(e.get("loc", "")) in ["联赛场馆", "酒店包间", "商场中庭"] and str(e.get("bg", "")) != "cg_city_stage":
+			bg_bad.append(id)
+	check("venue / hotel / mall cards use the stage background, not the café", bg_bad.is_empty(), str(bg_bad))
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)

@@ -407,6 +407,12 @@ static func _force_relegate(season: Dictionary, tid: String) -> void:
 		season["forced_down"].append(tid)
 
 ## text with {id} placeholders (character / club ids, or $-context keys) replaced by names
+## a text may be per-person: {"rin": "...", "*": "..."} (the "*" entry, or "", for everybody else); anything else is returned as is
+static func voice(t, pid: String):
+	if typeof(t) == TYPE_DICTIONARY:
+		return t.get(pid, t.get("*", ""))
+	return t
+
 static func fill(season: Dictionary, text: String, ctx := {}) -> String:
 	var out := text
 	var w: Dictionary = season["world"]

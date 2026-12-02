@@ -165,7 +165,7 @@ const STAFF := {
 	"qin": {"name": "秦岚", "handle": "秦岚", "kind": "coach", "team": "", "gender": "f", "nation": "CN", "age": 29,
 		"persona": [8, 6, 4, 6, 7], "tagline": "被老板开除的最好的教练", "story": true,
 		"coach": {"t": 17, "r": 15, "m": 12, "skills": ["bp_master"], "pay": "high", "req": ""}},
-	"zhou": {"name": "周建国", "handle": "老周", "kind": "owner", "team": "spark", "gender": "m", "nation": "CN", "age": 52,
+	"zhou": {"name": "周建国", "handle": "周叔", "kind": "owner", "team": "spark", "gender": "m", "nation": "CN", "age": 52,
 		"persona": [3, 9, 3, 4, 8], "tagline": "抠门、嘴硬、心软的网吧老板"},
 	"qian": {"name": "钱满", "handle": "钱总", "kind": "owner", "team": "phm", "gender": "m", "nation": "CN", "age": 45,
 		"persona": [9, 2, 10, 8, 5], "tagline": "一掷千金的金主，钱来路不明"},

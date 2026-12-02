@@ -257,7 +257,7 @@ static func _resolve_item(season: Dictionary, it: Dictionary, choice: int) -> Ar
 			st["happened"][src] = str(it["key"])
 		else:
 			st["failed"][src] = str(it["key"])
-	var head: String = str(ev.get("title", "")) if ev.has("beats") else Rules.fill(season, str(ev.get("text", "")), it.get("ctx", {})).left(40)
+	var head: String = str(ev.get("title", "")) if ev.has("beats") else Rules.fill(season, str(Rules.voice(ev.get("text", ""), str(Rules.arg("$p", it.get("ctx", {}))))), it.get("ctx", {})).left(40)
 	st["log"].append({"s": int(season.get("no", 1)), "w": Rules.week_no(season),
 		"text": "%s → %s" % [head, Rules.fill(season, str(c.get("label", "（看完）")), it.get("ctx", {}))]})
 	return reply
@@ -350,7 +350,7 @@ static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
 	var labels := []
 	for c in ev.get("choices", []):
 		labels.append(Rules.fill(season, str(c["label"]), it.get("ctx", {})))
-	return {"text": Rules.fill(season, str(ev.get("text", "")), it.get("ctx", {})), "choices": labels, "kind": str(ev.get("kind", "minor"))}
+	return {"text": Rules.fill(season, str(Rules.voice(ev.get("text", ""), str(Rules.arg("$p", it.get("ctx", {}))))), it.get("ctx", {})), "choices": labels, "kind": str(ev.get("kind", "minor"))}
 
 static func _news(season: Dictionary, lines: Array) -> void:
 	var st := state(season)
