@@ -4,6 +4,7 @@ extends RefCounted
 ## Design: docs/design/比赛日转播设计.md
 
 const REASON_NAMES := {}
+const Cast = preload("res://game/league/cast_db.gd")
 
 ## kill: n = kills so far on the map (variant counter), streak = killer's streak after this kill
 static func kill(team: String, killer: String, victim: String, hero: String, streak: int, first_blood: bool, n: int) -> String:
@@ -59,3 +60,7 @@ static func economy(team0: String, team1: String, lead: int) -> String:
 	if absi(lead) < 300:
 		return "双方经济咬得很紧。"
 	return "%s 经济领先 %d。" % [team0 if lead > 0 else team1, absi(lead)]
+
+## M4-6: the broadcast lines of a 外赛区宿敌 ([] for anyone else)
+static func rival_quotes(pid: String) -> Array:
+	return (Cast.RIVALS[pid]["quotes"] as Array) if Cast.RIVALS.has(pid) else []

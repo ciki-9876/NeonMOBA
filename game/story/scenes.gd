@@ -116,10 +116,12 @@ static func direct(season: Dictionary) -> void:
 	var cands := []
 	for id in DB.SCENES:
 		var sc: Dictionary = DB.SCENES[id]
-		if not sc.has("s") or int(sc["s"]) != sno or s["scenes"].has(id) or s["scene_missed"].has(id):
+		var ss := seasons_of(sc)
+		if not ss.has(sno) or s["scenes"].has(id) or s["scene_missed"].has(id):
 			continue
 		if wk > int(sc.get("to", 99)):
-			s["scene_missed"][id] = tag
+			if sno >= int(ss.max()):
+				s["scene_missed"][id] = tag
 			continue
 		if wk < int(sc.get("from", 1)) or not ready(season, sc):
 			continue
@@ -132,6 +134,24 @@ static func direct(season: Dictionary) -> void:
 		return str(a) < str(b))
 	for i in mini(PER_WEEK, cands.size()):
 		Story.raise(season, str(cands[i]), {}, "")
+
+## the seasons a scene can be offered in: "s" is one season or (M4-6) a list, e.g. the 世界赛 rival scenes [2, 3, 4, 5, 6];
+## a scene is still shown at most once per career
+static func seasons_of(sc: Dictionary) -> Array:
+	if not sc.has("s"):
+		return []
+	if typeof(sc["s"]) == TYPE_ARRAY:
+		return (sc["s"] as Array).duplicate()
+	return [int(sc["s"])]
+
+## the people the 人物 pages list: the three brothers always, anyone else once the story has touched them
+## (their stage moved on or they remember something)
+static func shown_people(season: Dictionary) -> Array:
+	var out := []
+	for pid in DB.STAGES:
+		if str(pid) in ["hero_pc", "bear", "fish"] or stage_of(season, str(pid)) != str(DB.STAGES[pid]["start"]) or not memories(season, str(pid), false).is_empty():
+			out.append(str(pid))
+	return out
 
 static func ready(season: Dictionary, sc: Dictionary) -> bool:
 	for pid in sc.get("stage", {}):
@@ -154,7 +174,8 @@ static func close_season(season: Dictionary) -> void:
 	var Story = load("res://game/story/story.gd")
 	for id in DB.SCENES:
 		var sc: Dictionary = DB.SCENES[id]
-		if sc.has("s") and int(sc["s"]) <= int(season.get("no", 1)) and not s["scenes"].has(id) and not s["scene_missed"].has(id):
+		var ss := seasons_of(sc)
+		if not ss.is_empty() and int(ss.max()) <= int(season.get("no", 1)) and not s["scenes"].has(id) and not s["scene_missed"].has(id):
 			s["scene_missed"][id] = Story.when_tag(season)
 
 # ============================================================ playing a scene
@@ -268,4 +289,6 @@ static func epilogue(season: Dictionary, pid: String) -> String:
 		text += DB.EPILOGUE_CB.replace("{cb1}", str(DB.CALLBACKS[ks[0]])).replace("{cb2}", str(DB.CALLBACKS[ks[1]]))
 	elif ks.size() == 1:
 		text += DB.EPILOGUE_CB1.replace("{cb1}", str(DB.CALLBACKS[ks[0]]))
+	if str(World.person(season["world"], pid).get("gender", "m")) == "f":
+		text = text.replace("他会记得", "她会记得").replace("也会记得", "也会记得")
 	return Rules.fill(season, text)

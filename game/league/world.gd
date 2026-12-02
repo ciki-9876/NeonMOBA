@@ -44,7 +44,7 @@ static func build_fixed(run_seed: int, pick := "", extra_walkon := false) -> Dic
 		var c: Dictionary = Cast.CORE[pid]
 		var p := {"id": pid, "name": c["handle"], "real": c["name"], "role": c["role"], "team": c["team"], "gender": c["gender"],
 			"nation": c["nation"], "langs": (c["langs"] as Dictionary).duplicate(), "age": int(c["age"]), "attrs": {}, "prof": (c["prof"] as Dictionary).duplicate(),
-			"sig": (c["sig"] as Dictionary).duplicate(), "traits": [], "persona": {}, "pot_range": (c["potential"] as Array).duplicate(),
+			"sig": (c["sig"] as Dictionary).duplicate(), "traits": (c.get("traits", []) as Array).duplicate(), "persona": {}, "pot_range": (c["potential"] as Array).duplicate(),
 			"curve": c["curve"], "focus": (c["focus"] as Array).duplicate(), "fame": int(c["fame"]),
 			"contract": {"years": int(c["contract"][0]), "pay": str(c["contract"][1])}, "cast": "core", "tagline": c.get("tagline", "")}
 		for i in 6:
@@ -73,12 +73,19 @@ static func build_fixed(run_seed: int, pick := "", extra_walkon := false) -> Dic
 		var trng := keyed_rng(tid)    # the club's own stream: roles, nations, names
 		var roles: Array = ROLES.duplicate()
 		roles.append(ROLES[trng.randi() % 3])
+		# core characters of this club (M4-6: 零点的 Noon, 钢铁意志的 Prince) take the generated starter slot of their role
+		var core_roles := []
+		for cp in team(world, tid)["players"]:
+			core_roles.append(str(world["players"][cp]["role"]))
 		for i in 4:
 			var gid := "%s_%d" % [tid, i + 1]
 			var nat := _rand_nation(trng, 0.25)
 			var nm := _rand_name(trng, nat, used)
 			var age := 18 + trng.randi() % 8
 			var gender := "f" if trng.randf() < 0.34 else "m"
+			if i < 3 and core_roles.has(str(roles[i])):
+				core_roles.erase(str(roles[i]))
+				continue
 			var prng := keyed_rng(gid)
 			var p := _gen_player(prng, gid, nm, str(roles[i]), float(Cast.TEAMS[tid]["mean"]) - (0.8 if i == 3 else 0.0), age, gender, nat)
 			p["team"] = tid

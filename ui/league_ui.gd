@@ -851,8 +851,15 @@ func _career_body() -> void:
 		lines.append(Career.season_line(r))
 	body.add_child(_rt("[b]逐季[/b]\n" + "\n".join(PackedStringArray(lines)), 15))
 	body.add_child(_rt("[b]人物志[/b]", 18))
-	for pid in Scenes.DB.STAGES:
+	for pid in Scenes.shown_people(season):
 		body.add_child(_rt("\n".join(PackedStringArray(Scenes.person_log(season, str(pid)))), 14))
+	# M4-6: where the people of the story ended up (events_db ENDINGS, judged now)
+	var ends: Dictionary = Story.endings(season)
+	var el := []
+	for pid in ends:
+		el.append("%s：%s" % [World.display_name(season["world"], str(pid)), str(ends[pid])])
+	if not el.is_empty():
+		body.add_child(_rt("[b]他们的结局[/b]\n[color=#c8d0e8]" + "　".join(PackedStringArray(el)) + "[/color]", 14))
 	actions.add_child(_btn("进入记忆空间", _open_meta_end, 150))
 	actions.add_child(_btn("开始新生涯", new_season, 150))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
@@ -1263,7 +1270,7 @@ func _show_inbox() -> void:
 ## 人物 (phone): where the people of the story stand, what they remember
 func _show_people() -> void:
 	body.add_child(_rt("[color=#8a92b8]他们现在走到了哪一步，又记得哪些事。[/color]", 13))
-	for pid in Scenes.DB.STAGES:
+	for pid in Scenes.shown_people(season):
 		var lines: Array = Scenes.person_log(season, str(pid), false)
 		var txt := "[b][color=#ffd23f]%s[/color][/b]\n" % str(lines[0])
 		for k in range(1, lines.size()):

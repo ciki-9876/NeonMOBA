@@ -5,6 +5,7 @@ const Cast = preload("res://game/league/cast_db.gd")
 const World = preload("res://game/league/world.gd")
 const DB = preload("res://game/story/events_db.gd")
 const SDB = preload("res://game/story/scenes_db.gd")
+const Worlds = preload("res://game/league/worlds.gd")
 const Rules = preload("res://game/story/rules.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const RunesDB = preload("res://game/runes_db.gd")
@@ -29,6 +30,11 @@ func _initialize() -> void:
 		ids[sid] = true
 	for t in w["teams"]:
 		ids[str(t["id"])] = true
+	# M4-6 外赛区宿敌 and clubs: in the world only during the 世界赛
+	for rid in Cast.RIVALS:
+		ids[str(rid)] = true
+	for tid in Worlds.INTL:
+		ids[str(tid)] = true
 	# names
 	var handles := {}
 	var dup := []

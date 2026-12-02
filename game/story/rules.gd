@@ -12,11 +12,12 @@ const People = preload("res://game/league/people.gd")
 const CONDITIONS := ["season", "week", "phase", "team_of", "same_team", "free_agent", "human_team", "league_of", "team_rank",
 	"made_playoffs", "champion", "streak", "attr_avg", "fame", "fatigue", "form", "satisfaction", "bench_streak", "age",
 	"persona", "contract_pay", "rel", "flag", "happened", "failed", "not", "any", "retired", "staff_free", "coach_of", "comm_low", "role", "suspended",
-	"stage", "remembers", "team_wins", "mvp_count", "promoted", "money", "counter", "team_fatigue", "team_sat", "wk_seen"]
+	"stage", "remembers", "team_wins", "mvp_count", "promoted", "money", "counter", "team_fatigue", "team_sat", "wk_seen",
+	"vs", "h2h", "knows", "worlds_champ"]
 const EFFECTS := ["attr", "prof", "potential", "persona", "trait_add", "trait_remove", "fame", "form", "satisfaction", "respect",
 	"fatigue", "rel", "contract_pay", "move", "release", "retire", "coach", "flag", "unflag", "news", "chain", "recall", "money",
 	"suspend", "suspend_team", "relegate", "fold", "lang", "stage", "remember", "renew", "leave", "loan", "sell_best",
-	"t_sat", "t_rel", "t_fatigue", "t_form", "t_fame", "count", "roll", "minigame", "wk_go", "wk_rest", "stream_next"]
+	"t_sat", "t_rel", "t_fatigue", "t_form", "t_fame", "count", "roll", "minigame", "wk_go", "wk_rest", "stream_next", "unretire"]
 
 static func arg(v, ctx: Dictionary):
 	if typeof(v) == TYPE_STRING and str(v).begins_with("$"):
@@ -136,6 +137,32 @@ static func test(season: Dictionary, c: Array, ctx := {}) -> bool:
 		"money":
 			var Finance = load("res://game/league/finance.gd")
 			return cmp(float(Finance.money(w)), str(a[1]), float(a[2]))
+		# M4-6: the human club's opponent this week (any competition, the 世界赛 included)
+		"vs":
+			var Season3 = load("res://game/league/season.gd")
+			var hs: Dictionary = Season3.human_series(season)
+			if hs.is_empty():
+				return false
+			var h: String = str(season["human"])
+			return (str(hs["b"]) if str(hs["a"]) == h else str(hs["a"])) == str(a[1])
+		# a finished series of the human club against a club this season: "won" | "lost" | "met"
+		"h2h":
+			var h2: String = str(season["human"])
+			var pool: Array = (season.get("done", []) as Array).duplicate()
+			for rd in season.get("worlds", {}).get("rounds", []):      # 世界赛 series are not in "done"
+				pool.append_array(rd)
+			for s2 in pool:
+				if str(s2.get("winner", "")) == "":
+					continue
+				var opp: String = str(s2["b"]) if str(s2["a"]) == h2 else (str(s2["a"]) if str(s2["b"]) == h2 else "")
+				if opp != str(a[1]):
+					continue
+				if str(a[2]) == "met" or (str(a[2]) == "won") == (str(s2["winner"]) == h2):
+					return true
+			return false
+		# the player has this past-life note (前世笔记)
+		"knows": return st.get("known", {}).has(str(a[1]))
+		"worlds_champ": return str(season.get("worlds", {}).get("champion", "")) == str(a[1])
 	push_warning("story: unknown condition %s" % str(a[0]))
 	return false
 
@@ -252,6 +279,13 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 			var old3: String = str(p["team"])
 			World.retire(w, str(a[1]))
 			_refill(season, old3, rng)
+		"unretire":
+			# M4-6: a retired player comes back as a free agent (大熊 from the breakfast shop)
+			if p.is_empty() or not bool(p.get("retired", false)): return ""
+			p["retired"] = false
+			p["team"] = ""
+			if not (w["free"] as Array).has(str(a[1])):
+				w["free"].append(str(a[1]))
 		"coach":
 			var Coach = load("res://game/league/coach.gd")
 			Coach.ensure(w)

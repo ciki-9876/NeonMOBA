@@ -7,6 +7,8 @@ extends SceneTree
 ##   --personlog C  one S1 career (seed N) where the player takes choice strategy C: past (the original history) | alt
 ##                (the first other available choice) | brothers (keep the brothers together); prints every scene played
 ##                and the 人物志 of the core characters — for reviewing the story text
+##                --plyears Y: go on for Y seasons (M4-6, S2–S6 scenes); --boost B: the human club's players start B points
+##                stronger (to get to the 职业联赛 and the 世界赛 quickly when reviewing their scenes)
 ##   --full K     the human team's first K series are played as real matches (game/match.gd, AI on both sides)
 ##                instead of the instant resolver: exercises the draft -> match -> result path end to end
 ##   --seasons S  run S seasons (seeds N, N+1, ...) and print aggregate checks only
@@ -27,7 +29,7 @@ const C = preload("res://game/consts.gd")
 var gm: MatchT
 
 func _initialize() -> void:
-	var opt := {"seed": "1", "full": "0", "seasons": "1", "out": "", "calib": "0", "train": "", "replay": "0", "years": "5", "intervene": "0", "personlog": ""}
+	var opt := {"seed": "1", "full": "0", "seasons": "1", "out": "", "calib": "0", "train": "", "replay": "0", "years": "5", "intervene": "0", "personlog": "", "plyears": "1", "boost": "0"}
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -38,7 +40,7 @@ func _initialize() -> void:
 	gm = MatchT.new()
 	root.add_child(gm)
 	if str(opt["personlog"]) != "":
-		_person_log(int(opt["seed"]), str(opt["personlog"]))
+		_person_log(int(opt["seed"]), str(opt["personlog"]), int(opt["plyears"]), int(opt["boost"]))
 		quit()
 		return
 	if int(opt["replay"]) > 0:
@@ -202,8 +204,8 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 			continue
 		var h: int = int(hap.get(id, 0))
 		var pct: float = 100.0 * h / n
-		print("  S%d %-22s %3d%%  %s" % [int(e["s"]), id, int(pct), "(check)" if bool(e.get("check", false)) else ""])
-		if not bool(e.get("check", false)):
+		print("  S%d %-22s %3d%%  %s" % [int(e["s"]), id, int(pct), "(check)" if bool(e.get("check", false)) else ("(alt: only after an intervention)" if bool(e.get("alt", false)) else "")])
+		if not bool(e.get("check", false)) and not bool(e.get("alt", false)):
 			tot += pct
 			cnt += 1
 	print("mean of the character / world entries: %d%%" % int(tot / maxf(1, cnt)))
@@ -224,48 +226,70 @@ func _replay(n: int, seed0: int, years: int, intervene: bool) -> void:
 	print("money after S1: min %d  median %d  max %d   bankrupt careers %d" % [int(money_s1[0]), int(money_s1[money_s1.size() / 2]), int(money_s1[-1]), broke])
 
 ## one S1 career, every scene printed as the player would see it, then the 人物志
-func _person_log(seed: int, strategy: String) -> void:
+func _person_log(seed: int, strategy: String, years := 1, boost := 0) -> void:
 	var Story = load("res://game/story/story.gd")
 	var Scenes = load("res://game/story/scenes.gd")
 	var SDB = load("res://game/story/scenes_db.gd")
 	var Finance = load("res://game/league/finance.gd")
 	var season: Dictionary = Season.create(seed)
+	if boost != 0:
+		Finance.club(season["world"])["money"] = int(Finance.club(season["world"])["money"]) + 300000
+		for pid in World.team(season["world"], str(season["human"]))["players"]:
+			var bp: Dictionary = season["world"]["players"][pid]
+			for k in bp["attrs"]:
+				bp["attrs"][k] = clampi(int(bp["attrs"][k]) + boost, 1, 20)
 	var guard := 0
-	while guard < 60:
+	while guard < 80 * years:
 		guard += 1
-		for it in Story.pending(season).duplicate():
-			var d: Dictionary = Story.describe(season, it)
-			if not bool(d.get("scene", false)):
-				Story.resolve(season, int(it["uid"]), 0)
-				continue
-			print("\n━━ %s 「%s」 (%s)" % [Story.when_tag(season), d["title"], it["event"]])
-			for b in d["beats"]:
-				print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
-			var ch := -1
-			var sc: Dictionary = SDB.SCENES[str(it["event"])]
-			if not (d["choices"] as Array).is_empty():
-				ch = Scenes.past_choice(sc)
-				if strategy != "past":
+		for pass_no in 2:
+			if pass_no == 1:
+				Training.commit_human(season)     # the calendar runs to match day: scenes raised on the way are shown too
+			for it in Story.pending(season).duplicate():
+				var d: Dictionary = Story.describe(season, it)
+				if not bool(d.get("scene", false)):
+					print("  · %s 事件 %s" % [Story.when_tag(season), str(it["event"])])
+					Story.resolve(season, int(it["uid"]), 0)
+					continue
+				print("\n━━ %s 「%s」 (%s)" % [Story.when_tag(season), d["title"], it["event"]])
+				for b in d["beats"]:
+					print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
+				var ch := -1
+				var sc: Dictionary = SDB.SCENES[str(it["event"])]
+				if not (d["choices"] as Array).is_empty():
+					ch = Scenes.past_choice(sc)
+					if strategy != "past":
+						for i in (d["choices"] as Array).size():
+							if i != ch and bool(d["avail"][i]):
+								var lab: String = str(d["choices"][i])
+								if strategy == "alt" or not (lab.find("放他") >= 0 or lab.find("尊重") >= 0 or lab.find("睡") >= 0):
+									ch = i
+									break
 					for i in (d["choices"] as Array).size():
-						if i != ch and bool(d["avail"][i]):
-							var lab: String = str(d["choices"][i])
-							if strategy == "alt" or not (lab.find("放他") >= 0 or lab.find("尊重") >= 0 or lab.find("睡") >= 0):
-								ch = i
-								break
-				for i in (d["choices"] as Array).size():
-					print("    %s %s%s" % ["▶" if i == ch else " ", d["choices"][i], "" if bool(d["avail"][i]) else "（不可选）"])
-			for b in Story.resolve(season, int(it["uid"]), ch):
-				print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
+						print("    %s %s%s" % ["▶" if i == ch else " ", d["choices"][i], "" if bool(d["avail"][i]) else "（不可选）"])
+				for b in Story.resolve(season, int(it["uid"]), ch):
+					print("  %s%s" % ["" if str(b["name"]) == "" else str(b["name"]) + "：", b["t"]])
 		if str(season["phase"]) == "done":
+			if int(season["no"]) >= years or Season.career_over(season):
+				break
+			print("\n══════ S%d 结束：%s  资金 %d" % [int(season["no"]), str(Season.ranks(season).get("spark", [])), Finance.money(season["world"])])
+			season = Season.next_season(season)
+			continue
+		if Season.career_over(season):
 			break
 		Season.quick_rest(season, false)
 		Season.advance(season)
-	print("\n== 人物志 (strategy %s, seed %d, money %d, sec rank %s)" % [strategy, seed, Finance.money(season["world"]), str(Season.ranks(season).get("spark", []))])
-	for pid in ["hero_pc", "bear", "fish"]:
+	print("[loop end] guard %d phase %s S%d over %s" % [guard, str(season["phase"]), int(season["no"]), str(Season.career_over(season))])
+	print("\n== 人物志 (strategy %s, seed %d, money %d, rank %s)" % [strategy, seed, Finance.money(season["world"]), str(Season.ranks(season).get("spark", []))])
+	for pid in Scenes.shown_people(season):
 		for line in Scenes.person_log(season, pid):
 			print(line)
 	var cov: Dictionary = Scenes.coverage(season)
 	print("scenes played %d / %d, missed %s" % [(cov["played"] as Array).size(), int(cov["total"]), str(cov["missed"])])
+	var ends: Dictionary = Story.endings(season)
+	var el := []
+	for pid in ends:
+		el.append("%s：%s" % [World.display_name(season["world"], str(pid)), ends[pid]])
+	print("结局：" + "　".join(PackedStringArray(el)))
 
 ## quick resolver vs full simulation on the same drafted lineups
 func _calib(m: int, seed0: int) -> void:

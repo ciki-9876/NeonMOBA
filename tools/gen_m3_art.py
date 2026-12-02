@@ -316,6 +316,28 @@ FACES = {
     "polar": ("fae0d0", "e8e0b0", "fringe", "e8f0ff", "6ab0e0", "phones"),
     "mute": ("f0d0c0", "2a2a3a", "fringe", "3a3a4a", "9a8ab0", ""),
     "stranger": ("d8b898", "9a9a9a", "bald", "4a4030", "c0a060", "glasses"),
+    # M4-6: the S2–S5 cast and the 外赛区宿敌 (docs/design/角色与剧情_S2-S5.md)
+    "lux": ("f6d4bc", "3a2028", "long", "e8f8ff", "5fe8ff", ""),
+    "tower": ("eac6a0", "1a1a20", "buzz", "2a6ab0", "e0e8ff", "big"),
+    "yuki": ("fae2d2", "1a1420", "bob", "5a2a6a", "ff9ad0", ""),
+    "nova": ("b88060", "f0c060", "pony", "2a3a8a", "ff6a6a", ""),
+    "chime": ("f8dcc8", "4a2a1a", "pony", "8a6a40", "ffe08a", ""),
+    "noon": ("f0ccb0", "101018", "pony", "e8e8f0", "ffd23f", ""),
+    "prince": ("f4d2b4", "c8a060", "slick", "1a1a1a", "ffd23f", "glasses"),
+    "ghost": ("e0b890", "2a2a2a", "messy", "6a4a30", "c0a080", ""),
+    "ake": ("f4d0bc", "8a3a2a", "long", "2a2a3a", "ff6a8a", "phones"),
+    "oldman": ("d8b090", "d0d0d0", "bald", "4a4a40", "a0a090", "glasses"),
+    "bear_mom": ("ecc0a0", "3a2a20", "bob", "c86a4a", "ffffff", ""),
+    "fish_mom": ("f4d2b8", "2a1a1a", "long", "6a9ac0", "ffffff", ""),
+    "sky_owner": ("e8c4a4", "4a4a50", "slick", "1a1a24", "5fe8ff", "glasses"),
+    "sulian": ("eac8a8", "1a1a1a", "slick", "3a3a6a", "ff4a4a", ""),
+    "yan": ("dcb898", "2a2a2a", "buzz", "2a2a2a", "a0a0b0", "glasses"),
+    "kael": ("f4d8c0", "101018", "fringe", "3060c0", "e0e8ff", ""),
+    "felix": ("f8dcc8", "e0c070", "messy", "c06a2a", "ffffff", ""),
+    "haru": ("f6dcc4", "1a1a24", "fringe", "c03a5a", "ffffff", "glasses"),
+    "ace": ("a87050", "1a1010", "buzz", "4a8a3a", "ffd23f", "cap"),
+    "duda": ("c89068", "2a1810", "long", "e0b020", "20a040", ""),
+    "linh": ("ecc8a4", "101010", "long", "2aa090", "ffffff", ""),
 }
 
 
@@ -347,6 +369,14 @@ def face(fid):
     elif style == "slick":
         d.ellipse([12, 6, 36, 18], fill=H_)
         d.polygon([(12, 14), (36, 10), (36, 16)], fill=H_)
+    elif style == "long":
+        d.ellipse([10, 6, 38, 22], fill=H_)
+        d.rectangle([9, 14, 15, 40], fill=H_)
+        d.rectangle([33, 14, 39, 40], fill=H_)
+    elif style == "pony":
+        d.ellipse([12, 6, 36, 20], fill=H_)
+        d.rectangle([13, 12, 35, 16], fill=H_)
+        d.ellipse([34, 10, 42, 30], fill=H_)
     elif style == "bob":
         d.ellipse([10, 6, 38, 22], fill=H_)
         d.rectangle([10, 14, 15, 30], fill=H_)
@@ -364,6 +394,9 @@ def face(fid):
         d.rectangle([9, 20, 13, 30], fill=A)
         d.rectangle([35, 20, 39, 30], fill=A)
         d.arc([9, 4, 39, 30], 180, 360, fill=A)
+    if extra == "cap":
+        d.rectangle([11, 6, 37, 13], fill=A)
+        d.rectangle([24, 11, 42, 14], fill=A)
     if extra == "band":
         d.rectangle([8, 44, 14, 47], fill=A)
     d.rectangle([22, 40, 26, 48], fill=A)                          # collar accent
@@ -467,6 +500,12 @@ def main():
     for k, im in icons().items():
         im.save(os.path.join(OUT, "app_%s.png" % k))
     for fid in FACES:
+        face(fid).save(os.path.join(OUT, "face_%s.png" % fid))
+
+
+def faces_only(ids):
+    """M4-6: write just these portraits (the rest of the art stays untouched)"""
+    for fid in ids:
         face(fid).save(os.path.join(OUT, "face_%s.png" % fid))
     print("wrote", sorted(os.listdir(OUT)))
 

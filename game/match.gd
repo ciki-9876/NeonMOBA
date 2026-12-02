@@ -748,6 +748,10 @@ func _kill_feed(v, k, kt: int) -> void:
 	if hd != null and hd.bc_watch:
 		if k != null:
 			hd.comment(Commentary.kill(n0 if kt == 0 else n1, hd.cname(k), hd.cname(v), str(k.display_name()), int(k.streak), not first_blood, team_kills[0] + team_kills[1]))
+			# M4-6 外赛区宿敌: every other kill of a rival star, the commentary quotes them
+			var rq: Array = Commentary.rival_quotes(str(k.profile.get("id", "")))
+			if not rq.is_empty() and (team_kills[0] + team_kills[1]) % 2 == 1:
+				hd.comment("%s：「%s」" % [str(k.profile.get("name", "")), str(rq[(team_kills[0] + team_kills[1]) / 2 % rq.size()])])
 		else:
 			hd.comment(Commentary.fall(hd.cname(v)))
 	if not first_blood:

@@ -81,13 +81,31 @@ static func _add_club(world: Dictionary, tid: String, season_no: int) -> void:
 		var prng := World.keyed_rng(pid)
 		var age: int = 19 + prng.randi() % 6 + season_no - 1
 		var p := World._gen_player(prng, pid, str(pd[0]), str(pd[1]), float(td["mean"]) + MEAN_GROWTH * (season_no - 1) - (0.8 if i == 3 else 0.0), age, str(pd[2]), str(td["nation"]))
+		# M4-6 外赛区宿敌: the star gets an identity card (Cast.RIVALS); the numbers stay generated from the old key
+		var rid := rival_at(tid, i)
+		if rid != "":
+			var rc: Dictionary = Cast.RIVALS[rid]
+			pid = rid
+			p["id"] = rid
+			p["real"] = str(rc["name"])
+			p["tagline"] = str(rc["tagline"])
+			p["fame"] = 75
+			for k in 5:
+				p["persona"][World.PERSONA_KEYS[k]] = int(rc["persona"][k])
 		p["team"] = tid
 		p["cast"] = "intl"
-		p["fame"] = 40
+		p["fame"] = int(p.get("fame", 40)) if rid != "" else 40
 		p["wt"] = 52        # an established team: no 磨合 penalty
 		World._add_player(world, p, "bench" if i == 3 else "starter")
 		i += 1
 	t["runes"] = World._rune_pages(1, t, world["players"])
+
+## the rival (Cast.RIVALS id) who is player idx of an intl club, "" = a generated player
+static func rival_at(tid: String, idx: int) -> String:
+	for rid in Cast.RIVALS:
+		if str(Cast.RIVALS[rid]["club"]) == tid and int(Cast.RIVALS[rid]["idx"]) == idx:
+			return str(rid)
+	return ""
 
 ## the foreign clubs leave the world again (their names stay in season["worlds"]["names"])
 static func teardown(season: Dictionary) -> void:
