@@ -1,0 +1,71 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tokens.css"><style>
+.top{height:52px;display:flex;align-items:center;padding:0 20px;gap:24px;background:var(--bg1);border-bottom:2px solid var(--line)}
+.club{font-size:24px;color:var(--amber)}
+.meta{color:var(--t2);font-size:14px}
+.money{margin-left:auto;display:flex;align-items:baseline;gap:8px}
+.money .n{font-size:24px}
+.money .d{color:var(--win);font-size:14px}
+.date{color:var(--t2);font-size:14px}
+.btn{height:36px;padding:0 16px;display:inline-flex;align-items:center;border:2px solid var(--line);background:var(--bg2);color:var(--t1);font-size:14px}
+.btn.primary{background:var(--amber);color:#1a1200;border-color:var(--amber);font-weight:700}
+.rail{position:absolute;left:0;top:52px;bottom:0;width:72px;background:var(--bg1);border-right:2px solid var(--line);display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:6px}
+.rail div{width:56px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--t3)}
+.rail img{width:32px;height:32px}
+.rail .on{background:var(--bg2);color:var(--t1);border-left:3px solid var(--amber)}
+.main{position:absolute;left:72px;top:52px;right:0;bottom:0;padding:20px 28px}
+h1{font-size:24px;font-weight:400;display:flex;align-items:center;gap:20px}
+.tabs{display:flex;gap:4px;margin-left:12px}
+.tabs span{font-family:Noto;font-size:14px;padding:6px 14px;color:var(--t2)}
+.tabs .on{color:var(--t1);border-bottom:2px solid var(--amber)}
+.cards{display:flex;gap:16px;margin-top:18px}
+.card{flex:1;background:var(--bg1);border:2px solid var(--line);padding:14px;position:relative}
+.card.sel{border-color:var(--cyan)}
+.card .bar{position:absolute;left:0;top:0;bottom:0;width:4px}
+.hd{display:flex;gap:12px;align-items:center}
+.hd img{width:96px;height:96px;background:var(--bg2)}
+.name{font-size:24px}
+.role{display:inline-block;font-size:12px;padding:1px 8px;margin-top:4px}
+.ovr{font-size:36px;line-height:1;margin-top:6px}
+.ovr small{font-family:Noto;font-size:12px;color:var(--t3);margin-left:6px}
+.attrs{margin-top:14px;display:grid;grid-template-columns:36px 1fr 24px;row-gap:5px;column-gap:8px;align-items:center;font-size:12px;color:var(--t2)}
+.track{height:6px;background:var(--bg2)}
+.fill{height:6px;background:var(--t2)}
+.fill.hi{background:var(--cyan)}
+.v{font-family:Px;font-size:12px;color:var(--t1);text-align:right}
+.st{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.chip{font-size:12px;padding:2px 8px;background:var(--bg2);color:var(--t2)}
+.chip.good{color:var(--win)}.chip.hot{color:var(--amber)}.chip.meh{color:var(--warn)}
+.fat{margin-top:10px;font-size:12px;color:var(--t3);display:flex;align-items:center;gap:8px}
+.fat .track{flex:1}
+.coach{margin-top:16px;display:flex;align-items:center;gap:16px;background:var(--bg1);border:2px solid var(--line);padding:10px 14px}
+.coach img{width:48px;height:48px}
+.coach .k{color:var(--t3);font-size:12px}.coach .val{font-size:18px}
+.tip{margin-top:12px;font-size:14px;color:var(--t2)}
+.tip b{color:var(--amber);font-weight:400}
+</style></head><body>
+<div class="top"><span class="club px">星火</span><span class="meta">职业联赛 · S2 联赛杯 8 强</span>
+<div class="money"><span class="px n">67,905</span><span class="d">+2,235 / 周</span></div>
+<span class="date">4月3日 周一</span><span class="btn primary">推进到下一件事 ▶</span></div>
+<div class="rail"><div><img src="app_cal.png">日历</div><div><img src="app_league.png">联赛</div><div class="on"><img src="app_team.png">战队</div><div><img src="app_market.png">转会</div><div><img src="app_finance.png">财务</div><div><img src="app_web.png">电竞网</div><div><img src="app_chat.png">飞讯</div></div>
+<div class="main">
+<h1><span class="px">战队</span><div class="tabs"><span class="on">首发阵容</span><span>教练组</span><span>其他队伍</span></div></h1>
+<div class="cards">
+<div class="card"><div class="bar" style="background:var(--tank)"></div><div class="hd"><img src="face_bear.png"><div><div class="name px">大熊</div><span class="role" style="background:#6FA8FF22;color:var(--tank)">坦克</span><div class="ovr px">12.2<small>能力</small></div></div></div>
+<div class="attrs"><span>反应</span><div class="track"><div class="fill" style="width:55%"></div></div><span class="v">11</span><span>操作</span><div class="track"><div class="fill" style="width:50%"></div></div><span class="v">10</span><span>意识</span><div class="track"><div class="fill" style="width:60%"></div></div><span class="v">12</span><span>配合</span><div class="track"><div class="fill hi" style="width:80%"></div></div><span class="v">16</span><span>心态</span><div class="track"><div class="fill" style="width:65%"></div></div><span class="v">13</span></div>
+<div class="st"><span class="chip good">满意</span><span class="chip">状态 正常</span></div><div class="fat">疲劳<div class="track"><div class="fill" style="width:16%;background:var(--t3)"></div></div>16</div></div>
+
+<div class="card sel"><div class="bar" style="background:var(--carry)"></div><div class="hd"><img src="face_hero_pc.png"><div><div class="name px">Ash</div><span class="role" style="background:#FF8A5B22;color:var(--carry)">输出 · 你</span><div class="ovr px">14.5<small>能力</small></div></div></div>
+<div class="attrs"><span>反应</span><div class="track"><div class="fill hi" style="width:85%"></div></div><span class="v">17</span><span>操作</span><div class="track"><div class="fill hi" style="width:80%"></div></div><span class="v">16</span><span>意识</span><div class="track"><div class="fill" style="width:75%"></div></div><span class="v">15</span><span>配合</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="v">14</span><span>心态</span><div class="track"><div class="fill" style="width:50%"></div></div><span class="v">10</span></div>
+<div class="st"><span class="chip good">满意</span><span class="chip hot">状态 火热</span></div><div class="fat">疲劳<div class="track"><div class="fill" style="width:16%;background:var(--t3)"></div></div>16</div></div>
+
+<div class="card"><div class="bar" style="background:var(--sup)"></div><div class="hd"><img src="face_fish.png"><div><div class="name px">小鱼</div><span class="role" style="background:#6FE3B022;color:var(--sup)">辅助</span><div class="ovr px">14.7<small>能力</small></div></div></div>
+<div class="attrs"><span>反应</span><div class="track"><div class="fill" style="width:65%"></div></div><span class="v">13</span><span>操作</span><div class="track"><div class="fill" style="width:75%"></div></div><span class="v">15</span><span>意识</span><div class="track"><div class="fill hi" style="width:80%"></div></div><span class="v">16</span><span>配合</span><div class="track"><div class="fill hi" style="width:80%"></div></div><span class="v">16</span><span>心态</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="v">14</span></div>
+<div class="st"><span class="chip good">满意</span><span class="chip hot">状态 火热</span></div><div class="fat">疲劳<div class="track"><div class="fill" style="width:16%;background:var(--t3)"></div></div>16</div></div>
+
+<div class="card"><div class="bar" style="background:var(--carry)"></div><div class="hd"><img src="face_rin.png"><div><div class="name px">Rin</div><span class="role" style="background:#FF8A5B22;color:var(--carry)">输出</span><div class="ovr px">12.7<small>能力</small></div></div></div>
+<div class="attrs"><span>反应</span><div class="track"><div class="fill" style="width:75%"></div></div><span class="v">15</span><span>操作</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="v">14</span><span>意识</span><div class="track"><div class="fill" style="width:65%"></div></div><span class="v">13</span><span>配合</span><div class="track"><div class="fill" style="width:70%"></div></div><span class="v">14</span><span>心态</span><div class="track"><div class="fill" style="width:45%;background:var(--warn)"></div></div><span class="v">9</span></div>
+<div class="st"><span class="chip meh">心情一般</span><span class="chip">状态 正常</span></div><div class="fat">疲劳<div class="track"><div class="fill" style="width:0%"></div></div>0</div></div>
+</div>
+<div class="coach"><div><div class="k">主教练</div><div class="val">李丽</div></div><div><div class="k">战术</div><div class="val px">8</div></div><div><div class="k">训练</div><div class="val px">13</div></div><div><div class="k">心态</div><div class="val px">11</div></div><span class="chip" style="color:var(--cyan)">青训体系 · 20 岁以下训练成长 +30%</span><span style="margin-left:auto" class="btn">查看教练组</span></div>
+<div class="tip"><b>本周注意</b>　Rin 心情一般，心态只有 9 —— 考虑让她首发或找她谈谈。</div>
+</div></body></html>

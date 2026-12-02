@@ -1,0 +1,9 @@
+@font-face{font-family:Px;src:url(px.ttf)}
+@font-face{font-family:Noto;src:url(noto.otf)}
+:root{--bg0:#0B0A18;--bg1:#14122A;--bg2:#1E1B3A;--line:#2E2A55;--t1:#EDEBFF;--t2:#A8A3CC;--t3:#6B6790;
+--amber:#FFB547;--cyan:#4FD8FF;--pink:#FF4FA3;--win:#5BE38C;--lose:#FF5A6A;--warn:#FFD34F;
+--tank:#6FA8FF;--carry:#FF8A5B;--sup:#6FE3B0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg0);color:var(--t1);font-family:Noto;font-size:16px;overflow:hidden;-webkit-font-smoothing:antialiased}
+.px{font-family:Px;-webkit-font-smoothing:none;font-smooth:never}
+img{image-rendering:pixelated}

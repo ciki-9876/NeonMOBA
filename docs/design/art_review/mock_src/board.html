@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tokens.css"><style>
+body{padding:28px 36px}
+h2{font-family:Px;font-weight:400;font-size:24px;color:var(--amber);margin-bottom:12px}
+.sec{margin-bottom:22px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.s{width:120px}
+.s div{height:44px;border:2px solid var(--line)}
+.s p{font-size:12px;color:var(--t2);margin-top:4px;line-height:1.35}
+.s p b{color:var(--t1);font-weight:400;font-family:Px;font-size:12px}
+.type{display:grid;grid-template-columns:150px 1fr;row-gap:8px;align-items:baseline}
+.type .l{font-size:12px;color:var(--t3)}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.btn{height:36px;padding:0 16px;display:inline-flex;align-items:center;border:2px solid var(--line);background:var(--bg2);color:var(--t1);font-size:14px}
+.btn.p{background:var(--amber);color:#1a1200;border-color:var(--amber);font-weight:700}
+.btn.d{border-color:var(--lose);color:var(--lose);background:transparent}
+.btn.g{background:transparent;border-color:transparent;color:var(--t2)}
+.chip{font-size:12px;padding:2px 8px;background:var(--bg2);color:var(--t2)}
+.cols{display:flex;gap:48px}
+</style></head><body>
+<div class="cols"><div style="width:640px">
+<div class="sec"><h2>色板（12 个令牌）</h2><div class="sw">
+<div class="s"><div style="background:#0B0A18"></div><p><b>bg0</b> 底色 #0B0A18</p></div>
+<div class="s"><div style="background:#14122A"></div><p><b>bg1</b> 面板 #14122A</p></div>
+<div class="s"><div style="background:#1E1B3A"></div><p><b>bg2</b> 抬起/悬停 #1E1B3A</p></div>
+<div class="s"><div style="background:#2E2A55"></div><p><b>line</b> 描边 #2E2A55</p></div>
+<div class="s"><div style="background:#EDEBFF"></div><p><b>t1</b> 主文字 #EDEBFF</p></div>
+<div class="s"><div style="background:#A8A3CC"></div><p><b>t2</b> 次文字 #A8A3CC</p></div>
+<div class="s"><div style="background:#6B6790"></div><p><b>t3</b> 说明 #6B6790</p></div>
+<div class="s"><div style="background:#FFB547"></div><p><b>amber</b> 星火/主按钮 #FFB547</p></div>
+<div class="s"><div style="background:#4FD8FF"></div><p><b>cyan</b> 选中/可交互 #4FD8FF</p></div>
+<div class="s"><div style="background:#FF4FA3"></div><p><b>pink</b> 霓虹点缀（少用） #FF4FA3</p></div>
+<div class="s"><div style="background:linear-gradient(90deg,#5BE38C 33%,#FF5A6A 33% 66%,#FFD34F 66%)"></div><p><b>语义</b> 胜/负/警告</p></div>
+<div class="s"><div style="background:linear-gradient(90deg,#6FA8FF 33%,#FF8A5B 33% 66%,#6FE3B0 66%)"></div><p><b>职业</b> 坦克/输出/辅助</p></div>
+</div></div>
+<div class="sec"><h2>组件</h2><div class="row"><span class="btn p">主要操作</span><span class="btn">次要操作</span><span class="btn g">文字按钮</span><span class="btn d">危险：放弃生涯</span></div>
+<div class="row" style="margin-top:12px"><span class="chip" style="color:var(--win)">满意</span><span class="chip" style="color:var(--amber)">状态 火热</span><span class="chip" style="color:var(--warn)">心情一般</span><span class="chip" style="color:var(--lose)">负 0:2</span><span class="chip" style="color:var(--tank);background:#6FA8FF22">坦克</span><span class="chip" style="color:var(--carry);background:#FF8A5B22">输出</span><span class="chip" style="color:var(--sup);background:#6FE3B022">辅助</span></div></div>
+</div>
+<div style="width:520px"><div class="sec"><h2>字号（5 级 + 像素数字）</h2><div class="type">
+<span class="l">标题 · 像素 24</span><span class="px" style="font-size:24px">战队 · 星火网咖</span>
+<span class="l">大数字 · 像素 36</span><span class="px" style="font-size:36px">14.5　67,905</span>
+<span class="l">小标题 · 黑体 20</span><span style="font-size:20px">本周比赛：对 夜枭</span>
+<span class="l">正文 · 黑体 16</span><span style="font-size:16px">阿驰？你怎么来了……</span>
+<span class="l">辅助 · 黑体 14</span><span style="font-size:14px;color:var(--t2)">职业联赛 · S2 联赛杯 8 强</span>
+<span class="l">说明 · 黑体 12</span><span style="font-size:12px;color:var(--t3)">规则说明放进悬停提示，不常驻</span>
+</div></div>
+<div class="sec"><h2>间距</h2><div class="row" style="align-items:flex-end">
+<div style="width:4px;height:4px;background:var(--cyan)"></div><div style="width:8px;height:8px;background:var(--cyan)"></div><div style="width:12px;height:12px;background:var(--cyan)"></div><div style="width:16px;height:16px;background:var(--cyan)"></div><div style="width:24px;height:24px;background:var(--cyan)"></div><div style="width:32px;height:32px;background:var(--cyan)"></div><span style="font-size:12px;color:var(--t3)">4 / 8 / 12 / 16 / 24 / 32</span></div></div>
+<div class="sec"><h2>像素倍率</h2><p style="font-size:14px;color:var(--t2);line-height:1.6">插图 320×180 ×4 铺满 1280×720；头像 48×48 ×2 或 ×4；像素字体 12 的整数倍（12 / 24 / 36）；图标 16 或 32 ×2。不出现 ×1.5、×2.7 这样的非整数缩放。</p></div>
+</div></div>
+</body></html>
