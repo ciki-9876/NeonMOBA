@@ -45,12 +45,12 @@ func _menu_btn(text: String, w: float, h: float, size: int) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, h)
 	b.add_theme_font_override("font", vw.ui_font)
-	b.add_theme_font_size_override("font_size", size)
-	b.add_theme_color_override("font_color", Color(0.7, 1.0, 1.0))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.6))
-	b.add_theme_stylebox_override("normal", hd._panel_style(Color(0.05, 0.04, 0.12, 0.92), Color(0.3, 0.8, 1.0, 0.7)))
-	b.add_theme_stylebox_override("hover", hd._panel_style(Color(0.12, 0.08, 0.22, 0.95), Color(1.0, 0.85, 0.3)))
-	b.add_theme_stylebox_override("pressed", hd._panel_style(Color(0.2, 0.14, 0.05, 0.95), Color(1.0, 0.85, 0.3)))
+	b.add_theme_font_size_override("font_size", Tok.snap_size(size))
+	b.add_theme_color_override("font_color", Tok.T1)
+	b.add_theme_color_override("font_hover_color", Tok.WARN)
+	b.add_theme_stylebox_override("normal", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.CYAN, 0.7)))
+	b.add_theme_stylebox_override("hover", hd._panel_style(Tok.a(Tok.BG2, 0.95), Tok.WARN))
+	b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.a(Tok.BG1, 0.95), Tok.WARN))
 	return b
 
 func _build_menu() -> void:
@@ -73,7 +73,7 @@ func _build_menu() -> void:
 	var b4 := _menu_btn("3C 实验 · WASD 狙击手   [2]", 400, 64, 24)
 	b4.pressed.connect(open_exp3c)
 	menu_main.add_child(b4)
-	var hint := hd._label(15, Color(0.75, 0.75, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+	var hint := hd._label(14, Tok.T2, HORIZONTAL_ALIGNMENT_CENTER)
 	hint.text = "WASD 移动   鼠标瞄准   左键 普攻（按住连发）   右键 特色技能（可蓄力的按住蓄力）\nQ E R 技能   B 商店   C 属性   Tab 计分板   Esc 暂停   F6 AI 托管"
 	menu_main.add_child(hint)
 	# round mode: 3V3 setup
@@ -91,13 +91,13 @@ func _build_menu() -> void:
 		col.add_theme_constant_override("separation", 10)
 		col.custom_minimum_size = Vector2(370, 0)
 		cols.add_child(col)
-		var head := hd._label(24, Color(0.4, 1.8, 1.0) if tm == 0 else Color(2.0, 0.5, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+		var head := hd._label(24, Tok.CYAN if tm == 0 else Tok.LOSE, HORIZONTAL_ALIGNMENT_CENTER)
 		head.text = "霓虹队（我方）" if tm == 0 else "赤潮队（对方 AI）"
 		col.add_child(head)
 		for i in C.TEAM_SIZE:
 			var row := HBoxContainer.new()
 			col.add_child(row)
-			var who := hd._label(17, Color(1, 1, 0.6) if (tm == 0 and i == 0) else Color(0.8, 0.8, 0.95))
+			var who := hd._label(16, Tok.WARN if (tm == 0 and i == 0) else Tok.T1)
 			who.text = "你" if (tm == 0 and i == 0) else ("AI 队友 %d" % i if tm == 0 else "AI 对手 %d" % (i + 1))
 			who.custom_minimum_size = Vector2(110, 0)
 			row.add_child(who)
@@ -105,7 +105,7 @@ func _build_menu() -> void:
 			ob.focus_mode = Control.FOCUS_NONE
 			ob.custom_minimum_size = Vector2(250, 40)
 			ob.add_theme_font_override("font", vw.ui_font)
-			ob.add_theme_font_size_override("font_size", 17)
+			ob.add_theme_font_size_override("font_size", 16)
 			for id in HeroesDB.ORDER:
 				ob.add_item("%s  ·  %s" % [HeroesDB.HEROES[id]["name"], HeroesDB.ROLE_NAMES[HeroesDB.HEROES[id]["role"]]])
 			ob.add_item("随机（按职业补位）")
@@ -116,26 +116,26 @@ func _build_menu() -> void:
 	bottom.add_theme_constant_override("separation", 20)
 	hd._place(bottom, Control.PRESET_CENTER_BOTTOM, -440, -150, 880, 50)
 	menu_arena.add_child(bottom)
-	var dl := hd._label(18, Color(0.8, 0.8, 1.0))
+	var dl := hd._label(16, Tok.T1)
 	dl.text = "AI 难度"
 	bottom.add_child(dl)
 	diff_opt = OptionButton.new()
 	diff_opt.focus_mode = Control.FOCUS_NONE
 	diff_opt.custom_minimum_size = Vector2(120, 40)
 	diff_opt.add_theme_font_override("font", vw.ui_font)
-	diff_opt.add_theme_font_size_override("font_size", 17)
+	diff_opt.add_theme_font_size_override("font_size", 16)
 	for nm in ["简单", "普通", "困难"]:
 		diff_opt.add_item(nm)
 	diff_opt.select(1)
 	bottom.add_child(diff_opt)
-	map_lbl = hd._label(18, Color(0.8, 0.8, 1.0))
+	map_lbl = hd._label(16, Tok.T1)
 	map_lbl.text = "地图"
 	bottom.add_child(map_lbl)
 	map_opt = OptionButton.new()
 	map_opt.focus_mode = Control.FOCUS_NONE
 	map_opt.custom_minimum_size = Vector2(170, 40)
 	map_opt.add_theme_font_override("font", vw.ui_font)
-	map_opt.add_theme_font_size_override("font_size", 17)
+	map_opt.add_theme_font_size_override("font_size", 16)
 	for mid in Maps.ORDER:
 		map_opt.add_item(str(Maps.MAPS[mid]["name"]))
 	map_opt.select(0)
@@ -146,7 +146,7 @@ func _build_menu() -> void:
 	var back2 := _menu_btn("返回", 120, 48, 18)
 	back2.pressed.connect(_show_menu)
 	bottom.add_child(back2)
-	var rule := hd._label(15, Color(0.75, 0.75, 0.95), HORIZONTAL_ALIGNMENT_CENTER)
+	var rule := hd._label(14, Tok.T2, HORIZONTAL_ALIGNMENT_CENTER)
 	arena_rule = rule
 	rule.text = ""
 	hd._place(rule, Control.PRESET_CENTER_BOTTOM, -500, -90, 1000, 30)
@@ -171,7 +171,7 @@ func _show_menu() -> void:
 	shp._close_shop()
 	hd.center_lbl.text = "NEON DRIFT"
 	hd.center_lbl.label_settings.font_size = 104
-	hd.center_lbl.label_settings.font_color = Color(0.4, 1.0, 1.0)
+	hd.center_lbl.label_settings.font_color = Tok.CYAN
 	hd.center_lbl.modulate.a = 1.0
 	hd.sub_lbl.modulate.a = 1.0
 	hd.sub_lbl.text = "霓 虹 漂 移"

@@ -169,7 +169,7 @@ func refresh_pick() -> void:
 	_clear(actions)
 	title.text = "新生涯 · 星火网咖"
 	status.text = "先选好第四名队员，然后重新打一遍城市赛。队里还缺一个人：前世记得的几个名字，现在还没人注意到他们。"
-	body.add_child(_rt("[b]选择第四名队员[/b]（替补，每张图 4 选 3 登场，可以在购买阶段换人）", 18))
+	body.add_child(_rt("[b]选择第四名队员[/b]（替补，每张图 4 选 3 登场，可以在购买阶段换人）", 16))
 	for pid in World.pick_options(pick_world):
 		var p: Dictionary = pick_world["players"][pid]
 		var known: bool = Cast.CANDIDATES.has(pid)
@@ -180,14 +180,14 @@ func refresh_pick() -> void:
 		heroes.sort_custom(func(x, y): return float(p["prof"][x]) > float(p["prof"][y]))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		var l := _rt("[color=%s]%s[/color] [b]%s[/b]  %s · %d 岁 · %s   能力 %.1f\n[color=#8a92b8]%s[/color]\n英雄：%s\n%s" % [
+		var l := _rt("[color=%s]%s[/color] [b]%s[/b]  %s · %d 岁 · %s   能力 %.1f\n[color=#a8a3cc]%s[/color]\n英雄：%s\n%s" % [
 			ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"], "女" if str(p["gender"]) == "f" else "男", int(p["age"]),
 			Cast.NATION_NAMES.get(p["nation"], p["nation"]), World.rating(p), "  ".join(PackedStringArray(attrs)),
 			"、".join(PackedStringArray(heroes.slice(0, 3).map(func(h): return _hero_name(h)))),
-			("[color=#ffd23f]前世记忆：%s[/color]" % str(p.get("tagline", ""))) if known else "[color=#8a92b8]路人：不在记忆里的面孔[/color]"], 14)
+			("[color=#ffd34f]前世记忆：%s[/color]" % str(p.get("tagline", ""))) if known else "[color=#a8a3cc]路人：不在记忆里的面孔[/color]"], 14)
 		if meta_nodes.has("eye"):
 			var pr: Array = p.get("pot_range", [0, 0])
-			l.text += "\n[color=#6aff9a]看人的眼光：潜力 %.1f – %.1f[/color]" % [float(pr[0]), float(pr[1])]
+			l.text += "\n[color=#5be38c]看人的眼光：潜力 %.1f – %.1f[/color]" % [float(pr[0]), float(pr[1])]
 		l.custom_minimum_size = Vector2(760, 86)
 		row.add_child(l)
 		row.add_child(_btn("选择", _choose_pick.bind(pid), 100))
@@ -296,23 +296,23 @@ func _btn_tab(id: String, text: String) -> void:
 	tabs_box.add_child(b)
 
 func _meta_unlock_page() -> void:
-	body.add_child(_rt("[color=#8a92b8]买下的节点永久有效，不会被收回。每次开新的一世，可以逐项关闭已解锁的节点（想「裸开」就全关）。节点只影响开局，不改比赛规则。[/color]", 14))
+	body.add_child(_rt("[color=#a8a3cc]买下的节点永久有效，不会被收回。每次开新的一世，可以逐项关闭已解锁的节点（想「裸开」就全关）。节点只影响开局，不改比赛规则。[/color]", 14))
 	var branch := ""
 	for id in Meta.visible_nodes():
 		var n: Dictionary = Meta.NODES[id]
 		if str(n["branch"]) != branch:
 			branch = str(n["branch"])
-			body.add_child(_rt("[b][color=#ffd23f]%s[/color][/b]" % branch, 16))
+			body.add_child(_rt("[b][color=#ffd34f]%s[/color][/b]" % branch, 16))
 		var st := Meta.node_state(meta_arch, id)
 		var tag := ""
 		match st:
-			"unlocked": tag = "[color=#6aff9a]已解锁[/color]"
-			"buyable": tag = "[color=#ffd23f]%d 点[/color]" % int(n["cost"])
-			"poor": tag = "[color=#8a92b8]%d 点（还差 %d）[/color]" % [int(n["cost"]), int(n["cost"]) - int(meta_arch["memory"])]
-			_: tag = "[color=#8a92b8]需要先解锁「%s」[/color]" % str(Meta.NODES[str(n["req"])]["name"])
+			"unlocked": tag = "[color=#5be38c]已解锁[/color]"
+			"buyable": tag = "[color=#ffd34f]%d 点[/color]" % int(n["cost"])
+			"poor": tag = "[color=#a8a3cc]%d 点（还差 %d）[/color]" % [int(n["cost"]), int(n["cost"]) - int(meta_arch["memory"])]
+			_: tag = "[color=#a8a3cc]需要先解锁「%s」[/color]" % str(Meta.NODES[str(n["req"])]["name"])
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		var l := _rt("[b]%s[/b]  %s\n[color=#c8c8d8]%s[/color]" % [n["name"], tag, n["desc"]], 14)
+		var l := _rt("[b]%s[/b]  %s\n[color=#a8a3cc]%s[/color]" % [n["name"], tag, n["desc"]], 14)
 		l.custom_minimum_size = Vector2(640, 60)
 		row.add_child(l)
 		if st == "buyable":
@@ -325,7 +325,7 @@ func _meta_unlock_page() -> void:
 func _meta_hall_page() -> void:
 	var rc := Meta.records(meta_arch)
 	if (meta_arch["hall"] as Array).is_empty():
-		body.add_child(_rt("[color=#8a92b8]名人堂还是空的。打完一世生涯，这里会留下它的结局。[/color]", 15))
+		body.add_child(_rt("[color=#a8a3cc]名人堂还是空的。打完一世生涯，这里会留下它的结局。[/color]", 14))
 		return
 	var best: String = str(rc["best_ending"])
 	var naked: String = str(rc["naked_best"])
@@ -337,7 +337,7 @@ func _meta_hall_page() -> void:
 		var nodes := []
 		for id in e["nodes"]:
 			nodes.append(str(Meta.NODES.get(id, {}).get("name", id)))
-		body.add_child(_rt("[b]第 %d 世[/b]  [color=#ffd23f]%s[/color]  打到 S%d · 世界赛冠军 %d · 职业联赛冠军 %d · 次级联赛冠军 %d\n第四人：%s · 大熊：%s · 小鱼：%s · 改写历史 %d 条 · 前世记忆 +%d\n开局：%s" % [
+		body.add_child(_rt("[b]第 %d 世[/b]  [color=#ffd34f]%s[/color]  打到 S%d · 世界赛冠军 %d · 职业联赛冠军 %d · 次级联赛冠军 %d\n第四人：%s · 大熊：%s · 小鱼：%s · 改写历史 %d 条 · 前世记忆 +%d\n开局：%s" % [
 			int(e["life"]), e["title"], int(e["seasons"]), int(e["worlds_titles"]), int(e["pro_titles"]), int(e["sec_titles"]),
 			str(e["pick"]) if str(e["pick"]) != "" else "—", e["bear"], e["fish"], int(e["changed"]), int(e["points"]),
 			"、".join(PackedStringArray(nodes)) if not nodes.is_empty() else "裸开"], 14))
@@ -352,11 +352,11 @@ func _meta_settle_page() -> void:
 	var r := meta_res
 	var lines := []
 	for l in r["lines"]:
-		lines.append("%s    [color=#ffd23f]%s%d[/color]" % [l[0], "+" if int(l[1]) >= 0 else "", int(l[1])])
-	body.add_child(_rt("[center][font_size=26]%s[/font_size]\n[color=#ffd23f]前世记忆 +%d[/color][/center]" % [r["ending_title"], int(r["total"])], 18))
+		lines.append("%s    [color=#ffd34f]%s%d[/color]" % [l[0], "+" if int(l[1]) >= 0 else "", int(l[1])])
+	body.add_child(_rt("[center][font_size=24]%s[/font_size]\n[color=#ffd34f]前世记忆 +%d[/color][/center]" % [r["ending_title"], int(r["total"])], 18))
 	body.add_child(_rt("\n".join(PackedStringArray(lines)), 15))
 	if not bool(r.get("claimed", true)):
-		body.add_child(_rt("[color=#8a92b8]这一世已经结算过了，不会重复加点。[/color]", 14))
+		body.add_child(_rt("[color=#a8a3cc]这一世已经结算过了，不会重复加点。[/color]", 14))
 
 # ============================================================ 序章 (M3-6): the previous life's last game, the curtain, then 重生
 func _prologue_begin() -> void:
@@ -690,7 +690,7 @@ func _update_taskbar() -> void:
 	var pend: int = Story.pending(season).size()
 	chat_badge.text = str(pend) if pend > 0 else ""
 	if cal_msg != "":
-		var m: Label = hd._label(14, Color(1.0, 0.85, 0.5))
+		var m: Label = hd._label(14, Tok.WARN)
 		m.text = cal_msg
 		m.clip_text = true
 		m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -767,7 +767,7 @@ func _update_room() -> void:
 	var me: Dictionary = World.team(w, str(season["human"]))
 	var sh: Dictionary = Finance.weekly_sheet(season)
 	var money: int = Finance.money(w)
-	var info := "[b][color=#ffd23f]%s[/color][/b]\n%s\n资金 [color=%s]%d[/color]（每周 %+d）\n%s" % [me.get("name", ""), _stage_label(),
+	var info := "[b][color=#ffd34f]%s[/color][/b]\n%s\n资金 [color=%s]%d[/color]（每周 %+d）\n%s" % [me.get("name", ""), _stage_label(),
 		"#6aff8a" if money >= 0 else "#ff6a6a", money, int(sh["net"]), Market.window_text(season)]
 	var pend: int = Story.pending(season).size()
 	var hint := "点电脑处理俱乐部事务、打比赛；点手机看消息和笔记。"
@@ -792,13 +792,13 @@ func _play_pending_scene() -> void:
 func _sunday_text() -> String:
 	var wk: Dictionary = Weekend.state(season)
 	if not Weekend.due(season):
-		return "[color=#8a92b8]休息日[/color]"
+		return "[color=#a8a3cc]休息日[/color]"
 	match str(wk["state"]):
-		"offered": return "[color=#ffd23f][b]周末[/b][/color]\n群里在约，\n等你选"
+		"offered": return "[color=#ffd34f][b]周末[/b][/color]\n群里在约，\n等你选"
 		"done":
 			var pk: String = str(wk["picked"])
-			return "[color=#6aff8a][b]周末[/b][/color]\n" + ("宅着休息" if pk == "rest" else str(Weekend.DB.EVENTS.get(pk, {}).get("title", "")))
-	return "[color=#ffd23f][b]周末[/b][/color]\n比赛后有安排" if not Weekend.is_prep(season) else "[color=#ffd23f][b]备战周末[/b][/color]\n比赛后有安排"
+			return "[color=#5be38c][b]周末[/b][/color]\n" + ("宅着休息" if pk == "rest" else str(Weekend.DB.EVENTS.get(pk, {}).get("title", "")))
+	return "[color=#ffd34f][b]周末[/b][/color]\n比赛后有安排" if not Weekend.is_prep(season) else "[color=#ffd34f][b]备战周末[/b][/color]\n比赛后有安排"
 
 func _play_scene(it: Dictionary) -> void:
 	shell.play_scene(Story.describe(season, it), _scene_choice.bind(int(it["uid"])), refresh, shell.device == "pc")
@@ -842,7 +842,7 @@ func _show_career_end() -> void:
 
 func _career_body() -> void:
 	var end: Dictionary = Career.ending(season)
-	body.add_child(_rt("[center][color=#ffd23f][font_size=30]%s[/font_size][/color]\n[color=#c8c8d8]%s[/color][/center]" % [end["title"], end["text"]], 18))
+	body.add_child(_rt("[center][color=#ffd34f][font_size=24]%s[/font_size][/color]\n[color=#a8a3cc]%s[/color][/center]" % [end["title"], end["text"]], 16))
 	var tt: Dictionary = Career.totals(season)
 	body.add_child(_rt("[b]战绩[/b]   世界赛冠军 %d · 世界赛 %d 次 · 职业联赛冠军 %d · 次级联赛冠军 %d · 职业联赛 %d 个赛季" % [
 		int(tt["worlds_titles"]), int(tt["worlds_apps"]), int(tt["pro_titles"]), int(tt["sec_titles"]), int(tt["pro_seasons"])], 16))
@@ -850,7 +850,7 @@ func _career_body() -> void:
 	for r in Career.seasons(season):
 		lines.append(Career.season_line(r))
 	body.add_child(_rt("[b]逐季[/b]\n" + "\n".join(PackedStringArray(lines)), 15))
-	body.add_child(_rt("[b]人物志[/b]", 18))
+	body.add_child(_rt("[b]人物志[/b]", 16))
 	for pid in Scenes.shown_people(season):
 		body.add_child(_rt("\n".join(PackedStringArray(Scenes.person_log(season, str(pid)))), 14))
 	# M4-6: where the people of the story ended up (events_db ENDINGS, judged now)
@@ -859,7 +859,7 @@ func _career_body() -> void:
 	for pid in ends:
 		el.append("%s：%s" % [World.display_name(season["world"], str(pid)), str(ends[pid])])
 	if not el.is_empty():
-		body.add_child(_rt("[b]他们的结局[/b]\n[color=#c8d0e8]" + "　".join(PackedStringArray(el)) + "[/color]", 14))
+		body.add_child(_rt("[b]他们的结局[/b]\n[color=#edebff]" + "　".join(PackedStringArray(el)) + "[/color]", 14))
 	actions.add_child(_btn("进入记忆空间", _open_meta_end, 150))
 	actions.add_child(_btn("开始新生涯", new_season, 150))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
@@ -903,7 +903,7 @@ func _hub_actions() -> void:
 func _show_calendar() -> void:
 	var w: Dictionary = season["world"]
 	if str(season["phase"]) == "done":
-		body.add_child(_rt("[b]休赛期[/b]\n[color=#8a92b8]赛季已经结束。处理完续约和转会后，在任务栏进入下一赛季。[/color]", 16))
+		body.add_child(_rt("[b]休赛期[/b]\n[color=#a8a3cc]赛季已经结束。处理完续约和转会后，在任务栏进入下一赛季。[/color]", 16))
 		return
 	var c: Dictionary = Calendar.ensure(season)
 	var today: int = int(c["day"])
@@ -927,14 +927,14 @@ func _show_calendar() -> void:
 	grid.add_child(_cell("[b]全队[/b]", 96))
 	for d in 7:
 		if d == Calendar.MATCH_DAY:
-			var mt := "[color=#ff9a6a][b]比赛日[/b][/color]\n%s" % ("vs " + _tname(opp) if opp != "" else "无比赛")
+			var mt := "[color=#ff8a5b][b]比赛日[/b][/color]\n%s" % ("vs " + _tname(opp) if opp != "" else "无比赛")
 			if not hs.is_empty() and Series.done(hs):
 				mt += "\n%d:%d" % [int(hs["score"][0]), int(hs["score"][1])]
 			grid.add_child(_cell(mt, 104))
 		elif d == Calendar.FREE_DAY:
 			grid.add_child(_cell(_sunday_text(), 104))
 		elif d < today:
-			grid.add_child(_cell("[color=#6a7090]%s ✓[/color]" % Calendar.ACTS[Calendar.activity(season, d)]["name"], 104))
+			grid.add_child(_cell("[color=#6b6790]%s ✓[/color]" % Calendar.ACTS[Calendar.activity(season, d)]["name"], 104))
 		else:
 			var ob := OptionButton.new()
 			ob.custom_minimum_size = Vector2(104, 34)
@@ -956,19 +956,19 @@ func _show_calendar() -> void:
 			var off: bool = Calendar.is_off(season, str(pid), d)
 			var lab: String = "休息" if off else "随队"
 			if d < today:
-				grid.add_child(_cell("[color=#6a7090]%s[/color]" % lab, 104))
+				grid.add_child(_cell("[color=#6b6790]%s[/color]" % lab, 104))
 			else:
 				var b := _btn(lab, _toggle_off.bind(str(pid), d), 104)
 				if off:
-					b.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+					b.add_theme_color_override("font_color", Tok.SUPPORT)
 				grid.add_child(b)
 	body.add_child(grid)
-	var legend := "[color=#8a92b8]"
+	var legend := "[color=#a8a3cc]"
 	for a in Calendar.ACT_ORDER:
 		legend += "[b]%s[/b]：%s    " % [Calendar.ACTS[a]["name"], Calendar.ACTS[a]["desc"]]
-	body.add_child(_rt(legend + "\n疲劳 ≥ 70 比赛时能力 -1，≥ 90 时 -2；单独给某人放假，他当天休息（疲劳 -12）。[/color]", 13))
+	body.add_child(_rt(legend + "\n疲劳 ≥ 70 比赛时能力 -1，≥ 90 时 -2；单独给某人放假，他当天休息（疲劳 -12）。[/color]", 12))
 	# training focus (applied on every training day)
-	body.add_child(_rt("[b]训练重点[/b]  [color=#8a92b8]训练日里每人按自己的重点练；擅长英雄（★）熟练度成长 ×2[/color]", 16))
+	body.add_child(_rt("[b]训练重点[/b]  [color=#a8a3cc]训练日里每人按自己的重点练；擅长英雄（★）熟练度成长 ×2[/color]", 16))
 	for pid in ids:
 		var p: Dictionary = w["players"][pid]
 		var row := HBoxContainer.new()
@@ -976,7 +976,7 @@ func _show_calendar() -> void:
 		var attrs := []
 		for k in Profiles.ATTRS:
 			attrs.append("%s %d" % [Profiles.ATTR_NAMES[k], int(p["attrs"][k])])
-		var l := _rt("[color=%s]%s[/color] [b]%s[/b]  能力 %.1f  [color=#8a92b8]%s[/color]" % [ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"],
+		var l := _rt("[color=%s]%s[/color] [b]%s[/b]  能力 %.1f  [color=#a8a3cc]%s[/color]" % [ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"],
 			World.rating(p), "  ".join(PackedStringArray(attrs))], 13)
 		l.custom_minimum_size = Vector2(600, 0)
 		row.add_child(l)
@@ -1003,9 +1003,9 @@ func _show_calendar() -> void:
 	# this week so far, and the coming fixtures
 	var txt := "\n[b]本周记录[/b]\n"
 	for e in c["log"]:
-		txt += "[color=#c8d0e8]%s[/color]\n" % str(e["text"])
+		txt += "[color=#edebff]%s[/color]\n" % str(e["text"])
 	if (c["log"] as Array).is_empty():
-		txt += "[color=#8a92b8]（还没有）[/color]\n"
+		txt += "[color=#a8a3cc]（还没有）[/color]\n"
 	txt += "\n[b]接下来的比赛[/b]\n"
 	var n_up := 0
 	for fx in Calendar.fixtures(season):
@@ -1013,11 +1013,11 @@ func _show_calendar() -> void:
 			continue
 		n_up += 1
 		txt += "%s  对 %s\n" % [fx["date"], _team_bb(str(fx["opp"]))]
-	txt += "[color=#8a92b8]常规赛之后：季后赛半决赛、总决赛、升降级附加赛，各占一周。[/color]"
+	txt += "[color=#a8a3cc]常规赛之后：季后赛半决赛、总决赛、升降级附加赛，各占一周。[/color]"
 	body.add_child(_rt(txt, 14))
 
 func _cell(bb: String, w: float) -> RichTextLabel:
-	var r := _rt(bb, 13)
+	var r := _rt(bb, 12)
 	r.custom_minimum_size = Vector2(w, 34)
 	r.size_flags_horizontal = Control.SIZE_FILL
 	return r
@@ -1051,7 +1051,7 @@ func _show_schedule() -> void:
 	for s in cur_list:
 		if str(s.get("league", "")) != last_lg:
 			last_lg = str(s.get("league", ""))
-			body.add_child(_rt("[color=#8ad8ff]%s[/color]" % {"city": "城市赛", "worlds": "世界赛", "cup": "联赛杯"}.get(last_lg, World.LEAGUE_NAMES.get(last_lg, "升降级附加赛")), 15))
+			body.add_child(_rt("[color=#6fa8ff]%s[/color]" % {"city": "城市赛", "worlds": "世界赛", "cup": "联赛杯"}.get(last_lg, World.LEAGUE_NAMES.get(last_lg, "升降级附加赛")), 15))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var l := _rt(_series_line(s), 16)
@@ -1059,7 +1059,7 @@ func _show_schedule() -> void:
 		l.size_flags_horizontal = Control.SIZE_FILL
 		row.add_child(l)
 		if not Series.done(s) and Calendar.day(season) < Calendar.MATCH_DAY:
-			row.add_child(_rt("[color=#8a92b8]%s 开赛[/color]" % str(Calendar.date(season, Calendar.week_index(season), Calendar.MATCH_DAY)["text"]), 14))
+			row.add_child(_rt("[color=#a8a3cc]%s 开赛[/color]" % str(Calendar.date(season, Calendar.week_index(season), Calendar.MATCH_DAY)["text"]), 14))
 		elif not Series.done(s):
 			var mine: bool = str(s["a"]) == str(season["human"]) or str(s["b"]) == str(season["human"])
 			if mine:
@@ -1075,11 +1075,11 @@ func _show_schedule() -> void:
 	var done: Array = season["done"].duplicate()
 	done.reverse()
 	if done.is_empty():
-		txt += "[color=#8a92b8]暂无[/color]\n"
+		txt += "[color=#a8a3cc]暂无[/color]\n"
 	for s in done.slice(0, 24):
 		var is_cup: bool = str(s.get("league", "")) == "cup"
 		var wk: String = "第 %d 周" % (int(s["week"]) + 1) if str(s["kind"]) == "regular" else ("决赛" if str(s.get("league", "")) == "city" and str(s["kind"]) == "final" else (Cup.ROUND_NAMES[int(s.get("round", 0))] if is_cup else "季后赛"))
-		txt += "[color=#8a92b8]%s %s[/color]   %s\n" % ["城市" if str(s.get("league", "")) == "city" else ("联赛杯" if is_cup else World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2)), wk, _series_line(s)]
+		txt += "[color=#a8a3cc]%s %s[/color]   %s\n" % ["城市" if str(s.get("league", "")) == "city" else ("联赛杯" if is_cup else World.LEAGUE_NAMES.get(str(s.get("league", "")), "附加赛").left(2)), wk, _series_line(s)]
 	body.add_child(_rt(txt, 14))
 	# the rest of the regular season
 	if str(season["phase"]) == "regular":
@@ -1096,59 +1096,59 @@ func _show_cup() -> void:
 	var C: Dictionary = season["cup"]
 	var txt := "[b]S%d 联赛杯[/b]（16 队单败淘汰：第一轮职业联赛对次级联赛；16 强、8 强 BO1，半决赛、决赛 BO3）\n" % int(season["no"])
 	for r in (C["rounds"] as Array).size():
-		txt += "\n[color=#8ad8ff]%s[/color]\n" % Cup.ROUND_NAMES[r]
+		txt += "\n[color=#6fa8ff]%s[/color]\n" % Cup.ROUND_NAMES[r]
 		for s in C["rounds"][r]:
 			var res := ""
 			if str(s.get("winner", "")) != "":
-				res = "   [color=#6aff8a]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
+				res = "   [color=#5be38c]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
 			txt += "%s vs %s%s\n" % [_team_bb(str(s["a"])), _team_bb(str(s["b"])), res]
 	if str(C["champion"]) != "":
 		txt += "\n[b]冠军：%s[/b]   亚军：%s\n" % [_team_bb(str(C["champion"])), _team_bb(str(C["runner"]))]
 	var hp := Cup.human_place(season)
 	if hp != "":
-		txt += "[color=#ffd23f]星火：%s[/color]\n" % hp
-	body.add_child(_rt(txt, 15))
+		txt += "[color=#ffd34f]星火：%s[/color]\n" % hp
+	body.add_child(_rt(txt, 14))
 
 func _show_city_bracket() -> void:
 	var cy: Dictionary = season["city"]
 	var txt := "[b]城市赛对阵[/b]（单败淘汰，半决赛 + 决赛，都是 BO3）\n"
 	var names := ["半决赛", "决赛"]
 	for r in (cy["rounds"] as Array).size():
-		txt += "\n[color=#8ad8ff]%s[/color]\n" % names[r]
+		txt += "\n[color=#6fa8ff]%s[/color]\n" % names[r]
 		for s in cy["rounds"][r]:
 			var res := ""
 			if str(s.get("winner", "")) != "":
-				res = "   [color=#6aff8a]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
+				res = "   [color=#5be38c]%s 晋级[/color]  %d : %d" % [_team_bb(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
 			txt += "%s vs %s%s\n" % [_team_bb(str(s["a"])), _team_bb(str(s["b"])), res]
-	txt += "\n[color=#8a92b8]城市赛是重生后的第一个目标：冠军有奖金和名声。无论结果如何，之后都会进入次级联赛。[/color]"
+	txt += "\n[color=#a8a3cc]城市赛是重生后的第一个目标：冠军有奖金和名声。无论结果如何，之后都会进入次级联赛。[/color]"
 	body.add_child(_rt(txt, 16))
 
 func _show_worlds() -> void:
 	var W: Dictionary = season["worlds"]
 	var txt := "[b]S%d 世界赛[/b]（8 队：两组单循环 BO1，各组前两名进入 BO3 半决赛和总决赛）\n" % int(season["no"])
 	for g in 2:
-		txt += "\n[color=#8ad8ff]%s 组[/color]\n[table=4]" % "AB"[g]
+		txt += "\n[color=#6fa8ff]%s 组[/color]\n[table=4]" % "AB"[g]
 		for h in ["战队", "赛区", "胜-负", ""]:
-			txt += "[cell][color=#8a92b8]%s[/color]   [/cell]" % h
+			txt += "[cell][color=#a8a3cc]%s[/color]   [/cell]" % h
 		var k := 0
 		for r in Worlds.group_table(season, g):
 			k += 1
 			txt += "[cell]%s   [/cell][cell]%s   [/cell][cell]%d-%d   [/cell][cell]%s[/cell]" % [_wname(str(r["id"])), Worlds.region_of(str(r["id"])), int(r["w"]), int(r["l"]),
-				"[color=#6aff8a]晋级[/color]" if k <= 2 and Worlds.round_no(season) >= 4 else ""]
+				"[color=#5be38c]晋级[/color]" if k <= 2 and Worlds.round_no(season) >= 4 else ""]
 		txt += "[/table]\n"
 	for r in range(3, (W["rounds"] as Array).size()):
-		txt += "\n[color=#8ad8ff]%s[/color]\n" % Worlds.ROUND_NAMES[r]
+		txt += "\n[color=#6fa8ff]%s[/color]\n" % Worlds.ROUND_NAMES[r]
 		for s in W["rounds"][r]:
 			var res := ""
 			if Series.done(s):
-				res = "   [color=#6aff8a]%s 胜[/color]  %d : %d" % [_wname(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
+				res = "   [color=#5be38c]%s 胜[/color]  %d : %d" % [_wname(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
 			txt += "%s vs %s%s\n" % [_wname(str(s["a"])), _wname(str(s["b"])), res]
 	if str(W["champion"]) != "":
 		txt += "\n[b]冠军：%s[/b]   亚军：%s\n" % [_wname(str(W["champion"])), _wname(str(W["runner"]))]
 	var hp := Worlds.human_place(season)
 	if hp != "":
-		txt += "[color=#ffd23f]星火：%s[/color]\n" % hp
-	body.add_child(_rt(txt, 15))
+		txt += "[color=#ffd34f]星火：%s[/color]\n" % hp
+	body.add_child(_rt(txt, 14))
 
 func _wname(tid: String) -> String:
 	var col := "#ffd23f" if tid == str(season["human"]) else ("#e8e8f0" if not Worlds.INTL.has(tid) else "#c8b8ff")
@@ -1168,17 +1168,17 @@ func _show_table() -> void:
 		var txt := "[b]%s积分榜[/b]（系列赛胜负 → 小分差；前四名进入季后赛；%s）\n[table=6]" % [World.LEAGUE_NAMES[lg],
 			"第 8 名降级、第 7 名打升降级附加赛" if lg == "pro" else "冠军升级、亚军打升降级附加赛"]
 		for h in ["排名", "战队", "胜-负", "小分", "近况", "平均能力"]:
-			txt += "[cell][color=#8a92b8]%s[/color]   [/cell]" % h
+			txt += "[cell][color=#a8a3cc]%s[/color]   [/cell]" % h
 		var i := 1
 		for r in Season.standings(season, lg):
 			var form := ""
 			for w in (r["form"] as Array).slice(maxi(0, (r["form"] as Array).size() - 5)):
-				form += "[color=#6aff8a]胜[/color]" if w else "[color=#ff6a6a]负[/color]"
+				form += "[color=#5be38c]胜[/color]" if w else "[color=#ff5a6a]负[/color]"
 			txt += "[cell]%d%s   [/cell][cell]%s   [/cell][cell]%d-%d   [/cell][cell]%d-%d   [/cell][cell]%s   [/cell][cell]%.1f[/cell]" % [
 				i, (" ★" if i <= 4 else ""), _team_bb(str(r["id"])), r["w"], r["l"], r["mw"], r["ml"], form, Stories.team_rating(season, str(r["id"]))]
 			i += 1
 		txt += "[/table]\n"
-		body.add_child(_rt(txt, 15))
+		body.add_child(_rt(txt, 14))
 	if Cup.has(season):
 		_show_cup()
 	if season.has("worlds"):
@@ -1188,7 +1188,7 @@ func _show_table() -> void:
 		var t2 := "[b]历届冠军[/b]\n"
 		for h in hist:
 			t2 += "S%d  职业联赛 %s   次级联赛 %s%s\n" % [int(h["no"]), _team_bb(str(h["champions"]["pro"])), _team_bb(str(h["champions"]["sec"])),
-				("   世界赛 [color=#ffd23f]%s[/color]" % str(h["worlds"]["names"].get(str(h["worlds"]["champion"]), ""))) if h.has("worlds") else ""]
+				("   世界赛 [color=#ffd34f]%s[/color]" % str(h["worlds"]["names"].get(str(h["worlds"]["champion"]), ""))) if h.has("worlds") else ""]
 		body.add_child(_rt(t2, 14))
 
 func _show_teams() -> void:
@@ -1200,7 +1200,7 @@ func _show_teams() -> void:
 	for tid in order:
 		var t := World.team(season["world"], tid)
 		var coach: String = str(t.get("coach", ""))
-		var txt := "[b]%s[/b]  [color=#8a92b8]%s · 平均能力 %.1f%s[/color]\n" % [_team_bb(tid), World.LEAGUE_NAMES.get(str(t["league"]), ""),
+		var txt := "[b]%s[/b]  [color=#a8a3cc]%s · 平均能力 %.1f%s[/color]\n" % [_team_bb(tid), World.LEAGUE_NAMES.get(str(t["league"]), ""),
 			Stories.team_rating(season, tid), ("  · 主教练 " + Coach.line(season["world"], coach)) if coach != "" else "  · 没有主教练"]
 		var mine: bool = tid == str(season["human"])
 		if mine:
@@ -1225,23 +1225,23 @@ func _show_teams() -> void:
 			var extra := ""
 			if mine:
 				extra = "      心情 %s   状态 %s   疲劳 %d   来队 %d 周\n" % [_mood(float(p.get("sat", 70.0))), _form_txt(float(p.get("form", 0.0))), int(p.get("fatigue", 0.0)), int(p.get("wt", 0))]
-			txt += "  [color=%s]%s[/color] [b]%s[/b]%s %s %d 岁 %s  能力 %.1f   [color=#8a92b8]%s[/color]\n      英雄池：%s%s   [color=#8a92b8]语言：%s[/color]\n%s" % [
+			txt += "  [color=%s]%s[/color] [b]%s[/b]%s %s %d 岁 %s  能力 %.1f   [color=#a8a3cc]%s[/color]\n      英雄池：%s%s   [color=#a8a3cc]语言：%s[/color]\n%s" % [
 				ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"], ("「%s」" % str(p.get("tagline", ""))) if str(p.get("tagline", "")) != "" else "",
 				"♀" if str(p["gender"]) == "f" else "♂", int(p["age"]), Cast.NATION_NAMES.get(p["nation"], p["nation"]), World.rating(p), "  ".join(PackedStringArray(attrs)),
 				"、".join(PackedStringArray(pool)), ("    特质：" + "、".join(PackedStringArray(traits))) if not traits.is_empty() else "", "、".join(PackedStringArray(langs)), extra]
 		body.add_child(_rt(txt, 14))
 
 func _mood(v: float) -> String:
-	return "[color=#6aff8a]满意[/color]" if v >= 65.0 else ("[color=#ffd23f]一般[/color]" if v >= 40.0 else "[color=#ff6a6a]不满[/color]")
+	return "[color=#5be38c]满意[/color]" if v >= 65.0 else ("[color=#ffd34f]一般[/color]" if v >= 40.0 else "[color=#ff5a6a]不满[/color]")
 
 func _form_txt(v: float) -> String:
-	return "[color=#ff9a6a]火热[/color]" if v >= 1.0 else ("[color=#8ab0ff]低迷[/color]" if v <= -1.0 else "正常")
+	return "[color=#ff8a5b]火热[/color]" if v >= 1.0 else ("[color=#6fa8ff]低迷[/color]" if v <= -1.0 else "正常")
 
 ## 消息 (phone): story scenes (chats and pictures), choices waiting for the player, and what happened so far
 func _show_inbox() -> void:
 	var pend: Array = Story.pending(season)
 	if pend.is_empty():
-		body.add_child(_rt("[color=#8a92b8]没有待处理的消息。[/color]", 14))
+		body.add_child(_rt("[color=#a8a3cc]没有待处理的消息。[/color]", 14))
 	for it in pend:
 		var d: Dictionary = Story.describe(season, it)
 		if bool(d.get("scene", false)):
@@ -1250,7 +1250,7 @@ func _show_inbox() -> void:
 				if str(pid) != "hero_pc":
 					who = World.display_name(season["world"], str(pid))
 					break
-			body.add_child(_rt("[color=#ffd23f]%s[/color]  [b]%s[/b]  [color=#8a92b8]%s[/color]" % ["对话" if str(d["show"]) == "phone" else "剧情", str(d["title"]), who], 15))
+			body.add_child(_rt("[color=#ffd34f]%s[/color]  [b]%s[/b]  [color=#a8a3cc]%s[/color]" % ["对话" if str(d["show"]) == "phone" else "剧情", str(d["title"]), who], 15))
 			body.add_child(_btn("打开", _play_scene.bind(it), 380))
 			continue
 		body.add_child(_rt("[color=%s]%s[/color]  %s" % ["#ffd23f" if str(d["kind"]) == "major" else "#8ad8ff", "重要" if str(d["kind"]) == "major" else "消息", str(d["text"])], 15))
@@ -1264,17 +1264,17 @@ func _show_inbox() -> void:
 		var rows: Array = log.slice(maxi(0, log.size() - 20))
 		rows.reverse()
 		for e in rows:
-			txt += "[color=#8a92b8]S%d 第 %d 周[/color]  %s\n" % [int(e["s"]), int(e["w"]), str(e["text"])]
-		body.add_child(_rt(txt, 13))
+			txt += "[color=#a8a3cc]S%d 第 %d 周[/color]  %s\n" % [int(e["s"]), int(e["w"]), str(e["text"])]
+		body.add_child(_rt(txt, 12))
 
 ## 人物 (phone): where the people of the story stand, what they remember
 func _show_people() -> void:
-	body.add_child(_rt("[color=#8a92b8]他们现在走到了哪一步，又记得哪些事。[/color]", 13))
+	body.add_child(_rt("[color=#a8a3cc]他们现在走到了哪一步，又记得哪些事。[/color]", 12))
 	for pid in Scenes.shown_people(season):
 		var lines: Array = Scenes.person_log(season, str(pid), false)
-		var txt := "[b][color=#ffd23f]%s[/color][/b]\n" % str(lines[0])
+		var txt := "[b][color=#ffd34f]%s[/color][/b]\n" % str(lines[0])
 		for k in range(1, lines.size()):
-			txt += "[color=#c8d0e8]%s[/color]\n" % str(lines[k]).strip_edges()
+			txt += "[color=#edebff]%s[/color]\n" % str(lines[k]).strip_edges()
 		body.add_child(_rt(txt, 14))
 
 ## 财务 (PC): balance, the weekly sheet, loans, the ledger
@@ -1285,14 +1285,14 @@ func _show_finance() -> void:
 	var money: int = Finance.money(w)
 	var txt := "[b]账户余额[/b]  [color=%s][b]%d[/b][/color]" % ["#6aff8a" if money >= 0 else "#ff6a6a", money]
 	if int(c["crisis"]) > 0:
-		txt += "   [color=#ff6a6a]财务危机：已透支 %d 周，%d 周后破产[/color]" % [int(c["crisis"]), Finance.CRISIS_WEEKS - int(c["crisis"])]
+		txt += "   [color=#ff5a6a]财务危机：已透支 %d 周，%d 周后破产[/color]" % [int(c["crisis"]), Finance.CRISIS_WEEKS - int(c["crisis"])]
 	txt += "\n\n[b]每周收支[/b]（每个比赛周结算一次）\n[table=2]"
 	for x in sh["income"]:
-		txt += "[cell]%s      [/cell][cell][color=#6aff8a]+%d[/color][/cell]" % [x[0], int(x[1])]
+		txt += "[cell]%s      [/cell][cell][color=#5be38c]+%d[/color][/cell]" % [x[0], int(x[1])]
 	for x in sh["costs"]:
-		txt += "[cell]%s      [/cell][cell][color=#ff9a6a]-%d[/color][/cell]" % [x[0], int(x[1])]
+		txt += "[cell]%s      [/cell][cell][color=#ff8a5b]-%d[/color][/cell]" % [x[0], int(x[1])]
 	txt += "[cell][b]合计[/b][/cell][cell][b]%+d[/b][/cell][/table]" % int(sh["net"])
-	txt += "\n[color=#8a92b8]比赛奖金：次级联赛每赢一个系列赛 +%d，职业联赛 +%d；季后赛和赛季名次另有奖金，升级奖金 %d。[/color]" % [
+	txt += "\n[color=#a8a3cc]比赛奖金：次级联赛每赢一个系列赛 +%d，职业联赛 +%d；季后赛和赛季名次另有奖金，升级奖金 %d。[/color]" % [
 		int(Finance.SERIES_WIN["sec"]), int(Finance.SERIES_WIN["pro"]), Finance.PROMOTION_BONUS]
 	if not (c["loans"] as Array).is_empty():
 		txt += "\n\n[b]借款[/b]\n"
@@ -1302,8 +1302,8 @@ func _show_finance() -> void:
 	var rows: Array = (c["ledger"] as Array).slice(maxi(0, (c["ledger"] as Array).size() - 18))
 	rows.reverse()
 	for e in rows:
-		txt += "[color=#8a92b8]%s[/color]  %s  [color=%s]%+d[/color]\n" % [e["t"], e["text"], "#6aff8a" if int(e["amt"]) >= 0 else "#ff9a6a", int(e["amt"])]
-	body.add_child(_rt(txt, 15))
+		txt += "[color=#a8a3cc]%s[/color]  %s  [color=%s]%+d[/color]\n" % [e["t"], e["text"], "#6aff8a" if int(e["amt"]) >= 0 else "#ff9a6a", int(e["amt"])]
+	body.add_child(_rt(txt, 14))
 
 ## 转会 (PC): our roster (sell / release), coaches, free agents, other clubs' players
 func _show_market() -> void:
@@ -1312,8 +1312,8 @@ func _show_market() -> void:
 	var open: bool = Market.window_open(season)
 	status.text = "%s    资金 %d    阵容 %d / %d" % [Market.window_text(season), Finance.money(w), (World.team(w, h)["players"] as Array).size(), World.ROSTER]
 	if market_msg != "":
-		body.add_child(_rt("[color=#ffd23f]%s[/color]" % market_msg, 15))
-	body.add_child(_rt("[b]我们的队员[/b]", 17))
+		body.add_child(_rt("[color=#ffd34f]%s[/color]" % market_msg, 14))
+	body.add_child(_rt("[b]我们的队员[/b]", 16))
 	for pid in World.team(w, h)["players"]:
 		var p: Dictionary = w["players"][pid]
 		var row := HBoxContainer.new()
@@ -1326,7 +1326,7 @@ func _show_market() -> void:
 			row.add_child(sb)
 			row.add_child(_btn("解约（赔 %d）" % Market.release_cost(p), _market_do.bind("release", str(pid)), 150))
 		body.add_child(row)
-	body.add_child(_rt("\n[b]主教练[/b]  [color=#8a92b8]随时可以换帅；新教练前 4 周属性效果打折（50%% → 100%%）；解雇要赔 %d 周工资[/color]" % Coach.FIRE_WEEKS, 17))
+	body.add_child(_rt("\n[b]主教练[/b]  [color=#a8a3cc]随时可以换帅；新教练前 4 周属性效果打折（50%% → 100%%）；解雇要赔 %d 周工资[/color]" % Coach.FIRE_WEEKS, 16))
 	var cur := Coach.of(w, h)
 	if not cur.is_empty():
 		var frow := HBoxContainer.new()
@@ -1335,7 +1335,7 @@ func _show_market() -> void:
 		frow.add_child(_btn("确认解雇（赔 %d）" % Coach.fire_cost(season) if coach_fire_armed else "解雇（赔 %d）" % Coach.fire_cost(season), _coach_fire, 170))
 		body.add_child(frow)
 	else:
-		body.add_child(_rt("[color=#ff9a6a]现在没有主教练[/color]：禁选容易失误，比赛中全员能力 -0.4，训练成长 ×0.85，队员满意度偏低。", 14))
+		body.add_child(_rt("[color=#ff8a5b]现在没有主教练[/color]：禁选容易失误，比赛中全员能力 -0.4，训练成长 ×0.85，队员满意度偏低。", 14))
 	var ids: Array = (w["staff"] as Dictionary).keys()
 	ids.sort()
 	for sid in ids:
@@ -1351,12 +1351,12 @@ func _show_market() -> void:
 		hb.disabled = not bool(av["ok"])
 		row2.add_child(hb)
 		body.add_child(row2)
-	body.add_child(_rt("\n[b]自由球员[/b]  [color=#8a92b8]签字费 = 身价的 30%；工资按他的要求，合同 2 年[/color]", 17))
+	body.add_child(_rt("\n[b]自由球员[/b]  [color=#a8a3cc]签字费 = 身价的 30%；工资按他的要求，合同 2 年[/color]", 16))
 	for x in Market.free_agents(season, 14):
 		body.add_child(_market_row(x, open))
 	var lg_row := HBoxContainer.new()
 	lg_row.add_theme_constant_override("separation", 8)
-	lg_row.add_child(_rt("\n[b]其他俱乐部的选手[/b]  [color=#8a92b8]报价 = 对方的要价[/color]", 17))
+	lg_row.add_child(_rt("\n[b]其他俱乐部的选手[/b]  [color=#a8a3cc]报价 = 对方的要价[/color]", 16))
 	for lg in ["sec", "pro"]:
 		var lb := _btn(World.LEAGUE_NAMES[lg], _set_market_league.bind(lg), 100)
 		lb.disabled = market_league == lg
@@ -1370,8 +1370,8 @@ func _coach_cell(sid: String, extra: String) -> RichTextLabel:
 	var b: Dictionary = Coach.block(st)
 	var skills := []
 	for sk in b.get("skills", []):
-		skills.append("[color=#ffd23f]%s[/color]" % Coach.SKILLS[sk]["name"])
-	var l := _rt("[b]%s[/b] %d 岁 · 战术 %d · 训练 %d · 心态 %d · %s   [color=#8a92b8]%s · %s[/color]" % [st["name"], int(st.get("age", 0)), int(b.get("t", 0)),
+		skills.append("[color=#ffd34f]%s[/color]" % Coach.SKILLS[sk]["name"])
+	var l := _rt("[b]%s[/b] %d 岁 · 战术 %d · 训练 %d · 心态 %d · %s   [color=#a8a3cc]%s · %s[/color]" % [st["name"], int(st.get("age", 0)), int(b.get("t", 0)),
 		int(b.get("r", 0)), int(b.get("m", 0)), "、".join(PackedStringArray(skills)), str(st.get("tagline", "")), extra], 14)
 	l.custom_minimum_size = Vector2(700, 0)
 	return l
@@ -1392,14 +1392,14 @@ func _coach_card(tid: String) -> String:
 	var w: Dictionary = season["world"]
 	var st := Coach.of(w, tid)
 	if st.is_empty():
-		return "  [color=#ff9a6a]没有主教练[/color]  [color=#8a92b8]（电脑 · 转会 里可以聘请。没有教练时禁选容易失误、比赛中全员能力 -0.4、训练成长 ×0.85）[/color]\n"
+		return "  [color=#ff8a5b]没有主教练[/color]  [color=#a8a3cc]（电脑 · 转会 里可以聘请。没有教练时禁选容易失误、比赛中全员能力 -0.4、训练成长 ×0.85）[/color]\n"
 	var b: Dictionary = Coach.block(st)
-	var out := "  [b]主教练 %s[/b]  [color=#8a92b8]%s · 周薪 %d · 执教 %d 周%s[/color]\n" % [st["name"], str(st.get("tagline", "")), Coach.pay_of(st), int(st.get("wt", 0)),
+	var out := "  [b]主教练 %s[/b]  [color=#a8a3cc]%s · 周薪 %d · 执教 %d 周%s[/color]\n" % [st["name"], str(st.get("tagline", "")), Coach.pay_of(st), int(st.get("wt", 0)),
 		("（磨合中，属性效果 %d%%）" % int(round(100.0 * Coach.ramp(st)))) if Coach.ramp(st) < 1.0 else ""]
 	for k in Coach.ATTRS:
-		out += "      %s %d  [color=#8a92b8]%s[/color]\n" % [Coach.ATTR_NAMES[k], int(b.get(k, 10)), Coach.ATTR_DESC[k]]
+		out += "      %s %d  [color=#a8a3cc]%s[/color]\n" % [Coach.ATTR_NAMES[k], int(b.get(k, 10)), Coach.ATTR_DESC[k]]
 	for sk in b.get("skills", []):
-		out += "      [color=#ffd23f]%s[/color]  [color=#8a92b8]%s[/color]\n" % [Coach.SKILLS[sk]["name"], Coach.SKILLS[sk]["desc"]]
+		out += "      [color=#ffd34f]%s[/color]  [color=#a8a3cc]%s[/color]\n" % [Coach.SKILLS[sk]["name"], Coach.SKILLS[sk]["desc"]]
 	return out + "\n"
 
 func _set_market_league(lg: String) -> void:
@@ -1408,7 +1408,7 @@ func _set_market_league(lg: String) -> void:
 
 func _player_cell(pid: String, extra: String) -> RichTextLabel:
 	var p: Dictionary = season["world"]["players"][pid]
-	var l := _rt("[color=%s]%s[/color] [b]%s[/b]  %d 岁 · 能力 %.1f · 身价 %d   [color=#8a92b8]%s[/color]" % [ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"],
+	var l := _rt("[color=%s]%s[/color] [b]%s[/b]  %d 岁 · 能力 %.1f · 身价 %d   [color=#a8a3cc]%s[/color]" % [ROLE_COL[p["role"]], HeroesDB.ROLE_NAMES[p["role"]], p["name"],
 		int(p["age"]), World.rating(p), Market.value(p), extra], 14)
 	l.custom_minimum_size = Vector2(700, 0)
 	return l
@@ -1447,9 +1447,9 @@ func _choose_event(uid: int, choice: int) -> void:
 
 ## 前世笔记: what the protagonist remembers, and whether it still holds
 func _show_notes() -> void:
-	body.add_child(_rt("[b]前世笔记[/b]  [color=#8a92b8]你记得的原本的历史。你改变得越多，它就越不可靠。[/color]", 18))
-	var tag := {"pending": "[color=#c8d8ff]待发生[/color]", "uncertain": "[color=#ffd23f]不确定[/color]", "fulfilled": "[color=#6aff8a]已应验[/color]",
-		"changed": "[color=#ff9a6a][s]已改变[/s][/color]"}
+	body.add_child(_rt("[b]前世笔记[/b]  [color=#a8a3cc]你记得的原本的历史。你改变得越多，它就越不可靠。[/color]", 16))
+	var tag := {"pending": "[color=#edebff]待发生[/color]", "uncertain": "[color=#ffd34f]不确定[/color]", "fulfilled": "[color=#5be38c]已应验[/color]",
+		"changed": "[color=#ff8a5b][s]已改变[/s][/color]"}
 	var txt := ""
 	for n in Story.notes(season):
 		var t: String = str(n["text"]) if bool(n["clear"]) else "（模糊）" + str(n["text"])
@@ -1457,20 +1457,20 @@ func _show_notes() -> void:
 			t = "[s]%s[/s]" % t
 		txt += "%s  %s\n" % [tag.get(n["status"], ""), t]
 	if txt == "":
-		txt = "[color=#8a92b8]暂时什么都想不起来。[/color]"
-	body.add_child(_rt(txt, 15))
+		txt = "[color=#a8a3cc]暂时什么都想不起来。[/color]"
+	body.add_child(_rt(txt, 14))
 
 func _show_stats() -> void:
 	var txt := "[b]选手数据[/b]（按影响力排序：和同职业选手平均水平相比）\n[table=9]"
 	for h in ["选手", "职业", "战队", "图数", "击倒/阵亡/助攻", "KDA", "场均伤害", "场均治疗", "MVP"]:
-		txt += "[cell][color=#8a92b8]%s[/color]   [/cell]" % h
+		txt += "[cell][color=#a8a3cc]%s[/color]   [/cell]" % h
 	for r in Stories.leaderboard(season).slice(0, 16):
 		var n := maxf(1.0, float(r["maps"]))
 		txt += "[cell]%s   [/cell][cell][color=%s]%s[/color]   [/cell][cell]%s   [/cell][cell]%d   [/cell][cell]%d/%d/%d   [/cell][cell]%.1f   [/cell][cell]%d   [/cell][cell]%d   [/cell][cell]%d[/cell]" % [
 			r["name"], ROLE_COL[r["role"]], HeroesDB.ROLE_NAMES[r["role"]], r["team"], r["maps"], r["k"], r["d"], r["a"], r["kda"], int(float(r["dmg"]) / n), int(float(r["heal"]) / n), r["mvp"]]
 	txt += "[/table]\n\n[b]英雄数据[/b]\n[table=5]"
 	for h in ["英雄", "出场", "胜率", "被禁", "职业"]:
-		txt += "[cell][color=#8a92b8]%s[/color]   [/cell]" % h
+		txt += "[cell][color=#a8a3cc]%s[/color]   [/cell]" % h
 	var ids: Array = (season["hstats"] as Dictionary).keys()
 	ids.sort_custom(func(x, y): return int(season["hstats"][x]["picks"]) + int(season["hstats"][x]["bans"]) > int(season["hstats"][y]["picks"]) + int(season["hstats"][y]["bans"]))
 	for hid in ids:
@@ -1489,8 +1489,8 @@ func _show_news() -> void:
 	var n_weeks: int = Season.n_weeks(season)
 	for n in items:
 		var wk: String = ("第 %d 周" % (int(n["week"]) + 1)) if int(n["week"]) < n_weeks else "季后赛"
-		txt += "[color=#8a92b8]%s[/color]  [color=%s]%s[/color]\n" % [wk, col.get(n["kind"], "#ffffff"), n["text"]]
-	body.add_child(_rt(txt, 15))
+		txt += "[color=#a8a3cc]%s[/color]  [color=%s]%s[/color]\n" % [wk, col.get(n["kind"], "#ffffff"), n["text"]]
+	body.add_child(_rt(txt, 14))
 
 # ------------------------------------------------------------ hub actions
 func _skip_one(s: Dictionary) -> void:
@@ -1592,11 +1592,11 @@ func _show_lineup_picker(parent: Control) -> void:
 		my_lineup = People.best_lineup(w, tid)
 	var mates: Array = [str(my_lineup["tank"]), str(my_lineup["carry"]), str(my_lineup["support"])]
 	var info: Dictionary = People.lineup_info(w, mates)
-	parent.add_child(_rt("[b]首发（4 选 3）[/b]  [color=#8a92b8]队内沟通 %.1f / 3 · 比赛中每回合购买阶段都可以换人[/color]" % float(info["comm"]), 16))
+	parent.add_child(_rt("[b]首发（4 选 3）[/b]  [color=#a8a3cc]队内沟通 %.1f / 3 · 比赛中每回合购买阶段都可以换人[/color]" % float(info["comm"]), 16))
 	for role in Series.ROLE_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		var lab := _rt("[color=%s]%s[/color]" % [ROLE_COL[role], HeroesDB.ROLE_NAMES[role]], 15)
+		var lab := _rt("[color=%s]%s[/color]" % [ROLE_COL[role], HeroesDB.ROLE_NAMES[role]], 14)
 		lab.custom_minimum_size.x = 60
 		lab.size_flags_horizontal = Control.SIZE_FILL
 		row.add_child(lab)
@@ -1607,10 +1607,10 @@ func _show_lineup_picker(parent: Control) -> void:
 			var b := _btn("%s%s %.1f%s%s" % ["● " if on else "", p["name"], Draft.role_value(People.match_profile(w, p, mates), role),
 				"" if str(p["role"]) == role else "（非本职）", ("  疲劳%d" % int(p.get("fatigue", 0.0))) if float(p.get("fatigue", 0.0)) >= 60.0 else ""], _set_lineup.bind(role, str(pid)), 200)
 			if on:
-				b.modulate = Color(1.2, 1.2, 0.8)
+				b.modulate = Tok.MOD_HILITE
 			row.add_child(b)
 		var mod_txt := "配合修正 %+.1f" % float(info["mods"].get(str(my_lineup[role]), 0.0))
-		row.add_child(_rt("[color=#8a92b8]%s[/color]" % mod_txt, 13))
+		row.add_child(_rt("[color=#a8a3cc]%s[/color]" % mod_txt, 12))
 		parent.add_child(row)
 
 ## the kind of a series for the headline: "世界赛小组赛", "常规赛", "联赛杯 · 决赛" ...

@@ -55,7 +55,7 @@ func build(parent: Control) -> void:
 	root.visible = false
 	parent.add_child(root)
 	var dark := ColorRect.new()
-	dark.color = Color(0.03, 0.02, 0.06)
+	dark.color = Tok.BG0
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dark)
 	# the room: a 16:9 picture with hotspots placed by fractions
@@ -72,7 +72,7 @@ func build(parent: Control) -> void:
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	room.add_child(pic)
-	var sign: Label = hd._label(22, Color(1.0, 0.72, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
+	var sign: Label = hd._label(20, Tok.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
 	sign.text = "星 火 网 咖"
 	_frac(sign, 0.37, 0.055, 0.63, 0.17)
 	sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -85,8 +85,8 @@ func build(parent: Control) -> void:
 		b.tooltip_text = str(h[4])
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var hover := StyleBoxFlat.new()
-		hover.bg_color = Color(1, 1, 1, 0.08)
-		hover.border_color = Color(1.0, 0.85, 0.3)
+		hover.bg_color = Tok.a(Tok.T1, 0.08)
+		hover.border_color = Tok.WARN
 		hover.set_border_width_all(2)
 		b.add_theme_stylebox_override("hover", hover)
 		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -94,18 +94,18 @@ func build(parent: Control) -> void:
 		_frac(b, h[0], h[1], h[2], h[3])
 		b.pressed.connect(set_device.bind(k))
 		room.add_child(b)
-		var tag: Label = hd._label(14, Color(1.0, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+		var tag: Label = hd._label(14, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
 		tag.text = "[ %s ]" % h[4]
 		_frac(tag, h[0] - 0.05, h[1] - 0.05, h[2] + 0.05, h[1])
 		room.add_child(tag)
-	badge = hd._label(15, Color(1.0, 0.4, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
+	badge = hd._label(14, Tok.LOSE, HORIZONTAL_ALIGNMENT_CENTER)
 	_frac(badge, 0.60, 0.585, 0.68, 0.65)
 	room.add_child(badge)
 	room_info = shp._rt(16)
 	room_info.fit_content = true
 	_frac(room_info, 0.015, 0.015, 0.36, 0.25)
 	room.add_child(room_info)
-	room_hint = hd._label(16, Color(0.9, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	room_hint = hd._label(16, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
 	room_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_frac(room_hint, 0.1, 0.9, 0.9, 0.99)
 	room.add_child(room_hint)
@@ -128,11 +128,11 @@ func _frac(c: Control, x0: float, y0: float, x1: float, y1: float) -> void:
 func _make_frame(kind: String) -> Dictionary:
 	var f := PanelContainer.new()
 	var is_pc := kind == "pc"
-	var sb: StyleBoxFlat = hd._panel_style(Color(0.03, 0.03, 0.08, 0.97), Color(0.16, 0.16, 0.2) if is_pc else Color(0.25, 0.25, 0.3))
+	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.97), Tok.BG2 if is_pc else Tok.LINE)
 	sb.set_border_width_all(10 if is_pc else 12)
 	sb.set_corner_radius_all(8 if is_pc else 28)
 	sb.set_content_margin_all(12 if is_pc else 18)
-	sb.shadow_color = Color(0.2, 0.6, 1.0, 0.25) if is_pc else Color(0.2, 1.0, 0.8, 0.2)
+	sb.shadow_color = Tok.a(Tok.TANK, 0.25) if is_pc else Tok.a(Tok.CYAN, 0.2)
 	sb.shadow_size = 18
 	f.add_theme_stylebox_override("panel", sb)
 	if is_pc:
@@ -157,7 +157,7 @@ func _make_frame(kind: String) -> Dictionary:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	v.add_child(top)
-	var title: Label = hd._label(22 if is_pc else 18, Color(1.0, 0.85, 0.35))
+	var title: Label = hd._label(20 if is_pc else 16, Tok.WARN)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	top.add_child(title)
@@ -166,7 +166,7 @@ func _make_frame(kind: String) -> Dictionary:
 	top.add_child(close)
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	var status: Label = hd._label(15 if is_pc else 14, Color(0.75, 0.85, 1.0))
+	var status: Label = hd._label(14 if is_pc else 14, Tok.T1)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -194,11 +194,11 @@ func _make_frame(kind: String) -> Dictionary:
 ## the PC: a monitor bezel around a desktop with a wallpaper, app icons on the left, a window and a task bar
 func _make_desktop() -> Dictionary:
 	var bezel := PanelContainer.new()
-	var sb: StyleBoxFlat = hd._panel_style(Color(0.03, 0.03, 0.06, 1.0), Color(0.16, 0.16, 0.2))
+	var sb: StyleBoxFlat = hd._panel_style(Tok.BG0, Tok.BG2)
 	sb.set_border_width_all(10)
 	sb.set_corner_radius_all(8)
 	sb.set_content_margin_all(0)
-	sb.shadow_color = Color(0.2, 0.6, 1.0, 0.25)
+	sb.shadow_color = Tok.a(Tok.TANK, 0.25)
 	sb.shadow_size = 18
 	bezel.add_theme_stylebox_override("panel", sb)
 	bezel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -225,7 +225,7 @@ func _make_desktop() -> Dictionary:
 	screen.add_child(icons)
 	# task bar
 	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", hd._panel_style(Color(0.04, 0.03, 0.1, 0.92), Color(0.3, 0.8, 1.0, 0.35)))
+	bar.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.CYAN, 0.35)))
 	bar.anchor_left = 0.0
 	bar.anchor_right = 1.0
 	bar.anchor_top = 1.0
@@ -235,7 +235,7 @@ func _make_desktop() -> Dictionary:
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
 	bar.add_child(bh)
-	var os_lbl: Label = hd._label(15, Color(1.0, 0.72, 0.4))
+	var os_lbl: Label = hd._label(14, Tok.AMBER)
 	os_lbl.text = "星火 OS"
 	bh.add_child(os_lbl)
 	var close: Button = shp._small_btn("关机", 56)
@@ -246,14 +246,14 @@ func _make_desktop() -> Dictionary:
 	task.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	task.alignment = BoxContainer.ALIGNMENT_END
 	bh.add_child(task)
-	var clock: Label = hd._label(16, Color(0.9, 0.95, 1.0))
+	var clock: Label = hd._label(16, Tok.T1)
 	clock.custom_minimum_size = Vector2(150, 0)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bh.add_child(clock)
 	# the app window
 	var win := PanelContainer.new()
-	var ws: StyleBoxFlat = hd._panel_style(Color(0.03, 0.03, 0.08, 0.97), Color(0.35, 0.75, 1.0, 0.8))
+	var ws: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.97), Tok.a(Tok.CYAN, 0.8))
 	ws.set_corner_radius_all(6)
 	ws.set_content_margin_all(10)
 	win.add_theme_stylebox_override("panel", ws)
@@ -270,7 +270,7 @@ func _make_desktop() -> Dictionary:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	v.add_child(top)
-	var title: Label = hd._label(20, Color(1.0, 0.85, 0.35))
+	var title: Label = hd._label(20, Tok.WARN)
 	title.clip_text = true
 	title.custom_minimum_size = Vector2(160, 0)
 	top.add_child(title)
@@ -281,7 +281,7 @@ func _make_desktop() -> Dictionary:
 	var x: Button = shp._small_btn("×", 34)
 	x.pressed.connect(func(): close_window.emit())
 	top.add_child(x)
-	var status: Label = hd._label(15, Color(0.75, 0.85, 1.0))
+	var status: Label = hd._label(14, Tok.T1)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(status)
 	var scroll := ScrollContainer.new()
@@ -307,7 +307,7 @@ func add_desktop_app(label: String, icon: String, cb: Callable) -> Label:
 	b.custom_minimum_size = Vector2(80, 92)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.4, 0.7, 1.0, 0.18)
+	hover.bg_color = Tok.a(Tok.TANK, 0.18)
 	hover.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -326,10 +326,10 @@ func add_desktop_app(label: String, icon: String, cb: Callable) -> Label:
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
-	var l: Label = hd._label(14, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+	var l: Label = hd._label(14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	l.text = label
 	v.add_child(l)
-	var badge: Label = hd._label(13, Color(1.0, 0.45, 0.45), HORIZONTAL_ALIGNMENT_RIGHT)
+	var badge: Label = hd._label(12, Tok.LOSE, HORIZONTAL_ALIGNMENT_RIGHT)
 	hd._place(badge, Control.PRESET_TOP_RIGHT, -34, 0, 34, 18)
 	b.add_child(badge)
 	pc["icons"].add_child(b)
@@ -350,7 +350,7 @@ func set_device(dev: String) -> void:
 		return
 	pc["root"].visible = dev == "pc"
 	phone["root"].visible = dev == "phone"
-	room.modulate = Color(1, 1, 1) if dev == "room" else Color(0.45, 0.42, 0.55)
+	room.modulate = Color.WHITE if dev == "room" else Tok.MOD_DIM
 	device_changed.emit(dev)
 
 func set_room_info(info_bb: String, hint: String, unread: int) -> void:
@@ -367,7 +367,7 @@ func _build_cg() -> void:
 	cg.gui_input.connect(_cg_input)
 	root.add_child(cg)
 	var dark := ColorRect.new()
-	dark.color = Color(0, 0, 0, 1)
+	dark.color = Color.BLACK
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cg.add_child(dark)
@@ -382,12 +382,12 @@ func _build_cg() -> void:
 	cg_bg.stretch_mode = TextureRect.STRETCH_SCALE
 	cg_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arc.add_child(cg_bg)
-	cg_title = hd._label(20, Color(1.0, 0.85, 0.35))
+	cg_title = hd._label(20, Tok.WARN)
 	hd._place(cg_title, Control.PRESET_TOP_LEFT, 24, 16, 600, 30)
 	cg.add_child(cg_title)
 	# picture scenes: dialogue box at the bottom with a portrait
 	cg_box = PanelContainer.new()
-	cg_box.add_theme_stylebox_override("panel", hd._panel_style(Color(0.02, 0.02, 0.06, 0.88), Color(1.0, 0.7, 0.35, 0.7)))
+	cg_box.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.88), Tok.a(Tok.AMBER, 0.7)))
 	cg_box.anchor_left = 0.0
 	cg_box.anchor_right = 1.0
 	cg_box.anchor_top = 1.0
@@ -413,7 +413,7 @@ func _build_cg() -> void:
 	v.add_theme_constant_override("separation", 6)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	cg_name = hd._label(20, Color(1.0, 0.85, 0.35))
+	cg_name = hd._label(20, Tok.WARN)
 	v.add_child(cg_name)
 	cg_text = shp._rt(19)
 	v.add_child(cg_text)
@@ -422,7 +422,7 @@ func _build_cg() -> void:
 	v.add_child(cg_btns)
 	# phone scenes: a chat window in the middle
 	chat_box = PanelContainer.new()
-	var sb: StyleBoxFlat = hd._panel_style(Color(0.05, 0.06, 0.1, 0.98), Color(0.25, 0.25, 0.3))
+	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.98), Tok.LINE)
 	sb.set_border_width_all(12)
 	sb.set_corner_radius_all(28)
 	sb.set_content_margin_all(16)
@@ -469,7 +469,7 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 	cg_bg.texture = load(tex_path) if ResourceLoader.exists(tex_path) else load(BASE)
 	if is_chat and on_pc:
 		cg_bg.texture = load("res://art/m3/wallpaper.png")
-	cg_bg.modulate = Color(0.4, 0.38, 0.5) if is_chat else Color(1, 1, 1)
+	cg_bg.modulate = Tok.MOD_DIM2 if is_chat else Color.WHITE
 	cg_title.text = (("飞讯 · " if on_pc else "手机 · ") if is_chat else "") + str(desc.get("title", ""))
 	cg_box.visible = not is_chat
 	chat_box.visible = is_chat
@@ -480,7 +480,7 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 
 ## phone chats in a phone; on the PC the same chat opens in the desktop chat app's window
 func _style_chat(on_pc: bool) -> void:
-	var sb: StyleBoxFlat = hd._panel_style(Color(0.05, 0.06, 0.1, 0.98), Color(0.25, 0.25, 0.3) if not on_pc else Color(0.1, 0.63, 0.82))
+	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.98), Tok.LINE if not on_pc else Tok.CYAN)
 	sb.set_border_width_all(12 if not on_pc else 3)
 	sb.set_corner_radius_all(28 if not on_pc else 6)
 	sb.set_content_margin_all(16)
@@ -580,7 +580,7 @@ func _say(b: Dictionary) -> void:
 	var fp: String = FACE_DIR % spk
 	cg_face.texture = load(fp) if spk != "" and ResourceLoader.exists(fp) else null
 	cg_face.visible = cg_face.texture != null
-	cg_text.text = ("[color=#c8c8d8][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
+	cg_text.text = ("[color=#a8a3cc][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
 
 func _chat_line(b: Dictionary) -> void:
 	var spk: String = str(b.get("s", ""))
@@ -591,15 +591,15 @@ func _chat_line(b: Dictionary) -> void:
 	txt.custom_minimum_size = Vector2(300, 0)
 	txt.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
 	if spk == "":
-		txt.text = "[center][color=#9aa0b8]%s[/color][/center]" % b["t"]
+		txt.text = "[center][color=#a8a3cc]%s[/color][/center]" % b["t"]
 		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(txt)
 	else:
 		var bubble := PanelContainer.new()
-		bubble.add_theme_stylebox_override("panel", hd._panel_style(Color(0.1, 0.35, 0.25, 0.95) if mine else Color(0.14, 0.14, 0.22, 0.95), Color(0, 0, 0, 0)))
+		bubble.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.LINE, 0.95) if mine else Tok.a(Tok.BG2, 0.95), Tok.a(Tok.BG0, 0)))
 		var bv := VBoxContainer.new()
 		if not mine and str(b.get("name", "")) != "":
-			var nm: Label = hd._label(13, Color(1.0, 0.85, 0.35))
+			var nm: Label = hd._label(12, Tok.WARN)
 			nm.text = str(b["name"])
 			bv.add_child(nm)
 		bv.add_child(txt)
@@ -634,7 +634,7 @@ func _add_btn(text: String, cb: Callable) -> Button:
 	return b
 
 func _hint(text: String) -> Label:
-	var l: Label = hd._label(13, Color(0.6, 0.62, 0.75))
+	var l: Label = hd._label(12, Tok.T2)
 	l.text = text
 	return l
 

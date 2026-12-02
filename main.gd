@@ -62,6 +62,14 @@ func _ready() -> void:
 	else:
 		vw.ui_font = sys_font
 	ThemeDB.fallback_font = vw.ui_font
+	# design tokens: body font + pixel font for the two big tiers (titles, numbers); the pixel font is optional
+	Tok.sans = vw.ui_font
+	var px: Font = load("res://art/fonts/FusionPixel-12-sc-subset.otf") as Font
+	if px != null:
+		px.fallbacks = [bundled if bundled != null else sys_font]
+		Tok.pixel = px
+	else:
+		Tok.pixel = vw.ui_font
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)

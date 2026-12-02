@@ -97,11 +97,12 @@ func _place(c: Control, preset: int, l: float, tp: float, w: float, h: float) ->
 
 func _panel_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(8)
+	sb.bg_color = Tok.snap_color(bg)
+	sb.border_color = Tok.snap_color(border)
+	sb.set_border_width_all(Tok.BORDER)
+	sb.set_corner_radius_all(Tok.RADIUS)
+	sb.set_content_margin_all(Tok.SP_8)
+	sb.anti_aliasing = false
 	return sb
 
 # ============================================================ HUD

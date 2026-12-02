@@ -58,8 +58,11 @@ func _load_view_assets() -> void:
 	label_big = _ls(32, Color(1.0, 0.9, 0.35))
 
 func _ls(size: int, col: Color) -> LabelSettings:
+	# design tokens: font size snaps to the 6 tiers, colour to the 12-token palette (HDR glow colours pass through)
+	size = Tok.snap_size(size)
+	col = Tok.snap_color(col)
 	var ls := LabelSettings.new()
-	ls.font = ui_font
+	ls.font = Tok.font_for(size) if Tok.sans != null else ui_font
 	ls.font_size = size
 	ls.font_color = col
 	ls.outline_size = maxi(4, size / 5)
