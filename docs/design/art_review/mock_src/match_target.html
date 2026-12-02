@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="tokens.css">
+<style>
+body{position:relative}
+/* field: muted floor, the effects own the saturation */
+.floor{position:absolute;inset:0;background:
+  repeating-linear-gradient(0deg,rgba(46,42,85,.35) 0 2px,transparent 2px 48px),
+  repeating-linear-gradient(90deg,rgba(46,42,85,.35) 0 2px,transparent 2px 48px),#100e22}
+.edge{position:absolute;left:-560px;top:-380px;width:1480px;height:1480px;border-radius:50%;border:4px solid #2E2A55;box-shadow:inset 0 0 0 10px rgba(79,216,255,.06)}
+.pillar{position:absolute;width:72px;height:84px}
+.pillar .top{position:absolute;left:0;top:0;width:72px;height:60px;background:#2a2650;border:2px solid #3a3570}
+.pillar .side{position:absolute;left:0;top:58px;width:72px;height:26px;background:#17142f;border:2px solid #2E2A55;border-top:none}
+.brush{position:absolute;background:
+  radial-gradient(circle at 30% 40%,#24503a 0 18%,transparent 19%),radial-gradient(circle at 70% 60%,#24503a 0 20%,transparent 21%),
+  radial-gradient(circle at 50% 30%,#2b5e44 0 16%,transparent 17%),#1b3a2b;border:2px solid #24503a;image-rendering:pixelated}
+.core{position:absolute;left:470px;top:170px;width:360px;height:360px;border-radius:50%;border:2px dashed #6B6790;background:radial-gradient(circle,rgba(237,235,255,.04),transparent 70%)}
+.capbar{position:absolute;left:462px;top:162px;width:376px;height:376px;border-radius:50%;border:6px solid transparent;border-top-color:#4FD8FF;border-right-color:#4FD8FF;transform:rotate(-20deg)}
+/* telegraph (enemy) and zone (ally heal) */
+.tele{position:absolute;border-radius:50%;border:2px solid #FF5A6A;background:rgba(255,90,106,.06)}
+.tele .fill{position:absolute;inset:22%;border-radius:50%;background:rgba(255,90,106,.14)}
+.heal{position:absolute;border-radius:50%;border:2px dashed #6FE3B0;background:rgba(111,227,176,.08)}
+/* heroes: base ellipse in the team colour, sprite x3, hp bar */
+.hero{position:absolute;width:54px;height:54px}
+.hero .base{position:absolute;left:-6px;top:38px;width:66px;height:22px;border-radius:50%;border:3px solid;background:rgba(0,0,0,.35)}
+.hero.ally .base{border-color:#4FD8FF}
+.hero.foe .base{border-color:#FF5A6A}
+.hero.me .base{border-color:#fff;box-shadow:0 0 0 2px #4FD8FF}
+.hero img.s{position:absolute;left:0;top:0;width:54px;height:54px}
+.hero .hp{position:absolute;left:3px;top:-14px;width:48px;height:6px;background:#0B0A18;border:1px solid #000}
+.hero .hp i{display:block;height:100%}
+.hero.ally .hp i,.hero.me .hp i{background:#4FD8FF}
+.hero.foe .hp i{background:#FF5A6A}
+.hero .nm{position:absolute;left:-30px;width:114px;top:-32px;text-align:center;font-size:12px;color:#EDEBFF;text-shadow:0 1px 0 #000,0 0 3px #000}
+.role{position:absolute;left:44px;top:34px;width:16px;height:16px;border-radius:3px;font-size:11px;line-height:16px;text-align:center;color:#0B0A18;font-weight:700}
+.r-tank{background:#6FA8FF}.r-carry{background:#FF8A5B}.r-sup{background:#6FE3B0}
+.bolt{position:absolute;height:4px;background:linear-gradient(90deg,transparent,#FF8A5B 40%,#fff);transform-origin:left center}
+.hit{position:absolute;width:18px;height:18px;background:
+  linear-gradient(#fff,#fff) center/6px 18px no-repeat,linear-gradient(#fff,#fff) center/18px 6px no-repeat}
+.num{position:absolute;font-family:Px;font-size:24px;-webkit-font-smoothing:none;text-shadow:2px 2px 0 #000}
+/* broadcast HUD */
+.score{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(11,10,24,.92);border:1px solid #2E2A55;border-radius:6px;padding:6px 16px}
+.score .tn{font-family:Px;font-size:24px;-webkit-font-smoothing:none}
+.pips{display:flex;gap:4px}.pips b{width:12px;height:12px;border-radius:50%;border:2px solid #6B6790}
+.pips.c b.on{background:#4FD8FF;border-color:#4FD8FF}.pips.r b.on{background:#FF5A6A;border-color:#FF5A6A}
+.score .sc{font-family:Px;font-size:36px;-webkit-font-smoothing:none;color:#FFB547;min-width:96px;text-align:center}
+.sub{position:absolute;left:50%;top:66px;transform:translateX(-50%);font-size:12px;color:#A8A3CC;background:rgba(11,10,24,.8);padding:2px 10px;border-radius:4px}
+.banner{position:absolute;left:50%;top:92px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,transparent,rgba(79,216,255,.18),transparent);padding:4px 60px;font-size:16px}
+.banner img{width:36px;height:36px}
+.cards{position:absolute;top:120px;display:flex;flex-direction:column;gap:8px}
+.cards.l{left:12px}.cards.r{right:12px}
+.card{width:212px;background:rgba(20,18,42,.92);border:1px solid #2E2A55;border-radius:6px;display:flex;gap:8px;padding:6px;position:relative}
+.cards.l .card{border-left:4px solid #4FD8FF}.cards.r .card{border-right:4px solid #FF5A6A;flex-direction:row-reverse;text-align:right}
+.card img.f{width:48px;height:48px;background:#0B0A18}
+.card .i{flex:1}
+.card .n{font-size:14px;display:flex;gap:6px;align-items:center}
+.cards.r .card .n{justify-content:flex-end}
+.card .n img{width:18px;height:18px}
+.card .b{height:6px;background:#0B0A18;margin:4px 0;border:1px solid #000}.card .b i{display:block;height:100%}
+.cards.l .card .b i{background:#4FD8FF}.cards.r .card .b i{background:#FF5A6A}
+.card .k{font-size:12px;color:#A8A3CC;display:flex;justify-content:space-between}
+.ult{width:10px;height:10px;border-radius:50%;display:inline-block;background:#FFB547;box-shadow:0 0 0 2px rgba(255,181,71,.3)}
+.ult.off{background:transparent;border:2px solid #6B6790;box-shadow:none}
+.card.dead{opacity:.45}
+.feed{position:absolute;right:240px;top:122px;display:flex;flex-direction:column;gap:4px}
+.feed div{display:flex;align-items:center;gap:6px;background:rgba(11,10,24,.85);padding:2px 8px;border-radius:4px;font-size:12px}
+.feed img{width:18px;height:18px}
+.feed .a{border-left:3px solid #4FD8FF}.feed .e{border-left:3px solid #FF5A6A}
+.mini{position:absolute;right:12px;bottom:12px;width:150px;height:150px;border-radius:50%;background:rgba(11,10,24,.9);border:2px solid #2E2A55}
+.mini i{position:absolute;width:8px;height:8px;border-radius:50%}
+.ctl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(11,10,24,.9);border:1px solid #2E2A55;border-radius:6px;padding:4px 8px;font-size:12px;color:#A8A3CC}
+.ctl span{padding:3px 8px;border-radius:4px}.ctl .on{background:#1E1B3A;color:#EDEBFF;border-bottom:2px solid #4FD8FF}
+.ctl .pri{background:#FFB547;color:#0B0A18}
+.tag{position:absolute;background:#FFB547;color:#0B0A18;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px}
+</style></head><body>
+<div class="floor"></div><div class="edge"></div>
+<div class="brush" style="left:330px;top:560px;width:150px;height:110px;border-radius:40px"></div>
+<div class="brush" style="left:860px;top:110px;width:140px;height:100px;border-radius:40px"></div>
+<div class="core"></div><div class="capbar"></div>
+<div class="pillar" style="left:420px;top:140px"><div class="top"></div><div class="side"></div></div>
+<div class="pillar" style="left:820px;top:470px"><div class="top"></div><div class="side"></div></div>
+<div class="pillar" style="left:820px;top:140px"><div class="top"></div><div class="side"></div></div>
+
+<!-- enemy telegraph on our tank, ally heal zone -->
+<div class="tele" style="left:520px;top:300px;width:200px;height:200px"><div class="fill"></div></div>
+<div class="heal" style="left:440px;top:410px;width:170px;height:170px"></div>
+
+<div class="hero ally" style="left:592px;top:372px"><img class="s" src="f_frost.png"><div class="base"></div><div class="hp"><i style="width:62%"></i></div><div class="nm">大熊 · 霜铠</div><div class="role r-tank">盾</div></div>
+<div class="hero me" style="left:478px;top:300px"><img class="s" src="f_blade.png"><div class="base"></div><div class="hp"><i style="width:88%"></i></div><div class="nm">Ash · 绯刃</div><div class="role r-carry">刃</div></div>
+<div class="hero ally" style="left:498px;top:470px"><img class="s" src="f_tide.png"><div class="base"></div><div class="hp"><i style="width:100%"></i></div><div class="nm">小鱼 · 潮歌</div><div class="role r-sup">十</div></div>
+<div class="hero foe" style="left:742px;top:300px"><img class="s" src="f_aegis.png" style="transform:scaleX(-1)"><div class="base"></div><div class="hp"><i style="width:45%"></i></div><div class="nm">夜鹰 · 铁壁</div><div class="role r-tank">盾</div></div>
+<div class="hero foe" style="left:790px;top:400px"><img class="s" src="f_ember.png" style="transform:scaleX(-1)"><div class="base"></div><div class="hp"><i style="width:20%"></i></div><div class="nm">Luna · 烬星</div><div class="role r-carry">刃</div></div>
+<div class="hero foe" style="left:900px;top:330px"><img class="s" src="f_lumen.png" style="transform:scaleX(-1)"><div class="base"></div><div class="hp"><i style="width:70%"></i></div><div class="nm">阿飞 · 圣光</div><div class="role r-sup">十</div></div>
+<div class="bolt" style="left:540px;top:326px;width:240px;transform:rotate(22deg)"></div>
+<div class="hit" style="left:765px;top:410px"></div>
+<div class="num" style="left:770px;top:372px;color:#FF8A5B">186</div>
+<div class="num" style="left:560px;top:440px;color:#6FE3B0;font-size:24px">+92</div>
+
+<!-- broadcast HUD -->
+<div class="score"><span class="tn" style="color:#4FD8FF">星火</span><span class="pips c"><b class="on"></b><b class="on"></b><b></b><b></b></span><span class="sc">2 : 1</span><span class="pips r"><b class="on"></b><b></b><b></b><b></b></span><span class="tn" style="color:#FF5A6A">白鲸</span></div>
+<div class="sub">第 1 图 · 立柱 · 第 4 回合 · 0:42 · 核心开放 · 星火占领 38%</div>
+<div class="banner"><img src="f_blade.png"><span>Ash</span><span style="color:#FFB547">击倒</span><span>夜鹰</span><img src="f_aegis.png" style="transform:scaleX(-1)"></div>
+
+<div class="cards l">
+ <div class="card"><img class="f" src="face_ace.png"><div class="i"><div class="n">Ash <img src="f_blade.png"></div><div class="b"><i style="width:88%"></i></div><div class="k"><span>3 / 0 / 1</span><span class="ult"></span></div></div></div>
+ <div class="card"><img class="f" src="face_bear.png"><div class="i"><div class="n">大熊 <img src="f_frost.png"></div><div class="b"><i style="width:62%"></i></div><div class="k"><span>0 / 1 / 4</span><span class="ult off"></span></div></div></div>
+ <div class="card"><img class="f" src="face_fish.png"><div class="i"><div class="n">小鱼 <img src="f_tide.png"></div><div class="b"><i style="width:100%"></i></div><div class="k"><span>1 / 1 / 5</span><span class="ult"></span></div></div></div>
+</div>
+<div class="cards r">
+ <div class="card"><img class="f" src="face_rex.png"><div class="i"><div class="n"><img src="f_ember.png">Luna</div><div class="b"><i style="width:20%;margin-left:auto"></i></div><div class="k"><span class="ult"></span><span>2 / 2 / 0</span></div></div></div>
+ <div class="card dead"><img class="f" src="face_noon.png"><div class="i"><div class="n"><img src="f_aegis.png">夜鹰</div><div class="b"><i style="width:0%"></i></div><div class="k"><span class="ult off"></span><span>0 / 3 / 1</span></div></div></div>
+ <div class="card"><img class="f" src="face_zero.png"><div class="i"><div class="n"><img src="f_lumen.png">阿飞</div><div class="b"><i style="width:70%;margin-left:auto"></i></div><div class="k"><span class="ult off"></span><span>0 / 1 / 2</span></div></div></div>
+</div>
+<div class="feed">
+ <div class="a"><img src="f_blade.png">→<img src="f_aegis.png"></div>
+ <div class="e"><img src="f_ember.png">→<img src="f_frost.png" style="opacity:.5">（复活 8 秒）</div>
+</div>
+<div class="mini"><i style="left:60px;top:70px;background:#4FD8FF"></i><i style="left:70px;top:80px;background:#4FD8FF"></i><i style="left:64px;top:88px;background:#4FD8FF"></i><i style="left:92px;top:72px;background:#FF5A6A"></i><i style="left:100px;top:82px;background:#FF5A6A"></i><i style="left:108px;top:74px;background:#FF5A6A"></i><span style="position:absolute;left:40px;top:45px;width:80px;height:60px;border:1px solid rgba(255,255,255,.5)"></span></div>
+<div class="ctl"><span class="on">导演镜头</span><span>跟 Ash</span><span>自由</span><span style="color:#6B6790">|</span><span class="on">1×</span><span>2×</span><span class="pri">按当前比分快进</span></div>
+
+<span class="tag" style="left:530px;top:290px">A2 预警</span>
+<span class="tag" style="left:446px;top:560px">A2 治疗区</span>
+<span class="tag" style="left:666px;top:430px">A3 脚下阵营圈 + 职业角标</span>
+<span class="tag" style="left:236px;top:122px">A4 选手卡</span>
+<span class="tag" style="left:860px;top:160px">A6 击倒信息</span>
+<span class="tag" style="left:860px;top:96px">A6 播报条</span>
+<span class="tag" style="left:330px;top:540px">A8 暗色地面</span>
+<span class="tag" style="left:860px;top:690px">A5 镜头</span>
+</body></html>
