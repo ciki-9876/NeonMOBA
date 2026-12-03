@@ -195,9 +195,14 @@ func _draw_aim(o: Node2D, h) -> void:
 ## camera: centred on the player with a look-ahead toward the cursor; its height follows the hero's vision
 ## (more vision = higher camera, capped) and charge skills pull it back further while charging
 var _zoom := 1.0
+## the zoom tier the camera rests on (sprites size themselves to whole screen pixels for it)
+var cam_tier := 0.6
 func _update_camera(delta: float) -> void:
 	var h = gm.player
 	if h == null:
+		return
+	if hd.bc_watch and gm.mode == C.M.ROUNDS:
+		_spectator_camera(delta)
 		return
 	var target_z := 1.0
 	var look := Vector2.ZERO
@@ -211,6 +216,7 @@ func _update_camera(delta: float) -> void:
 	# rest only on zoom levels where an art pixel (Hero.SPRITE_SCALE world units) is a whole number of screen pixels
 	var step: float = 1.0 / Hero.SPRITE_SCALE
 	target_z = clampf(roundf(target_z / step) * step, 2.0 * step, 1.0)
+	cam_tier = target_z
 	var rate := 8.0 if target_z < _zoom else 4.0
 	_zoom = lerpf(_zoom, target_z, 1.0 - exp(-rate * delta))
 	if absf(_zoom - target_z) < 0.002:
@@ -219,6 +225,116 @@ func _update_camera(delta: float) -> void:
 	if not h.dead:
 		var tp: Vector2 = h.position + look + (Vector2(0, 70) if gm.mode != C.M.ROUNDS else Vector2.ZERO)
 		cam.position = cam.position.lerp(tp, 1.0 - exp(-10.0 * delta)) if gm.mode == C.M.ROUNDS else tp
+
+# ============================================================ spectator camera (A5)
+## director: frames the fight that is happening (recently hurt heroes and everyone near them), cuts to a
+## knock-out for a second, shows both spawns in the buy phase. follow: one hero. free: WASD / arrow keys.
+var cam_mode := "director"
+var follow_i := 0
+var _ko_pos := Vector2.ZERO
+var _ko_t := 0.0
+var _tier := 0.6
+var _tier_want := 0.6
+var _tier_hold := 0.0
+
+func set_cam_mode(m: String) -> void:
+	if m == "follow" and cam_mode == "follow":
+		follow_i += 1   # pressing follow again moves to the next hero
+	cam_mode = m
+
+func toggle_speed() -> void:
+	Engine.time_scale = 1.0 if Engine.time_scale > 1.5 else 2.0
+
+func follow_target():
+	var live: Array = []
+	for h in gm.heroes:
+		if not h.dead:
+			live.append(h)
+	if live.is_empty():
+		return null
+	return live[follow_i % live.size()]
+
+func on_knockout(p: Vector2) -> void:
+	_ko_pos = p
+	_ko_t = 1.0
+
+## the biggest zoom tier that still shows a box of this size (tiers: multiples of 1 / SPRITE_SCALE)
+func _fit_tier(size: Vector2) -> float:
+	var z: float = minf(1280.0 / maxf(size.x, 1.0), 720.0 / maxf(size.y, 1.0))
+	var step: float = 1.0 / Hero.SPRITE_SCALE
+	return clampf(floorf(z / step) * step, 2.0 * step, 4.0 * step)
+
+func _spectator_camera(delta: float) -> void:
+	var rdelta: float = delta / maxf(Engine.time_scale, 0.01)   # real time: the camera keeps its pace at 2x
+	var center: Vector2 = cam.position
+	var want: float = _tier
+	var rate := 3.0
+	match cam_mode:
+		"follow":
+			var fh = follow_target()
+			if fh != null:
+				center = fh.position
+			want = 0.6
+			rate = 6.0
+		"free":
+			var mv := Vector2(
+				float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
+				float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+			cam.position += mv * 900.0 * rdelta / maxf(_zoom, 0.1)
+			center = cam.position
+			rate = 0.0
+		_:
+			var shot: Array = _director_shot(rdelta)
+			center = shot[0]
+			want = shot[1]
+	# change zoom tier only when the wanted one has held for a moment (no pumping in and out)
+	if absf(want - _tier_want) > 0.01:
+		_tier_want = want
+		_tier_hold = 0.0
+	else:
+		_tier_hold += rdelta
+	if _tier_hold > 0.6 or _ko_t > 0.0:
+		_tier = _tier_want
+	cam_tier = _tier
+	_zoom = lerpf(_zoom, _tier, 1.0 - exp(-2.5 * rdelta))
+	if absf(_zoom - _tier) < 0.002:
+		_zoom = _tier
+	cam.zoom = Vector2(_zoom, _zoom)
+	if rate > 0.0:
+		cam.position = cam.position.lerp(center, 1.0 - exp(-rate * rdelta))
+
+func _director_shot(rdelta: float) -> Array:
+	if _ko_t > 0.0:
+		_ko_t -= rdelta
+		return [_ko_pos, 0.6]
+	var r = gm.rounds
+	if r != null and r.phase in ["buy", "post"]:
+		var a: Vector2 = gm.home_pos(0)
+		var b: Vector2 = gm.home_pos(1)
+		return [(a + b) * 0.5, _fit_tier((a - b).abs() + Vector2(500, 500))]
+	var live: Array = []
+	var hot = null
+	for h in gm.heroes:
+		if h.dead:
+			continue
+		live.append(h)
+		if gm.t - float(h.last_hurt) < 3.0 and (hot == null or float(h.last_hurt) > float(hot.last_hurt)):
+			hot = h
+	if live.is_empty():
+		return [cam.position, _tier]
+	var group: Array = []
+	if hot == null:
+		group = live
+	else:
+		for h in live:
+			if h.position.distance_to(hot.position) < 750.0:
+				group.append(h)
+	var box := Rect2(group[0].position, Vector2.ZERO)
+	for h in group:
+		box = box.expand(h.position)
+	if r != null and r.core_open() and hot == null:
+		box = box.expand(r.core_pos())
+	return [box.get_center(), _fit_tier(box.size + Vector2(420, 360))]
 
 func slash_fx(h, tgt, strong: bool) -> void:
 	var col: Color = Color(2.6, 0.5, 0.6) if strong else Color(2.2, 1.6, 1.8)
@@ -462,7 +578,9 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	# bars
 	var w := 70.0
 	_draw_badge(o, h)
-	var top: Vector2 = pos + Vector2(-w / 2.0, -_foot(h) - 16.0)
+	# above the sprite: legacy art fits the footprint, the taller side-view art (B1) reaches higher
+	var head: float = 16.0 * h.spr.scale.y if h.spr.vframes == 2 else 0.0
+	var top: Vector2 = pos + Vector2(-w / 2.0, -maxf(_foot(h), head) - 16.0)
 	o.draw_rect(Rect2(top - Vector2(1, 1), Vector2(w + 2, 11)), Color(0, 0, 0, 0.8))
 	var hc: Color = tc
 	var hpw: float = w * clampf(h.hp / h.max_hp, 0.0, 1.0)
@@ -566,6 +684,10 @@ func _v_world_cleared() -> void:
 
 func _v_match_started() -> void:
 	popups = 0
+	Engine.time_scale = 1.0
+	cam_mode = "director"
+	follow_i = 0
+	_ko_t = 0.0
 	cam.position = gm.player.position
 	cam.reset_smoothing()
 	floor_layer.queue_redraw()
@@ -624,6 +746,8 @@ func frame(delta: float) -> void:
 			# own heroes hiding in brush are drawn translucent
 			h.modulate.a = 0.55 if (h.team == vt and not h.dead and gm.terrain.brush_at(h.position) >= 0) else 1.0
 	_update_camera(delta)
+	for h in gm.heroes:
+		h.fit_pixels(cam_tier)
 	cam.offset = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (gm.shake if FxPrefs.shake else 0.0)
 	grid.cam_pos = cam.get_screen_center_position()
 	grid.half = Vector2(1000, 640) / cam.zoom.x

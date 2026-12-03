@@ -109,8 +109,13 @@ CARRY = "#FF8A5B"
 SUPPORT = "#6FE3B0"
 
 
+BASE = True   # the review sheet bakes a side disc under the feet; in-game atlases leave it to the engine
+
+
 def base(c, team, dx=0, dy=0, lean=0):
     """ground shadow + team disc under the feet (read as the side marker at any size)"""
+    if not BASE:
+        return
     c.ell(16, 28, 10, 3, "#14122A", sh=False)
     c.ell(16, 27.5, 9.2, 2.6, team, sh=False)
     c.ell(16, 27.5, 6.6, 1.6, "#14122A", sh=False)
@@ -363,6 +368,24 @@ def main():
     out = os.path.join(root, "docs", "design", "art_review", "B_自绘示范.png")
     sheet.convert("RGB").save(out)
     print("wrote", out, sheet.size)
+    export_game(root, heroes)
+
+
+def export_game(root, heroes):
+    """B1 pilot atlases for the engine: 4 columns (idle 0, idle 1, attack, hurt pose) x 2 rows (viewer's side cyan,
+    other side red), 32 px cells, no baked base (presenter draws the base) and no baked flash (hero.gd modulates)"""
+    global BASE
+    BASE = False
+    os.makedirs(os.path.join(root, "art", "b1"), exist_ok=True)
+    for k, fn in heroes.items():
+        sheet = Image.new("RGBA", (S * 4, S * 2), (0, 0, 0, 0))
+        for row, team in enumerate((TEAM_A, TEAM_B)):
+            for col, pose in enumerate(("idle0", "idle1", "attack", "hurt")):
+                sheet.paste(fn(team, pose).render(), (col * S, row * S))
+        p = os.path.join(root, "art", "b1", "hero_%s.png" % k)
+        sheet.save(p)
+        print("wrote", p)
+    BASE = True
 
 
 if __name__ == "__main__":

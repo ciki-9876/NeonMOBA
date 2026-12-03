@@ -1803,6 +1803,7 @@ func _play_map(human_plays: bool) -> void:
 
 ## called by the input module when the finished match screen is closed (or a league match is abandoned)
 func on_match_done(abandon := false) -> void:
+	Engine.time_scale = 1.0   # the spectator 2x speed never leaks out of a match
 	if not in_match:
 		return
 	in_match = false

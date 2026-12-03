@@ -66,6 +66,19 @@ var respawn_lbl: Label
 var sub_box: VBoxContainer      # league 4 选 3: substitutions in the buy phase
 var _sub_sig := ""
 # ---- M4-5 转播 HUD of league maps: scorebug (all league maps); economy panel and commentary (watched maps only)
+## panels that belong to one hero's controls (hidden while spectating, A4)
+var hero_bar: PanelContainer
+var attr_panel: PanelContainer
+var inv_panel: PanelContainer
+## spectator layer (A4/A5/A6): player cards, icon kill feed, banners, camera strip
+var bc_cards: Control
+var kf_layer: Control
+var kf_entries: Array = []
+var banner_box: Control
+var cam_strip: HBoxContainer
+var cam_btns := {}
+var cam_follow_lbl: Label
+
 var bc_on := false
 var bc_watch := false
 var bc_info: Dictionary = {}
@@ -151,9 +164,20 @@ func _build_ui() -> void:
 	_place(toast_box, Control.PRESET_TOP_LEFT, 20, 96, 520, 300)
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(toast_box)
+	kf_layer = Control.new()
+	kf_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	kf_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kf_layer.draw.connect(_draw_kf)
+	hud.add_child(kf_layer)
+	banner_box = Control.new()
+	_place(banner_box, Control.PRESET_CENTER_TOP, 0, 100, 0, 40)
+	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(banner_box)
 	feed_box = VBoxContainer.new()
 	_place(feed_box, Control.PRESET_TOP_RIGHT, -380, 214, 364, 220)
 	feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	feed_box.offset_top = 400.0
+	feed_box.offset_bottom = 560.0
 	hud.add_child(feed_box)
 	minimap = Control.new()
 	_place(minimap, Control.PRESET_TOP_RIGHT, -196, 12, 184, 184)
@@ -163,6 +187,7 @@ func _build_ui() -> void:
 
 	# ---- bottom hero panel (DOTA-like)
 	var bar := PanelContainer.new()
+	hero_bar = bar
 	_place(bar, Control.PRESET_CENTER_BOTTOM, -330, -168, 660, 160)
 	bar.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.03, 0.09, 0.92), Color(0.3, 0.8, 1.0, 0.8)))
 	hud.add_child(bar)
@@ -357,6 +382,7 @@ func _fmt(sec: float) -> String:
 	return "%d:%02d" % [int(sec) / 60, int(sec) % 60]
 
 func _hud_match_ended(win: bool) -> void:
+	Engine.time_scale = 1.0
 	shp._close_shop()
 	center_lbl.modulate.a = 1.0
 	sub_lbl.modulate.a = 1.0
@@ -407,22 +433,161 @@ func toast(text: String, col := Color.WHITE, dur := 4.0) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(l.queue_free)
 
+## announcements are a banner under the score bar, never text in the middle of the battlefield (A6)
 func _announce(text: String, col: Color, dur := 1.6) -> void:
-	var l := _label(56, col, HORIZONTAL_ALIGNMENT_CENTER)
+	var m: float = maxf(1.0, maxf(col.r, maxf(col.g, col.b)))
+	var c: Color = col / m
+	c.a = 1.0
+	for old in banner_box.get_children():
+		old.queue_free()
+	var strip := Panel.new()
+	strip.add_theme_stylebox_override("panel", _panel_style(Tok.a(Tok.BG0, 0.9), Tok.a(c, 0.9)))
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size = Vector2(560, 40)
+	strip.position = Vector2(-280, 0)
+	banner_box.add_child(strip)
+	var l := _label(24, c, HORIZONTAL_ALIGNMENT_CENTER)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.text = text
-	_place(l, Control.PRESET_CENTER_TOP, -500, 130, 1000, 80)
-	l.pivot_offset = Vector2(500, 40)
-	l.scale = Vector2(1.5, 1.5)
-	ui.add_child(l)
-	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(dur)
-	tw.tween_property(l, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(l.queue_free)
+	l.size = Vector2(560, 40)
+	strip.add_child(l)
+	strip.modulate.a = 0.0
+	var tw := strip.create_tween()
+	tw.tween_property(strip, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(maxf(dur, 1.6))
+	tw.tween_property(strip, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(strip.queue_free)
+
+## icon kill feed (A6): killer icon -> victim icon, in side colours, under the minimap
+func kill_entry(k, v) -> void:
+	kf_entries.append({"k": k, "v": v, "t": 6.0})
+	if kf_entries.size() > 5:
+		kf_entries.pop_front()
+
+func _draw_kf() -> void:
+	var f: Font = Tok.sans if Tok.sans != null else ThemeDB.fallback_font
+	var vt: int = gm.viewer_team()
+	var x1: float = kf_layer.size.x - 16.0
+	var y: float = 204.0
+	for e in kf_entries:
+		var a: float = clampf(float(e["t"]), 0.0, 1.0)
+		var v = e["v"]
+		var k = e["k"]
+		var vn: String = _pname(v)
+		var kn: String = _pname(k) if k != null else "环境"
+		var vw_: float = f.get_string_size(vn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var kw_: float = f.get_string_size(kn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var w: float = 28.0 + 6.0 + kw_ + 22.0 + 28.0 + 6.0 + vw_ + 16.0
+		var x: float = x1 - w
+		kf_layer.draw_rect(Rect2(x, y, w, 32), Tok.a(Tok.BG0, 0.85 * a))
+		var cx: float = x + 6.0
+		if k != null:
+			_draw_icon(kf_layer, k, Rect2(cx, y + 2, 28, 28), Tok.side(k.team, vt), a)
+		cx += 34.0
+		kf_layer.draw_string(f, Vector2(cx, y + 21), kn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Tok.a(Tok.side(k.team, vt) if k != null else Tok.T2, a))
+		cx += kw_ + 6.0
+		kf_layer.draw_colored_polygon(PackedVector2Array([Vector2(cx, y + 10), Vector2(cx + 9, y + 16), Vector2(cx, y + 22)]), Tok.a(Tok.T2, a))
+		cx += 16.0
+		_draw_icon(kf_layer, v, Rect2(cx, y + 2, 28, 28), Tok.side(v.team, vt), a * 0.75)
+		kf_layer.draw_line(Vector2(cx + 4, y + 6), Vector2(cx + 24, y + 26), Tok.a(Tok.T1, a), 2.0)
+		cx += 34.0
+		kf_layer.draw_string(f, Vector2(cx, y + 21), vn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Tok.a(Tok.T2, a))
+		y += 36.0
+
+## a hero's portrait in a frame of its side colour
+func _draw_icon(c: Control, h, r: Rect2, side: Color, a := 1.0) -> void:
+	c.draw_rect(r, Tok.a(Tok.BG2, a))
+	var tex: Texture2D = h.portrait()
+	if tex != null:
+		c.draw_texture_rect(tex, r.grow(-2), false, Tok.a(Color.WHITE, a))
+	c.draw_rect(r, Tok.a(side, a), false, 2.0)
+
+## player name of a hero (falls back to the hero name)
+func _pname(h) -> String:
+	var pn: String = str(h.profile.get("name", "")) if (h != null and bc_on) else ""   # outside league maps profiles are placeholders
+	return pn if pn != "" else str(h.display_name())
+
+## spectator player cards (A4): three per side at the bottom corners, same order and fields for everyone
+func _draw_cards() -> void:
+	if not bc_watch or gm.rounds == null:
+		return
+	var f: Font = Tok.sans if Tok.sans != null else ThemeDB.fallback_font
+	var vt: int = gm.viewer_team()
+	var W: float = bc_cards.size.x
+	var H: float = bc_cards.size.y
+	for tm in 2:
+		var hs: Array = gm.team_heroes(tm)
+		var side: Color = Tok.side(tm, vt)
+		var x: float = 12.0 if tm == 0 else W - 12.0 - 236.0
+		for i in hs.size():
+			var h = hs[i]
+			var y: float = H - 12.0 - (hs.size() - i) * 58.0 + 4.0
+			var dead: bool = h.dead
+			var a: float = 0.55 if dead else 1.0
+			bc_cards.draw_rect(Rect2(x, y, 236, 54), Tok.a(Tok.BG1, 0.92))
+			bc_cards.draw_rect(Rect2(x, y, 3, 54), side)
+			_draw_icon(bc_cards, h, Rect2(x + 9, y + 7, 40, 40), side, a)
+			bc_cards.draw_string(f, Vector2(x + 56, y + 19), _pname(h), HORIZONTAL_ALIGNMENT_LEFT, 110, 14, Tok.a(Tok.T1, a))
+			bc_cards.draw_string(f, Vector2(x + 168, y + 19), str(h.display_name()), HORIZONTAL_ALIGNMENT_RIGHT, 48, 12, Tok.a(Tok.T2, a))
+			bc_cards.draw_rect(Rect2(x + 56, y + 26, 160, 6), Tok.a(Tok.BG2, 1.0))
+			bc_cards.draw_rect(Rect2(x + 56, y + 26, 160.0 * clampf(h.hp / h.max_hp, 0.0, 1.0), 6), Tok.a(side, a))
+			if h.barrier > 0.0:
+				bc_cards.draw_rect(Rect2(x + 56, y + 33, 160.0 * clampf(h.barrier / h.max_hp, 0.0, 1.0), 2), Tok.T1)
+			# ultimate ready: a filled amber dot; on cooldown: an empty ring
+			var ult_ok: bool = int(h.sk.get("r", 0)) > 0 and float(h.cds.get("r", 1.0)) <= 0.0 and not dead
+			var uc := Vector2(x + 224, y + 14)
+			if ult_ok:
+				bc_cards.draw_circle(uc, 5.0, Tok.AMBER)
+			else:
+				bc_cards.draw_arc(uc, 4.5, 0, TAU, 16, Tok.T3, 1.5)
+			bc_cards.draw_string(f, Vector2(x + 56, y + 48), "%d / %d / %d" % [h.kills, h.deaths, h.assists], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Tok.a(Tok.T2, a))
+			if dead:
+				var dt: String = ("复活 %d" % int(ceil(h.revive_t))) if h.revive_t >= 0.0 else "阵亡"
+				bc_cards.draw_string(f, Vector2(x + 140, y + 48), dt, HORIZONTAL_ALIGNMENT_RIGHT, 76, 12, Tok.LOSE)
+		# team header above the cards: revives left
+		var hy: float = H - 12.0 - hs.size() * 58.0 - 18.0
+		var hx: float = x if tm == 0 else x + 236.0 - 160.0
+		bc_cards.draw_string(f, Vector2(hx, hy + 12), "%s · 复活 %d" % [_short(gm.team_names[tm]), int(gm.rounds.revives_left[tm])], HORIZONTAL_ALIGNMENT_LEFT if tm == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, side)
+
+## camera strip (A5): director / follow / free and 1x / 2x
+func _build_cam_strip() -> void:
+	cam_strip = HBoxContainer.new()
+	cam_strip.add_theme_constant_override("separation", Tok.SP_4)
+	_place(cam_strip, Control.PRESET_CENTER_BOTTOM, -230, -44, 460, 32)
+	cam_strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	hud.add_child(cam_strip)
+	var cap := Kit.label("镜头", "LabelHint")
+	cam_strip.add_child(cap)
+	for m in [["director", "导演 V"], ["follow", "跟随 F"], ["free", "自由"]]:
+		var b := Kit.button(str(m[1]), "ButtonTab", vw.set_cam_mode.bind(str(m[0])))
+		cam_btns[m[0]] = b
+		cam_strip.add_child(b)
+	cam_follow_lbl = Kit.label("", "LabelHint")
+	cam_strip.add_child(cam_follow_lbl)
+	var sp := Kit.button("1×  X", "ButtonTab", vw.toggle_speed)
+	cam_btns["speed"] = sp
+	cam_strip.add_child(sp)
+	cam_strip.visible = false
+
+func _update_cam_strip() -> void:
+	for m in ["director", "follow", "free"]:
+		(cam_btns[m] as Button).theme_type_variation = "ButtonTabOn" if vw.cam_mode == m else "ButtonTab"
+	(cam_btns["speed"] as Button).text = "%d×  X" % int(round(Engine.time_scale))
+	var fh = vw.follow_target()
+	cam_follow_lbl.text = str(fh.display_name()) if vw.cam_mode == "follow" and fh != null else ""
 
 # ============================================================ HUD update
 func _update_fx_ui(delta: float) -> void:
 	gm.shake = maxf(0.0, gm.shake - delta * 40.0)
+	if not kf_entries.is_empty():
+		for e in kf_entries:
+			e["t"] = float(e["t"]) - delta
+		while not kf_entries.is_empty() and float(kf_entries[0]["t"]) <= 0.0:
+			kf_entries.pop_front()
+	kf_layer.queue_redraw()
+	if bc_watch:
+		bc_cards.queue_redraw()
+		_update_cam_strip()
 	flash_rect.color.a = maxf(0.0, flash_rect.color.a - delta * 2.0)
 	inp.marker_t -= delta
 	if (gm.state != C.S.PLAY and gm.state != C.S.END) or gm.player == null:
@@ -506,7 +671,9 @@ func _update_fx_ui(delta: float) -> void:
 func _update_board() -> void:
 	var txt := ""
 	if gm.rounds != null:
-		txt = "[center][b][color=#ffd23f]计分板[/color][/b]   [color=#8a92b8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.ROUNDS_TO_WIN]
+		txt = "[center][b][color=#ffd23f]计分板[/color][/b]   [color=#8a92b8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.ROUNDS_TO_WIN, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
+		# the round rules live here instead of two long toasts over the battlefield (A6)
+		txt += "[center][font_size=12][color=#a8a3cc]每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [int(gm.rounds.CORE_UNLOCK), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
 	for tm in 2:
 		var hc := "#5fe8ff" if tm == 0 else "#ff6a6a"
 		txt += "\n[color=%s][b]%s  %d[/b][/color]\n" % [hc, str(gm.team_names[tm]), gm.team_kills[tm]]
@@ -525,6 +692,9 @@ func _update_board() -> void:
 	board_rt.text = txt
 
 func _hud_world_cleared() -> void:
+	kf_entries.clear()
+	for c in banner_box.get_children():
+		c.queue_free()
 	for c in feed_box.get_children():
 		c.queue_free()
 	for c in toast_box.get_children():
@@ -560,8 +730,8 @@ func _update_rounds_hud(p) -> void:
 	var txt := ""
 	match r.phase:
 		"buy":
-			txt = "购买阶段 · %d 秒后开战（B 打开商店）" % int(ceil(r.time_left()))
-			if p.refund_tokens > 0:
+			txt = "购买阶段 · %d 秒后开战%s" % [int(ceil(r.time_left())), "" if bc_watch else "（B 打开商店）"]
+			if p.refund_tokens > 0 and not bc_watch:
 				txt += " · 本回合可原价卖出一件装备"
 		"live":
 			if not r.core_open():
@@ -572,9 +742,6 @@ func _update_rounds_hud(p) -> void:
 					txt += " · 决战：占领速度 ×2"
 		"post":
 			txt = "回合结束 · 下一回合即将开始"
-	var b0 = gm.brain(0)
-	if b0 != null and r.phase == "live":
-		txt += "   ·   队伍指令：" + str({"group": "集结推进", "fight": "开团！", "hold": "等待", "retreat": "撤退", "setup": "卡位等待核心开放"}.get(b0.intent, ""))
 	event_lbl.text = txt
 	_update_broadcast(r)
 	var rv := ""
@@ -586,8 +753,6 @@ func _update_rounds_hud(p) -> void:
 		else:
 			rv = "阵亡 · 等待下一回合"
 	respawn_lbl.text = rv
-	if r.phase == "live":
-		event_lbl.text = txt + "   ·   复活次数  %s %d / %s %d" % [_short(gm.team_names[0]), int(r.revives_left[0]), _short(gm.team_names[1]), int(r.revives_left[1])]
 	if board.visible and Engine.get_process_frames() % 15 == 0:
 		_update_board()
 	_update_subs()
@@ -645,7 +810,7 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 	_announce("%s 赢下本回合（%s）" % [who, reason] if w >= 0 else "平局（%s）" % reason, col, 2.0)
 	if bc_watch:
 		comment(Commentary.round_end(_short(gm.team_names[w]) if w in [0, 1] else "", reason, r.score, r.ROUNDS_TO_WIN, _cn()))
-	if gm.player != null:
+	if gm.player != null and not bc_watch:
 		var streak: int = r.loss_streak[gm.player.team]
 		var pay: float = r.WIN_PAY if w == gm.player.team else r.loss_pay(streak)
 		toast("回合收入 +%d 金%s" % [int(pay), "（连败 %d，补偿递增；下回合可原价卖出一件装备）" % streak if w != gm.player.team else ""], Color(1.0, 0.85, 0.3), 4.0)
@@ -685,21 +850,31 @@ func _build_broadcast() -> void:
 	bc_cmt_bg = Panel.new()
 	bc_cmt_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.82), Color(1.0, 0.82, 0.25, 0.5)))
 	bc_cmt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(bc_cmt_bg, Control.PRESET_CENTER_BOTTOM, -400, -250, 800, 76)
+	_place(bc_cmt_bg, Control.PRESET_CENTER_BOTTOM, -380, -128, 760, 76)
 	hud.add_child(bc_cmt_bg)
 	bc_cmt_prev = _label(15, Color(0.7, 0.72, 0.85, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(bc_cmt_prev, Control.PRESET_CENTER_BOTTOM, -392, -246, 784, 24)
+	_place(bc_cmt_prev, Control.PRESET_CENTER_BOTTOM, -372, -124, 744, 24)
 	hud.add_child(bc_cmt_prev)
 	bc_cmt = _label(21, Color(1.0, 0.95, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(bc_cmt, Control.PRESET_CENTER_BOTTOM, -392, -218, 784, 36)
+	_place(bc_cmt, Control.PRESET_CENTER_BOTTOM, -372, -96, 744, 36)
 	hud.add_child(bc_cmt)
+	bc_cards = Control.new()
+	bc_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bc_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bc_cards.draw.connect(_draw_cards)
+	hud.add_child(bc_cards)
+	_build_cam_strip()
 	_broadcast_visible(false, false)
 
 func _broadcast_visible(on: bool, watch: bool) -> void:
 	for c in [bc_bug_bg, bc_bug]:
 		c.visible = on
-	for c in [bc_eco_bg, bc_eco, bc_lead_back, bc_cmt, bc_cmt_prev]:
+	for c in [bc_eco_bg, bc_eco, bc_lead_back, bc_cmt, bc_cmt_prev, bc_cards, cam_strip]:
 		c.visible = watch
+	# spectating: nothing that belongs to one hero's controls (skill bar, stats, gold, shop)
+	for c in [hero_bar, attr_panel, inv_panel]:
+		if c != null:
+			c.visible = not watch
 	bc_cmt_bg.visible = false
 
 ## the match setup's "broadcast" block (made by ui/league_ui.gd) switches the league HUD on
@@ -714,14 +889,18 @@ func _broadcast_start() -> void:
 	bc_cmt_prev.text = ""
 	bc_cap_said = [false, false]
 	bc_core_said = false
-	feed_box.offset_top = 244.0 if bc_watch else 214.0
+	feed_box.offset_top = 400.0
 	feed_box.offset_bottom = feed_box.offset_top + 220.0
+	feed_box.visible = not bc_watch   # spectating: revives and substitutions are told by the commentary
 	if bc_on:
 		event_lbl.offset_top = 70.0
 		event_lbl.offset_bottom = 94.0
 	else:
 		event_lbl.offset_top = 46.0
 		event_lbl.offset_bottom = 70.0
+	banner_box.offset_top = event_lbl.offset_bottom + 6.0
+	banner_box.offset_bottom = banner_box.offset_top + 40.0
+	kf_entries.clear()
 	if bc_watch:
 		comment("%s 对阵 %s，第 %d 图 · %s。" % [_short(gm.team_names[0]), _short(gm.team_names[1]), int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", ""))])
 

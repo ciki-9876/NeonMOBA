@@ -225,8 +225,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		set_autopilot(true)
 	if bool(setup.get("league", false)):
 		return   # league matches: the rules are known, keep the screen clean
-	toast("回合制 3V3：先赢 %d 个回合获胜。每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就会推进占领进度，占满或全歼对手即赢下回合。" % [Rounds.ROUNDS_TO_WIN, int(Rounds.CORE_UNLOCK)], Color(0.7, 0.95, 1.0), 10.0)
-	toast("回合内阵亡不会复活；没有升级，只有装备成长。赢一回合 +%d，输一回合 +%d 起（每多连败一回合 +%d），输掉的一方可以原价卖出一件装备。" % [int(Rounds.WIN_PAY), int(Rounds.LOSS_PAY_BASE), int(Rounds.LOSS_PAY_STEP)], Color(1.0, 0.9, 0.4), 10.0)
+	toast("回合制 3V3：先赢 %d 个回合获胜，第 %d 秒起占领中央核心。按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, int(Rounds.CORE_UNLOCK)], Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
 var bench: Array = [[], []]
@@ -753,7 +752,10 @@ func _kill_feed(v, k, kt: int) -> void:
 	var fc := Color(0.5, 1.6, 1.8) if kt == 0 else Color(2.0, 0.55, 0.55)
 	var n0: String = str(team_names[0]).trim_suffix("队")
 	var n1: String = str(team_names[1]).trim_suffix("队")
-	_feed("%s %s 击倒了 %s %s" % [(n0 if kt == 0 else n1), who_k, (n1 if kt == 0 else n0), who_v], fc)
+	if hd != null:
+		hd.kill_entry(k, v)
+	if vw != null:
+		vw.on_knockout(v.position)
 	if hd != null and hd.bc_watch:
 		if k != null:
 			hd.comment(Commentary.kill(n0 if kt == 0 else n1, hd.cname(k), hd.cname(v), str(k.display_name()), int(k.streak), not first_blood, team_kills[0] + team_kills[1]))

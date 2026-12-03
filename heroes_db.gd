@@ -262,7 +262,7 @@ const HEROES := {
 		"stats": {"hp": 1950, "atk": 104, "interval": 1.3, "def": 56, "res": 39, "mana": 503, "hpr": 7.6, "mpr": 2.3, "ms": 300},
 		"range": 150.0, "arc": 110.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "turn": 15.0, "radius": 20.0,
-		"sprite": "frost", "kit": "res://kit_data.gd", "col": Color(1.2, 2.2, 2.8),
+		"sprite": "frost", "art": "res://art/b1/hero_tank.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.2, 2.2, 2.8),
 		"icons": {"q": "frost_w", "w": "frost_q", "e": "frost_e", "r": "frost_r"},
 		"skills": {
 			"w": {"name": "寒冰冲击", "type": "point", "max": 1, "ind": "line", "width": 70.0, "range": 0,
@@ -306,7 +306,7 @@ const HEROES := {
 		"stats": {"hp": 1289, "atk": 90, "interval": 1.17, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.3, "proj_speed": 1150.0, "vision": 950.0, "turn": 17.0, "radius": 16.0,
-		"sprite": "ember", "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
+		"sprite": "ember", "art": "res://art/b1/hero_carry.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
 		"icons": {"q": "ember_w", "w": "ember_q", "e": "ember_e", "r": "ember_r"},
 		"skills": {
 			"w": {"name": "灼焰弹", "type": "point", "max": 1, "ind": "line", "width": 80.0, "range": 0,
@@ -350,7 +350,7 @@ const HEROES := {
 		"stats": {"hp": 1080, "atk": 83, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
 		"range": 440.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1000.0, "vision": 1000.0, "turn": 18.0, "radius": 16.0,
-		"sprite": "tide", "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
+		"sprite": "tide", "art": "res://art/b1/hero_support.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
 		"icons": {"q": "tide_w", "w": "tide_q", "e": "tide_e", "r": "tide_r"},
 		"skills": {
 			"w": {"name": "涌泉", "type": "ally", "max": 1, "ind": "ally", "range": 700,

@@ -94,6 +94,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 				else:
 					mnu._show_menu()
 			return
+		# spectating a league map: camera mode keys (A5)
+		if hd.bc_watch:
+			if k == KEY_V:
+				vw.set_cam_mode({"director": "follow", "follow": "free", "free": "director"}[vw.cam_mode])
+				return
+			if k == KEY_F:
+				vw.set_cam_mode("follow")
+				return
+			if k == KEY_X:
+				vw.toggle_speed()
+				return
 		if k == KEY_B:
 			if shp.shop_open: shp._close_shop()
 			else: shp._open_shop()

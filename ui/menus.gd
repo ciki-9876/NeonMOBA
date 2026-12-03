@@ -158,6 +158,7 @@ func open_league() -> void:
 		app.lg.open()
 
 func _show_menu() -> void:
+	Engine.time_scale = 1.0   # the spectator 2x speed never leaks out of a match
 	if app != null and "lg" in app and app.lg != null:
 		app.lg.hide()
 	gm.state = C.S.MENU

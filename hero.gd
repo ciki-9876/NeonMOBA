@@ -102,8 +102,14 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	kit = ks.new()
 	kit.setup(self, game)
 	spr = Sprite2D.new()
-	spr.texture = g.TEX[def["sprite"]]
-	spr.hframes = 2
+	if def.has("art"):
+		# B1 pilot art (tools/gen_art_demo.py): 4 frames x 2 rows (viewer's side / other side), side view
+		spr.texture = load(str(def["art"]))
+		spr.hframes = 4
+		spr.vframes = 2
+	else:
+		spr.texture = g.TEX[def["sprite"]]
+		spr.hframes = 2
 	spr.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
 	add_child(spr)
 	trail = Line2D.new()
@@ -121,6 +127,31 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 
 func team_color() -> Color:
 	return Tok.side(team, g.viewer_team())
+
+## whole screen pixels per art pixel at camera zoom z: art drawn at a nominal size (def "spr_px", world units per
+## art pixel) is rounded to the nearest whole number of screen pixels. Legacy 18 px art (5 units) is exact on every tier.
+func fit_pixels(z: float) -> void:
+	if spr == null or z <= 0.0:
+		return
+	var nominal: float = float(def.get("spr_px", SPRITE_SCALE))
+	var k: float = maxf(1.0, roundf(nominal * z))
+	spr.scale = Vector2(k / z, k / z)
+
+## small portrait for HUD cards and the kill feed: the first frame of the hero's art
+var _portrait: Texture2D = null
+func portrait() -> Texture2D:
+	if _portrait == null and spr != null and spr.texture != null:
+		if spr.texture is AtlasTexture:   # legacy atlas rows: frame 0 is sliced already
+			_portrait = g.TEX.get(str(def["sprite"]) + "_0", spr.texture)
+			return _portrait
+		var at := AtlasTexture.new()
+		at.atlas = spr.texture
+		var fw: float = spr.texture.get_width() / float(spr.hframes)
+		var fh: float = spr.texture.get_height() / float(spr.vframes)
+		var row: int = 0 if spr.vframes == 1 else (0 if team == g.viewer_team() else 1)
+		at.region = Rect2(0, fh * row, fw, fh)
+		_portrait = at
+	return _portrait
 
 func role() -> String:
 	return str(def.get("role", "carry"))
@@ -811,7 +842,12 @@ func _visuals(d: float) -> void:
 	if stun > 0.0:
 		col = col * Color(0.7, 0.7, 0.8)
 	spr.modulate = col
-	spr.frame = int(Engine.get_process_frames() / 4 + get_instance_id()) % 2
+	var idle: int = int(Engine.get_process_frames() / 4 + get_instance_id()) % 2
+	if spr.vframes == 2:
+		var col_i: int = 3 if flash > 0.0 else (2 if glow > 0.35 else int(Engine.get_process_frames() / 20 + get_instance_id()) % 2)
+		spr.frame = (0 if team == g.viewer_team() else 4) + col_i
+	else:
+		spr.frame = idle
 	trail.add_point(position - fdir * 14.0)
 	while trail.get_point_count() > 14:
 		trail.remove_point(0)

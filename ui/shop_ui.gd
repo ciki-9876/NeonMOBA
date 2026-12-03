@@ -156,6 +156,7 @@ func _build_ui_v3() -> void:
 	hd._place(ap, Control.PRESET_BOTTOM_LEFT, 16, -168, 300, 160)
 	ap.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.CYAN, 0.6)))
 	hd.hud.add_child(ap)
+	hd.attr_panel = ap
 	hd.attr_rt = _rt(15)
 	ap.add_child(hd.attr_rt)
 	hd.stats_panel = PanelContainer.new()
@@ -169,6 +170,7 @@ func _build_ui_v3() -> void:
 	hd._place(ip, Control.PRESET_BOTTOM_RIGHT, -244, -168, 228, 160)
 	ip.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.WARN, 0.6)))
 	hd.hud.add_child(ip)
+	hd.inv_panel = ip
 	var iv := VBoxContainer.new()
 	iv.add_theme_constant_override("separation", 4)
 	ip.add_child(iv)
