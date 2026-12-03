@@ -340,10 +340,79 @@ def harborlight(team, pose):
     return c
 
 
+# ================================================================== D6 新英雄
+def bedrock(team, pose):
+    """裂岩: stone-plated brawler, huge rock gauntlets, glowing cracks in the side colour"""
+    c = Canvas(); y, fw, bk = _p(pose)
+    SA, SA_D, RK = "#C8A070", "#7A5A38", "#8A8098"
+    legs(c, 10, 17, y, SA_D, 5)
+    c.rect(7 + bk, 11 + y, 17, 11, SA)
+    c.line(10 + bk, 13 + y, 14 + bk, 17 + y, team); c.line(14 + bk, 17 + y, 12 + bk, 20 + y, team)   # cracks
+    c.line(19 + bk, 12 + y, 17 + bk, 16 + y, team)
+    c.rect(10 + bk, 4 + y, 11, 8, RK)                           # stone head
+    c.rect(16 + bk, 7 + y, 4, 2, "#FFB547", sh=False)           # eyes
+    c.rect(11 + bk, 2 + y, 4, 3, RK); c.rect(17 + bk, 1 + y, 3, 4, RK)   # jagged crown
+    c.rect(4 + bk, 12 + y, 5, 7, RK)                            # back fist
+    gx = 22 + fw + bk
+    gy = 12 + y - (3 if pose == "attack" else 0)
+    c.rect(gx - 3, gy + 1, 5, 4, SA_D)                          # forearm
+    c.rect(gx, gy - 1, 8, 9, RK)                                # front gauntlet
+    c.dots([(gx + 2, gy + 1), (gx + 5, gy + 4)], "#B8B0C8")
+    if pose == "attack":
+        c.dots([(gx + 9, 26), (gx + 6, 26), (gx + 10, 24)], "#C8A070")
+    return c
+
+
+def downpour(team, pose):
+    """疾雨: slate raincoat, short wet hair, twin pistols, scarf in the side colour"""
+    c = Canvas(); y, fw, bk = _p(pose)
+    SL, SL_D = "#5A6A9A", "#343E66"
+    legs(c, 12, 17, y, INK_D, 3)
+    c.poly([(10 + bk, 24), (12 + bk, 12 + y), (21 + bk, 12 + y), (22 + bk, 24)], SL)   # long coat
+    c.rect(12 + bk, 12 + y, 3, 12, SL_D)
+    c.poly([(12 + bk, 12 + y), (6 + bk, 14 + y), (5 + bk, 17 + y), (12 + bk, 14 + y)], team)   # scarf
+    c.ell(16 + bk, 8 + y, 4.4, 4.6, SKIN)
+    c.poly([(11 + bk, 7 + y), (13 + bk, 3 + y), (20 + bk, 3 + y), (21 + bk, 6 + y), (14 + bk, 6 + y), (12 + bk, 10 + y)], "#9AB8E0")  # hair
+    c.dots([(18 + bk, 8 + y), (19 + bk, 8 + y)], INK)
+    gx = 20 + fw + bk
+    c.rect(gx - 2, 14 + y, 4, 2, SKIN); c.rect(gx + 2, 13 + y, 6, 3, STEEL_D)     # front pistol
+    c.rect(gx - 3, 18 + y, 3, 2, SKIN); c.rect(gx, 18 + y, 5, 2, STEEL_D)         # low pistol
+    if pose == "attack":
+        c.dots([(gx + 9, 14), (gx + 10, 13), (gx + 6, 18), (gx + 7, 19)], "#FFE9A8")
+    for (dx, dy) in ((3, 2), (8, 5), (27, 3), (29, 9)):                          # rain
+        c.dots([(dx, dy + (1 if pose == "idle1" else 0))], "#9FE7FF")
+    return c
+
+
+def banner(team, pose):
+    """旗语: light crimson armour, war flag in the side colour on a tall pole, horn at the belt"""
+    c = Canvas(); y, fw, bk = _p(pose)
+    CR, CR_D = "#C8405A", "#7A2236"
+    fx = 8 + bk + (2 if pose == "attack" else 0)
+    c.rect(fx, 1 + y, 1, 26 - y, "#B9A06A", sh=False)            # pole behind
+    c.poly([(fx + 1, 1 + y), (fx - 7, 2 + y), (fx - 5, 6 + y), (fx - 7, 10 + y), (fx + 1, 9 + y)], team)   # flag
+    c.dots([(fx, 0 + y)], GOLD)
+    legs(c, 12, 17, y, "#3A3040", 3)
+    c.rect(11 + bk, 12 + y, 10, 10, CR)
+    c.rect(11 + bk, 17 + y, 10, 2, GOLD, sh=False)               # belt
+    c.ell(19 + bk, 19 + y, 2, 1.6, "#E8D8B0")                     # horn
+    c.rect(10 + bk, 11 + y, 4, 3, STEEL)                          # pauldron
+    c.ell(16 + bk, 8 + y, 4.4, 4.6, SKIN)
+    c.poly([(11 + bk, 7 + y), (13 + bk, 3 + y), (20 + bk, 3 + y), (21 + bk, 6 + y), (13 + bk, 7 + y)], "#3A2A20")   # hair
+    c.rect(12 + bk, 3 + y, 9, 2, CR_D)                            # headband
+    c.dots([(18 + bk, 8 + y), (19 + bk, 8 + y)], INK)
+    ax = 21 + fw + bk
+    c.rect(19 + bk, 14 + y, ax - 19 - bk + 2, 2, SKIN)            # arm pointing forward
+    if pose == "attack":
+        c.dots([(ax + 4, 12), (ax + 5, 15), (ax + 4, 18)], "#FFB8C8")
+    return c
+
+
 HEROES = {
     "aegis": aegis, "anchor": anchor, "frost": frost, "rail": rail, "breakwater": breakwater,
     "drift": drift, "blade": blade, "ember": ember, "falcon": falcon, "cinderline": cinderline,
     "lumen": lumen, "seer": seer, "tide": tide, "echo": echo, "harborlight": harborlight,
+    "bedrock": bedrock, "downpour": downpour, "banner": banner,
 }
 
 

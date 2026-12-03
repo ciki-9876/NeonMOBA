@@ -926,6 +926,7 @@ func _cast(s: String, tgt, pos: Vector2) -> String:
 	var err: String = h.press(s)
 	if err != "":
 		return err
+	h.stat_add("cast_" + s)    # batch statistics only (sim_cli --out): which skills the AI actually uses
 	_cast_unit = tgt if unit_ok else null
 	_cast_aim = pos
 	if h.charging == s:

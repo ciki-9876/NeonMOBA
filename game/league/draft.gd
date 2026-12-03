@@ -15,11 +15,12 @@ const World = preload("res://game/league/world.gd")
 const ORDER := [["ban", 0], ["ban", 1], ["ban", 0], ["ban", 1],
 	["pick", 0], ["pick", 1], ["pick", 1], ["pick", 0], ["pick", 0], ["pick", 1]]
 
-## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger). Legacy heroes use the documented 60-map
-## balance run; new heroes use the small provisional batch in docs/design/英雄设计体系_3C.md. Formula: (win rate − 50%) / 100.
+## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger), from the D7 balance pass (2026-12-03,
+## docs/design/英雄设计体系_3C.md 第七节（三）): random lineups of all 18 heroes, 260–330 maps per hero (the four heroes
+## changed in the last round: 90–105 maps). Formula: (win rate − 50%) / 100.
 ## The AI drafts with it and the quick
 ## resolver uses it (Draft.value adds 2 × prior ability points).
-const HERO_PRIOR := {"ember": 0.12, "lumen": 0.09, "drift": 0.08, "aegis": 0.08, "seer": 0.05, "echo": 0.02, "anchor": 0.02, "frost": 0.00, "breakwater": 0.20, "cinderline": -0.10, "harborlight": -0.10, "falcon": -0.05, "rail": -0.09, "blade": -0.10, "tide": -0.15}
+const HERO_PRIOR := {"ember": 0.08, "echo": 0.06, "frost": 0.05, "bedrock": 0.05, "harborlight": 0.03, "rail": 0.02, "banner": 0.02, "blade": 0.01, "lumen": 0.01, "breakwater": 0.00, "falcon": 0.00, "drift": 0.00, "aegis": -0.01, "anchor": -0.02, "tide": -0.03, "downpour": -0.05, "cinderline": -0.05, "seer": -0.06}
 
 # ------------------------------------------------------------ map veto
 ## state: {"pool": [...], "maps": [m1, m2, m3], "bans": [...], "step": 0..3}; steps: A pick, B pick, A ban, done

@@ -27,6 +27,9 @@ const CORE_R := 230.0
 const LIMIT_VETO := 30.0
 const LIMIT_BAN := 30.0
 const LIMIT_PICK := 40.0
+## hero pool grid: 6 a row (one role per row with 18 heroes) inside the 616 px middle column
+const POOL_COLS := 6
+const POOL_W := 96.0
 const WIN_LINES := {"semi": "晋级总决赛", "final": "夺得总冠军", "promo": "赢下升降级附加赛", "group": "赢下小组赛"}
 const SKILL_KEYS := [["w", "右键"], ["q", "Q"], ["e", "E"], ["r", "R"]]
 ## 7x7 pixel glyphs of the three roles: shield, sword, cross
@@ -848,7 +851,7 @@ func _show_draft(s: Dictionary, d: Dictionary) -> void:
 		if filt == "" or _role_of(str(hid)) == filt:
 			heroes.append(str(hid))
 	for i in heroes.size():
-		_pool_card(s, d, str(heroes[i]), 332.0 + float(i % 5) * 126.0, 208.0 + float(i / 5) * 120.0, human_turn, action, ok)
+		_pool_card(s, d, str(heroes[i]), 332.0 + float(i % POOL_COLS) * (POOL_W + 8.0), 208.0 + float(i / POOL_COLS) * 120.0, human_turn, action, ok)
 	detail = Control.new()
 	detail.position = Vector2(332, 572)
 	detail.size = Vector2(616, 84)
@@ -954,17 +957,17 @@ func _pool_card(s: Dictionary, d: Dictionary, hid: String, x: float, y: float, h
 		tint = Tok.MOD_DIM
 	if chosen:
 		border = Tok.CYAN
-	_box(content, x, y, 112, 112, Tok.BG1 if banned_by < 0 else Tok.BG0, border, 3 if chosen else (2 if picked_by >= 0 else 1))
-	_rect(content, x + 1, y + 109, 110, 2, Tok.a(rc, 0.8 if banned_by < 0 else 0.25))
-	_portrait(content, hid, x + 24, y + 8, 64, 64, _row(picked_by) if picked_by >= 0 else 0, tint)
-	_lbl(content, _hname(hid), Tok.TX_14, Tok.T1 if banned_by < 0 else Tok.T3, x + 2, y + 72, 108, HORIZONTAL_ALIGNMENT_CENTER)
+	_box(content, x, y, POOL_W, 112, Tok.BG1 if banned_by < 0 else Tok.BG0, border, 3 if chosen else (2 if picked_by >= 0 else 1))
+	_rect(content, x + 1, y + 109, POOL_W - 2.0, 2, Tok.a(rc, 0.8 if banned_by < 0 else 0.25))
+	_portrait(content, hid, x + (POOL_W - 64.0) * 0.5, y + 8, 64, 64, _row(picked_by) if picked_by >= 0 else 0, tint)
+	_lbl(content, _hname(hid), Tok.TX_14, Tok.T1 if banned_by < 0 else Tok.T3, x + 2, y + 72, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if banned_by >= 0:
-		_slash(content, x + 20, y + 4, 72, 72)
-		_lbl(content, "已禁用", Tok.TX_12, Tok.LOSE, x + 2, y + 92, 108, HORIZONTAL_ALIGNMENT_CENTER)
+		_slash(content, x + (POOL_W - 72.0) * 0.5, y + 4, 72, 72)
+		_lbl(content, "已禁用", Tok.TX_12, Tok.LOSE, x + 2, y + 92, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
 	elif picked_by >= 0:
-		_rect(content, x + 1, y + 1, 110, 18, Tok.a(scol(picked_by), 0.85))
-		_lbl(content, str(World.team(lg.season["world"], Series.tid(s, picked_by)).get("short", "")), Tok.TX_12, Tok.BG0, x + 2, y + 2, 108, HORIZONTAL_ALIGNMENT_CENTER)
-		_lbl(content, "已选", Tok.TX_12, scol(picked_by), x + 2, y + 92, 108, HORIZONTAL_ALIGNMENT_CENTER)
+		_rect(content, x + 1, y + 1, POOL_W - 2.0, 18, Tok.a(scol(picked_by), 0.85))
+		_lbl(content, str(World.team(lg.season["world"], Series.tid(s, picked_by)).get("short", "")), Tok.TX_12, Tok.BG0, x + 2, y + 2, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, "已选", Tok.TX_12, scol(picked_by), x + 2, y + 92, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
 	elif avail:
 		# whose hero it is: my player for a pick, their player for a ban
 		var hs: int = lg.human_side
@@ -973,13 +976,13 @@ func _pool_card(s: Dictionary, d: Dictionary, hid: String, x: float, y: float, h
 		var note: String = str(Profiles.stage(who, hid)[1])
 		if action == "ban":
 			note = "对手" + note
-		_lbl(content, ("★" if sig else "") + note, Tok.TX_12, Tok.AMBER if sig else Tok.T2, x + 2, y + 92, 108, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, ("★" if sig else "") + note, Tok.TX_12, Tok.AMBER if sig else Tok.T2, x + 2, y + 92, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_lbl(content, str(HeroesDB.ROLE_NAMES.get(role, "")), Tok.TX_12, Tok.T3, x + 2, y + 92, 108, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, str(HeroesDB.ROLE_NAMES.get(role, "")), Tok.TX_12, Tok.T3, x + 2, y + 92, POOL_W - 4.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if avail and hid == suggest:
 		_box(content, x + 4, y + 4, 36, 18, Tok.a(Tok.AMBER, 0.15), Tok.AMBER)
 		_lbl(content, "建议", Tok.TX_12, Tok.AMBER, x + 4, y + 5, 36, HORIZONTAL_ALIGNMENT_CENTER)
-	_hit(content, x, y, 112, 112, _choose.bind(hid) if avail else Callable(), hid)
+	_hit(content, x, y, POOL_W, 112, _choose.bind(hid) if avail else Callable(), hid)
 
 ## the detail panel under the pool: hovered hero, else the preview, else the suggestion
 func _fill_detail() -> void:

@@ -57,6 +57,13 @@ const HERO_ROWS5 := [
 	["harborlight_w", 32, 32, 1], ["harborlight_q", 32, 32, 1], ["harborlight_e", 32, 32, 1], ["harborlight_r", 32, 32, 1],
 ]
 
+## D6 (tools/gen_heroes6.py): icons only — the bodies are the self-drawn atlases in art/heroes_b/
+const HERO_ROWS6 := [
+	["bedrock_w", 32, 32, 1], ["bedrock_q", 32, 32, 1], ["bedrock_e", 32, 32, 1], ["bedrock_r", 32, 32, 1],
+	["downpour_w", 32, 32, 1], ["downpour_q", 32, 32, 1], ["downpour_e", 32, 32, 1], ["downpour_r", 32, 32, 1],
+	["banner_w", 32, 32, 1], ["banner_q", 32, 32, 1], ["banner_e", 32, 32, 1], ["banner_r", 32, 32, 1],
+]
+
 const HERO_ROWS := [
 	["blade", 18, 18, 2], ["b_icon_q", 32, 32, 1], ["b_icon_w", 32, 32, 1], ["b_icon_e", 32, 32, 1], ["b_icon_r", 32, 32, 1],
 	["mark", 9, 9, 1],
