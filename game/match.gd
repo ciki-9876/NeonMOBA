@@ -352,6 +352,10 @@ func blocked_at(p: Vector2) -> bool:
 # ------------------------------------------------------------ brush visibility (草丛)
 ## a hero standing in brush is hidden from the other team, unless one of them is in the same brush
 ## or very close, or it attacked / cast in the last 1.2 s
+## which team the screen shows the world for: the player's, or team 0 (the left side) when spectating
+func viewer_team() -> int:
+	return player.team if player != null else 0
+
 func visible_to(u, tm: int) -> bool:
 	if terrain == null or u.team == tm or not bool(u.is_hero):
 		return true
@@ -691,7 +695,7 @@ func _hero_died(v, killer) -> void:
 	if v.dead:
 		return
 	v.hp = 0.0
-	var c: Color = v.team_color()
+	var c: Color = Tok.hdr(v.team_color())
 	_burst(v.position, c, 50, 480.0, 0.9, 4.0)
 	_ring(v.position, 20, 360, 0.7, c, 10)
 	sfx("boom", 0.9, -4.0)

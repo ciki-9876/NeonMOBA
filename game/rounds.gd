@@ -300,7 +300,7 @@ func _revive(h) -> void:
 	h.respawn(p)                 # full hp / mana, statuses cleared; cooldowns are kept
 	h.face = (core_pos() - p).angle()
 	h.dmg_log = {}
-	g._ring(p, 24, 220, 0.6, h.team_color(), 8)
+	g._ring(p, 24, 220, 0.6, Tok.hdr(h.team_color()), 8)
 
 ## AI revive strategy. A revive costs one of the map's 5 shared revives and 10 s; it is worth it when the
 ## round can still be saved (time, enemy capture), the team is not hopelessly behind, and the budget allows:

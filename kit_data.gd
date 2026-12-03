@@ -252,12 +252,12 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 				"pierce": bool(e.get("pierce", false)), "then": e.get("then", []), "ctx": ctx.duplicate(), "hit": {}, "trail": []})
 		"delay":
 			zones.append({"kind": "delay", "pos": _center(e, ctx), "r": val(e.get("r", 200.0), lv), "t": 0.0,
-				"dur": val(e.get("t", 0.6), lv), "col": _col(e), "then": e.get("then", []), "ctx": ctx.duplicate()})
+				"dur": val(e.get("t", 0.6), lv), "col": _col(e), "team": h.team, "heal": _heals(e.get("then", [])), "then": e.get("then", []), "ctx": ctx.duplicate()})
 		"zone":
 			var fol = h if bool(e.get("follow", false)) else null
 			zones.append({"kind": "zone", "pos": _center(e, ctx), "r": val(e.get("r", 200.0), lv), "t": 0.0,
 				"dur": val(e.get("dur", 3.0), lv), "tick": val(e.get("tick", 0.5), lv), "acc": 0.0, "follow": fol,
-				"col": _col(e), "each": e.get("each", []), "ctx": ctx.duplicate()})
+				"col": _col(e), "team": h.team, "heal": _heals(e.get("each", [])), "each": e.get("each", []), "ctx": ctx.duplicate()})
 		"fx":
 			var p := _center(e, ctx)
 			var col := _col(e)
@@ -342,20 +342,43 @@ func tick_world(d: float) -> void:
 					keepz.append(z)
 		zones = keepz
 
+## true when an effect list only helps allies (heal / barrier / cleanse / buff): such areas are drawn mint, not by side
+func _heals(effects: Array) -> bool:
+	var helps := false
+	for e in effects:
+		var op: String = str(e["do"])
+		if op in ["damage", "stun", "root", "silence", "slow", "taunt", "pull"]:
+			return false
+		if op in ["heal", "barrier", "cleanse", "buff"]:
+			helps = true
+	return helps
+
+## ground marking: one visual language by side, never by hero colour (docs/design/对战美术评估与优化方案.md A2).
+## Opponents' danger = red outline + a fill that closes in from the middle, allies' = the same in cyan but fainter,
+## lingering areas = dashed outline, healing = mint. Everything stays below 1.0 so the glow pass never touches it.
+func _draw_area(o: Node2D, p: Vector2, r: float, k: float, z: Dictionary, tick: float) -> void:
+	var mine: bool = int(z["team"]) == g.viewer_team()
+	var base: Color = Tok.SIDE_HEAL if bool(z["heal"]) else Tok.side(int(z["team"]), g.viewer_team())
+	var faint: float = 0.6 if (mine and not bool(z["heal"])) else 1.0
+	if z["kind"] == "delay":
+		o.draw_circle(p, r, Color(base, 0.05 * faint))
+		o.draw_circle(p, r * k, Color(base, 0.12 * faint))
+		o.draw_arc(p, r, 0, TAU, 64, Color(base, 0.9 * faint), 2.0)
+	else:
+		o.draw_circle(p, r, Color(base, 0.06 * faint))
+		var n: int = maxi(12, int(r / 14.0))
+		var spin: float = tick * 0.4
+		for i in n:
+			var a0: float = spin + TAU * i / float(n)
+			o.draw_arc(p, r, a0, a0 + TAU / float(n) * 0.55, 4, Color(base, 0.6 * faint * (1.0 - k * 0.5)), 2.0)
+
 func draw(o: Node2D) -> void:
 	var tick := Time.get_ticks_msec() * 0.001
 	for z in zones:
 		var p: Vector2 = z["pos"]
 		var r: float = z["r"]
-		var c: Color = z["col"]
 		var k: float = clampf(float(z["t"]) / maxf(float(z["dur"]), 0.01), 0.0, 1.0)
-		if z["kind"] == "delay":
-			o.draw_circle(p, r, Color(c.r, c.g, c.b, 0.1))
-			o.draw_circle(p, r * k, Color(c.r, c.g, c.b, 0.2))
-			o.draw_arc(p, r, 0, TAU, 64, Color(c.r, c.g, c.b, 0.9), 2.5)
-		else:
-			o.draw_circle(p, r, Color(c.r, c.g, c.b, 0.08))
-			o.draw_arc(p, r, tick * 1.5, tick * 1.5 + TAU, 64, Color(c.r, c.g, c.b, 0.6 * (1.0 - k * 0.5)), 2.5)
+		_draw_area(o, p, r, k, z, tick)
 	for sh in shots:
 		var c: Color = sh["col"]
 		var tr: Array = sh["trail"]

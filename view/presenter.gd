@@ -145,7 +145,7 @@ func swing_fx(h, dir: Vector2, strong: bool) -> void:
 func _draw_bolts(o: Node2D) -> void:
 	for b in gm.bolts:
 		var ow = b["owner"]
-		var col := Color(0.6, 2.2, 2.6) if int(b["team"]) == _viewer() else Color(2.6, 0.7, 0.6)
+		var col: Color = Tok.hdr(Tok.side(int(b["team"]), _viewer()))
 		if ow != null and is_instance_valid(ow) and ow.is_player:
 			col = Color(0.6, 2.6, 2.8)
 		var p: Vector2 = b["pos"]
@@ -282,12 +282,12 @@ func _draw_minimap() -> void:
 	m.draw_circle(c, 90.0, Color(0.03, 0.02, 0.08, 0.85))
 	m.draw_arc(c, 88.0, 0, TAU, 64, Color(0.5, 1.0, 2.0, 0.8), 2.0)
 	for tm in 2:
-		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(0.3, 1.4, 1.0, 0.4) if tm == 0 else Color(1.6, 0.3, 0.3, 0.4))
+		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(Tok.side(tm, _viewer()), 0.35))
 	if gm.rounds != null:
 		m.draw_arc(c + gm.rounds.core_pos() * k, gm.rounds.CORE_R * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.core_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
-			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(0.2, 0.9, 0.4, 0.35))
+			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(BRUSH_FILL, 0.5))
 		for pl in gm.terrain.circles:
 			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.7, 0.75, 1.0, 0.9))
 		for rc in gm.terrain.rects:
@@ -356,12 +356,14 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	var tc: Color = h.team_color()
 	var pos: Vector2 = h.position
 	var alpha := 1.0 if h.is_player else 0.6
-	o.draw_arc(pos, h.radius + 10.0, 0, TAU, 32, Color(tc.r, tc.g, tc.b, 0.55), 2.0)
+	o.draw_arc(pos, h.radius + 10.0, 0, TAU, 32, Color(tc.r, tc.g, tc.b, 0.9), 2.0)
+	if h.is_player:
+		o.draw_arc(pos, h.radius + 13.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 1.5)
 	var fdir := Vector2.from_angle(h.face)
 	var nose: Vector2 = pos + fdir * (h.radius + 8.0)
 	if h.atk_phase == 1:
 		var k: float = clampf(1.0 - h.atk_t / maxf(h.atk_total, 0.01), 0.0, 1.0)
-		var wc := Color(0.5, 2.2, 2.6, 0.95 * alpha) if h.team == 0 else Color(2.6, 0.7, 0.6, 0.95 * alpha)
+		var wc := Color(tc, 0.95 * alpha)
 		o.draw_arc(pos, h.radius + 18.0, -PI / 2.0, -PI / 2.0 + TAU * k, 40, wc, 3.5)
 		o.draw_circle(nose, 2.0 + 7.0 * k, Color(wc.r, wc.g, wc.b, (0.35 + 0.6 * k) * alpha))
 		if bool(h.def["melee"]):
@@ -387,8 +389,7 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	var w := 70.0
 	var top: Vector2 = pos + Vector2(-w / 2.0, -h.radius - 30.0)
 	o.draw_rect(Rect2(top - Vector2(1, 1), Vector2(w + 2, 11)), Color(0, 0, 0, 0.8))
-	var hc := Color(0.3, 1.0, 0.4) if h.team == 0 else Color(1.0, 0.25, 0.25)
-	if h.is_player: hc = Color(0.35, 1.1, 1.2)
+	var hc: Color = tc
 	var hpw: float = w * clampf(h.hp / h.max_hp, 0.0, 1.0)
 	o.draw_rect(Rect2(top, Vector2(hpw, 6)), hc)
 	if h.barrier > 0.0:
@@ -553,11 +554,15 @@ func frame(delta: float) -> void:
 	hd.minimap.queue_redraw()
 
 # ============================================================ round mode drawing
+# brush is a dark, unlit green: it must never compete with healing (mint) or the side colours
+const BRUSH_FILL := Color("#1F4A36")
+const BRUSH_EDGE := Color("#3F7F5C")
+
 func _draw_rounds_floor() -> void:
 	var o := floor_layer
-	o.draw_circle(Vector2.ZERO, C.ARENA_R, Color(0.05, 0.03, 0.12, 0.55))
-	o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, Color(0.6, 1.2, 2.4, 0.9), 6.0)
-	o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Color(1.6, 0.4, 2.0, 0.5), 2.0)
+	o.draw_circle(Vector2.ZERO, C.ARENA_R, Color(Tok.BG0, 0.7))
+	o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, Tok.LINE, 6.0)
+	o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Color(Tok.LINE, 0.5), 2.0)
 	if gm.terrain != null:
 		# shadows of the obstacles on the floor (the solid blocks are drawn in the overlay)
 		for pl in gm.terrain.circles:
@@ -566,9 +571,10 @@ func _draw_rounds_floor() -> void:
 			o.draw_rect(Rect2(rc.position + Vector2(10, 14), rc.size), Color(0, 0, 0, 0.45))
 	for tm in 2:
 		var hp := gm.home_pos(tm)
-		var c := Color(0.3, 1.6, 1.2) if tm == 0 else Color(2.0, 0.4, 0.4)
-		o.draw_circle(hp, 170.0, Color(c.r * 0.2, c.g * 0.2, c.b * 0.2, 0.35))
-		o.draw_arc(hp, 40.0, 0, TAU, 32, c, 4.0)
+		var c: Color = Tok.side(tm, _viewer())
+		o.draw_circle(hp, 170.0, Color(c, 0.10))
+		o.draw_arc(hp, 170.0, 0, TAU, 64, Color(c, 0.35), 2.0)
+		o.draw_arc(hp, 40.0, 0, TAU, 32, Color(c, 0.8), 3.0)
 
 ## the core: locked (grey) / open (pulsing) with each team's capture arc; spawn walls during the buy phase
 func _draw_terrain(o: Node2D, tick: float) -> void:
@@ -577,24 +583,24 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 	for i in t.brush.size():
 		var bc: Vector2 = t.brush[i][0]
 		var br: float = t.brush[i][1]
-		o.draw_circle(bc, br, Color(0.12, 0.55, 0.25, 0.30))
-		o.draw_arc(bc, br, 0, TAU, 48, Color(0.3, 1.6, 0.6, 0.55), 2.0)
+		o.draw_circle(bc, br, Color(BRUSH_FILL, 0.45))
+		o.draw_arc(bc, br, 0, TAU, 48, Color(BRUSH_EDGE, 0.6), 2.0)
 		var n := int(br / 9.0)
 		for k in n:
 			var a := TAU * k / float(n) + float(i) * 0.7
 			var rr: float = br * (0.25 + 0.7 * fmod(k * 0.618, 1.0))
 			var base := bc + Vector2.from_angle(a) * rr
 			var sway := sin(tick * 1.8 + k * 1.3) * 3.0
-			o.draw_line(base, base + Vector2(sway, -14.0), Color(0.35, 1.5, 0.6, 0.45), 2.0)
+			o.draw_line(base, base + Vector2(sway, -14.0), Color(BRUSH_EDGE, 0.5), 2.0)
 	# pillars and walls: solid blocks with a neon rim
 	for pl in t.circles:
-		o.draw_circle(pl[0], float(pl[1]), Color(0.10, 0.09, 0.20, 1.0))
-		o.draw_circle(pl[0], float(pl[1]) * 0.6, Color(0.16, 0.14, 0.30, 1.0))
-		o.draw_arc(pl[0], float(pl[1]), 0, TAU, 48, Color(0.8, 1.0, 2.4, 0.95), 3.0)
+		o.draw_circle(pl[0], float(pl[1]), Tok.BG1)
+		o.draw_circle(pl[0], float(pl[1]) * 0.6, Tok.BG2)
+		o.draw_arc(pl[0], float(pl[1]), 0, TAU, 48, Tok.T3, 3.0)
 	for rc in t.rects:
-		o.draw_rect(rc, Color(0.10, 0.09, 0.20, 1.0))
-		o.draw_rect((rc as Rect2).grow(-10.0), Color(0.16, 0.14, 0.30, 1.0))
-		o.draw_rect(rc, Color(0.8, 1.0, 2.4, 0.95), false, 3.0)
+		o.draw_rect(rc, Tok.BG1)
+		o.draw_rect((rc as Rect2).grow(-10.0), Tok.BG2)
+		o.draw_rect(rc, Tok.T3, false, 3.0)
 
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
@@ -604,8 +610,8 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var rad: float = r.CORE_R
 	if r.core_open():
 		var pulse := 0.5 + 0.5 * sin(tick * 4.0)
-		o.draw_circle(p, rad, Color(1.4, 1.4, 1.8, 0.06 + 0.04 * pulse))
-		o.draw_arc(p, rad, 0, TAU, 96, Color(2.2, 2.2, 2.6, 0.7 + 0.3 * pulse), 3.0)
+		o.draw_circle(p, rad, Color(Tok.T1, 0.06 + 0.04 * pulse))
+		o.draw_arc(p, rad, 0, TAU, 96, Color(Tok.T1, 0.7 + 0.3 * pulse), 3.0)
 	else:
 		o.draw_circle(p, rad, Color(0.3, 0.3, 0.45, 0.08))
 		for i in 24:
@@ -617,10 +623,10 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	for tm in 2:
 		var cap: float = r.capture[tm]
 		if cap > 0.0:
-			var col := Color(0.3, 1.8, 2.2) if tm == 0 else Color(2.4, 0.4, 0.4)
+			var col: Color = Tok.side(tm, _viewer())
 			o.draw_arc(p, rad + 10.0 + tm * 9.0, -PI / 2, -PI / 2 + TAU * cap, 96, col, 6.0)
 	if r.phase == "buy":
 		for tm in 2:
-			var c := Color(0.3, 1.6, 1.2, 0.8) if tm == 0 else Color(2.0, 0.4, 0.4, 0.8)
+			var c := Color(Tok.side(tm, _viewer()), 0.8)
 			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, c, 3.0)
 

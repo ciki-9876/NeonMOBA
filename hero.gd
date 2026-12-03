@@ -118,9 +118,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	reset_full()
 
 func team_color() -> Color:
-	if is_player:
-		return Color(0.3, 1.8, 2.2)
-	return Color(0.4, 2.0, 0.8) if team == 0 else Color(2.4, 0.4, 0.4)
+	return Tok.side(team, g.viewer_team())
 
 func role() -> String:
 	return str(def.get("role", "carry"))

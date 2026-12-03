@@ -22,6 +22,12 @@ const TANK := Color("#6FA8FF")
 const CARRY := Color("#FF8A5B")
 const SUPPORT := Color("#6FE3B0")
 
+# battlefield side colours (docs/design/对战美术评估与优化方案.md A1): the viewer's side is cyan, the opposing side red, nothing else.
+# Green is kept for healing only. All ground markings stay below 1.0 so they never enter the glow pass.
+const SIDE_ALLY := CYAN
+const SIDE_FOE := LOSE
+const SIDE_HEAL := SUPPORT
+
 # modulate multipliers (not palette colours: they tint a whole node, values above 1 brighten it)
 const MOD_SELECTED := Color(1.3, 1.2, 0.7)
 const MOD_HILITE := Color(1.2, 1.2, 0.8)
@@ -55,6 +61,14 @@ const PALETTE := {
 	"amber": AMBER, "cyan": CYAN, "pink": PINK, "win": WIN, "lose": LOSE, "warn": WARN,
 	"tank": TANK, "carry": CARRY, "support": SUPPORT,
 }
+
+## colour of a team as the viewer sees it: own side cyan, other side red
+static func side(team: int, viewer: int) -> Color:
+	return SIDE_ALLY if team == viewer else SIDE_FOE
+
+## the same colour pushed above 1.0 so a short effect (hit flash, burst) glows; ground markings must not use this
+static func hdr(c: Color, k: float = 2.0) -> Color:
+	return Color(c.r * k, c.g * k, c.b * k, c.a)
 
 # fonts are set once by main.gd; before that (tests, headless) they stay null and Godot's fallback font is used
 static var sans: Font = null
