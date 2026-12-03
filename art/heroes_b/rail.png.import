@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw3i820mpb3mc"
-path="res://.godot/imported/hero_support.png-6423761f26bcf8ff4d7416573bb7bd89.ctex"
+uid="uid://b3xgjm8pof6iv"
+path="res://.godot/imported/rail.png-16b38780f4783c8bf0c37dca660f539b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/b1/hero_support.png"
-dest_files=["res://.godot/imported/hero_support.png-6423761f26bcf8ff4d7416573bb7bd89.ctex"]
+source_file="res://art/heroes_b/rail.png"
+dest_files=["res://.godot/imported/rail.png-16b38780f4783c8bf0c37dca660f539b.ctex"]
 
 [params]
 

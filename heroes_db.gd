@@ -27,7 +27,7 @@ const HEROES := {
 		"stats": {"hp": 1102, "atk": 86, "interval": 0.97, "def": 55, "res": 41, "mana": 644, "hpr": 5.1, "mpr": 2.9, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1200.0, "vision": 950.0, "radius": 16.0,
-		"sprite": "player", "kit": "res://kit_drift.gd",
+		"sprite": "player", "art": "res://art/heroes_b/drift.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_drift.gd",
 		"col": Color(0.4, 1.8, 2.2),
 		"icons": {"w": "icon_q", "q": "icon_w", "e": "icon_e", "r": "icon_r"},
 		"skills": {
@@ -64,7 +64,7 @@ const HEROES := {
 		"stats": {"hp": 1560, "atk": 92, "interval": 1.04, "def": 56, "res": 39, "mana": 478, "hpr": 6.7, "mpr": 2.2, "ms": 315},
 		"range": 150.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.25, "backswing": 0.33, "proj_speed": 0.0, "vision": 900.0, "radius": 17.0,
-		"sprite": "blade", "kit": "res://kit_blade.gd",
+		"sprite": "blade", "art": "res://art/heroes_b/blade.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_blade.gd",
 		"col": Color(2.4, 0.5, 0.6),
 		"icons": {"w": "b_icon_q", "q": "b_icon_w", "e": "b_icon_e", "r": "b_icon_r"},
 		"skills": {
@@ -102,7 +102,7 @@ const HEROES := {
 		"stats": {"hp": 1600, "atk": 90, "interval": 1.24, "def": 53, "res": 39, "mana": 478, "hpr": 7.0, "mpr": 2.2, "ms": 300},
 		"range": 150.0, "arc": 120.0, "melee": true,
 		"atk_point": 0.3, "backswing": 0.36, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
-		"sprite": "aegis", "kit": "res://kit_data.gd", "col": Color(0.5, 1.4, 2.4),
+		"sprite": "aegis", "art": "res://art/heroes_b/aegis.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.5, 1.4, 2.4),
 		"icons": {"w": "aegis_q", "q": "aegis_w", "e": "aegis_e", "r": "aegis_r"},
 		"skills": {
 			"w": {"name": "盾冲", "type": "point", "max": 1, "ind": "dash", "range": 480,
@@ -143,7 +143,7 @@ const HEROES := {
 		"stats": {"hp": 1595, "atk": 96, "interval": 1.36, "def": 37, "res": 37, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
 		"range": 160.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.35, "backswing": 0.4, "proj_speed": 0.0, "vision": 850.0, "radius": 21.0,
-		"sprite": "anchor", "kit": "res://kit_data.gd", "col": Color(2.4, 1.3, 0.4),
+		"sprite": "anchor", "art": "res://art/heroes_b/anchor.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 1.3, 0.4),
 		"icons": {"w": "anchor_q", "q": "anchor_w", "e": "anchor_e", "r": "anchor_r"},
 		"skills": {
 			"w": {"name": "锚钩", "type": "point", "max": 1, "ind": "line", "width": 60.0, "range": 0,
@@ -185,7 +185,7 @@ const HEROES := {
 		"stats": {"hp": 1080, "atk": 83, "interval": 1.27, "def": 40, "res": 41, "mana": 759, "hpr": 5.0, "mpr": 3.4, "ms": 300},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1050.0, "vision": 1000.0, "radius": 16.0,
-		"sprite": "lumen", "kit": "res://kit_data.gd", "col": Color(2.6, 2.2, 0.8),
+		"sprite": "lumen", "art": "res://art/heroes_b/lumen.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 2.2, 0.8),
 		"icons": {"w": "lumen_q", "q": "lumen_w", "e": "lumen_e", "r": "lumen_r"},
 		"skills": {
 			"w": {"name": "治愈之光", "type": "ally", "max": 1, "ind": "ally", "range": 650,
@@ -220,7 +220,7 @@ const HEROES := {
 		"stats": {"hp": 1160, "atk": 81, "interval": 1.14, "def": 46, "res": 41, "mana": 721, "hpr": 4.7, "mpr": 3.2, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.32, "proj_speed": 1150.0, "vision": 1000.0, "radius": 16.0,
-		"sprite": "seer", "kit": "res://kit_data.gd", "col": Color(1.4, 0.8, 2.6),
+		"sprite": "seer", "art": "res://art/heroes_b/seer.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.4, 0.8, 2.6),
 		"icons": {"w": "seer_q", "q": "seer_w", "e": "seer_e", "r": "seer_r"},
 		"skills": {
 			"w": {"name": "星缚", "type": "point", "max": 1, "ind": "line", "width": 60.0, "range": 0,
@@ -262,7 +262,7 @@ const HEROES := {
 		"stats": {"hp": 1950, "atk": 104, "interval": 1.3, "def": 56, "res": 39, "mana": 503, "hpr": 7.6, "mpr": 2.3, "ms": 300},
 		"range": 150.0, "arc": 110.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "turn": 15.0, "radius": 20.0,
-		"sprite": "frost", "art": "res://art/b1/hero_tank.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.2, 2.2, 2.8),
+		"sprite": "frost", "art": "res://art/heroes_b/frost.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.2, 2.2, 2.8),
 		"icons": {"q": "frost_w", "w": "frost_q", "e": "frost_e", "r": "frost_r"},
 		"skills": {
 			"w": {"name": "寒冰冲击", "type": "point", "max": 1, "ind": "line", "width": 70.0, "range": 0,
@@ -306,7 +306,7 @@ const HEROES := {
 		"stats": {"hp": 1289, "atk": 90, "interval": 1.17, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.3, "proj_speed": 1150.0, "vision": 950.0, "turn": 17.0, "radius": 16.0,
-		"sprite": "ember", "art": "res://art/b1/hero_carry.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
+		"sprite": "ember", "art": "res://art/heroes_b/ember.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
 		"icons": {"q": "ember_w", "w": "ember_q", "e": "ember_e", "r": "ember_r"},
 		"skills": {
 			"w": {"name": "灼焰弹", "type": "point", "max": 1, "ind": "line", "width": 80.0, "range": 0,
@@ -350,7 +350,7 @@ const HEROES := {
 		"stats": {"hp": 1080, "atk": 83, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
 		"range": 440.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1000.0, "vision": 1000.0, "turn": 18.0, "radius": 16.0,
-		"sprite": "tide", "art": "res://art/b1/hero_support.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
+		"sprite": "tide", "art": "res://art/heroes_b/tide.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
 		"icons": {"q": "tide_w", "w": "tide_q", "e": "tide_e", "r": "tide_r"},
 		"skills": {
 			"w": {"name": "涌泉", "type": "ally", "max": 1, "ind": "ally", "range": 700,
@@ -390,7 +390,7 @@ const HEROES := {
 		"stats": {"hp": 1520, "atk": 92, "interval": 1.3, "def": 50, "res": 37, "mana": 470, "hpr": 7.0, "mpr": 2.2, "ms": 300},
 		"range": 150.0, "arc": 110.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
-		"sprite": "rail", "kit": "res://kit_data.gd", "col": Color(0.6, 1.2, 2.8),
+		"sprite": "rail", "art": "res://art/heroes_b/rail.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.6, 1.2, 2.8),
 		"icons": {"w": "rail_q", "q": "rail_w", "e": "rail_e", "r": "rail_r"},
 		"skills": {
 			"w": {"name": "磁暴冲锋", "type": "point", "max": 1, "ind": "dash", "range": 0,
@@ -433,7 +433,7 @@ const HEROES := {
 		"stats": {"hp": 1300, "atk": 100, "interval": 1.0, "def": 50, "res": 41, "mana": 600, "hpr": 4.8, "mpr": 2.8, "ms": 305},
 		"range": 480.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1250.0, "vision": 1050.0, "radius": 16.0,
-		"sprite": "falcon", "kit": "res://kit_data.gd", "col": Color(2.6, 2.0, 0.6),
+		"sprite": "falcon", "art": "res://art/heroes_b/falcon.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 2.0, 0.6),
 		"icons": {"w": "falcon_q", "q": "falcon_e", "e": "falcon_w", "r": "falcon_r"},
 		"skills": {
 			"w": {"name": "蓄力狙击", "type": "point", "max": 1, "ind": "line", "width": 50.0, "range": 0,
@@ -477,7 +477,7 @@ const HEROES := {
 		"stats": {"hp": 1030, "atk": 80, "interval": 1.22, "def": 44, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1100.0, "vision": 1000.0, "radius": 16.0,
-		"sprite": "echo", "kit": "res://kit_data.gd", "col": Color(2.4, 0.8, 2.4),
+		"sprite": "echo", "art": "res://art/heroes_b/echo.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 0.8, 2.4),
 		"icons": {"w": "echo_q", "q": "echo_w", "e": "echo_e", "r": "echo_r"},
 		"skills": {
 			"w": {"name": "谐振链接", "type": "ally", "max": 1, "ind": "ally", "range": 700,
@@ -519,7 +519,7 @@ const HEROES := {
 		"stats": {"hp": 1680, "atk": 96, "interval": 1.24, "def": 54, "res": 42, "mana": 520, "hpr": 7.4, "mpr": 2.5, "ms": 300},
 		"range": 150.0, "arc": 115.0, "melee": true,
 		"atk_point": 0.31, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
-		"sprite": "breakwater", "kit": "res://kit_data.gd", "col": Color(0.35, 1.15, 1.75),
+		"sprite": "breakwater", "art": "res://art/heroes_b/breakwater.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.35, 1.15, 1.75),
 		"icons": {"w": "breakwater_w", "q": "breakwater_q", "e": "breakwater_e", "r": "breakwater_r"},
 		"skills": {
 			"w": {"name": "堤门", "type": "no_target", "max": 1, "ind": "self", "radius": 260.0,
@@ -559,7 +559,7 @@ const HEROES := {
 		"stats": {"hp": 1360, "atk": 106, "interval": 0.94, "def": 49, "res": 44, "mana": 660, "hpr": 5.6, "mpr": 3.0, "ms": 310},
 		"range": 475.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1150.0, "vision": 960.0, "radius": 16.0,
-		"sprite": "cinderline", "kit": "res://kit_data.gd", "col": Color(2.35, 0.8, 0.32),
+		"sprite": "cinderline", "art": "res://art/heroes_b/cinderline.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.35, 0.8, 0.32),
 		"icons": {"w": "cinderline_w", "q": "cinderline_q", "e": "cinderline_e", "r": "cinderline_r"},
 		"skills": {
 			"w": {"name": "灼痕火索", "type": "point", "max": 1, "ind": "line", "width": 90.0, "range": 0.0,
@@ -600,7 +600,7 @@ const HEROES := {
 		"stats": {"hp": 1150, "atk": 85, "interval": 1.17, "def": 45, "res": 45, "mana": 780, "hpr": 5.8, "mpr": 3.4, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1080.0, "vision": 1000.0, "radius": 16.0,
-		"sprite": "harborlight", "kit": "res://kit_data.gd", "col": Color(1.1, 2.15, 1.55),
+		"sprite": "harborlight", "art": "res://art/heroes_b/harborlight.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.1, 2.15, 1.55),
 		"icons": {"w": "harborlight_w", "q": "harborlight_q", "e": "harborlight_e", "r": "harborlight_r"},
 		"skills": {
 			"w": {"name": "归航灯", "type": "ally", "max": 1, "ind": "ally", "range": 700.0,

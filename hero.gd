@@ -103,7 +103,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	kit.setup(self, game)
 	spr = Sprite2D.new()
 	if def.has("art"):
-		# B1 pilot art (tools/gen_art_demo.py): 4 frames x 2 rows (viewer's side / other side), side view
+		# self-drawn art (tools/gen_heroes_b.py, D29): 4 frames x 2 rows (viewer's side / other side), side view
 		spr.texture = load(str(def["art"]))
 		spr.hframes = 4
 		spr.vframes = 2

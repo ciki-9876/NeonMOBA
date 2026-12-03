@@ -383,9 +383,18 @@ func beam_fx(a: Vector2, b: Vector2, col: Color, scl := 1.0) -> void:
 
 func ghost(h, p: Vector2, col: Color) -> void:
 	var gs := Sprite2D.new()
-	gs.texture = gm.TEX[str(h.def["sprite"]) + "_0"]
-	gs.scale = Vector2(C.PIX, C.PIX)
-	gs.rotation = h.face
+	if h.spr != null and h.spr.vframes == 2:
+		# side-view art: the current frame, flipped and scaled like the hero
+		gs.texture = h.spr.texture
+		gs.hframes = h.spr.hframes
+		gs.vframes = h.spr.vframes
+		gs.frame = h.spr.frame
+		gs.flip_h = h.spr.flip_h
+		gs.scale = h.spr.scale
+	else:
+		gs.texture = gm.TEX[str(h.def["sprite"]) + "_0"]
+		gs.scale = Vector2(C.PIX, C.PIX)
+		gs.rotation = h.face
 	gs.position = p
 	gs.modulate = col
 	fx.add_child(gs)

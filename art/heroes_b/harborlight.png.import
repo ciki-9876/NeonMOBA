@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://culn2qmxys0hc"
-path="res://.godot/imported/hero_tank.png-141b2bff90f559d22cecd8de435b6f61.ctex"
+uid="uid://cjgwe6yum76g5"
+path="res://.godot/imported/harborlight.png-887c5baacec6bdf8838986944bef1859.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/b1/hero_tank.png"
-dest_files=["res://.godot/imported/hero_tank.png-141b2bff90f559d22cecd8de435b6f61.ctex"]
+source_file="res://art/heroes_b/harborlight.png"
+dest_files=["res://.godot/imported/harborlight.png-887c5baacec6bdf8838986944bef1859.ctex"]
 
 [params]
 

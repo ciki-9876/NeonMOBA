@@ -368,7 +368,7 @@ def main():
     out = os.path.join(root, "docs", "design", "art_review", "B_自绘示范.png")
     sheet.convert("RGB").save(out)
     print("wrote", out, sheet.size)
-    export_game(root, heroes)
+    # the in-game atlases are now drawn per hero by tools/gen_heroes_b.py (D29); export_game() kept for the record
 
 
 def export_game(root, heroes):
