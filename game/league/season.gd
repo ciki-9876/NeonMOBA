@@ -377,12 +377,18 @@ static func quick_to_end(season: Dictionary) -> void:
 		advance(season)
 
 # ============================================================ off-season
-## the next season: promotion / relegation, the story's off-season, aging and retirement, rosters, history
-static func next_season(season: Dictionary) -> Dictionary:
+## D20 转会周: the off-season is split in two. open_window() runs what happens as soon as the season is over
+## (history record, promotion / relegation, the story's off-season, aging, retirement, contracts running out) and
+## leaves the season "done" with a "window" record; the human club can then sign free agents and coaches while
+## window_plan() shows who is about to be taken (the story's "pre" moves of the next season, AI clubs' signings).
+## next_season() closes the window: AI clubs sign, rosters are filled, the next season starts.
+static func open_window(season: Dictionary) -> void:
+	if season.has("window"):
+		return
 	var world: Dictionary = season["world"]
 	var rng := rng_of(season)
-	var hist: Array = (season.get("history", []) as Array).duplicate()
-	hist.append(summary(season))
+	var win := {"summary": summary(season), "news": []}
+	season["window"] = win
 	for tid in season["moves"]["up"]:
 		World.team(world, str(tid))["league"] = "pro"
 	for tid in season["moves"]["down"].duplicate():
@@ -399,7 +405,52 @@ static func next_season(season: Dictionary) -> Dictionary:
 				World.team(world, str(r["id"]))["league"] = "pro"
 				season["moves"]["up"].append(str(r["id"]))
 				break
-	var news: Array = People.offseason(world, rng, int(season["no"]))
+	win["news"] = People.offseason(world, rng, int(season["no"]))
+	save_rng(season, rng)
+
+## who is about to move when the window closes: [{"id", "kind": "player" | "coach", "to": tid, "src": "story" | "ai", "p"}]
+## (the story's "pre" entries of the next season whose conditions hold now, and what AI clubs would sign with the
+## current free-agent pool — worked out on a copy, so it shifts when the human club signs someone first)
+static func window_plan(season: Dictionary) -> Array:
+	var out := []
+	var world: Dictionary = season["world"]
+	var Rules = load("res://game/story/rules.gd")
+	var StoryDB = load("res://game/story/events_db.gd")
+	var st: Dictionary = Story.state(season)
+	for e in StoryDB.TIMELINE:
+		if int(e["s"]) != int(season["no"]) + 1 or str(e["at"]) != "pre":
+			continue
+		if st["happened"].has(str(e["id"])) or st["failed"].has(str(e["id"])) or not Rules.all(season, e.get("if", [])):
+			continue
+		for d in e.get("do", []):
+			if str(d[0]) == "move" and str(d[2]) != "":
+				out.append({"id": str(d[1]), "kind": "player", "to": str(d[2]), "src": "story", "p": float(e.get("p", 1.0))})
+			elif str(d[0]) == "coach" and str(d[2]) != "":
+				out.append({"id": str(d[1]), "kind": "coach", "to": str(d[2]), "src": "story", "p": float(e.get("p", 1.0))})
+	var copy: Dictionary = world.duplicate(true)
+	var rng := rng_of(season)
+	Market.ai_offseason(copy, rng)
+	for pid in world["free"]:
+		var t2: String = str(copy["players"][pid].get("team", ""))
+		if t2 != "":
+			out.append({"id": str(pid), "kind": "player", "to": t2, "src": "ai", "p": 1.0})
+	load("res://game/league/coach.gd").ai_offseason(copy)
+	for sid in world.get("staff", {}):
+		var before: String = str(world["staff"][sid].get("team", ""))
+		var after: String = str(copy["staff"][sid].get("team", ""))
+		if before == "" and after != "":
+			out.append({"id": str(sid), "kind": "coach", "to": after, "src": "ai", "p": 1.0})
+	return out
+
+## the next season: closes the transfer window (opening it first if the caller skipped it), AI clubs sign, history
+static func next_season(season: Dictionary) -> Dictionary:
+	open_window(season)
+	var world: Dictionary = season["world"]
+	var rng := rng_of(season)
+	var win: Dictionary = season["window"]
+	var hist: Array = (season.get("history", []) as Array).duplicate()
+	hist.append(win["summary"])
+	var news: Array = (win["news"] as Array).duplicate()
 	news.append_array(Market.ai_offseason(world, rng))
 	news.append_array(load("res://game/league/coach.gd").ai_offseason(world))
 	for t in world["teams"]:

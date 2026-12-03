@@ -246,6 +246,15 @@ func _process(_d: float) -> bool:
 			lg._market_do("coach", "qin")
 			note("market: %s" % lg.market_msg)
 			lg._next_season()
+			note("D20 transfer week: still S%d (%s), window %s, app %s, rumours %d" % [int(lg.season["no"]), lg.season["phase"], lg.season.has("window"), lg.pc_app, Season.window_plan(lg.season).size()])
+			phase = "transfer"
+			wait = 4
+			return false
+		"transfer":
+			if OS.get_environment("SHOTS") != "":
+				root.get_texture().get_image().save_png("/tmp/tw_market.png")
+			resolve_all(lg)
+			lg._next_season()
 			drive_scene(lg)
 			note("next season S%d, phase %s, human league %s" % [int(lg.season["no"]), lg.season["phase"], Season.human_league(lg.season)])
 			for t in ["table", "teams", "notes", "schedule", "market", "finance", "calendar"]:

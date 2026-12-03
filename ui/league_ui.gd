@@ -448,6 +448,13 @@ func _next_season() -> void:
 	if not Story.pending(season).is_empty():
 		_set_tab("inbox")
 		return
+	if not season.has("window"):
+		# D20 转会周: contracts run out and the rumours start; AI clubs sign only when the window closes
+		Season.open_window(season)
+		market_msg = ""
+		_autosave()
+		_open_app("market")
+		return
 	season = Season.next_season(season)
 	view = "hub"
 	phone_tab = "news"
@@ -718,7 +725,7 @@ func _update_taskbar() -> void:
 	if pend > 0:
 		hint = "有 %d 条消息等你处理（点右下角的铃铛，或打开飞讯）。" % pend
 	elif str(season["phase"]) == "done":
-		hint = "赛季结束了，点任务栏右侧的「进入下一赛季」。"
+		hint = "转会周：在「转会」里抢签自由身，处理完点任务栏的「结束转会周，开赛」。" if season.has("window") else "赛季结束了，点任务栏右侧的「进入休赛期 · 转会周」。"
 	shell.set_desktop_info(today.split(" ")[0], _stage_label(), hint)
 	# notifications: a calendar message (once), new pending messages
 	if cal_msg != "" and cal_msg != _last_cal:
@@ -735,7 +742,7 @@ func _update_taskbar() -> void:
 	elif Season.career_over(season):
 		task.add_child(_tray_btn("生涯结算 ▶", _show_career_end, true))
 	elif str(season["phase"]) == "done":
-		task.add_child(_tray_btn("进入下一赛季 ▶", _next_season, true))
+		task.add_child(_tray_btn("结束转会周，开赛 ▶" if season.has("window") else "进入休赛期 · 转会周 ▶", _next_season, true))
 	elif Calendar.day(season) == Calendar.MATCH_DAY and not Season.human_series(season).is_empty() and not Series.done(Season.human_series(season)):
 		task.add_child(_tray_btn("直接出结果", _quick_my_series, false))
 		task.add_child(_tray_btn("比赛日：进入系列赛 ▶", _open_series.bind(Season.human_series(season)), true))
@@ -953,8 +960,10 @@ func _hub_actions() -> void:
 		var up: bool = (season["moves"]["up"] as Array).has(str(season["human"]))
 		var down: bool = (season["moves"]["down"] as Array).has(str(season["human"]))
 		var wp: String = Worlds.human_place(season)
-		status.text = "S%d 结束。%s%s 查看新闻里的赛季奖项，然后在任务栏进入下一赛季（选手会成长、老将会退役）。" % [int(season["no"]),
+		status.text = "S%d 结束。%s%s 查看新闻里的赛季奖项，然后在任务栏进入休赛期：选手会成长、老将会退役、合同到期的人成为自由身，转会周里可以抢先签人。" % [int(season["no"]),
 			"我们升入了职业联赛！" if up else ("我们降入了次级联赛……" if down else ""), ("世界赛：%s。" % wp) if wp != "" else ""]
+		if season.has("window"):
+			status.text = "S%d 休赛期 · 转会周。打开「转会」看业内传闻、签自由身；处理完在任务栏点「结束转会周，开赛」。" % int(season["no"])
 		if Season.career_over(season):
 			status.text = "S%d 结束，这一世的生涯走到了终点。在任务栏打开「生涯结算」。" % int(season["no"])
 		return
@@ -984,7 +993,7 @@ func _hub_actions() -> void:
 func _show_calendar() -> void:
 	var w: Dictionary = season["world"]
 	if str(season["phase"]) == "done":
-		body.add_child(_rt("[b]休赛期[/b]\n[color=#a8a3cc]赛季已经结束。处理完续约和转会后，在任务栏进入下一赛季。[/color]", 16))
+		body.add_child(_rt("[b]休赛期[/b]\n[color=#a8a3cc]赛季已经结束。%s[/color]" % ("现在是转会周：在「转会」里签人，处理完在任务栏点「结束转会周，开赛」。" if season.has("window") else "处理完续约后，在任务栏进入休赛期 · 转会周。"), 16))
 		return
 	var c: Dictionary = Calendar.ensure(season)
 	var today: int = int(c["day"])
@@ -1394,6 +1403,8 @@ func _show_market() -> void:
 	status.text = "%s    资金 %d    阵容 %d / %d" % [Market.window_text(season), Finance.money(w), (World.team(w, h)["players"] as Array).size(), World.ROSTER]
 	if market_msg != "":
 		body.add_child(_rt("[color=#ffd34f]%s[/color]" % market_msg, 14))
+	if season.has("window"):
+		_market_window(open)
 	body.add_child(_rt("[b]我们的队员[/b]", 16))
 	for pid in World.team(w, h)["players"]:
 		var p: Dictionary = w["players"][pid]
@@ -1445,6 +1456,46 @@ func _show_market() -> void:
 	body.add_child(lg_row)
 	for x in Market.targets(season, market_league).slice(0, 20):
 		body.add_child(_market_row(x, open))
+
+## D20 转会周: who is about to be taken when the window closes, with a button to sign them first
+func _market_window(open: bool) -> void:
+	var w: Dictionary = season["world"]
+	body.add_child(_rt("[b]转会周[/b]  [color=#a8a3cc]合同到期的人已经成为自由身。点任务栏的「结束转会周，开赛」之后，其他俱乐部才会签人，新赛季开始。[/color]", 16))
+	var plan: Array = Season.window_plan(season)
+	if plan.is_empty():
+		body.add_child(_rt("[color=#a8a3cc]业内暂时没有传闻。[/color]\n", 14))
+	else:
+		body.add_child(_rt("[b]业内传闻：开赛前会被签走的人[/b]", 16))
+	for x in plan:
+		var to: String = str(World.team(w, str(x["to"])).get("name", ""))
+		var rumour: String = ("业内传闻：%s 在接触" % to) if str(x["src"]) == "story" else ("%s 准备签下" % to)
+		if float(x["p"]) < 1.0:
+			rumour += "（八九不离十）"
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		if str(x["kind"]) == "coach":
+			row.add_child(_coach_cell(str(x["id"]), rumour))
+			var av: Dictionary = Market.coach_available(season, str(x["id"]))
+			var cur := Coach.of(w, str(season["human"]))
+			var hb := _btn(("抢先聘请" if cur.is_empty() else "抢先换帅（赔 %d）" % Coach.fire_cost(season)) if bool(av.get("ok", false)) else str(av.get("why", "暂时请不动")), _market_do.bind("coach", str(x["id"])), 190)
+			hb.disabled = not bool(av.get("ok", false))
+			row.add_child(hb)
+		else:
+			var p: Dictionary = w["players"][str(x["id"])]
+			var free: bool = str(p.get("team", "")) == ""
+			var fee: int = Market.signing_fee(p) if free else Market.asking_price(w, str(x["id"]))
+			var wl: float = Market.willingness(season, str(x["id"]), str(season["human"]))
+			row.add_child(_player_cell(str(x["id"]), "%s · %s · %s" % [rumour, "自由身" if free else World.team(w, str(p["team"]))["short"], Market.will_label(wl)]))
+			var b := _btn(("抢先签下 %d" if free else "抢先报价 %d") % fee, _market_do.bind("offer", str(x["id"])), 170)
+			b.disabled = not open
+			row.add_child(b)
+		body.add_child(row)
+	var news: Array = season["window"].get("news", [])
+	if not news.is_empty():
+		var lines := []
+		for line in news.slice(0, 10):
+			lines.append("· " + str(line))
+		body.add_child(_rt("\n[b]休赛期动态[/b]\n[color=#a8a3cc]%s%s[/color]\n" % ["\n".join(PackedStringArray(lines)), ("\n…… 还有 %d 条，见新闻" % (news.size() - 10)) if news.size() > 10 else ""], 14))
 
 func _coach_cell(sid: String, extra: String) -> RichTextLabel:
 	var st: Dictionary = season["world"]["staff"][sid]
