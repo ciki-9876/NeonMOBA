@@ -21,6 +21,10 @@ var saw_comment := false
 var saw_eco := false
 var timeout_done := false
 var step_before := -1
+var preview_hid := ""
+var preview_step := -1
+var s2: Dictionary = {}
+var s3: Dictionary = {}
 
 func _initialize() -> void:
 	load("res://game/save.gd").delete()
@@ -113,6 +117,20 @@ func _process(_d: float) -> bool:
 					step_before = -1
 				if int(d["step"]) >= 6:
 					shot("draft_pick")
+				if str(Draft.current(d)[0]) == "pick" and preview_hid == "":
+					# a real-client pick: the first click previews, the second click on the same card locks it in
+					preview_hid = str(Draft.available(d, lg.human_side, "pick")[0])
+					preview_step = int(d["step"])
+					lg.bc._choose(preview_hid)
+					check("draft: the first click only previews", int(d["step"]) == preview_step and lg.bc.sel == preview_hid)
+					wait = 3
+					return false
+				if preview_hid != "" and lg.bc.sel == preview_hid:
+					shot("draft_preview")
+					lg.bc._choose(preview_hid)
+					check("draft: the second click locks the preview", int(d["step"]) == preview_step + 1 and (d["taken"] as Dictionary).has(preview_hid))
+					wait = 3
+					return false
 				lg._human_draft(str(Draft.available(d, lg.human_side, str(Draft.current(d)[0]))[0]))
 				wait = 3
 			elif n > 900:
@@ -145,8 +163,10 @@ func _process(_d: float) -> bool:
 				go("done")
 		"after":
 			check("the map was recorded", (lg.cur["maps"] as Array).size() == 1 and not lg.in_match)
-			check("the overlay is back (draft of the next map or lineup)", lg.bc.visible())
+			check("the overlay is back with the map result", lg.bc.visible() and lg.bc.stage == "map", lg.bc.stage)
 			shot("after_map")
+			lg.bc._ack_map()
+			check("continue: the next map's lineup", lg.bc.stage == "lineup", lg.bc.stage)
 			lg._skip_series()
 			check("series done", Series.done(lg.cur))
 			check("result screen", lg.bc.visible() and lg.bc.stage == "result", lg.bc.stage)
@@ -162,27 +182,34 @@ func _process(_d: float) -> bool:
 			for tm in t["world"]["teams"]:
 				if str(tm["id"]) != "spark" and (ids.size() < 2):
 					ids.append(str(tm["id"]))
-			var s2: Dictionary = Series.create("watch1", ids[0], ids[1], "regular", 0)
+			s2 = Series.create("watch1", ids[0], ids[1], "regular", 0)
 			lg.cur = s2
 			lg.human_side = -1
 			lg.view = "series"
 			lg.refresh()
 			check("others: veto screen without a human side", lg.bc.visible() and lg.bc.stage == "veto" and not lg.bc.t_active)
+			go("others_veto", 2)
+		"others_veto":
 			shot("others_veto")
 			var rng := Season.rng_of(t)
 			Series.ai_veto(s2, t, rng)
 			lg.refresh()
 			check("others: lineup screen (roster of both clubs)", lg.bc.stage == "lineup")
+			go("others_lineup", 2)
+		"others_lineup":
 			shot("others_lineup")
+			var rng2 := Season.rng_of(t)
 			lg._start_map_draft()
-			Series.ai_draft(s2, t["world"], rng)
+			Series.ai_draft(s2, t["world"], rng2)
 			lg.refresh()
 			check("others: finished draft with a watch button", lg.bc.stage == "draft" and Draft.done(s2["draft"]))
+			go("others_draft", 2)
+		"others_draft":
 			shot("others_draft")
 			go("bo1", 2)
 		"bo1":
 			# 世界赛 group stage: BO1
-			var s3: Dictionary = Series.create("bo1", "spark", "sky", "group", 0)
+			s3 = Series.create("bo1", "spark", "sky", "group", 0)
 			s3["best_of"] = 1
 			s3["veto"]["bo"] = 1
 			s3["league"] = "worlds"
@@ -191,14 +218,23 @@ func _process(_d: float) -> bool:
 			lg.view = "series"
 			lg.refresh()
 			check("BO1: one map step", lg.bc.stage == "veto" and lg.bc.t_active)
+			go("bo1_veto", 2)
+		"bo1_veto":
+			lg.bc._choose(str(Draft.veto_left(s3["veto"])[0]))
+			check("BO1: a map click only previews", lg.bc.stage == "veto" and lg.bc.sel != "")
+			go("bo1_veto2", 2)
+		"bo1_veto2":
 			shot("bo1_veto")
-			lg._human_veto(str(Draft.veto_left(s3["veto"])[0]))
+			lg.bc._lock()
 			check("BO1: the veto is over after one pick", lg.bc.stage == "lineup", lg.bc.stage)
 			s3["maps"].append({"map": str(s3["veto"]["maps"][0]), "score": [4, 2], "winner": 0, "winner_tid": "spark", "players": {}, "mvp": "", "picks": [["a", "b", "c"], ["a", "b", "c"]], "bans": [[], []]})
 			s3["winner"] = "spark"
 			s3["score"] = [1, 0]
 			lg.refresh()
 			check("BO1: result screen without player stats does not break", lg.bc.stage == "result")
+			go("bo1_result", 2)
+		"bo1_result":
+			shot("bo1_result")
 			go("done")
 		"done":
 			print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])

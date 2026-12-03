@@ -20,7 +20,7 @@ func _read(path: String) -> String:
 
 func _init() -> void:
 	print("== lint")
-	var migrated := ["res://ui/shell.gd", "res://ui/menus.gd", "res://ui/shop_ui.gd", "res://ui/league_ui.gd", "res://ui/kit/kit.gd"]
+	var migrated := ["res://ui/shell.gd", "res://ui/menus.gd", "res://ui/shop_ui.gd", "res://ui/league_ui.gd", "res://ui/broadcast.gd", "res://ui/kit/kit.gd"]
 	var pal_hex: Array[String] = []
 	for k in Tok.PALETTE:
 		pal_hex.append((Tok.PALETTE[k] as Color).to_html(false).to_lower())
@@ -43,7 +43,7 @@ func _init() -> void:
 					bad_sz += 1
 		ok(bad_sz == 0, p + " font sizes on tiers (bad=%d)" % bad_sz)
 	# in-match files may keep literals, but must not grow (baseline set 2026-12-02)
-	var baseline := {"res://ui/hud.gd": 64, "res://ui/broadcast.gd": 60, "res://view/presenter.gd": 94, "res://view/grid.gd": 4}
+	var baseline := {"res://ui/hud.gd": 64, "res://view/presenter.gd": 94, "res://view/grid.gd": 4}
 	for p in baseline:
 		var n := _read(p).count("Color(")
 		ok(n <= int(baseline[p]), "%s Color( literals %d <= baseline %d" % [p, n, baseline[p]])

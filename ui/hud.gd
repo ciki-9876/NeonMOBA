@@ -403,7 +403,7 @@ func _hud_match_ended(win: bool) -> void:
 		sub_lbl.text = "回合  %s  %d  :  %d  %s     用时 %s\n\n%s：%s   %d / %d / %d\n\n%s" % [
 			gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
 			("你" if not gm.autopilot else str(gm.player.profile.get("name", "你"))), gm.player.display_name(), gm.player.kills, gm.player.deaths, gm.player.assists,
-			"[ 回车 返回赛事 ]" if league else "[ R 再来一局    Esc 返回菜单 ]"]
+			"[ 回车 查看本图结算 ]" if league else "[ R 再来一局    Esc 返回菜单 ]"]
 
 func _feed(text: String, col: Color) -> void:
 	var l := _label(16, col, HORIZONTAL_ALIGNMENT_RIGHT)
