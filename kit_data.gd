@@ -372,13 +372,15 @@ func _draw_area(o: Node2D, p: Vector2, r: float, k: float, z: Dictionary, tick: 
 			var a0: float = spin + TAU * i / float(n)
 			o.draw_arc(p, r, a0, a0 + TAU / float(n) * 0.55, 4, Color(base, 0.6 * faint * (1.0 - k * 0.5)), 2.0)
 
-func draw(o: Node2D) -> void:
+func draw_ground(o: Node2D) -> void:
 	var tick := Time.get_ticks_msec() * 0.001
 	for z in zones:
 		var p: Vector2 = z["pos"]
 		var r: float = z["r"]
 		var k: float = clampf(float(z["t"]) / maxf(float(z["dur"]), 0.01), 0.0, 1.0)
 		_draw_area(o, p, r, k, z, tick)
+
+func draw(o: Node2D) -> void:
 	for sh in shots:
 		var c: Color = sh["col"]
 		var tr: Array = sh["trail"]

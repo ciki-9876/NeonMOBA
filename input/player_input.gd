@@ -40,6 +40,13 @@ var marker_col := Color.GREEN
 func _league() -> bool:
 	return app != null and "lg" in app and app.lg != null and app.lg.active()
 
+func _pause_hint() -> void:
+	if not gm.paused:
+		hd.sub_lbl.text = ""
+		return
+	hd.sub_lbl.text = ("[ Esc 继续    Q 结束本图（剩余部分直接出结果） ]" if _league() else "[ Esc 继续    Q 退出到菜单 ]") \
+		+ "\n[ S 屏幕震动：%s    H 命中顿帧：%s ]" % [FxPrefs.on_off(FxPrefs.shake), FxPrefs.on_off(FxPrefs.hitstop)]
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		var k: int = ev.physical_keycode
@@ -71,9 +78,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 				hd.center_lbl.label_settings.font_color = Color(0.4, 1.0, 1.0)
 				hd.center_lbl.modulate.a = 1.0
 				hd.center_lbl.text = "暂停" if gm.paused else ""
-				hd.sub_lbl.text = ("[ Esc 继续    Q 结束本图（剩余部分直接出结果） ]" if _league() else "[ Esc 继续    Q 退出到菜单 ]") if gm.paused else ""
+				_pause_hint()
 			return
 		if gm.paused:
+			if k == KEY_S or k == KEY_H:
+				if k == KEY_S: FxPrefs.shake = not FxPrefs.shake
+				else: FxPrefs.hitstop = not FxPrefs.hitstop
+				FxPrefs.save_prefs()
+				_pause_hint()
+				return
 			if k == KEY_Q:
 				gm.paused = false
 				if _league():

@@ -36,6 +36,8 @@ var label_skill: LabelSettings
 var label_big: LabelSettings
 var grid: Grid
 var floor_layer: Node2D
+## per-frame ground layer between the floor and the units: core, ground markings, hero bases
+var under: Node2D
 var fx: Node2D
 var overlay: Node2D
 var cam: Camera2D
@@ -53,7 +55,7 @@ func _load_view_assets() -> void:
 	fade_grad = Gradient.new()
 	fade_grad.set_color(0, Color(1, 1, 1, 1))
 	fade_grad.set_color(1, Color(1, 1, 1, 0))
-	label_set = _ls(18, Color.WHITE)
+	label_set = _ls(16, Tok.T1)
 	label_skill = _ls(24, Color(0.6, 1.0, 1.0))
 	label_big = _ls(32, Color(1.0, 0.9, 0.35))
 
@@ -114,6 +116,27 @@ func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 	p.pitch_scale = pitch
 	p.volume_db = vol
 	p.play()
+
+## damage numbers, three tiers (A7): attacks small white, skills medium in the caster's role colour, crits large amber
+var _role_labels := {}
+func _role_ls(role: String) -> LabelSettings:
+	if not _role_labels.has(role):
+		_role_labels[role] = _ls(20, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(role, Tok.CYAN))
+	return _role_labels[role]
+
+## freeze frame: skill hits 0.05 s (at most every 0.2 s of real time, only on screen), knock-outs 0.12 s.
+## main.gd simply stops stepping the fixed-step simulation while gm.hitstop runs, so results are unchanged.
+var _hs_last := -10.0
+func hit_stop(v: float, at: Vector2, strong: bool) -> void:
+	if not FxPrefs.hitstop or gm.state != C.S.PLAY:
+		return
+	if at.distance_to(cam.get_screen_center_position()) > 760.0 / cam.zoom.x:
+		return
+	var now := Time.get_ticks_msec() * 0.001
+	if not strong and now - _hs_last < 0.2:
+		return
+	_hs_last = now
+	gm.hitstop = maxf(gm.hitstop, v)
 
 func add_shake(v: float, src) -> void:
 	if src != null and is_instance_valid(src) and not src.is_player:
@@ -185,8 +208,13 @@ func _update_camera(delta: float) -> void:
 			target_z = maxf(0.45, target_z * lerpf(1.0, cz, h.charge))
 		if not h.dead:
 			look = ((cam.get_global_mouse_position() - h.position) * 0.18).limit_length(160.0)
+	# rest only on zoom levels where an art pixel (Hero.SPRITE_SCALE world units) is a whole number of screen pixels
+	var step: float = 1.0 / Hero.SPRITE_SCALE
+	target_z = clampf(roundf(target_z / step) * step, 2.0 * step, 1.0)
 	var rate := 8.0 if target_z < _zoom else 4.0
 	_zoom = lerpf(_zoom, target_z, 1.0 - exp(-rate * delta))
+	if absf(_zoom - target_z) < 0.002:
+		_zoom = target_z
 	cam.zoom = Vector2(_zoom, _zoom)
 	if not h.dead:
 		var tp: Vector2 = h.position + look + (Vector2(0, 70) if gm.mode != C.M.ROUNDS else Vector2.ZERO)
@@ -252,7 +280,7 @@ func ghost(h, p: Vector2, col: Color) -> void:
 var _crit_label: LabelSettings
 func _crit_ls() -> LabelSettings:
 	if _crit_label == null:
-		_crit_label = _ls(30, Color(1.0, 0.25, 0.2))
+		_crit_label = _ls(24, Tok.AMBER)
 	return _crit_label
 
 var _gold_label: LabelSettings
@@ -305,8 +333,8 @@ func _draw_overlay() -> void:
 	if gm.state == C.S.MENU or gm.state == C.S.SELECT: return
 	var o := overlay
 	var tick := Time.get_ticks_msec() * 0.001
-	if gm.rounds != null:
-		_draw_rounds_overlay(o, tick)
+	if gm.terrain != null:
+		_draw_terrain(o, tick)
 	for h in gm.heroes:
 		if _seen(h):
 			h.kit.draw(o)
@@ -324,6 +352,55 @@ func _draw_overlay() -> void:
 	if inp.marker_t > 0.0:
 		var mk := inp.marker_t / 0.45
 		o.draw_arc(inp.marker_pos, 18.0 * mk + 4.0, 0, TAU, 24, Color(inp.marker_col.r, inp.marker_col.g, inp.marker_col.b, mk), 2.5)
+
+## ground layer, redrawn every frame below the units
+func _draw_under() -> void:
+	if gm.state == C.S.MENU or gm.state == C.S.SELECT: return
+	var o := under
+	var tick := Time.get_ticks_msec() * 0.001
+	if gm.rounds != null:
+		_draw_rounds_overlay(o, tick)
+	for h in gm.heroes:
+		if _seen(h):
+			h.kit.draw_ground(o)
+	for h in gm.heroes:
+		if not h.dead and _seen(h):
+			_draw_base(o, h)
+
+## hero base (A3): a disc in the side colour under the sprite, a notch pointing where the hero faces,
+## and a small role badge (tank shield / carry blade / support cross) drawn as shapes, no font needed
+func _draw_base(o: Node2D, h) -> void:
+	var tc: Color = h.team_color()
+	var pos: Vector2 = h.position
+	var r: float = _foot(h)
+	o.draw_circle(pos, r, Color(tc, 0.16))
+	o.draw_arc(pos, r, 0, TAU, 40, Color(tc, 0.95), 2.0)
+	if h.is_player:
+		o.draw_arc(pos, r + 3.0, 0, TAU, 40, Color(Tok.T1, 0.9), 1.5)
+	var f := Vector2.from_angle(h.face)
+	var side := f.orthogonal()
+	var tip: Vector2 = pos + f * (r + 9.0)
+	o.draw_colored_polygon(PackedVector2Array([tip, pos + f * (r + 1.0) + side * 6.0, pos + f * (r + 1.0) - side * 6.0]), tc)
+
+## radius of the ground footprint: never smaller than the sprite, so the base ring shows around it
+func _foot(h) -> float:
+	return maxf(h.radius + 8.0, 9.0 * Hero.SPRITE_SCALE - 1.0)
+
+## role badge, drawn above the sprite at its lower right corner
+func _draw_badge(o: Node2D, h) -> void:
+	var pos: Vector2 = h.position
+	var r: float = _foot(h)
+	var bc: Vector2 = pos + Vector2(r * 0.74, r * 0.74)
+	o.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), Tok.BG0)
+	match h.role():
+		"tank":
+			o.draw_colored_polygon(PackedVector2Array([bc + Vector2(-5, -5), bc + Vector2(5, -5), bc + Vector2(5, 1), bc + Vector2(0, 6), bc + Vector2(-5, 1)]), Tok.TANK)
+		"support":
+			o.draw_rect(Rect2(bc - Vector2(5, 1.5), Vector2(10, 3)), Tok.SUPPORT)
+			o.draw_rect(Rect2(bc - Vector2(1.5, 5), Vector2(3, 10)), Tok.SUPPORT)
+		_:
+			o.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), Tok.CARRY, 3.0)
+			o.draw_line(bc + Vector2(-5, 1), bc + Vector2(-1, 5), Tok.CARRY, 2.0)
 
 func _draw_status(o: Node2D, u, top: Vector2, w: float, tick: float) -> void:
 	var x := w + 3.0
@@ -356,9 +433,6 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	var tc: Color = h.team_color()
 	var pos: Vector2 = h.position
 	var alpha := 1.0 if h.is_player else 0.6
-	o.draw_arc(pos, h.radius + 10.0, 0, TAU, 32, Color(tc.r, tc.g, tc.b, 0.9), 2.0)
-	if h.is_player:
-		o.draw_arc(pos, h.radius + 13.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 1.5)
 	var fdir := Vector2.from_angle(h.face)
 	var nose: Vector2 = pos + fdir * (h.radius + 8.0)
 	if h.atk_phase == 1:
@@ -387,7 +461,8 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 		o.draw_arc(pos, float(rad[1]), 0, TAU, 96, Color(1.6, 0.9, 0.3, 0.2), 2.0)
 	# bars
 	var w := 70.0
-	var top: Vector2 = pos + Vector2(-w / 2.0, -h.radius - 30.0)
+	_draw_badge(o, h)
+	var top: Vector2 = pos + Vector2(-w / 2.0, -_foot(h) - 16.0)
 	o.draw_rect(Rect2(top - Vector2(1, 1), Vector2(w + 2, 11)), Color(0, 0, 0, 0.8))
 	var hc: Color = tc
 	var hpw: float = w * clampf(h.hp / h.max_hp, 0.0, 1.0)
@@ -396,7 +471,7 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), Color(0.9, 1.6, 2.4))
 	o.draw_rect(Rect2(top + Vector2(0, 7), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.3, 0.5, 1.2))
 	o.draw_string(ui_font, top + Vector2(-20, 8), str(h.level), HORIZONTAL_ALIGNMENT_RIGHT, 16, 12, Color(1.0, 0.9, 0.4))
-	if not h.is_player:
+	if hd.bc_watch or h.team != _viewer():
 		o.draw_string(ui_font, top + Vector2(0, -4), h.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(hc.r, hc.g, hc.b, 0.9))
 	_draw_status(o, h, top, w, tick)
 
@@ -457,6 +532,7 @@ func _popup(pos: Vector2, text: String, style := "set", always := true, jitter :
 	match style:
 		"big": ls = label_big
 		"skill": ls = label_skill
+		"skill_tank", "skill_carry", "skill_support": ls = _role_ls(style.substr(6))
 		"crit": ls = _crit_ls()
 		"chain": ls = _chain_ls()
 		"gold": ls = _gold_ls()
@@ -506,6 +582,9 @@ func build_below(world: Node2D) -> void:
 	floor_layer = Node2D.new()
 	world.add_child(floor_layer)
 	floor_layer.draw.connect(_draw_floor)
+	under = Node2D.new()
+	world.add_child(under)
+	under.draw.connect(_draw_under)
 
 ## nodes drawn above the match units (effects, overlay, camera)
 func build_above(world: Node2D) -> void:
@@ -545,12 +624,13 @@ func frame(delta: float) -> void:
 			# own heroes hiding in brush are drawn translucent
 			h.modulate.a = 0.55 if (h.team == vt and not h.dead and gm.terrain.brush_at(h.position) >= 0) else 1.0
 	_update_camera(delta)
-	cam.offset = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * gm.shake
+	cam.offset = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (gm.shake if FxPrefs.shake else 0.0)
 	grid.cam_pos = cam.get_screen_center_position()
 	grid.half = Vector2(1000, 640) / cam.zoom.x
 	grid.pulse = maxf(0.0, grid.pulse - delta * 1.5)
 	grid.queue_redraw()
 	overlay.queue_redraw()
+	under.queue_redraw()
 	hd.minimap.queue_redraw()
 
 # ============================================================ round mode drawing
@@ -604,8 +684,6 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
-	if gm.terrain != null:
-		_draw_terrain(o, tick)
 	var p: Vector2 = r.core_pos()
 	var rad: float = r.CORE_R
 	if r.core_open():

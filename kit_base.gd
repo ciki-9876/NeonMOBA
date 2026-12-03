@@ -94,8 +94,12 @@ func busy() -> bool:
 func est_damage(s: String) -> float:
 	return h.sv(s, "dmg")
 
-## world-space drawing (zones, telegraphs)
+## world-space drawing above the heroes (projectiles, beams)
 func draw(_o: Node2D) -> void:
+	pass
+
+## ground markings drawn below the heroes (telegraphs, lingering zones): heroes always stay readable on top
+func draw_ground(_o: Node2D) -> void:
 	pass
 
 ## AI description of a skill (roles / aim / thresholds). Data kits infer it from effects.

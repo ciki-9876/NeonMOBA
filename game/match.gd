@@ -653,7 +653,7 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	if show:
 		var ls := "set"
 		var txt := str(int(a))
-		if kind == "skill": ls = "skill"
+		if kind == "skill": ls = "skill_" + str(src.role())
 		elif kind == "chain" or kind == "proc": ls = "chain"
 		elif kind == "crit":
 			ls = "crit"
@@ -678,7 +678,9 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 			tgt.engage_t = t   # start of this fight for the TTK measure (first hit after 3 s without damage)
 		tgt.last_hurt = t
 		if kind != "dot":
-			tgt.flash = 0.06
+			tgt.flash = 0.1
+			if kind in ["skill", "crit"]:
+				hit_stop(0.05, tgt.position)
 		if tgt.is_player and tgt.hurt_cd <= 0.0 and kind != "dot":
 			tgt.hurt_cd = 0.35
 			sfx("hurt", rng.randf_range(0.9, 1.1), -8.0)
@@ -696,6 +698,9 @@ func _hero_died(v, killer) -> void:
 		return
 	v.hp = 0.0
 	var c: Color = Tok.hdr(v.team_color())
+	hit_stop(0.12, v.position, true)
+	if vw != null:
+		vw.add_shake(9.0, v)
 	_burst(v.position, c, 50, 480.0, 0.9, 4.0)
 	_ring(v.position, 20, 360, 0.7, c, 10)
 	sfx("boom", 0.9, -4.0)
@@ -976,6 +981,11 @@ func _feed(text: String, col: Color) -> void:
 func _flash(c: Color) -> void:
 	if hd != null:
 		hd._flash(c)
+
+## freeze frame (presentation only: main.gd stops stepping the simulation while it runs, nothing in the sim reads it)
+func hit_stop(v: float, at: Vector2, strong := false) -> void:
+	if vw != null:
+		vw.hit_stop(v, at, strong)
 
 func _popup(pos: Vector2, text: String, style := "set", always := true, jitter := 0.0) -> void:
 	if vw != null:

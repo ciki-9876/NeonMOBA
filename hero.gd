@@ -5,7 +5,9 @@ extends "res://unit.gd"
 const ItemsDB = preload("res://items_db.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Tune = preload("res://game/tuning.gd")
-const PIXS := 3.0
+## every art pixel is SPRITE_SCALE world units; the camera only rests on zoom levels where that lands on whole
+## screen pixels (0.4 / 0.6 / 0.8 / 1.0, see presenter._update_camera). docs/design/对战美术评估与优化方案.md A3
+const SPRITE_SCALE := 5.0
 
 enum C { IDLE, MOVE, ATTACK, AMOVE, HOLD, CAST }
 
@@ -102,7 +104,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	spr = Sprite2D.new()
 	spr.texture = g.TEX[def["sprite"]]
 	spr.hframes = 2
-	spr.scale = Vector2(PIXS, PIXS) * Tune.HERO_RADIUS_MULT
+	spr.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
 	add_child(spr)
 	trail = Line2D.new()
 	trail.width = 10.0
@@ -784,7 +786,12 @@ func log_damage(src) -> void:
 
 # ============================================================ visuals
 func _visuals(d: float) -> void:
-	spr.rotation = face
+	# pixel art never rotates by odd angles: top-down sprites turn in 90° steps (lossless), side-view sprites flip
+	if str(def.get("spr_mode", "top")) == "side":
+		spr.rotation = 0.0
+		spr.flip_h = cos(face) < 0.0
+	else:
+		spr.rotation = roundf(face / (PI / 2.0)) * (PI / 2.0)
 	var fdir := Vector2.from_angle(face)
 	var glow := 0.0
 	if atk_phase == 1:
@@ -795,14 +802,12 @@ func _visuals(d: float) -> void:
 		glow = charge
 	recoil = move_toward(recoil, 0.0, 40.0 * d)
 	spr.position = -fdir * (glow * 4.0 + recoil)
-	var base := Color(1.5, 1.5, 1.5)
-	if not is_player and team == 1:
-		base = Color(1.9, 1.1, 1.1)
-	var col: Color = base.lerp(Color(2.2, 2.7, 2.9), glow)
+	# normal brightness at rest (no glow pass), a short lift while winding up / charging, white on a hit
+	var col: Color = Color(1, 1, 1).lerp(Color(1.45, 1.45, 1.45), glow)
 	if flash > 0.0:
-		col = Color(2.6, 2.6, 2.6)
+		col = Color(3.2, 3.2, 3.2)
 	if invuln > 0.0:
-		col = Color(2.6, 1.0, 1.2, 0.55)
+		col = Color(1.3, 0.9, 1.1, 0.55)
 	if stun > 0.0:
 		col = col * Color(0.7, 0.7, 0.8)
 	spr.modulate = col

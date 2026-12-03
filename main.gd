@@ -70,6 +70,7 @@ func _ready() -> void:
 		Tok.pixel = px
 	else:
 		Tok.pixel = vw.ui_font
+	FxPrefs.load_prefs()
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)
