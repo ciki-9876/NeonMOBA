@@ -22,3 +22,11 @@
 > 继续 3、4 步
 
 美术：`tools/gen_m3_art.py --tutorial`（3 插图 + 3 头像）；难度：`sim/calib_tutorial.gd`、`foe_hp`（`game/rounds.gd`、`game/match.gd`、`tutorial_db.MATCHES`）；记录见设计文档第十三节。
+
+> 克制提示可以改成不下断言的措辞。
+
+改动：`game/story/tutorial_db.gd`（COUNTERS 说明、禁选提示、第 4 幕台词）、`ui/tutorial_draft.gd`（对位提示文案）。
+
+> 克制提示可以改成不下断言的措辞。接下来你回顾一下整个项目……从工程架构、系统设计、游戏乐趣三个方面，你的评价以及建议
+
+回顾：`docs/design/项目回顾_2026-12-03.md`。
