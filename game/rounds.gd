@@ -22,6 +22,7 @@ const ROUNDS_TO_WIN := 4
 var to_win: int = ROUNDS_TO_WIN
 ## training-dummy practice (新手剧情第 1 幕): no buy phase, no core, no time limit; the tutorial ends the match itself
 var practice := false
+var foe_hp := 1.0          # tutorial matches: the health multiplier of team 1 (the numbers of the players barely move a match, this does)
 const BUY_TIME := 10.0
 const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
@@ -87,7 +88,7 @@ func start_map() -> void:
 	history = []
 	revives_left = [REVIVES_PER_MAP, REVIVES_PER_MAP]
 	for h in g.heroes:
-		h.hp_mult = HP_MULT
+		h.hp_mult = HP_MULT * (foe_hp if h.team == 1 else 1.0)
 		h.gold = START_GOLD
 		while h.level < HERO_LEVEL:
 			h.gain_xp(h.xp_need())

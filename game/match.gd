@@ -222,6 +222,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	rounds.setup(self)
 	rounds.to_win = int(setup.get("to_win", Rounds.ROUNDS_TO_WIN))
 	rounds.practice = bool(setup.get("practice", false))
+	rounds.foe_hp = float(setup.get("foe_hp", 1.0))
 	rounds.start_map()
 	if rounds.practice:           # the training dummy: stands still, takes whatever you give it
 		for hh in heroes:

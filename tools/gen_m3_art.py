@@ -299,6 +299,95 @@ def cg_city_stage():
     return img
 
 
+def _campus_room(night):
+    """the club room: an old machine room on the 4th floor (desks with monitors, a whiteboard, the Skydome poster)"""
+    rng = random.Random(77)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    wall0, wall1 = (hexc("3a4256"), hexc("2a3042")) if not night else (hexc("1a1e2e"), hexc("10131e"))
+    vgrad(d, 0, 0, W, 120, wall0, wall1)
+    d.rectangle([0, 120, W, H], fill=hexc("2a2630") if not night else hexc("14121a"))
+    for x in range(0, W, 16):                                       # floor tiles
+        d.line([(x, 120), (x - 40, H)], fill=hexc("000000", 40))
+    d.rectangle([20, 24, 110, 78], fill=hexc("d8dce8") if not night else hexc("8a90a0"))   # whiteboard
+    d.rectangle([20, 24, 110, 78], outline=hexc("5a5a6a"), width=2)
+    for (x0, y0, x1, y1) in [(30, 36, 60, 36), (30, 46, 80, 46), (30, 56, 70, 56)]:
+        d.line([(x0, y0), (x1, y1)], fill=hexc("2a4a9a"))
+    d.ellipse([84, 52, 100, 68], outline=hexc("c03030"), width=2)
+    d.rectangle([236, 20, 284, 84], fill=hexc("16103a"))             # the Skydome poster, corners curling
+    d.rectangle([236, 20, 284, 84], outline=hexc("5fe8ff"))
+    d.polygon([(260, 30), (274, 72), (246, 72)], outline=hexc("5fe8ff"))
+    d.polygon([(284, 20), (284, 30), (274, 20)], fill=wall0)
+    for x in (30, 100, 170, 240):                                    # four desks with monitors
+        d.rectangle([x, 112, x + 56, 120], fill=hexc("4a4a5a"))
+        d.rectangle([x + 14, 96, x + 42, 112], fill=hexc("0a0a14"))
+        d.rectangle([x + 16, 98, x + 40, 110], fill=hexc("2a5aa0") if rng.random() < 0.6 else hexc("1a3a2a"))
+        d.rectangle([x + 26, 112, x + 30, 116], fill=hexc("2a2a3a"))
+        glow(img, x + 28, 104, 26, hexc("3aa0ff"), 0.18 if not night else 0.3)
+        d = ImageDraw.Draw(img)
+    if night:
+        glow(img, 160, 60, 70, hexc("ffd8a0"), 0.1)
+    return img
+
+
+def cg_campus_club():
+    return _campus_room(False)
+
+
+def cg_campus_night():
+    """校园夜路: lamp posts, a coach bus with its lights on, the school gate"""
+    rng = random.Random(88)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, 130, hexc("0c1030"), hexc("1c1a3a"))
+    for _ in range(60):
+        d.point((rng.randint(0, W - 1), rng.randint(0, 70)), fill=hexc("ffffff", rng.randint(40, 150)))
+    d.rectangle([0, 118, W, H], fill=hexc("14141e"))                 # road and pavement
+    d.rectangle([0, 150, W, 154], fill=hexc("2a2a3a"))
+    for x in range(10, W, 30):
+        d.rectangle([x, 164, x + 14, 166], fill=hexc("c0c0a0", 120))
+    d.rectangle([20, 70, 36, 118], fill=hexc("2a2a3a"))              # gate pillar
+    d.rectangle([14, 64, 42, 72], fill=hexc("3a3a4a"))
+    for x in (70, 150, 270):                                         # lamp posts
+        d.rectangle([x, 70, x + 2, 122], fill=hexc("2a2a3a"))
+        d.rectangle([x - 4, 66, x + 6, 70], fill=hexc("ffe8a0"))
+        glow(img, x + 1, 70, 34, hexc("ffd88a"), 0.35)
+        d = ImageDraw.Draw(img)
+    d.rectangle([190, 92, 300, 130], fill=hexc("c8a030"))            # the Jinqiao bus
+    d.rectangle([190, 92, 300, 100], fill=hexc("2a2a3a"))
+    for x in range(196, 296, 16):
+        d.rectangle([x, 104, x + 11, 114], fill=hexc("ffe8a0"))
+    d.ellipse([204, 124, 222, 140], fill=hexc("0a0a0a"))
+    d.ellipse([268, 124, 286, 140], fill=hexc("0a0a0a"))
+    glow(img, 296, 120, 20, hexc("ffe8a0"), 0.5)
+    return img
+
+
+def cg_campus_stage():
+    """校际赛: the auditorium stage with six PCs, banners, a crowd half in Jinqiao colours"""
+    rng = random.Random(99)
+    img = Image.new("RGBA", (W, H))
+    d = ImageDraw.Draw(img)
+    vgrad(d, 0, 0, W, H, hexc("1a1a2e"), hexc("0a0a14"))
+    d.rectangle([30, 30, 290, 40], fill=hexc("3a2a5a"))              # banner
+    d.rectangle([30, 30, 290, 40], outline=hexc("ffd23f"))
+    d.rectangle([40, 44, 280, 100], fill=hexc("1e1a34"))             # the stage
+    d.rectangle([40, 96, 280, 104], fill=hexc("3a3a52"))
+    for x in (56, 96, 136):                                          # Linjiang desks (cyan)
+        d.rectangle([x, 80, x + 28, 88], fill=hexc("2a3a5a"))
+        d.rectangle([x + 6, 68, x + 22, 80], fill=hexc("5fe8ff"))
+    for x in (176, 216, 256):                                        # Jinqiao desks (gold)
+        d.rectangle([x - 4, 80, x + 24, 88], fill=hexc("5a4a2a"))
+        d.rectangle([x + 2, 68, x + 18, 80], fill=hexc("ffd23f"))
+    glow(img, 160, 70, 90, hexc("6a50c0"), 0.25)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 112, W, H], fill=hexc("100c1c"))
+    for _ in range(90):                                              # the crowd
+        x, y = rng.randint(6, 312), rng.randint(114, 176)
+        d.ellipse([x, y, x + 5, y + 5], fill=hexc(rng.choice(["2a4a5a", "2a5a6a"] if x < 160 else ["5a4a2a", "6a5a2a", "3a2a4a"])))
+    return img
+
+
 # ------------------------------------------------------------------ portraits 48x48
 FACES = {
     # id: skin, hair, hair style, shirt, accent, extra
@@ -338,6 +427,10 @@ FACES = {
     "ace": ("a87050", "1a1010", "buzz", "4a8a3a", "ffd23f", "cap"),
     "duda": ("c89068", "2a1810", "long", "e0b020", "20a040", ""),
     "linh": ("ecc8a4", "101010", "long", "2aa090", "ffffff", ""),
+    # 新手流程 (docs/design/新手流程设计.md): the senior (灰蓝队服、眼镜) and the roommate; "gu" is the tutorial's speaker id, "guwb" the story's
+    "gu": ("f0d0b4", "1a1a22", "slick", "6a7a9a", "e0e8ff", "glasses"),
+    "guwb": ("f0d0b4", "1a1a22", "slick", "6a7a9a", "e0e8ff", "glasses"),
+    "chen": ("f6d6b8", "4a3020", "fringe", "e8a050", "ffffff", "phones"),
 }
 
 
@@ -496,10 +589,20 @@ def main():
     cg_empty_cafe().save(os.path.join(OUT, "cg_empty_cafe.png"))
     cg_trophy_tv().save(os.path.join(OUT, "cg_trophy_tv.png"))
     cg_city_stage().save(os.path.join(OUT, "cg_city_stage.png"))
+    tutorial_art()
     wallpaper().save(os.path.join(OUT, "wallpaper.png"))
     for k, im in icons().items():
         im.save(os.path.join(OUT, "app_%s.png" % k))
     for fid in FACES:
+        face(fid).save(os.path.join(OUT, "face_%s.png" % fid))
+
+
+def tutorial_art():
+    """新手流程: three story pictures and the two faces (the rest of the art stays untouched)"""
+    cg_campus_club().save(os.path.join(OUT, "cg_campus_club.png"))
+    cg_campus_stage().save(os.path.join(OUT, "cg_campus_stage.png"))
+    cg_campus_night().save(os.path.join(OUT, "cg_campus_night.png"))
+    for fid in ("gu", "guwb", "chen"):
         face(fid).save(os.path.join(OUT, "face_%s.png" % fid))
 
 
@@ -511,4 +614,8 @@ def faces_only(ids):
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--tutorial" in sys.argv:
+        tutorial_art()
+    else:
+        main()

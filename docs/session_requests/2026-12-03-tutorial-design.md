@@ -18,3 +18,7 @@
 > 继续第 2 步
 
 接线：`ui/tutorial_ui.gd`、`ui/tutorial_draft.gd`、`game/story/tutorial.gd`、`game/story/hints.gd`；实施记录见设计文档第十三节。
+
+> 继续 3、4 步
+
+美术：`tools/gen_m3_art.py --tutorial`（3 插图 + 3 头像）；难度：`sim/calib_tutorial.gd`、`foe_hp`（`game/rounds.gd`、`game/match.gd`、`tutorial_db.MATCHES`）；记录见设计文档第十三节。

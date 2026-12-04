@@ -184,6 +184,12 @@ static func _heroes_of(list: Array) -> Array:
 
 ## what a match needs: {"a": [hero ids], "b": [hero ids], "setup": {...for gm._start_rounds}, "title", "to_win", "practice"}.
 ## `ours_hero` = the hero the player chose (m2_trial); `draft` = the finished simplified draft (m5_final).
+static func _foe_hp(m: Dictionary, draft: Dictionary) -> float:
+	var v = m.get("foe_hp", 1.0)
+	if v is Dictionary:
+		return float(v["ban_falcon" if (not draft.is_empty() and banned_falcon(draft)) else "no_ban"])
+	return float(v)
+
 static func build_match(id: String, ours_hero := "", draft := {}) -> Dictionary:
 	var m: Dictionary = DB.MATCHES[id]
 	var shift: float = float(m.get("handicap", 0.0))
@@ -221,7 +227,7 @@ static func build_match(id: String, ours_hero := "", draft := {}) -> Dictionary:
 			pb = [_npc("金桥 · 输出", str(b[0]), shift), _npc("唐骁", str(b[1]), shift), _npc("金桥 · 辅助", str(b[2]), shift)]
 			names = ["临江理工", "金桥学院"]
 	var setup := {"human": true, "player_slot": 0, "map": Maps.DEFAULT, "profiles": [pa, pb], "runes": [{}, {}], "bench": [[], []],
-		"league": true, "to_win": int(m.get("to_win", 1)), "practice": str(m.get("kind", "")) == "dummy", "team_names": names, "captain": ""}
+		"league": true, "to_win": int(m.get("to_win", 1)), "practice": str(m.get("kind", "")) == "dummy", "foe_hp": _foe_hp(m, draft), "team_names": names, "captain": ""}
 	return {"a": a, "b": b, "setup": setup, "title": str(m["title"]), "to_win": int(m.get("to_win", 1)), "names": names}
 
 # ============================================================ 简化禁选（第 5 幕）
