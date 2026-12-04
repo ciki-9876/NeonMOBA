@@ -64,6 +64,21 @@ func _process(_d: float) -> bool:
 			if f == 5:
 				key(KEY_3)
 			elif f == 8:
+				# a new career starts with the tutorial prompt ("前世 · 开端"): take "skip", play the two rebirth lines up to the pick page
+				var guard := 0
+				while lg.view != "pick" and guard < 40:
+					guard += 1
+					if lg.shell.playing():
+						var gb := 0
+						while lg.shell._phase == "beats" and gb < 20:
+							gb += 1
+							lg.shell._next()
+						if lg.shell._phase == "choices":
+							lg.shell._choose(1)
+						else:
+							lg.shell._next()
+					else:
+						break
 				note("view %s, options %s" % [lg.view, str(load("res://game/league/world.gd").pick_options(lg.pick_world))])
 				lg._choose_pick(str(load("res://game/league/world.gd").pick_options(lg.pick_world)[0]))
 			elif f == 10:
