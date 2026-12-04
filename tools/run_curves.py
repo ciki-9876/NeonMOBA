@@ -5,19 +5,13 @@ usage: python3 tools/run_curves.py [games_per_config] [godot_binary]   (run from
 import subprocess, sys, re, json, os, tempfile
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 GODOT = sys.argv[2] if len(sys.argv) > 2 else 'godot'
-CHUNK = 40   # games per godot process (keeps each call short)
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import simpar   # parallel runner (D37): same seeds -> same results for any number of processes
 
 def run(args, games=N):
-    rows = []
-    for start in range(0, games, CHUNK):
-        n = min(CHUNK, games - start)
-        out = tempfile.mktemp(suffix='.jsonl')
-        cmd = [GODOT, '--headless', '--script', 'res://sim/sim_cli.gd', '--', '--quiet', '--mirror',
-               '--games', str(n), '--seed', str(1000 + start), '--out', out] + args
-        subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        rows += [json.loads(l) for l in open(out)]
-        os.remove(out)
-    return rows
+    os.environ.setdefault('GODOT', GODOT)
+    return simpar.run(['--mirror'] + list(args), games, seed=1000)
 
 def stats(rows, team):
     agg = {}

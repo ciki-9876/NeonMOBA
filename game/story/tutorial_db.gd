@@ -261,11 +261,11 @@ const REVIEW := ["t8_city", "t8_fold", "t8_injury", "t8_tv"]
 const MATCHES := {
 	"m1_dummy": {"kind": "dummy", "hero": "ember", "title": "热手 · 训练木桩", "steps": "ops"},
 	"m1_bots": {"kind": "rounds", "to_win": 1, "ours": ["hero_pc:ember", "bear:anchor", "fish:seer"], "theirs": "bots",
-		"handicap": -4.0, "foe_hp": 0.7, "title": "星火网咖 · 三人开黑", "steps": ""},
+		"handicap": -4.0, "foe_hp": 0.65, "title": "星火网咖 · 三人开黑", "steps": ""},
 	"m2_trial": {"kind": "rounds", "to_win": 2, "pick": ["ember", "blade"], "ours": ["hero_pc:?", "chen:seer", "member:aegis"],
-		"theirs": "gu_team", "handicap": -2.0, "foe_hp": 0.82, "title": "电竞社 · 校队选拔", "steps": "rounds", "result": "x2"},
+		"theirs": "gu_team", "handicap": -2.0, "foe_hp": 0.89, "title": "电竞社 · 校队选拔", "steps": "rounds", "result": "x2"},
 	"m5_final": {"kind": "rounds", "to_win": 3, "ours": "draft", "theirs": "draft", "handicap": 1.0,
-		"foe_hp": {"ban_falcon": 0.95, "no_ban": 1.3},   # 校准值：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
+		"foe_hp": {"ban_falcon": 1.0, "no_ban": 1.25},   # 校准值：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
 		"title": "校际赛 · 临江理工 vs 金桥学院", "steps": "", "result": "x5"},
 }
 

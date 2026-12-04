@@ -12,3 +12,13 @@ sim/run_all.sh tutorial m46   # 只跑名字里带这些词的
 
 每个脚本在独立进程和独立的 user:// 目录里跑；判定：退出码 0、无 SCRIPT ERROR、无 FAIL 行。日志在 `/tmp/neon_tests/`。
 
+## 批量模拟（平衡和校准）
+
+```
+python3 tools/simpar.py -n 200 -- --mirror --attr_a 13 --attr_b 11      # 并行跑 200 张，输出胜率和 95% 置信区间
+python3 tools/simpar.py -n 120 --rows r.jsonl -- --mirror --set_a awareness=19   # 另存每局明细
+python3 tools/run_curves.py 200                                          # 能力曲线、单项能力、熟练度
+```
+
+`--` 后面是 `sim/sim_cli.gd` 的参数（见文件开头说明）。同一批种子不管开几个进程结果都一样。
+

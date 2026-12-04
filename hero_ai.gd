@@ -56,13 +56,16 @@ func setup(hero, game, difficulty: int) -> void:
 	think = g.rng.randf_range(0.0, 0.5)
 	apply_profile(Profiles.from_difficulty(difficulty))
 
+const DODGE_CAP := 0.72
+
 ## map a player profile to behaviour parameters (see the table above)
 func apply_profile(p: Dictionary, swing := {}) -> void:
 	profile = p
 	var e: Dictionary = Profiles.effective(p, str(h.hid), swing)
 	stage_i = Profiles.STAGES.find(Profiles.stage(p, str(h.hid)))
 	react = lerpf(0.45, 0.10, e["reaction"])
-	dodge = lerpf(0.0, 0.9, e["reaction"])
+	# capped (D32, 2026-12-04): above ~0.72 the AI sidesteps nearly every bolt and stops shooting back, so a 19 lost to a 16
+	dodge = minf(lerpf(0.0, 0.9, e["reaction"]), DODGE_CAP)
 	aim_err = lerpf(140.0, 6.0, e["mechanics"])
 	combo = lerpf(0.3, 1.3, e["mechanics"])
 	mech01 = e["mechanics"]
@@ -195,7 +198,18 @@ func _objective_leash(brain) -> bool:
 	var obj: Dictionary = g.objective(h.team)
 	if obj.is_empty() or not bool(obj["open"]) or brain == null or brain.intent == "retreat":
 		return false
-	if _roll("objective") > obj_discipline:
+	# D32 (2026-12-04): awareness = playing the point at the right moment. A blind leash (chance = awareness) made
+	# awareness 19 lose 60% of maps: most rounds end in a wipe, and walking back mid-fight gave up kills and fed 1v3.
+	#   the bar is about to decide the round, or no foe near (a free capture): the aware player goes (chance = discipline)
+	#   mid-fight with the bar not urgent: only the unaware one drops the fight and walks back (bad habit)
+	var cap: Array = g.rounds.capture
+	var urgent: bool = float(cap[1 - h.team]) >= 0.6 or float(cap[h.team]) >= 0.75
+	var near_foe = g.nearest_foe_hero(h.team, h.position)
+	var calm: bool = near_foe == null or h.position.distance_to(near_foe.position) > 900.0
+	if urgent or calm:
+		if _roll("objective") > obj_discipline:
+			return false
+	elif _roll("objective") > (1.0 - obj_discipline) * 0.6:
 		return false
 	var core: Vector2 = obj["pos"]
 	var r: float = float(g.rounds.CORE_R)
@@ -215,7 +229,8 @@ func _objective_leash(brain) -> bool:
 				else: theirs += 1
 			elif u.team == h.team and u != h and u.position.distance_to(core) < dist_core:
 				closest = false
-		if mine == 0 and closest and (theirs > 0 or g.rounds.capture[h.team] < 1.0):
+		# ... but not alone into a crowd unless the bar is about to decide the round
+		if mine == 0 and closest and (theirs > 0 or g.rounds.capture[h.team] < 1.0) and (theirs <= 1 or urgent):
 			_move(core + (h.position - core).normalized() * r * 0.35)
 			return true
 		if target == null or h.position.distance_to(target.position) > h.atk_range() + float(target.radius) + 20.0:

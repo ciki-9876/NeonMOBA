@@ -24,6 +24,7 @@ extends SceneTree
 ##   --ai_a k=v,...   tuning: override raw AI parameters of team A (react, dodge, aim_err, combo, aware_noise,
 ##                    obj_discipline, decide_err, follow, engage_delay), e.g. --ai_a dodge=0
 ##   --ai_b k=v,...
+##   --sens X         calibration: override Profiles.SENSITIVITY (how strongly ability differences show)
 ##   --check          determinism check: play every seed twice and compare the event trace
 ##   --out path       also write one JSON object per match to this file
 ## Prints one JSON line per match and a SUMMARY line (wins, length, and per-team metrics).
@@ -41,7 +42,7 @@ var trace_every := 600
 func _initialize() -> void:
 	opt = {"mode": "rounds", "games": "10", "seed": "1", "a": ",,", "b": ",,", "diff": "1", "check": false, "out": "",
 		"attr_a": "11", "attr_b": "11", "set_a": "", "set_b": "", "prof_a": "60", "prof_b": "60",
-		"runes_a": "", "runes_b": "", "sig_a": "", "sig_b": "", "trace_every": "600", "quiet": false, "mirror": false, "fixed_sides": false, "ai_a": "", "ai_b": "", "map": "core_pillars"}
+		"runes_a": "", "runes_b": "", "sig_a": "", "sig_b": "", "trace_every": "600", "quiet": false, "mirror": false, "fixed_sides": false, "ai_a": "", "ai_b": "", "map": "core_pillars", "sens": ""}
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -53,6 +54,8 @@ func _initialize() -> void:
 			i += 1
 		i += 1
 	trace_every = int(opt["trace_every"])
+	if str(opt["sens"]) != "":
+		Profiles.SENSITIVITY = float(opt["sens"])
 	gm = MatchT.new()
 	root.add_child(gm)
 	var n := int(opt["games"])
