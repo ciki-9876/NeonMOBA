@@ -76,10 +76,10 @@ func _build_env() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
+	env.glow_intensity = 0.35
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.0
+	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	for i in range(1, 6):
 		env.set_glow_level(i, 1.0)
@@ -154,7 +154,7 @@ func swing_fx(h, dir: Vector2, strong: bool) -> void:
 	for ring in 2:
 		var l := Line2D.new()
 		l.width = 6.0 if ring == 0 else 3.0
-		l.default_color = Color(col.r, col.g, col.b, 0.9 if ring == 0 else 0.5)
+		l.default_color = Tok.fx(Color(col.r, col.g, col.b, 0.9 if ring == 0 else 0.5))
 		var r: float = reach * (1.0 if ring == 0 else 0.7)
 		for i in 13:
 			var a := base - arc / 2.0 + arc * i / 12.0
@@ -173,8 +173,8 @@ func _draw_bolts(o: Node2D) -> void:
 			col = Color(0.6, 2.6, 2.8)
 		var p: Vector2 = b["pos"]
 		var tail: Vector2 = p - (b["dir"] as Vector2) * 26.0
-		o.draw_line(tail, p, col, 5.0)
-		o.draw_circle(p, 4.0, Color(3, 3, 3))
+		o.draw_line(tail, p, Tok.fx(col, 1.0), 5.0)
+		o.draw_circle(p, 4.0, Tok.fx(Color(3, 3, 3), 1.0))
 
 ## the player's aim: crosshair line toward the cursor up to the basic attack's reach; charge line for charge skills
 func _draw_aim(o: Node2D, h) -> void:
@@ -340,7 +340,7 @@ func slash_fx(h, tgt, strong: bool) -> void:
 	var col: Color = Color(2.6, 0.5, 0.6) if strong else Color(2.2, 1.6, 1.8)
 	var l := Line2D.new()
 	l.width = 5.0 if strong else 3.0
-	l.default_color = col
+	l.default_color = Tok.fx(col)
 	var base: float = (tgt.position - h.position).angle()
 	var r: float = h.radius + 26.0
 	for i in 9:
@@ -369,7 +369,7 @@ func beam_fx(a: Vector2, b: Vector2, col: Color, scl := 1.0) -> void:
 	for k in 3:
 		var l := Line2D.new()
 		l.width = [44.0, 22.0, 8.0][k] * scl
-		l.default_color = [Color(col.r * 0.5, col.g * 0.5, col.b * 0.6, 0.35), Color(col.r, col.g, col.b, 0.8), Color(3, 3, 3, 1)][k]
+		l.default_color = Tok.fx([Color(col.r * 0.5, col.g * 0.5, col.b * 0.6, 0.35), Color(col.r, col.g, col.b, 0.8), Color(3, 3, 3, 1)][k])
 		l.add_point(a)
 		l.add_point(b)
 		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
@@ -396,7 +396,7 @@ func ghost(h, p: Vector2, col: Color) -> void:
 		gs.scale = Vector2(C.PIX, C.PIX)
 		gs.rotation = h.face
 	gs.position = p
-	gs.modulate = col
+	gs.modulate = Tok.fx(col)
 	fx.add_child(gs)
 	var tw := gs.create_tween()
 	tw.tween_property(gs, "modulate:a", 0.0, 0.4)
@@ -492,20 +492,9 @@ func _draw_under() -> void:
 		if not h.dead and _seen(h):
 			_draw_base(o, h)
 
-## hero base (A3): a disc in the side colour under the sprite, a notch pointing where the hero faces,
-## and a small role badge (tank shield / carry blade / support cross) drawn as shapes, no font needed
-func _draw_base(o: Node2D, h) -> void:
-	var tc: Color = h.team_color()
-	var pos: Vector2 = h.position
-	var r: float = _foot(h)
-	o.draw_circle(pos, r, Color(tc, 0.16))
-	o.draw_arc(pos, r, 0, TAU, 40, Color(tc, 0.95), 2.0)
-	if h.is_player:
-		o.draw_arc(pos, r + 3.0, 0, TAU, 40, Color(Tok.T1, 0.9), 1.5)
-	var f := Vector2.from_angle(h.face)
-	var side := f.orthogonal()
-	var tip: Vector2 = pos + f * (r + 9.0)
-	o.draw_colored_polygon(PackedVector2Array([tip, pos + f * (r + 1.0) + side * 6.0, pos + f * (r + 1.0) - side * 6.0]), tc)
+## hero base: removed 2026-12-03 (the side is read from the health bar). Kept as a hook for the ground layer.
+func _draw_base(_o: Node2D, _h) -> void:
+	pass
 
 ## radius of the ground footprint: never smaller than the sprite, so the base ring shows around it
 func _foot(h) -> float:
@@ -533,7 +522,7 @@ func _draw_status(o: Node2D, u, top: Vector2, w: float, tick: float) -> void:
 		o.draw_texture_rect(gm.TEX["charge"], Rect2(top + Vector2(x, -4), Vector2(14, 14)), false, Color(1.6, 2.2, 2.4))
 		x += 16.0
 	if u.mark > 0.0:
-		o.draw_texture_rect(gm.TEX["mark"], Rect2(top + Vector2(x, -5), Vector2(16, 16)), false, Color(2.4, 0.6, 0.7))
+		o.draw_texture_rect(gm.TEX["mark"], Rect2(top + Vector2(x, -5), Vector2(16, 16)), false, Tok.fx(Color(2.4, 0.6, 0.7), 1.0))
 		x += 18.0
 	if u.silence > 0.0:
 		o.draw_texture_rect(gm.TEX["silence"], Rect2(top + Vector2(x, -6), Vector2(16, 16)), false)
@@ -544,11 +533,10 @@ func _draw_status(o: Node2D, u, top: Vector2, w: float, tick: float) -> void:
 		o.draw_string(ui_font, u.position + Vector2(-6, -u.radius - 40.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(2.6, 0.6, 0.3))
 	if u.has_buff("banish"):
 		o.draw_circle(u.position, u.radius + 14.0, Color(1.2, 0.9, 2.4, 0.25))
-		o.draw_arc(u.position, u.radius + 14.0, tick * 2.0, tick * 2.0 + TAU, 32, Color(2.0, 1.6, 2.8, 0.9), 2.0)
-	if u.barrier > 0.0:
-		o.draw_arc(u.position, u.radius + 12.0, 0, TAU, 32, Color(0.7, 1.6, 2.6, 0.75), 3.0)
+		o.draw_arc(u.position, u.radius + 14.0, tick * 2.0, tick * 2.0 + TAU, 32, Tok.fx(Color(2.0, 1.6, 2.8, 0.9)), 2.0)
+	# shields show as the white part of the health bar (no ring round the feet any more); damage reduction stays a faint arc
 	if u.has_buff("dr"):
-		o.draw_arc(u.position, u.radius + 16.0, 0, TAU, 32, Color(2.2, 1.8, 0.6, 0.35), 1.5)
+		o.draw_arc(u.position, u.radius + 16.0, 0, TAU, 32, Color(Tok.WARN, 0.3), 1.5)
 	if u.stun > 0.0:
 		for i in 3:
 			var a: float = tick * 6.0 + i * TAU / 3.0
@@ -572,18 +560,18 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 		var k2: float = clampf(h.atk_t / maxf(h.atk_bs_total, 0.01), 0.0, 1.0)
 		o.draw_arc(pos, h.radius + 18.0, -PI / 2.0, -PI / 2.0 + TAU * k2, 40, Color(0.75, 0.75, 0.85, 0.5 * alpha), 2.0)
 	if h.charging != "":
-		var chc: Color = Color(3.0, 2.4, 0.6) if h.charge >= 1.0 else Color(h.def["col"])
+		var chc: Color = Tok.fx(Color(3.0, 2.4, 0.6) if h.charge >= 1.0 else Color(h.def["col"]), 1.0)
 		o.draw_arc(pos, h.radius + 22.0, -PI / 2.0, -PI / 2.0 + TAU * h.charge, 40, chc, 4.0)
 	if h.casting() and h.cast_t > 0.0:
 		var kc: float = clampf(1.0 - h.cast_t / maxf(h.cast_point_total(), 0.01), 0.0, 1.0)
-		var cc: Color = h.def["col"]
+		var cc: Color = Tok.fx(h.def["col"], 1.0)
 		o.draw_arc(pos, h.radius + 22.0, -PI / 2.0, -PI / 2.0 + TAU * kc, 40, cc, 4.0)
 		o.draw_circle(nose, 3.0 + 9.0 * kc, Color(cc.r, cc.g, cc.b, 0.5 + 0.5 * kc))
 		if not h.is_player:
 			o.draw_string(ui_font, pos + Vector2(-40, h.radius + 40.0), str(h.sdef[h.cast_skill]["name"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 13, Color(cc.r, cc.g, cc.b, 0.9))
 	var rad: Array = h.sp().get("radiance", [])
 	if not rad.is_empty():
-		o.draw_arc(pos, float(rad[1]), 0, TAU, 96, Color(1.6, 0.9, 0.3, 0.2), 2.0)
+		o.draw_arc(pos, float(rad[1]), 0, TAU, 96, Color(Tok.AMBER, 0.18), 2.0)
 	# bars
 	var w := 70.0
 	_draw_badge(o, h)
@@ -591,11 +579,13 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	var head: float = 16.0 * h.spr.scale.y if h.spr.vframes == 2 else 0.0
 	var top: Vector2 = pos + Vector2(-w / 2.0, -maxf(_foot(h), head) - 16.0)
 	o.draw_rect(Rect2(top - Vector2(1, 1), Vector2(w + 2, 11)), Color(0, 0, 0, 0.8))
-	var hc: Color = tc
+	var hc: Color = Tok.hp_side(h.team, _viewer())
+	if h.is_player:
+		o.draw_rect(Rect2(top - Vector2(2, 2), Vector2(w + 4, 13)), Tok.T1, false, 1.0)
 	var hpw: float = w * clampf(h.hp / h.max_hp, 0.0, 1.0)
 	o.draw_rect(Rect2(top, Vector2(hpw, 6)), hc)
 	if h.barrier > 0.0:
-		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), Color(0.9, 1.6, 2.4))
+		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), Tok.T1)
 	o.draw_rect(Rect2(top + Vector2(0, 7), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.3, 0.5, 1.2))
 	o.draw_string(ui_font, top + Vector2(-20, 8), str(h.level), HORIZONTAL_ALIGNMENT_RIGHT, 16, 12, Color(1.0, 0.9, 0.4))
 	if hd.bc_watch or h.team != _viewer():
@@ -618,7 +608,7 @@ func _burst(pos: Vector2, col: Color, amount := 14, spd := 300.0, life := 0.5, s
 	p.damping_max = spd * 1.4
 	p.scale_amount_min = scl * 1.2
 	p.scale_amount_max = scl * 2.4
-	p.color = col
+	p.color = Tok.fx(col)
 	p.color_ramp = fade_grad
 	p.position = pos
 	fx.add_child(p)
@@ -631,14 +621,14 @@ func _ring(pos: Vector2, r0: float, r1: float, life: float, col: Color, width: f
 	r.r0 = r0
 	r.r1 = r1
 	r.life = life
-	r.col = col
-	r.width = width
+	r.col = Tok.fx(col)
+	r.width = width * 0.6
 	fx.add_child(r)
 
 func _bolt(a: Vector2, b: Vector2, col := Color(2.4, 2.2, 0.8)) -> void:
 	var l := Line2D.new()
 	l.width = 4.0
-	l.default_color = col
+	l.default_color = Tok.fx(col)
 	var n := 7
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)

@@ -27,6 +27,12 @@ const SUPPORT := Color("#6FE3B0")
 const SIDE_ALLY := CYAN
 const SIDE_FOE := LOSE
 const SIDE_HEAL := SUPPORT
+# health bars over heroes (2026-12-03): the side is read from the bar, own side green, opposing side red;
+# the old disc under the feet is gone. Heal effects use SIDE_HEAL (mint), a bluer green than HP_ALLY.
+const HP_ALLY := WIN
+const HP_FOE := LOSE
+static func hp_side(team: int, viewer: int) -> Color:
+	return HP_ALLY if team == viewer else HP_FOE
 
 # modulate multipliers (not palette colours: they tint a whole node, values above 1 brighten it)
 const MOD_SELECTED := Color(1.3, 1.2, 0.7)
@@ -69,6 +75,19 @@ static func side(team: int, viewer: int) -> Color:
 ## the same colour pushed above 1.0 so a short effect (hit flash, burst) glows; ground markings must not use this
 static func hdr(c: Color, k: float = 2.0) -> Color:
 	return Color(c.r * k, c.g * k, c.b * k, c.a)
+
+## skill / hit effects (2026-12-03 feedback: too bright, hid the fight): every channel above 1.0 keeps only
+## FX_HDR of its excess, and the whole colour is scaled by FX_ALPHA. 2.6 becomes 1.4, white 3.0 becomes 1.5.
+## Hero data and kits keep their HDR colours; the presenter's effect helpers pass them through here.
+const FX_HDR := 0.3
+const FX_ALPHA := 0.75
+static func fx(c: Color, alpha: float = FX_ALPHA) -> Color:
+	var o := Color(c)
+	for i in 3:
+		if o[i] > 1.0:
+			o[i] = 1.0 + (o[i] - 1.0) * FX_HDR
+	o.a = c.a * alpha
+	return o
 
 # fonts are set once by main.gd; before that (tests, headless) they stay null and Godot's fallback font is used
 static var sans: Font = null

@@ -385,9 +385,9 @@ func draw(o: Node2D) -> void:
 		var c: Color = sh["col"]
 		var tr: Array = sh["trail"]
 		if tr.size() >= 2:
-			o.draw_polyline(PackedVector2Array(tr), Color(c.r, c.g, c.b, 0.5), float(sh["w"]) * 0.4)
-		o.draw_circle(sh["pos"], float(sh["w"]) * 0.35, c)
-		o.draw_circle(sh["pos"], float(sh["w"]) * 0.18, Color(3, 3, 3))
+			o.draw_polyline(PackedVector2Array(tr), Tok.fx(Color(c.r, c.g, c.b, 0.5)), float(sh["w"]) * 0.4)
+		o.draw_circle(sh["pos"], float(sh["w"]) * 0.35, Tok.fx(c))
+		o.draw_circle(sh["pos"], float(sh["w"]) * 0.18, Tok.fx(Color(3, 3, 3), 1.0))
 
 # ------------------------------------------------------------ AI metadata inferred from the effects
 func _walk(effects: Array, acc: Dictionary, lv: int, mult: float) -> void:

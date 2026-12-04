@@ -836,7 +836,7 @@ func _visuals(d: float) -> void:
 	# normal brightness at rest (no glow pass), a short lift while winding up / charging, white on a hit
 	var col: Color = Color(1, 1, 1).lerp(Color(1.45, 1.45, 1.45), glow)
 	if flash > 0.0:
-		col = Color(3.2, 3.2, 3.2)
+		col = Color(1.6, 1.6, 1.6)
 	if invuln > 0.0:
 		col = Color(1.3, 0.9, 1.1, 0.55)
 	if stun > 0.0:
