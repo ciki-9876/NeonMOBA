@@ -207,6 +207,11 @@ const STAFF := {
 		"persona": [2, 9, 3, 5, 9], "tagline": "早餐店老板娘，大熊的妈妈"},
 	"fish_mom": {"name": "余美华", "handle": "小鱼妈妈", "kind": "family", "team": "", "gender": "f", "nation": "CN", "age": 45,
 		"persona": [3, 8, 3, 4, 7], "tagline": "把儿子每张 MVP 截图都存下来的人"},
+	# --- 新手流程 (docs/design/新手流程设计.md): the senior and the roommate from 前世 (the tutorial's "gu" is 顾文博: "gu" is already 顾长河)
+	"guwb": {"name": "顾文博", "handle": "顾文博", "kind": "friend", "team": "", "gender": "m", "nation": "CN", "age": 22,
+		"persona": [7, 7, 4, 6, 5], "tagline": "把电竞当简历上一行字的人"},
+	"chen": {"name": "陈一帆", "handle": "陈一帆", "kind": "friend", "team": "", "gender": "m", "nation": "CN", "age": 19,
+		"persona": [4, 6, 3, 5, 8], "tagline": "把江驰拖进电竞社的那个人"},
 	"sky_owner": {"name": "沈万钧", "handle": "沈总", "kind": "owner", "team": "sky", "gender": "m", "nation": "CN", "age": 51,
 		"persona": [10, 4, 7, 8, 4], "tagline": "天穹的老板，只买冠军，也买对手"},
 	"sulian": {"name": "孙磊", "handle": "孙经理", "kind": "sponsor", "team": "", "gender": "m", "nation": "CN", "age": 38,

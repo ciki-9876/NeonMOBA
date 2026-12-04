@@ -216,7 +216,7 @@ static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Ar
 				text = str(b["alt"])
 			else:
 				text = text.replace("{cb}", str(DB.CALLBACKS[cbk]))
-		var row := {"s": spk, "name": str(World.person(season["world"], spk).get("handle", World.display_name(season["world"], spk))) if spk != "" else "", "t": Rules.fill(season, text, ctx)}
+		var row := {"s": spk, "name": str(World.person(season["world"], spk).get("handle", World.display_name(season["world"], spk))) if spk != "" else str(b.get("name", "")), "t": Rules.fill(season, text, ctx)}
 		if cbk != "":
 			row["cb"] = cbk
 		out.append(row)

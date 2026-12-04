@@ -96,7 +96,7 @@ func _check_pressure() -> void:
 	var p := false
 	var r = g.rounds
 	if r != null:
-		p = maxi(r.score[0], r.score[1]) >= r.ROUNDS_TO_WIN - 1
+		p = maxi(r.score[0], r.score[1]) >= r.to_win - 1
 		var alive := 0
 		for a in g.heroes:
 			if a.team == h.team and not a.dead:

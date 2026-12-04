@@ -220,7 +220,16 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	team_kills = [0, 0]
 	rounds = Rounds.new()
 	rounds.setup(self)
+	rounds.to_win = int(setup.get("to_win", Rounds.ROUNDS_TO_WIN))
+	rounds.practice = bool(setup.get("practice", false))
 	rounds.start_map()
+	if rounds.practice:           # the training dummy: stands still, takes whatever you give it
+		for hh in heroes:
+			if hh.team == 1:
+				hh.ai = null
+				hh.hp_mult = 30.0
+				hh.recalc()
+				hh.hp = hh.max_hp
 	_begin_common()
 	if not human:
 		set_autopilot(true)
@@ -229,6 +238,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	toast("回合制 3V3：先赢 %d 个回合获胜，第 %d 秒起占领中央核心。按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, int(Rounds.CORE_UNLOCK)], Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
+var tut_recommend: Array = []     # item ids the shop highlights (the tutorial matches: the hero's first build items)
 var bench: Array = [[], []]
 var team_runes: Array = [{}, {}]
 var sub_records := {}      # pid -> numbers of a player who was substituted out {"team", "hero", "k", "d", "a", "dmg", "heal"}

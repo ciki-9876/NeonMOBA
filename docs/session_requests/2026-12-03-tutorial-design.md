@@ -14,3 +14,7 @@
 > 开工，先做全部台词
 
 台词：`game/story/tutorial_db.gd`，审稿稿 `docs/design/新手流程台词.md`。
+
+> 继续第 2 步
+
+接线：`ui/tutorial_ui.gd`、`ui/tutorial_draft.gd`、`game/story/tutorial.gd`、`game/story/hints.gd`；实施记录见设计文档第十三节。

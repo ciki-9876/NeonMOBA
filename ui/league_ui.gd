@@ -29,7 +29,8 @@ const Weekend = preload("res://game/story/weekend.gd")
 const ShellT = preload("res://ui/shell.gd")
 const BroadcastT = preload("res://ui/broadcast.gd")
 const Calendar = preload("res://game/league/calendar.gd")
-const Prologue = preload("res://game/league/prologue.gd")
+const TutorialT = preload("res://game/story/tutorial.gd")
+const TutorialUIT = preload("res://ui/tutorial_ui.gd")
 const Worlds = preload("res://game/league/worlds.gd")
 const Cup = preload("res://game/league/cup.gd")
 const Career = preload("res://game/league/career.gd")
@@ -94,8 +95,8 @@ var cur: Dictionary = {}   # the series on screen
 var human_side := -1       # side of the human team in `cur` (-1: watching other teams)
 var match_swap := false    # series sides flipped in the running match (human team is match team 0)
 var in_match := false
-var prologue_stage := 0    # 0 = none, 1 = the previous life's tutorial game is running, 2 = the curtain scenes
-var prologue_pick := -1    # the choice made in the prologue intro (0 = play the tutorial game)
+var prologue_stage := 0    # 0 = none, 2 = the tutorial story (前世 · 开端 / 回顾) is running (ui/tutorial_ui.gd)
+var tut                    # ui/tutorial_ui.gd
 var _step_timer: Timer
 
 var root: Control
@@ -129,6 +130,10 @@ func build() -> void:
 	bc = BroadcastT.new()
 	bc.lg = self
 	bc.build(hd.ui_root)
+	tut = TutorialUIT.new()
+	tut.lg = self
+	add_child(tut)
+	tut.build(hd.ui_root)
 	# watching a league map (nobody controlled by the player): skip it, the rest is decided by the instant resolver
 	skip_btn = shp._small_btn("按当前比分快进本局", 200)
 	skip_btn.custom_minimum_size.y = 34
@@ -162,7 +167,16 @@ func open() -> void:
 	view = "hub"
 	shell.set_device("room")
 
-## a new career: first the 4th player of 星火 (the remembered names or a walk-on)
+## a new career: the story first (前世 · 开端 the first time, 前世 · 回顾 later; both end with 重生 and the 4th-player
+## scene), the pick page waits behind it
+func _career_intro() -> void:
+	_begin_pick()
+	tut.begin(Meta.load_archive(), Callable(self, "_after_intro"))
+
+func _after_intro() -> void:
+	refresh()
+
+## the 4th player of 星火 (the remembered names or a walk-on)
 func _begin_pick() -> void:
 	pick_seed = int(Time.get_unix_time_from_system()) % 1000000
 	var arch := Meta.load_archive()
@@ -203,14 +217,17 @@ func refresh_pick() -> void:
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
 
 func _choose_pick(pid: String) -> void:
+	var arch := Meta.load_archive()
 	season = Season.create(pick_seed, {"pick": pid, "prologue": true, "meta": meta_nodes,
+		"flags": TutorialT.flags(TutorialT.record(arch), TutorialT.was_seen(arch)),
 		"career_id": "%d-%d" % [pick_seed, int(Time.get_unix_time_from_system())]})
 	pick_world = {}
 	view = "hub"
 	phone_tab = "inbox"
 	pc_tab = "schedule"
 	shell.set_device("room")       # the rebirth scene starts in the room
-	_prologue_begin()
+	_autosave()
+	refresh()
 
 # ============================================================ 记忆空间 (M4-2): 前世记忆, the unlock tree, the hall of fame
 ## settle the finished career into the archive (once per career id); keeps the result for the 本世结算 page
@@ -268,7 +285,7 @@ func _meta_toggle(id: String) -> void:
 func _meta_start() -> void:
 	Meta.save_archive(meta_arch)
 	view = "hub"
-	_begin_pick()
+	_career_intro()
 
 func _meta_back() -> void:
 	if meta_new:
@@ -366,55 +383,6 @@ func _meta_settle_page() -> void:
 	if not bool(r.get("claimed", true)):
 		body.add_child(_rt("[color=#a8a3cc]这一世已经结算过了，不会重复加点。[/color]", 14))
 
-# ============================================================ 序章 (M3-6): the previous life's last game, the curtain, then 重生
-func _prologue_begin() -> void:
-	prologue_stage = 2
-	prologue_pick = -1
-	refresh()
-	shell.play_scene(Prologue.intro(), _prologue_intro_choice, _prologue_after_intro, false)
-
-func _prologue_intro_choice(ch: int) -> Array:
-	if ch < 0:
-		return []
-	prologue_pick = ch
-	return Prologue.intro_reply(ch)
-
-func _prologue_after_intro() -> void:
-	if prologue_pick == 0:
-		_prologue_match()
-	else:
-		_prologue_curtain()
-
-func _prologue_match() -> void:
-	var tut: Dictionary = Prologue.tutorial(season["world"], str(season["human"]), pick_seed)
-	var args: Dictionary = tut["args"]
-	cur = tut["series"]
-	human_side = 0
-	match_swap = bool(args["swap"])
-	args["setup"]["league"] = true
-	args["setup"]["league_watch"] = false
-	prologue_stage = 1
-	in_match = true
-	root.visible = false
-	hd.center_lbl.text = ""
-	hd.sub_lbl.text = ""
-	gm._start_rounds(args["a"], args["b"], 1, pick_seed % 1000000, args["setup"])
-
-func _prologue_curtain() -> void:
-	prologue_stage = 2
-	cur = {}
-	human_side = -1
-	root.visible = true
-	shell.play_scene(Prologue.curtain(), func(_c): return [], _prologue_epilogue, false)
-
-func _prologue_epilogue() -> void:
-	shell.play_scene(Prologue.epilogue(), func(_c): return [], _prologue_end, false)
-
-func _prologue_end() -> void:
-	prologue_stage = 0
-	_autosave()
-	refresh()      # the rebirth scene (a picture scene) starts by itself
-
 ## the arena drawing (floor, overlay) keeps the last frame until redrawn
 func _redraw_world() -> void:
 	vw.overlay.queue_redraw()
@@ -440,7 +408,7 @@ func new_season() -> void:
 		_meta_claim()            # a finished career is settled even when the page was skipped
 	var arch := Meta.load_archive()
 	if Meta.is_new(arch):        # the first career: no memory space yet
-		_begin_pick()
+		_career_intro()
 		return
 	_open_meta(true)
 
@@ -1858,15 +1826,8 @@ func on_match_done(abandon := false) -> void:
 	if not in_match:
 		return
 	in_match = false
-	if prologue_stage == 1:       # the tutorial game of the previous life: the result does not count
-		gm.state = C.S.SELECT
-		gm._clear_world()
-		_redraw_world()
-		hd.hud.visible = false
-		hd.center_lbl.text = ""
-		hd.sub_lbl.text = ""
-		shp._close_shop()
-		_prologue_curtain()
+	if tut != null and tut.match_active():       # a match of the tutorial story: the result does not count anywhere
+		tut.on_match_done(abandon)
 		return
 	var res: Dictionary
 	if abandon or gm.state != C.S.END:

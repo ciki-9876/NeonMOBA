@@ -79,12 +79,10 @@ const SCENES := {
 	# ------------------------------------------------------------------ 开季
 	"sc_rebirth": {"who": "hero_pc", "cast": ["hero_pc", "zhou"], "show": "cg", "bg": "cg_cafe_night", "title": "五年前的凌晨",
 		"s": 1, "from": 0, "to": 1, "prio": 100,
+		# the dawn, the date and the 4th-player scene come before this (game/story/tutorial_db.gd: rebirth, pick4); this is the end of that night
 		"beats": [
-			{"s": "", "t": "凌晨四点，星火网咖。屏幕上还亮着那一局的结算画面，像一张来不及撕掉的旧日历。"},
-			{"s": "", "t": "你盯着手机上的日期看了很久——这是五年前。Zero 还没捧起第一座奖杯，大熊还没去送外卖，小鱼还没在天穹的替补席上坐满三年。"},
-			{"s": "hero_pc", "t": ["……这次，不会再那样了。", "……这一次，换我来改写。"]},
-			{"s": "zhou", "t": ["小兔崽子，又通宵？电费你们交啊？", "又在我这儿过夜？我这是网吧，不是旅馆。"]},
-			{"s": "zhou", "t": "城市赛的报名表我替你们交了，一场一场打。别给我丢人。"},
+			{"s": "zhou", "t": "行了，人齐了。"},
+			{"s": "zhou", "t": "城市赛的报名表我放桌上了，天亮自己去交。一场一场打，别给我丢人。"},
 		],
 		"choices": [
 			{"label": "「放心吧周叔，今年我们打进职业联赛。」", "effects": [["rel", "zhou", "hero_pc", 10], ["remember", "hero_pc", "promise_zhou", 2], ["flag", "goal_bold"]],
@@ -1139,6 +1137,41 @@ const SCENES := {
 				"reply": [{"s": "qin", "t": "（她看了你很久，然后笑了。）……那五年后的我，在干什么？"}, {"s": "hero_pc", "t": "在天穹。赢了三次冠军。"}, {"s": "qin", "t": "那这一次的我，比较喜欢现在。"}]},
 			{"label": "「一个看录像看得比较多的人。」", "past": true, "effects": [["rel", "qin", "hero_pc", 3]],
 				"reply": [{"s": "qin", "t": "……好吧。不想说就不说。"}]},
+		]},
+	# ================================================================== 新手流程回调（前世的记忆）：台词的源头是 tutorial_db.CALLBACKS（test_tutorial_db 校验两边一致）
+	"sc_cb_prince_meet": {"who": "hero_pc", "cast": ["prince", "hero_pc"], "show": "cg", "bg": "cg_city_stage", "title": "老相识", "s": 1, "from": 2, "to": 12, "prio": 62, "if": [["vs", "iw"]],
+		"beats": [
+			{"s": "prince", "t": "临江理工那个？居然真打进次级联赛了。"},
+			{"s": "prince", "t": "那天我说什么来着——下次记得禁鹰隼。", "if": [["flag", "pl_x5_lose"]]},
+			{"s": "prince", "t": "校赛赢一次，就以为自己能打职业了？", "if": [["flag", "pl_x5_win"]]},
+			{"s": "prince", "t": "论坛上那句「赛场上见」，是你吧。今天就见。", "if": [["flag", "pl_replied"]]},
+			{"s": "hero_pc", "t": "（他还不知道，自己明年就会把这支队卖掉。）"},
+		],
+		"choices": [
+			{"label": "「今天记得禁鹰隼。免费教你的。」", "effects": [["rel", "prince", "hero_pc", -3], ["flag", "prince_tipped"]], "reply": [{"s": "prince", "t": "……你说什么？"}]},
+			{"label": "不理他，戴上耳机", "effects": [], "past": true, "reply": [{"s": "", "t": "你戴上耳机。外面的声音一下子远了。"}]},
+		]},
+	"sc_cb_gu_forum": {"who": "hero_pc", "cast": ["hero_pc", "guwb"], "show": "phone", "title": "论坛 · 城市赛", "s": 1, "from": 1, "to": 3, "prio": 150, "if": [["flag", "city_champ"], ["flag", "pl_seen"]],
+		"beats": [
+			{"s": "", "t": "城市赛冠军是一支网吧队？星火什么来头？", "name": "路人"},
+			{"s": "guwb", "t": "星火的输出是我们临江理工电竞社出去的。当年在校队，体系意识还是我带出来的。"},
+			{"s": "", "t": "那他怎么不在你们校队了？", "name": "路人"},
+			{"s": "", "t": "顾文博没有再回复。"},
+		],
+		"choices": [
+			{"label": "回帖：「是吗。」", "effects": [["fame", "hero_pc", 1], ["flag", "gu_replied"]], "reply": [{"s": "", "t": "哈哈哈哈本人来了", "name": "路人"}]},
+			{"label": "不回", "effects": [], "past": true, "reply": [{"s": "", "t": "你划走了。前世你在意过这种话，这一次没有。"}]},
+		]},
+	"sc_cb_gu_tickets": {"who": "hero_pc", "cast": ["hero_pc", "guwb", "chen"], "show": "phone", "title": "顾文博", "s": 1, "from": 11, "to": 12, "prio": 45, "if": [["phase", "done"], ["flag", "pl_seen"]],
+		"beats": [
+			{"s": "guwb", "t": "江驰，好久不见。恭喜。"},
+			{"s": "guwb", "t": "社里的学弟学妹都想去现场学习一下。能不能帮忙留四张票？"},
+			{"s": "guwb", "t": "毕竟大家都是临江理工出来的。"},
+		],
+		"choices": [
+			{"label": "「票给陈一帆，让他带人来。」", "effects": [["rel", "chen", "hero_pc", 4], ["flag", "gu_tickets_chen"]], "reply": [{"s": "guwb", "t": "……也行。"}]},
+			{"label": "「好。四张。」", "effects": [["rel", "guwb", "hero_pc", 3], ["flag", "gu_tickets_given"]], "reply": [{"s": "guwb", "t": "谢了。比赛加油，记得体系。"}]},
+			{"label": "已读不回", "effects": [], "past": true, "reply": [{"s": "", "t": "你把对话框划到了最下面。"}]},
 		]},
 }
 

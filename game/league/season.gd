@@ -28,7 +28,8 @@ const LEAGUES := ["pro", "sec"]
 const LAST_SEASON := 6        # the career ends after S6 (M4-1)
 
 ## a new career at S1. opts: {"pick": 4th player of the human team, "random": true = 平行世界 (random world), "prologue": bool,
-## "meta": [unlocked nodes switched on, see game/league/meta.gd], "career_id": id of this life (settled once into the archive)}
+## "meta": [unlocked nodes switched on, see game/league/meta.gd], "career_id": id of this life (settled once into the archive),
+## "flags": [story flag names to set from the start, e.g. the prelife record of the tutorial: game/story/tutorial.gd]}
 static func create(seed: int, opts := {}) -> Dictionary:
 	var world: Dictionary
 	var pick_id := ""
@@ -49,6 +50,8 @@ static func create(seed: int, opts := {}) -> Dictionary:
 	if bool(opts.get("prologue", false)):
 		_start_city(season)
 	Story.start_career(season)
+	for f in opts.get("flags", []):
+		Story.state(season)["flags"][str(f)] = true
 	var nodes: Array = (opts.get("meta", []) as Array).duplicate()
 	season["career"] = {"id": str(opts.get("career_id", "c%d" % seed)), "meta": nodes, "pick": pick_id}
 	Meta.apply(season, nodes)

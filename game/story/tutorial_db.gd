@@ -20,7 +20,7 @@ const PAST := {"x2": "win", "x5": "lose", "ban_falcon": false, "replied": false,
 ## 新人物（第 2 步加进 cast_db 的 STAFF）与前世里的显示名
 const NAMES := {
 	"hero_pc": "",          # 玩家的 ID
-	"bear": "大熊", "fish": "小鱼", "zhou": "老周",
+	"bear": "大熊", "fish": "小鱼", "zhou": "周叔",
 	"gu": "顾文博", "chen": "陈一帆", "prince": "唐骁",
 }
 const NEW_PEOPLE := {
@@ -224,6 +224,11 @@ const SCENES := {
 		{"s": "hero_pc", "t": "（前世，你说先把城市赛拿下。你们拿下了，然后就没有然后了。）", "if": [["vow", "city"]]},
 		{"s": "hero_pc", "t": "……这次，不会再那样了。"},
 		{"s": "zhou", "t": "小兔崽子，又通宵？电费你们交啊？"},
+	]},
+
+	# 选完第四人、赛季开始后的第一幕：台词接在 pick4 之后，选项和效果在 scenes_db 的 sc_rebirth 里（beats 由这里取）
+	"rebirth2": {"title": "五年前的凌晨", "bg": "cg_cafe_night", "show": "cg", "beats": [
+		{"s": "zhou", "t": "行了，人齐了。"},
 		{"s": "zhou", "t": "城市赛的报名表我放桌上了，天亮自己去交。一场一场打，别给我丢人。"},
 	]},
 
@@ -247,12 +252,14 @@ const FLOW := [
 	["scene", "t8_city"], ["scene", "t8_fold"], ["scene", "t8_injury"], ["scene", "t8_tv"],
 	["scene", "rebirth"], ["scene", "pick4"],
 ]
+## 重生之后的顺序（新手剧情和「前世 · 回顾」都接这一段）：重生 → 选第四人 → 赛季开始，sc_rebirth 播 rebirth2
+const AFTER := ["rebirth", "pick4"]
 ## 第二局起的「前世 · 回顾」（一键跳过）
 const REVIEW := ["t8_city", "t8_fold", "t8_injury", "t8_tv"]
 
 # ============================================================ 对局设置（难度目标见设计文档第八节，第 4 步用模拟校准）
 const MATCHES := {
-	"m1_dummy": {"kind": "dummy", "hero": "ember", "level": 6, "title": "热手 · 训练木桩", "steps": "ops"},
+	"m1_dummy": {"kind": "dummy", "hero": "ember", "title": "热手 · 训练木桩", "steps": "ops"},
 	"m1_bots": {"kind": "rounds", "to_win": 1, "ours": ["hero_pc:ember", "bear:anchor", "fish:seer"], "theirs": "bots",
 		"handicap": -4.0, "title": "星火网咖 · 三人开黑", "steps": ""},
 	"m2_trial": {"kind": "rounds", "to_win": 2, "pick": ["ember", "blade"], "ours": ["hero_pc:?", "chen:seer", "member:aegis"],
@@ -299,12 +306,11 @@ const STEPS := {
 		{"id": "move", "text": "W A S D 移动", "done": "累计移动 400"},
 		{"id": "aim", "text": "鼠标瞄准，左键普攻：打中木桩 3 次", "done": "普攻命中木桩 3 次"},
 		{"id": "rclick", "text": "按住右键蓄力，松开释放：放出一发蓄满的右键", "done": "蓄满释放 1 次"},
-		{"id": "learn", "text": "有技能点了：按 Ctrl + Q（或点技能栏上的 +）学会 Q", "done": "学会 Q"},
 		{"id": "cast", "text": "Q、E、R 朝鼠标方向释放：各放一次", "done": "Q、E、R 各释放 1 次"},
 		{"id": "ops_done", "text": "热手完成。去和大熊、小鱼打一把", "done": "显示 3 秒"},
 	],
 	"rounds": [
-		{"id": "buy", "text": "购买阶段：按 B 打开商店买装备（推荐出装已经标出来了）", "done": "买下任意一件"},
+		{"id": "buy", "text": "购买阶段：按 B 打开商店买装备（推荐的装备有金色边框）", "done": "买下任意一件"},
 		{"id": "buy_late", "text": "还没买装备！按 B，倒计时快结束了", "done": "倒计时剩 5 秒且没买时显示"},
 		{"id": "core", "text": "核心开启了：站进中间的圈里占领", "done": "在核心里站 2 秒"},
 		{"id": "down", "text": "你被击倒了：按 R 读秒复活（全队共用复活次数），按 X 放弃", "done": "第一次被击倒时显示"},

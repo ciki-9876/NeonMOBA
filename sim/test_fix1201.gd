@@ -10,7 +10,7 @@ const SDB = preload("res://game/story/scenes_db.gd")
 const Rules = preload("res://game/story/rules.gd")
 const Scenes = preload("res://game/story/scenes.gd")
 const WKDB = preload("res://game/story/weekend_db.gd")
-const Prologue = preload("res://game/league/prologue.gd")
+const TutDB = preload("res://game/story/tutorial_db.gd")
 const QuickSim = preload("res://game/league/quick_sim.gd")
 const Series = preload("res://game/league/series.gd")
 var fails := 0
@@ -181,7 +181,7 @@ func _initialize() -> void:
 	var db_text := ""
 	for id in SDB.SCENES:
 		db_text += JSON.stringify(SDB.SCENES[id])
-	var prol := JSON.stringify([Prologue.intro(), Prologue.curtain(), Prologue.epilogue()])
+	var prol := JSON.stringify([TutDB.SCENES, TutDB.NAMES])
 	check("one name for the owner: no 老周 left (周叔 everywhere)", db_text.find("老周") < 0 and prol.find("老周") < 0 and str(load("res://game/league/cast_db.gd").STAFF["zhou"]["handle"]) == "周叔")
 	check("the prologue says 'protagonist' by his handle, not 主角", prol.find("主角") < 0)
 	check("the prologue matches the canon (次级联赛 / 星火网咖当网管), not 三年职业联赛 / 另一座城市", prol.find("三年职业联赛") < 0 and prol.find("另一座城市") < 0 and prol.find("次级联赛") >= 0 and prol.find("星火网咖") >= 0)

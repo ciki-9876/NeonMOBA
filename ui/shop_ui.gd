@@ -259,7 +259,8 @@ func _rebuild_shop_grid() -> void:
 		b.add_theme_font_override("font", vw.ui_font)
 		b.add_theme_font_size_override("font_size", 12)
 		b.add_theme_color_override("font_color", Tok.WARN)
-		b.add_theme_stylebox_override("normal", hd._panel_style(Tok.BG1, Tok.T3))
+		var rec: bool = gm.tut_recommend.has(str(id))
+		b.add_theme_stylebox_override("normal", hd._panel_style(Tok.a(Tok.AMBER, 0.18) if rec else Tok.BG1, Tok.AMBER if rec else Tok.T3))
 		b.add_theme_stylebox_override("hover", hd._panel_style(Tok.BG2, Tok.WARN))
 		b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.BG2, Tok.WARN))
 		b.set_meta("id", id)
@@ -269,6 +270,11 @@ func _rebuild_shop_grid() -> void:
 		shop_grid.add_child(b)
 	for k in shop_tabs:
 		(shop_tabs[k] as Button).modulate = Tok.MOD_SELECTED if k == shop_tab else Tok.MOD_IDLE
+		var tab_rec := false
+		for rid in gm.tut_recommend:
+			if str(ItemsDB.DB[str(rid)]["cat"]) == str(k):
+				tab_rec = true
+		(shop_tabs[k] as Button).add_theme_color_override("font_color", Tok.AMBER if tab_rec else Tok.T1)
 	_refresh_shop()
 
 func _shop_hover_set(id: String) -> void:

@@ -16,6 +16,9 @@ const People = preload("res://game/league/people.gd")
 const Profiles = preload("res://game/profiles.gd")
 const Stories = preload("res://game/league/stories.gd")
 const Cast = preload("res://game/league/cast_db.gd")
+const Meta = preload("res://game/league/meta.gd")
+const TutorialT = preload("res://game/story/tutorial.gd")
+const TutDB = preload("res://game/story/tutorial_db.gd")
 
 const W := 1280.0
 const H := 720.0
@@ -62,6 +65,9 @@ var hover := ""             # hero under the mouse (detail panel)
 var suggest := ""           # the AI suggestion for the current human step
 var detail: Control         # detail panel, refilled on hover without rebuilding the grid
 var seen_maps := {}         # series id -> number of maps whose result screen was shown
+var hint_id := ""           # the first-time hint on show ("veto" | "lineup" | "timer"); it is learnt when the screen moves on
+var hint_learnt: Dictionary = {}   # step id -> true, read from the archive when the first series opens
+var hint_loaded := false
 var pulse: Array = []       # controls that pulse (the slot that is choosing)
 var _pt := 0.0
 var _roles: Array = []
@@ -89,6 +95,7 @@ func visible() -> bool:
 func hide_all() -> void:
 	if root != null:
 		root.visible = false
+	_leave_hint()
 	stage = ""
 	t_active = false
 	t_key = ""
@@ -403,6 +410,8 @@ func show_series() -> void:
 	root.visible = true
 	_clear()
 	var n: int = (s["maps"] as Array).size()
+	if Series.done(s) or n > int(seen_maps.get(str(s["id"]), 0)):
+		_leave_hint()
 	if Series.done(s):
 		stage = "result"
 		seen_maps[str(s["id"])] = n
@@ -418,15 +427,57 @@ func show_series() -> void:
 	if Draft.veto_action(v) != "done":
 		stage = "veto"
 		_show_veto(s, v)
+		_series_hint("veto")
 		return
 	var d: Dictionary = s["draft"]
 	if d.is_empty():
 		stage = "lineup"
 		t_active = false
 		_show_lineup(s)
+		_series_hint("lineup")
 		return
 	stage = "draft"
 	_show_draft(s, d)
+	_series_hint("timer")
+
+## the first-time hints of the series flow (新手流程 §六 "series"): one line above the footer, shown until the screen moves on,
+## then learnt for good (the archive keeps it; only the human club's series; the tutorial's own matches never get here)
+func _series_hint(id: String) -> void:
+	if not hint_loaded:
+		hint_loaded = true
+		hint_learnt = TutorialT.learnt_steps(Meta.load_archive()).duplicate()
+	if hint_id != "" and hint_id != id:
+		_learn_hint(hint_id)
+	hint_id = ""
+	if lg.human_side < 0 or hint_learnt.has("series_" + id):
+		return
+	var text := ""
+	for st in TutDB.STEPS["series"]:
+		if str(st["id"]) == id:
+			text = str(st["text"])
+	if text == "":
+		return
+	hint_id = id
+	var y: float = FOOT_Y - 30.0
+	_rect(content, 0, y, W, 28, Tok.BG2)
+	_rect(content, 0, y, W, 1, Tok.a(Tok.AMBER, 0.5))
+	_rect(content, 0, y, 4, 28, Tok.AMBER)
+	var l := _lbl(content, "提示 · " + text, Tok.TX_14, Tok.AMBER, 20, y + 3, W - 40)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _leave_hint() -> void:
+	if hint_id != "":
+		_learn_hint(hint_id)
+		hint_id = ""
+
+func _learn_hint(id: String) -> void:
+	if hint_learnt.has("series_" + id):
+		return
+	hint_learnt["series_" + id] = true
+	var a: Dictionary = Meta.load_archive()
+	var b: Dictionary = TutorialT.block(a)
+	b["steps"]["series_" + id] = true
+	Meta.save_archive(a)
 
 ## arm the countdown for a human step; the key tells a new step from a redraw of the same one
 func _arm(key: String, limit: float, on: bool) -> void:

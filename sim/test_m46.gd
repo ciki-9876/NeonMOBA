@@ -14,6 +14,7 @@ const SDB = preload("res://game/story/scenes_db.gd")
 const DB = preload("res://game/story/events_db.gd")
 const WDB = preload("res://game/story/weekend_db.gd")
 const Rules = preload("res://game/story/rules.gd")
+const TutorialT = preload("res://game/story/tutorial.gd")
 const Commentary = preload("res://game/league/commentary.gd")
 var fails := 0
 
@@ -69,7 +70,7 @@ func _initialize() -> void:
 		_flags(src, false, set_f, false)
 		_flags(src, true, test_f, false)
 	# flags the code sets (not the data): read from the scripts
-	for path in ["res://game/story/rules.gd", "res://game/story/story.gd", "res://game/story/weekend.gd", "res://game/league/market.gd", "res://game/league/season.gd", "res://game/league/finance.gd", "res://game/story/weekend_db.gd", "res://game/league/meta.gd", "res://game/league/prologue.gd"]:
+	for path in ["res://game/story/rules.gd", "res://game/story/story.gd", "res://game/story/weekend.gd", "res://game/league/market.gd", "res://game/league/season.gd", "res://game/league/finance.gd", "res://game/story/weekend_db.gd", "res://game/league/meta.gd"]:
 		var f := FileAccess.open(path, FileAccess.READ)
 		if f == null:
 			continue
@@ -78,6 +79,10 @@ func _initialize() -> void:
 		rx.compile("\\[\\s*\"flag\"\\s*,\\s*\"([a-z_0-9]+)\"|flags\"\\]\\[\"([a-z_0-9]+)\"\\]")
 		for m in rx.search_all(txt):
 			set_f[m.get_string(1) if m.get_string(1) != "" else m.get_string(2)] = true
+	# the flags of the past life (新手流程): written by Tutorial.flags from the record, both ways round
+	for rec in [{"x2": "win", "x5": "lose", "ban_falcon": false, "replied": false, "chen": false, "vow": "city"}, {"x2": "lose", "x5": "win", "ban_falcon": true, "replied": true, "chen": true, "vow": "pro"}]:
+		for fl in TutorialT.flags(rec, true):
+			set_f[fl] = true
 	var orphan := []
 	for fl in test_f:
 		if not set_f.has(fl):

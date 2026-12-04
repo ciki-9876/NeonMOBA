@@ -4,6 +4,9 @@ extends SceneTree
 ##   godot --headless --script res://sim/test_tutorial_db.gd -- --dump docs/design/新手流程台词.md
 const T = preload("res://game/story/tutorial_db.gd")
 const Heroes = preload("res://heroes_db.gd")
+const SDB = preload("res://game/story/scenes_db.gd")
+const WDB = preload("res://game/story/weekend_db.gd")
+const Tut = preload("res://game/story/tutorial.gd")
 
 var fails := 0
 func check(name: String, ok: bool, info := "") -> void:
@@ -45,6 +48,34 @@ func _initialize() -> void:
 	for id in T.CALLBACKS:
 		_scene_ok(id, T.CALLBACKS[id], bad)
 	check("scenes: speakers, conditions, choices are valid", bad.is_empty(), str(bad))
+
+	# the callbacks live twice (the review doc reads tutorial_db; the story reads scenes_db / weekend_db): same lines
+	var cb_story := {"cb_prince_meet": [SDB.SCENES, "sc_cb_prince_meet"], "cb_gu_forum": [SDB.SCENES, "sc_cb_gu_forum"], "cb_gu_tickets": [SDB.SCENES, "sc_cb_gu_tickets"],
+		"cb_gu_tryout": [WDB.EVENTS, "wk_cb_gu_tryout"], "cb_chen_poster": [WDB.EVENTS, "wk_cb_chen_poster"]}
+	var drift := []
+	for id in T.CALLBACKS:
+		if not cb_story.has(id) or not (cb_story[id][0] as Dictionary).has(cb_story[id][1]):
+			drift.append("%s missing in the story data" % id)
+			continue
+		var live: Dictionary = (cb_story[id][0] as Dictionary)[cb_story[id][1]]
+		var src: Dictionary = T.CALLBACKS[id]
+		var a: Array = Tut.story_beats(src["beats"])
+		var b: Array = live["beats"]
+		if a.size() != b.size():
+			drift.append("%s beats %d vs %d" % [id, a.size(), b.size()])
+		else:
+			for i in a.size():
+				if str(a[i]["t"]) != str(b[i]["t"]) or str(a[i]["s"]) != str(b[i]["s"]):
+					drift.append("%s beat %d differs" % [id, i])
+		var la: Array = src["choices"]
+		var lb: Array = live["choices"]
+		if la.size() != lb.size():
+			drift.append("%s choices %d vs %d" % [id, la.size(), lb.size()])
+		else:
+			for i in la.size():
+				if str(la[i]["label"]) != str(lb[i]["label"]):
+					drift.append("%s choice %d differs" % [id, i])
+	check("callbacks: story data matches tutorial_db", drift.is_empty(), str(drift))
 
 	var miss := []
 	for step in T.FLOW:

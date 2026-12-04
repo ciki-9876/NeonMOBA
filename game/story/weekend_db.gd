@@ -277,4 +277,28 @@ const EVENTS := {
 			{"label": "一笑置之，不回应", "past": true, "effects": [],
 				"reply": [{"s": "", "t": "热度只持续了一晚。第二天，论坛上已经有别的话题顶了上来。"}]},
 		]},
+
+	# ---- 新手流程回调（前世的记忆）；台词源头 tutorial_db.CALLBACKS
+	"wk_cb_gu_tryout": {"type": "role", "loc": "星火网咖", "rarity": "rare", "title": "试训", "show": "cg", "bg": "cg_cafe_night", "cast": ["guwb", "hero_pc"], "unique": true, "if": [["season", ">=", 2], ["flag", "pl_seen"]], "proposer": "guwb", "pitch": "江驰，周末有空吗？我想当面跟你说件事。", "must": true,
+		"beats": [
+			{"s": "", "t": "顾文博站在星火网咖门口，西装外套搭在手上。他瘦了一点，眼镜换了。"},
+			{"s": "guwb", "t": "我毕业了。大厂的工作……不太适合我。"},
+			{"s": "guwb", "t": "我知道我当年说过什么。我想来星火试训。坦克，或者别的什么都行。"},
+			{"s": "hero_pc", "t": "（前世，他在朋友圈转发冠军新闻，配文是「当年我们校队……」。原来他也没放下。）"},
+		],
+		"choices": [
+			{"label": "「当替补可以。体系我们说了算。」", "effects": [["rel", "guwb", "hero_pc", 5], ["flag", "gu_bench"]], "reply": [{"s": "guwb", "t": "……好。我听指挥。"}]},
+			{"label": "「你看录像比打得好。来当数据分析吧。」", "effects": [["rel", "guwb", "hero_pc", 6], ["flag", "gu_analyst"]], "reply": [{"s": "guwb", "t": "数据分析……也行。我会做得比谁都细。"}]},
+			{"label": "「不了。祝你顺利。」", "effects": [], "past": true, "reply": [{"s": "guwb", "t": "……嗯。也祝你。"}]},
+		]},
+	"wk_cb_chen_poster": {"type": "social", "loc": "手机", "rarity": "common", "title": "陈一帆", "show": "phone", "cast": ["chen"], "unique": true, "if": [["season", "<=", 1], ["week", ">=", 3], ["flag", "pl_seen"]], "proposer": "chen", "pitch": "老江！给你看个东西！",
+		"beats": [
+			{"s": "chen", "t": "老江！电竞社现在把你的照片贴墙上了，就在天穹海报旁边！"},
+			{"s": "chen", "t": "学长让撕，我没撕。"},
+			{"s": "chen", "t": "上次说好的，周末我真来星火了啊，奶茶带了。", "if": [["flag", "pl_chen"]]},
+		],
+		"choices": [
+			{"label": "「下周比赛，来现场看。」", "effects": [["rel", "chen", "hero_pc", 6], ["flag", "chen_invited"]], "reply": [{"s": "chen", "t": "来！我带社里的人一起来，给你举牌子！"}]},
+			{"label": "「好好读书。」", "effects": [], "past": true, "reply": [{"s": "chen", "t": "……你这话说得像我爸。"}]},
+		]},
 }

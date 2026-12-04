@@ -18,6 +18,10 @@ extends RefCounted
 const C = preload("res://game/consts.gd")
 
 const ROUNDS_TO_WIN := 4
+## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]
+var to_win: int = ROUNDS_TO_WIN
+## training-dummy practice (新手剧情第 1 幕): no buy phase, no core, no time limit; the tutorial ends the match itself
+var practice := false
 const BUY_TIME := 10.0
 const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
@@ -61,9 +65,11 @@ func core_pos() -> Vector2:
 	return Vector2.ZERO
 
 func core_open() -> bool:
-	return phase == "live" and phase_t >= CORE_UNLOCK
+	return not practice and phase == "live" and phase_t >= CORE_UNLOCK
 
 func time_left() -> float:
+	if practice and phase == "live":
+		return LIVE_MAX
 	match phase:
 		"buy": return (FIRST_BUY_TIME if round_n == 1 else BUY_TIME) - phase_t
 		"live": return LIVE_MAX - phase_t
@@ -151,7 +157,7 @@ func update(d: float) -> void:
 				var home: Vector2 = g.home_pos(h.team)
 				if h.position.distance_to(home) > SPAWN_R:
 					h.position = home + (h.position - home).limit_length(SPAWN_R)
-			if phase_t >= (FIRST_BUY_TIME if round_n == 1 else BUY_TIME):
+			if phase_t >= (0.6 if practice else (FIRST_BUY_TIME if round_n == 1 else BUY_TIME)):
 				phase = "live"
 				phase_t = 0.0
 				for h in g.heroes:
@@ -163,7 +169,7 @@ func update(d: float) -> void:
 			_check_round_end()
 		"post":
 			if phase_t >= POST_TIME:
-				if score[0] >= ROUNDS_TO_WIN or score[1] >= ROUNDS_TO_WIN:
+				if score[0] >= to_win or score[1] >= to_win:
 					g.winner = 0 if score[0] > score[1] else 1
 					g._end(g.winner == 0)
 				else:
@@ -193,6 +199,8 @@ func _update_core(d: float) -> void:
 			capture[tm] = minf(1.0, capture[tm] + rate)
 
 func _check_round_end() -> void:
+	if practice:
+		return
 	var a0 := _alive(0)
 	var a1 := _alive(1)
 	if a0 == 0 and a1 == 0:
@@ -280,7 +288,7 @@ func _update_revives(d: float) -> void:
 			h.respawn_t = maxf(0.0, h.revive_t)
 			if h.revive_t <= 0.0:
 				_revive(h)
-		elif h.revive_wait and not (h.is_player and not g.autopilot):
+		elif h.revive_wait and h.ai != null and not (h.is_player and not g.autopilot):
 			# AI: think for a moment (better decision-making = faster), then re-check every 2 s
 			if g.t - h.revive_ask_t >= h.ai.revive_delay():
 				h.revive_ask_t = g.t + 1.0
@@ -321,12 +329,12 @@ func ai_wants_revive(h) -> bool:
 			foe_on_core = true
 	if foe_on_core and foe_cap_eta < REVIVE_TIME + 4.0:
 		return false   # the round is decided before we are back
-	var rounds_max: int = (ROUNDS_TO_WIN - int(score[tm])) + (ROUNDS_TO_WIN - int(score[1 - tm])) - 1
+	var rounds_max: int = (to_win - int(score[tm])) + (to_win - int(score[1 - tm])) - 1
 	# about 70% of the possible remaining rounds are actually played
 	var budget: float = float(left) / maxf(1.0, float(rounds_max) * 0.7)
 	var v := 0.6
 	v += 0.3 if budget >= 1.0 else -0.3 * (1.0 - budget)
-	if int(score[0]) == ROUNDS_TO_WIN - 1 or int(score[1]) == ROUNDS_TO_WIN - 1:
+	if int(score[0]) == to_win - 1 or int(score[1]) == to_win - 1:
 		v += 0.4
 	v += 0.15 * float(_alive(tm) - _alive(1 - tm))
 	v += g.rng.randfn(0.0, h.ai.revive_noise())

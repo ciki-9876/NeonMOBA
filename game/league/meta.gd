@@ -236,7 +236,8 @@ static func records(arch: Dictionary) -> Dictionary:
 
 # ============================================================ the archive file
 static func empty() -> Dictionary:
-	return {"memory": 0, "earned": 0, "unlocked": [], "endings_seen": [], "claimed": [], "hall": [], "lives": 0, "enabled": []}
+	return {"memory": 0, "earned": 0, "unlocked": [], "endings_seen": [], "claimed": [], "hall": [], "lives": 0, "enabled": [],
+		"tutorial": {}}      # 新手剧情: {"done", "seen", "prelife": {x2, x5, ban_falcon, replied, chen, vow}, "steps": {教学步骤 id: true}}, see game/story/tutorial.gd
 
 ## true when nothing was ever settled (the first career skips the memory space)
 static func is_new(arch: Dictionary) -> bool:

@@ -61,7 +61,7 @@ func _initialize() -> void:
 		if str(x["event"]) == "sc_rebirth":
 			it = x
 	var d: Dictionary = Story.describe(s, it)
-	check("a scene describes itself with beats and choices", bool(d.get("scene", false)) and (d["beats"] as Array).size() >= 4 and (d["choices"] as Array).size() == 2,
+	check("a scene describes itself with beats and choices", bool(d.get("scene", false)) and (d["beats"] as Array).size() >= 2 and (d["choices"] as Array).size() == 2,
 		str((d["beats"] as Array).size()))
 	var d2: Dictionary = Story.describe(s, it)
 	check("variants are fixed for a career", var_to_str(d["beats"]) == var_to_str(d2["beats"]))
@@ -368,18 +368,28 @@ func _initialize() -> void:
 	check("the regular season follows, S1 league table is empty", Season.standings(pl, "sec")[0]["w"] == 0)
 	var plain: Dictionary = Season.create(32, {"pick": "mute"})
 	check("without the prologue a career opens in week 1 as before", str(plain["phase"]) == "regular" and not plain.has("city"))
-	var Pro = load("res://game/league/prologue.gd")
-	var tut: Dictionary = Pro.tutorial(plain["world"], "spark", 5)
-	var targs: Dictionary = tut["args"]
-	var base: Dictionary = Series.roles_of(tut["series"], plain["world"], 0)
-	var ours_n := 0.0
-	var base_n := 0.0
-	for ka in targs["setup"]["profiles"][0][0]["attrs"]:
-		ours_n += float(targs["setup"]["profiles"][0][0]["attrs"][ka])
-	for kb in base["tank"]["attrs"]:
-		base_n += float(base["tank"]["attrs"][kb])
-	check("the tutorial game is set: human plays, our side is handicapped", bool(targs["setup"]["human"]) and ours_n < base_n and (targs["a"] as Array).size() == 3 and (targs["b"] as Array).size() == 3, "%.1f < %.1f" % [ours_n, base_n])
-	check("the prologue scenes are well-formed", (Pro.intro()["choices"] as Array).size() == (Pro.intro()["avail"] as Array).size() and not (Pro.curtain()["beats"] as Array).is_empty() and not (Pro.epilogue()["beats"] as Array).is_empty())
+	var TT = load("res://game/story/tutorial.gd")
+	var TDB = load("res://game/story/tutorial_db.gd")
+	var tb: Dictionary = TT.build_match("m1_bots")
+	var ts: Dictionary = tb["setup"]
+	check("the tutorial game is set: human plays, 3 v 3, first to 1 round, the other side is handicapped",
+		bool(ts["human"]) and (tb["a"] as Array).size() == 3 and (tb["b"] as Array).size() == 3 and int(ts["to_win"]) == 1
+		and float(ts["profiles"][1][0]["attrs"]["reaction"]) < float(TT.ATTR_BASE), str(ts["profiles"][1][0]["attrs"]))
+	var tf: Dictionary = TT.build_match("m5_final", "", _tut_draft(TT))
+	check("the final is set from the draft: first to 3, 金桥 +1", int(tf["setup"]["to_win"]) == 3 and float(tf["setup"]["profiles"][1][0]["attrs"]["reaction"]) > float(TT.ATTR_BASE), str(tf["setup"]["profiles"][1][0]["attrs"]))
+	var okc := true
+	for sid in TDB.REVIEW:
+		okc = okc and not (TDB.SCENES[sid]["beats"] as Array).is_empty()
+	check("the tutorial scenes are well-formed", okc and not (TDB.SCENES["rebirth"]["beats"] as Array).is_empty())
 
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)
+
+## a finished simplified draft: we ban frost, they ban blade; ours rail + ember + seer, theirs falcon + anchor + lumen
+func _tut_draft(TT) -> Dictionary:
+	var d: Dictionary = TT.new_draft()
+	for hid in ["frost", "blade", "rail", "falcon", "anchor", "ember", "seer", "lumen"]:
+		if TT.draft_done(d):
+			break
+		TT.apply(d, hid)
+	return d

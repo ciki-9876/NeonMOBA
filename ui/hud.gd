@@ -671,7 +671,7 @@ func _update_fx_ui(delta: float) -> void:
 func _update_board() -> void:
 	var txt := ""
 	if gm.rounds != null:
-		txt = "[center][b][color=#ffd23f]计分板[/color][/b]   [color=#8a92b8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.ROUNDS_TO_WIN, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
+		txt = "[center][b][color=#ffd23f]计分板[/color][/b]   [color=#8a92b8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
 		txt += "[center][font_size=12][color=#a8a3cc]每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [int(gm.rounds.CORE_UNLOCK), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
 	for tm in 2:
@@ -734,7 +734,9 @@ func _update_rounds_hud(p) -> void:
 			if p.refund_tokens > 0 and not bc_watch:
 				txt += " · 本回合可原价卖出一件装备"
 		"live":
-			if not r.core_open():
+			if r.practice:
+				txt = "热手练习 · 打木桩，练完自动结束"
+			elif not r.core_open():
 				txt = "核心 %d 秒后开放" % int(ceil(r.CORE_UNLOCK - r.phase_t))
 			else:
 				txt = "核心开放 · 占领  %s %d%%  /  %s %d%%" % [_short(gm.team_names[0]), int(r.capture[0] * 100.0), _short(gm.team_names[1]), int(r.capture[1] * 100.0)]
@@ -809,7 +811,7 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 	var who: String = str(gm.team_names[w]) if w in [0, 1] else "双方"
 	_announce("%s 赢下本回合（%s）" % [who, reason] if w >= 0 else "平局（%s）" % reason, col, 2.0)
 	if bc_watch:
-		comment(Commentary.round_end(_short(gm.team_names[w]) if w in [0, 1] else "", reason, r.score, r.ROUNDS_TO_WIN, _cn()))
+		comment(Commentary.round_end(_short(gm.team_names[w]) if w in [0, 1] else "", reason, r.score, r.to_win, _cn()))
 	if gm.player != null and not bc_watch:
 		var streak: int = r.loss_streak[gm.player.team]
 		var pay: float = r.WIN_PAY if w == gm.player.team else r.loss_pay(streak)
@@ -945,7 +947,7 @@ func _pips(n: int, total: int, col: String) -> String:
 func _update_broadcast(r) -> void:
 	if not bc_on:
 		return
-	var to_win: int = r.ROUNDS_TO_WIN
+	var to_win: int = r.to_win
 	var ss: Array = bc_info.get("series_score", [0, 0])
 	bc_bug.text = "[center][color=#5fe8ff]%s[/color]  %s  [b][color=#ffd23f]%d : %d[/color][/b]  %s  [color=#ff6a6a]%s[/color][/center]\n[center][font_size=14][color=#8a92b8]第 %d 图 · %s · 第 %d 回合 %s · %s %d : %d[/color][/font_size][/center]" % [
 		_short(gm.team_names[0]), _pips(r.score[0], to_win, "#5fe8ff"), r.score[0], r.score[1], _pips(r.score[1], to_win, "#ff6a6a"), _short(gm.team_names[1]),
