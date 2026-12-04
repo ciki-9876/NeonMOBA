@@ -10,3 +10,7 @@
 > 上一轮的三个问题也按你的建议设计
 
 设计：`docs/design/新手流程设计.md`。
+
+> 开工，先做全部台词
+
+台词：`game/story/tutorial_db.gd`，审稿稿 `docs/design/新手流程台词.md`。
