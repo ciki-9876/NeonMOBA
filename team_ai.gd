@@ -7,6 +7,10 @@ extends RefCounted
 ##   engage_ok : whether the backline may commit (the frontline is in, or we are being dived)
 ##   front   : where the frontline stands; carries and supports form up behind it
 
+## D41 tuning (decision): misread of a fight = exp(N(0, team decide_err × JUDGE_K)); retreat below RETREAT_POWER × their power
+const JUDGE_K := 1.2
+const RETREAT_POWER := 0.4
+
 var g
 var team := 0
 var t := 0.0
@@ -103,7 +107,7 @@ func update(d: float) -> void:
 	err /= maxf(1.0, float(allies.size()))
 	if g.t >= _judge_t:
 		_judge_t = g.t + 3.0
-		_judge = exp(g.rng.randfn(0.0, err * 1.2))
+		_judge = exp(g.rng.randfn(0.0, err * JUDGE_K))
 	my_power *= _judge
 	var total_foes := _power(foes + all_ghosts)
 	# ---- intent
@@ -111,7 +115,7 @@ func update(d: float) -> void:
 	var obj: Dictionary = g.objective(team)
 	if foes.is_empty():
 		intent = "group"
-	elif my_power < their_power * 0.4 and not near_foes.is_empty():
+	elif my_power < their_power * RETREAT_POWER and not near_foes.is_empty():
 		intent = "retreat"
 	elif dist < 1100.0 and my_power >= their_power * 0.8:
 		intent = "fight"

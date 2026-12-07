@@ -337,7 +337,7 @@ func _notes() -> String:
 		for h in ours:
 			var n := T.counter_notes(str(h), foes)
 			for w in n["weak"]:
-				out += "· %s 对上 %s 可能吃亏：%s\n" % [_hname(str(h)), _hname(str(w[0])), str(w[1])]
+				out += "· %s 对上 %s 容易吃亏：%s\n" % [_hname(str(h)), _hname(str(w[0])), str(w[1])]
 		return out if out != "" else "· 这一套阵容没有明显吃亏的对位。\n"
 	if sel == "":
 		return "点一个英雄看他的对位提示（只是参考）。"
@@ -347,18 +347,23 @@ func _notes() -> String:
 	var out := ""
 	if str(cur[0]) == "ban":
 		out += "%s：%s\n" % [_hname(sel), str(c.get("why", ""))]
+		var weak := []
+		for w in c.get("weak", []):
+			weak.append(_hname(str(w)))
+		if not weak.is_empty():
+			out += "对上 %s 容易吃亏。\n" % "、".join(PackedStringArray(weak))
 		var beats := []
 		for k in DB.COUNTERS:
 			if ((DB.COUNTERS[k]["weak"]) as Array).has(sel):
 				beats.append(_hname(str(k)))
 		if not beats.is_empty():
-			out += "可能让他难受的英雄：" + "、".join(PackedStringArray(beats))
+			out += "对上 %s 容易占便宜。" % "、".join(PackedStringArray(beats))
 		return out
 	var n := T.counter_notes(sel, foes)
 	if (n["weak"] as Array).is_empty() and (n["strong"] as Array).is_empty():
 		out = "%s：和对面已选的英雄之间，没有明显吃亏或占便宜的对位。\n%s" % [_hname(sel), str(c.get("why", ""))]
 	for w in n["weak"]:
-		out += "留意：%s 可能让 %s 难受 —— %s\n" % [_hname(str(w[0])), _hname(sel), str(w[1])]
+		out += "留意：%s 对上 %s 容易吃亏 —— %s\n" % [_hname(sel), _hname(str(w[0])), str(w[1])]
 	for s in n["strong"]:
-		out += "可能占便宜：%s 对上 %s 不太舒服。\n" % [_hname(str(s)), _hname(sel)]
+		out += "%s 对上 %s 容易占便宜。\n" % [_hname(sel), _hname(str(s))]
 	return out

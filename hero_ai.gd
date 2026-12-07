@@ -57,25 +57,43 @@ func setup(hero, game, difficulty: int) -> void:
 	apply_profile(Profiles.from_difficulty(difficulty))
 
 const DODGE_CAP := 0.72
+## D41 tuning: composure mean shift under pressure, in ability points (comp 0..1 → (comp - 0.5) * this)
+const COMPOSURE_SHIFT := 20.0
+## D41 tuning: decision (premature commit chance = decide_err × COMMIT_K); teamwork ranges at ability 0
+const COMMIT_K := 0.25
+const FOLLOW_LO := 0.35
+const ENGAGE_HI := 1.2
+const LONE_HI := 0.45
+
+## D41: reaction, decision and teamwork act through a curve that is steeper around the average player and unchanged
+## AT the average player (0.526 = ability 11): an 11 plays exactly as before, so hero balance and matchups measured
+## with average players still hold; above 11 these three improve faster, below 11 they fall off faster
+## (after the sensitivity scaling, 11 vs 19 were otherwise only ~0.18 apart, too little for them to decide a fight).
+const AVG01 := 0.5263
+const STEEP := 2.0
+static func _steep(e: float) -> float:
+	return clampf(AVG01 + (e - AVG01) * STEEP, 0.0, 1.0)
 
 ## map a player profile to behaviour parameters (see the table above)
 func apply_profile(p: Dictionary, swing := {}) -> void:
 	profile = p
 	var e: Dictionary = Profiles.effective(p, str(h.hid), swing)
 	stage_i = Profiles.STAGES.find(Profiles.stage(p, str(h.hid)))
-	react = lerpf(0.45, 0.10, e["reaction"])
+	var rx: float = _steep(float(e["reaction"]))
+	react = lerpf(0.45, 0.10, rx)
 	# capped (D32, 2026-12-04): above ~0.72 the AI sidesteps nearly every bolt and stops shooting back, so a 19 lost to a 16
-	dodge = minf(lerpf(0.0, 0.9, e["reaction"]), DODGE_CAP)
+	dodge = minf(lerpf(0.0, 0.9, rx), DODGE_CAP)
 	aim_err = lerpf(140.0, 6.0, e["mechanics"])
 	combo = lerpf(0.3, 1.3, e["mechanics"])
 	mech01 = e["mechanics"]
 	aware_noise = lerpf(70.0, 0.0, e["awareness"])
 	obj_discipline = lerpf(0.35, 1.0, e["awareness"])
-	decide_err = lerpf(0.6, 0.04, e["decision"])
+	decide_err = lerpf(0.6, 0.04, _steep(float(e["decision"])))
 	greed = 1.0
-	follow = lerpf(0.35, 1.0, e["teamwork"])
-	engage_delay = lerpf(1.2, 0.0, e["teamwork"])
-	lone = lerpf(0.45, 0.0, e["teamwork"])
+	var tw: float = _steep(float(e["teamwork"]))
+	follow = lerpf(FOLLOW_LO, 1.0, tw)
+	engage_delay = lerpf(ENGAGE_HI, 0.0, tw)
+	lone = lerpf(LONE_HI, 0.0, tw)
 	# tuning hook: profile["ai_over"] = {"dodge": 0.0, ...} overrides any parameter above (sim --ai_a)
 	var over: Dictionary = p.get("ai_over", {})
 	for k in over:
@@ -105,6 +123,12 @@ func _check_pressure() -> void:
 			if a.team == h.team and not a.dead:
 				alive += 1
 		p = p or alive == 1
+		# D41: also trailing by 2+ rounds, or a man down in the fight (alive allies < alive foes)
+		var foes_alive := 0
+		for a in g.heroes:
+			if a.team != h.team and not a.dead:
+				foes_alive += 1
+		p = p or int(r.score[1 - h.team]) - int(r.score[h.team]) >= 2 or alive < foes_alive
 	if p == _pressure or profile.is_empty():
 		return
 	_pressure = p
@@ -113,7 +137,8 @@ func _check_pressure() -> void:
 		var comp: float = (float(profile["attrs"].get("composure", 10)) - 1.0) / 19.0
 		for k in Profiles.ATTRS:
 			if k != "composure":
-				swing[k] = g.rng.randfn((comp - 0.5) * 2.0, lerpf(4.0, 0.5, comp))
+				# D41: mean shift −4 .. +4 points (was −1 .. +1, invisible after the sensitivity scaling); spread 3 .. 0.5
+				swing[k] = g.rng.randfn((comp - 0.5) * COMPOSURE_SHIFT, lerpf(3.0, 0.5, comp))
 	apply_profile(profile, swing)
 
 func update(d: float) -> void:
@@ -510,6 +535,23 @@ func _try_support(foe_heroes: Array, brain) -> bool:
 	return false
 
 # ------------------------------------------------------------ target selection
+## D41 decision: how reliably this player spots a foe charging up and reacts (0 at decide_err 0.6, 1 at 0.04)
+func _interrupt_read() -> float:
+	return clampf(1.0 - (decide_err - 0.04) / 0.56, 0.0, 1.0)
+
+## a ready skill that would interrupt a charge (stun / silence / pull...) reaches this far
+func _can_interrupt(dist: float) -> bool:
+	for s in ["q", "e", "r", "w"]:
+		var st: Dictionary = h.sdef[s]
+		if str(st["type"]) in ["passive", "ally"]:
+			continue
+		var m := meta(s)
+		if m.is_empty() or not ("interrupt" in m.get("roles", [])):
+			continue
+		if _ready_skill(s, null) and dist <= _reach(s) + 60.0:
+			return true
+	return false
+
 func _pick_target(foes: Array, brain):
 	var best = null
 	var bs := -1e9
@@ -540,6 +582,10 @@ func _pick_target(foes: Array, brain):
 				s += 140.0
 			if u.disabled():
 				s += 30.0
+			# D36/D41: an enemy charging a shot / a charge can be interrupted by hard crowd control. Seeing it in time
+			# and switching to him is a read: chance 0 .. 1 with the decision attribute
+			if str(u.charging) != "" and _roll("interrupt", 0.6) < _interrupt_read() and _can_interrupt(dist):
+				s += 220.0
 		else:
 			s += 25.0 - float(u.hp) * 0.005
 		s -= dist * 0.08
@@ -565,7 +611,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 	var t_disabled: float = t.disable_left() if t_hero else 0.0
 	var los: bool = g.has_los(h.position, t.position)
 	var committed: bool = brain == null or (brain.engage_ok and _eng_t >= engage_delay) or h.role() == "tank" or dist < h.atk_range() + 60.0
-	if not committed and _roll("commit", 3.0) < decide_err * 0.25:
+	if not committed and _roll("commit", 3.0) < decide_err * COMMIT_K:
 		committed = true   # poor decision making: commits before the frontline is in
 	for s in ["r", "q", "w", "e"]:
 		var st: Dictionary = h.sdef[s]
@@ -616,6 +662,8 @@ func _try_skills(t, foes: Array, brain) -> bool:
 				u = maxf(u, 10.0)   # don't stack disables, chain them (bad teamwork stacks them)
 			else:
 				u = maxf(u, 52.0 + (20.0 if h.role() == "tank" else 0.0))
+		if "interrupt" in roles and in_reach and t_hero and str(t.charging) != "":
+			u = maxf(u, 95.0)   # interrupt the charge (D36)
 		if "gap_close" in roles and dist > h.atk_range() + 120.0 and in_reach and t_hero:
 			u = maxf(u, 52.0 if committed else 20.0)
 		if "aoe" in roles or self_aoe:

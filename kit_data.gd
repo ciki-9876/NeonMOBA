@@ -415,9 +415,13 @@ func _walk(effects: Array, acc: Dictionary, lv: int, mult: float) -> void:
 			"stun", "root", "taunt":
 				if foe_side:
 					acc["roles"]["disable"] = true
+					if op != "root":
+						acc["roles"]["interrupt"] = true   # breaks a charge (D36); a root does not
 			"slow", "silence":
 				if foe_side:
 					acc["roles"]["soft"] = true
+					if op == "silence":
+						acc["roles"]["interrupt"] = true
 			"buff":
 				if str(e["id"]) in ["as", "haste", "def", "res", "dr"]:
 					acc["roles"]["buff_ally" if on == "target" or on == "allies" else "buff_self"] = true
@@ -427,6 +431,7 @@ func _walk(effects: Array, acc: Dictionary, lv: int, mult: float) -> void:
 					acc["roles"]["escape"] = true
 			"pull":
 				acc["roles"]["disable"] = true
+				acc["roles"]["interrupt"] = true
 			"shot":
 				acc["skillshot"] = true
 				acc["reach"] = maxf(float(acc["reach"]), val(e.get("len", 900.0), lv))

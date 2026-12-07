@@ -582,7 +582,9 @@ func _finish_cast(s: String, tgt, aim: Vector2, chg: float) -> void:
 func _update_charge(d: float) -> void:
 	if charging == "":
 		return
-	if silence > 0.0:
+	# hard crowd control interrupts a charge (D36): silence, stun, banish, taunt, being pulled or knocked away;
+	# a root or a slow does not (you can charge in place)
+	if silence > 0.0 or disabled() or pull != Vector2.ZERO or knock != Vector2.ZERO:
 		charging = ""
 		charge = 0.0
 		return

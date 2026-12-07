@@ -38,3 +38,7 @@
 > 做 D37 并行模拟器和 D32 能力曲线。同时现有最新代码需要 git push，我让同事也来玩
 
 实现：`tools/simpar.py`、`sim_cli --sens`、`hero_ai.gd`（意识守点、躲避上限）、新手局 `foe_hp` 重新校准；记录见 `核心对战规则与选手属性设计.md`（D32 复核）。
+
+> D36 和 D41 开始做
+
+实现：`tools/counter_test.py`（对位 2×2 对照）；`hero.gd`（硬控、拉拽、击退打断蓄力）、`kit_data.gd`（技能推断新增「能打断」）、`hero_ai.gd`（主动打断、反应 / 决断 / 配合以 11 为中心的陡化、心态压力局面扩大）、`game/profiles.gd`（灵敏度 0.30、生疏 / 熟悉 84 / 92%）、`tutorial_db.COUNTERS`（只保留实测成立的对位）、`ui/tutorial_draft.gd`（文案）。记录见 `英雄设计体系_3C.md` 七（四）、`核心对战规则与选手属性设计.md`（D41）。

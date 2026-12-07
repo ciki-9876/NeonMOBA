@@ -18,6 +18,7 @@ sim/run_all.sh tutorial m46   # 只跑名字里带这些词的
 python3 tools/simpar.py -n 200 -- --mirror --attr_a 13 --attr_b 11      # 并行跑 200 张，输出胜率和 95% 置信区间
 python3 tools/simpar.py -n 120 --rows r.jsonl -- --mirror --set_a awareness=19   # 另存每局明细
 python3 tools/run_curves.py 200                                          # 能力曲线、单项能力、熟练度
+python3 tools/counter_test.py -n 200 --only P6,P1                        # 英雄对位的 2×2 对照（D36），每组约 15 分钟
 ```
 
 `--` 后面是 `sim/sim_cli.gd` 的参数（见文件开头说明）。同一批种子不管开几个进程结果都一样。
