@@ -37,7 +37,7 @@ func _process(_d: float) -> bool:
 	f += 1
 	var lg = main.lg
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 	elif f == 8:
 		var t: Dictionary = Season.create(12, {"pick": "mute"})
 		var g := 0

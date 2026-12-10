@@ -13,6 +13,7 @@ config_version=5
 config/name="NEON DRIFT"
 config/description="霓虹漂移 NEON DRIFT — 类 MOBA 的电竞模拟经营 + 3V3 对战"
 run/main_scene="res://main.tscn"
+config/version="0.1 试玩版"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [gui]

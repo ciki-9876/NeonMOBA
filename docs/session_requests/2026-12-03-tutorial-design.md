@@ -42,3 +42,7 @@
 > D36 和 D41 开始做
 
 实现：`tools/counter_test.py`（对位 2×2 对照）；`hero.gd`（硬控、拉拽、击退打断蓄力）、`kit_data.gd`（技能推断新增「能打断」）、`hero_ai.gd`（主动打断、反应 / 决断 / 配合以 11 为中心的陡化、心态压力局面扩大）、`game/profiles.gd`（灵敏度 0.30、生疏 / 熟悉 84 / 92%）、`tutorial_db.COUNTERS`（只保留实测成立的对位）、`ui/tutorial_draft.gd`（文案）。记录见 `英雄设计体系_3C.md` 七（四）、`核心对战规则与选手属性设计.md`（D41）。
+
+> 我想你先把主菜单功能做了，当前游戏主菜单还是实验 demo 版本，不是一个属于该游戏的正常菜单功能、样式和布局，至少要包含开始新游戏、继续游戏、设置、图鉴等功能（更多功能你自己设计并补充）。然后我才能开新档来试玩冲刺
+
+实现：`ui/main_menu.gd`、`ui/menu_page.gd`、`ui/codex.gd`、`ui/settings_page.gd`、`ui/help_page.gd`、`game/settings.gd`；`ui/menus.gd`、`ui/league_ui.gd`（继续 / 新游戏 / 记忆空间入口）、`input/player_input.gd`；设计见 `主菜单设计.md`

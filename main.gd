@@ -71,6 +71,8 @@ func _ready() -> void:
 	else:
 		Tok.pixel = vw.ui_font
 	FxPrefs.load_prefs()
+	GameSettings.load_all()
+	GameSettings.apply()
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)
@@ -101,6 +103,12 @@ func _ready() -> void:
 	vw._build_audio()
 	hd._load_best()
 	mnu._show_menu()
+
+## F11 toggles full screen anywhere (the setting is saved)
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F11:
+		GameSettings.toggle_fullscreen()
+		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	hd._update_fx_ui(delta)

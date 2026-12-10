@@ -63,7 +63,13 @@ static func peek(slot := "auto") -> Dictionary:
 		return {}
 	var out: Dictionary = head.get("info", {})
 	out["saved_at"] = int(head.get("saved_at", 0))
+	out["version"] = int(head.get("version", 0))
 	return out
+
+## true when the header says this build can load the file (peek() output)
+static func compatible(info: Dictionary) -> bool:
+	var v := int(info.get("version", 0))
+	return v >= 2 and v <= VERSION
 
 static func delete(slot := "auto") -> void:
 	if exists(slot):

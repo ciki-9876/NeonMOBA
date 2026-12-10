@@ -1,0 +1,70 @@
+class_name GameSettings
+extends RefCounted
+## Player settings that are not match rules: volume, full screen. Stored in user://settings.cfg.
+## Screen shake and hit-stop live in FxPrefs (fx_prefs.cfg, same toggles as the pause screen); the settings page shows both.
+## Pure presentation: nothing here is read by the simulation.
+
+static var path := "user://settings.cfg"       # tests point it elsewhere
+
+static var master := 1.0       # 0..1, the Master bus
+static var sfx := 1.0          # 0..1, on top of the per-sound volumes
+static var music := 1.0        # 0..1
+static var fullscreen := false
+static var _loaded := false
+
+const MUSIC_BASE_DB := -11.0   # the music player's own level (view/presenter.gd), the slider scales it
+
+static func load_all() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return
+	master = clampf(float(cf.get_value("audio", "master", 1.0)), 0.0, 1.0)
+	sfx = clampf(float(cf.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
+	music = clampf(float(cf.get_value("audio", "music", 1.0)), 0.0, 1.0)
+	fullscreen = bool(cf.get_value("display", "fullscreen", false))
+
+static func save_all() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("audio", "master", master)
+	cf.set_value("audio", "sfx", sfx)
+	cf.set_value("audio", "music", music)
+	cf.set_value("display", "fullscreen", fullscreen)
+	cf.save(path)
+
+static func reset() -> void:
+	master = 1.0
+	sfx = 1.0
+	music = 1.0
+	fullscreen = false
+	FxPrefs.shake = true
+	FxPrefs.hitstop = true
+	FxPrefs.save_prefs()
+	save_all()
+	apply()
+
+## 0..1 -> dB (0 is silent)
+static func db(v: float) -> float:
+	return -80.0 if v <= 0.001 else linear_to_db(v)
+
+static func sfx_db() -> float:
+	return db(sfx)
+
+static func music_db() -> float:
+	return MUSIC_BASE_DB + db(music)
+
+## master volume and window mode (the headless test runs have no window to change)
+static func apply() -> void:
+	AudioServer.set_bus_volume_db(0, db(master))
+	if DisplayServer.get_name() == "headless":
+		return
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want:
+		DisplayServer.window_set_mode(want)
+
+static func toggle_fullscreen() -> void:
+	fullscreen = not fullscreen
+	apply()
+	save_all()

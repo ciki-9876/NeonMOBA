@@ -47,7 +47,7 @@ func _process(_d: float) -> bool:
 		wait -= 1
 		return false
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 		return false
 	if f < 10:
 		return false

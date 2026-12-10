@@ -1,0 +1,162 @@
+extends "res://ui/menu_page.gd"
+## 设置: 画面 (full screen, shake, hit-stop), 声音 (three sliders), 数据 (save folder, delete saves). Everything saves at once.
+
+const Save = preload("res://game/save.gd")
+const Meta = preload("res://game/league/meta.gd")
+
+var _pct: Dictionary = {}      # slider key -> value label
+var _toggles: Dictionary = {}  # toggle key -> Button
+
+func build() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(760, 0)
+	col.add_theme_constant_override("separation", Tok.SP_8)
+	center.add_child(col)
+
+	_section(col, "画面")
+	_toggle(col, "full", "全屏", "F11 随时切换", func() -> bool: return GameSettings.fullscreen, func(v: bool) -> void:
+		GameSettings.fullscreen = v
+		GameSettings.apply())
+	_toggle(col, "shake", "屏幕震动", "受击、击倒、大招时镜头抖动；容易头晕可以关掉", func() -> bool: return FxPrefs.shake, func(v: bool) -> void: FxPrefs.shake = v)
+	_toggle(col, "hitstop", "命中顿帧", "技能命中和击倒时的短暂停顿；暂停界面里按 S / H 也能切换", func() -> bool: return FxPrefs.hitstop, func(v: bool) -> void: FxPrefs.hitstop = v)
+
+	_section(col, "声音")
+	_slider(col, "master", "主音量", func() -> float: return GameSettings.master, func(v: float) -> void:
+		GameSettings.master = v
+		GameSettings.apply())
+	_slider(col, "music", "音乐", func() -> float: return GameSettings.music, func(v: float) -> void:
+		GameSettings.music = v
+		mnu.vw.apply_audio())
+	_slider(col, "sfx", "音效", func() -> float: return GameSettings.sfx, func(v: float) -> void: GameSettings.sfx = v)
+
+	_section(col, "数据")
+	col.add_child(text("存档位置：" + ProjectSettings.globalize_path("user://"), "LabelHint", 740))
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", Tok.SP_12)
+	col.add_child(r1)
+	r1.add_child(Kit.button("打开存档文件夹", "", func() -> void: OS.shell_open(ProjectSettings.globalize_path("user://"))))
+	r1.add_child(Kit.button("删除生涯存档", "ButtonDanger", _delete_save))
+	r1.add_child(Kit.button("重置记忆空间", "ButtonDanger", _reset_meta))
+	col.add_child(text("删除生涯存档：只删当前这一世，前世记忆和名人堂保留。重置记忆空间：清空前世记忆、解锁、名人堂和新手流程进度，回到第一次打开游戏的样子（想重走新手流程时用）。危险按钮要点两次。", "LabelHint", 740))
+	col.add_child(Kit.spacer(Tok.SP_12))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", Tok.SP_12)
+	col.add_child(r2)
+	r2.add_child(Kit.button("恢复默认设置", "", _defaults))
+	r2.add_child(Kit.label("", "LabelT2"))
+
+func on_open() -> void:
+	_sync()
+
+func _section(col: VBoxContainer, title: String) -> void:
+	col.add_child(Kit.spacer(Tok.SP_12))
+	col.add_child(Kit.label(title, "LabelH"))
+	var line := ColorRect.new()
+	line.color = Tok.LINE
+	line.custom_minimum_size = Vector2(0, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(line)
+
+func _row(col: VBoxContainer, label: String, hint: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Tok.SP_16)
+	row.custom_minimum_size = Vector2(0, 40)
+	col.add_child(row)
+	var l := Kit.label(label, "LabelBody")
+	l.custom_minimum_size = Vector2(150, 0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	return row
+
+func _toggle(col: VBoxContainer, key: String, label: String, hint: String, get_v: Callable, set_v: Callable) -> void:
+	var row := _row(col, label, hint)
+	var b := Kit.button("", "")
+	b.custom_minimum_size = Vector2(84, 34)
+	b.pressed.connect(func() -> void:
+		set_v.call(not bool(get_v.call()))
+		_save()
+		_sync())
+	row.add_child(b)
+	var h := Kit.label(hint, "LabelHint")
+	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(h)
+	b.set_meta("get", get_v)
+	_toggles[key] = b
+
+func _slider(col: VBoxContainer, key: String, label: String, get_v: Callable, set_v: Callable) -> void:
+	var row := _row(col, label, "")
+	var s := HSlider.new()
+	s.min_value = 0
+	s.max_value = 100
+	s.step = 5
+	s.custom_minimum_size = Vector2(300, 28)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	s.add_theme_stylebox_override("slider", _bar(Tok.BG0, Tok.LINE))
+	s.add_theme_stylebox_override("grabber_area", _bar(Tok.CYAN, Tok.CYAN))
+	s.add_theme_stylebox_override("grabber_area_highlight", _bar(Tok.CYAN, Tok.CYAN))
+	s.value_changed.connect(func(v: float) -> void:
+		set_v.call(v / 100.0)
+		(_pct[key] as Label).text = "%d%%" % int(v)
+		_save())
+	# a click on the bar plays a sample so the level can be judged
+	s.drag_ended.connect(func(_changed: bool) -> void: mnu.vw.sfx("select", 1.0, 0.0))
+	row.add_child(s)
+	var pl := Kit.label("", "LabelBody")
+	pl.custom_minimum_size = Vector2(56, 0)
+	pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(pl)
+	_pct[key] = pl
+	s.set_meta("get", get_v)
+	s.name = "slider_" + key
+
+func _bar(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	sb.anti_aliasing = false
+	return sb
+
+## controls show the stored values (without sending them back through the setters)
+func _sync() -> void:
+	for key in _toggles:
+		var b: Button = _toggles[key]
+		var on: bool = bool((b.get_meta("get") as Callable).call())
+		b.text = "开" if on else "关"
+		b.theme_type_variation = "ButtonPrimary" if on else ""
+	for key in _pct:
+		var s: HSlider = find_child("slider_" + key, true, false)
+		if s == null:
+			continue
+		var v: float = float((s.get_meta("get") as Callable).call()) * 100.0
+		s.set_value_no_signal(v)
+		(_pct[key] as Label).text = "%d%%" % int(v)
+
+func _save() -> void:
+	GameSettings.save_all()
+	FxPrefs.save_prefs()
+
+func _defaults() -> void:
+	GameSettings.reset()
+	mnu.vw.apply_audio()
+	_sync()
+
+func _delete_save() -> void:
+	Save.delete()
+	if mnu.app != null and mnu.app.lg != null:
+		mnu.app.lg.season = {}
+
+func _reset_meta() -> void:
+	if FileAccess.file_exists(Meta.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Meta.path))

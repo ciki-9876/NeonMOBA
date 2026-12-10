@@ -51,9 +51,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		var k: int = ev.physical_keycode
 		if gm.state == C.S.MENU:
-			if k == KEY_1: mnu._open_select(C.M.ROUNDS)
-			elif k == KEY_2: mnu.open_exp3c()
-			elif k == KEY_3: mnu.open_league()
+			if mnu.main_menu.handle_key(ev.keycode):
+				get_viewport().set_input_as_handled()
 			return
 		if gm.state == C.S.SELECT:
 			if k == KEY_ESCAPE: mnu._show_menu()

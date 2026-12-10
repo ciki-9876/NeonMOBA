@@ -66,7 +66,7 @@ func _process(_d: float) -> bool:
 	match phase:
 		"boot":
 			if f == 5:
-				key(KEY_3)
+				main.mnu.open_league()
 			elif f == 8:
 				t = Season.create(91, {"pick": "mute"})
 				while not Story.pending(t).is_empty():

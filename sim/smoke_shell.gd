@@ -45,7 +45,7 @@ func _process(_d: float) -> bool:
 	if f > 8 and lg.shell.playing():
 		lg.shell._close()          # picture scenes start by themselves; they are not what is tested here
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 	elif f == 8:
 		t = Season.create(77, {"pick": "mute"})
 		lg.season = t

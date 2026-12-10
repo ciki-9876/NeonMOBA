@@ -14,6 +14,10 @@ const ItemsDB = preload("res://items_db.gd")
 const Grid = preload("res://view/grid.gd")
 const Ring = preload("res://view/ring.gd")
 
+const MainMenuT = preload("res://ui/main_menu.gd")
+const CodexT = preload("res://ui/codex.gd")
+const SettingsPageT = preload("res://ui/settings_page.gd")
+const HelpPageT = preload("res://ui/help_page.gd")
 const MatchT = preload("res://game/match.gd")
 var gm: MatchT
 
@@ -32,7 +36,12 @@ var app: Node = null
 var arena_rule: Label
 var sel_mode := C.M.ROUNDS
 var menu_root: Control
-var menu_main: VBoxContainer
+var menu_main: Control
+var main_menu: Control
+var codex: Control
+var settings_page: Control
+var help_page: Control
+var pages := {}
 var menu_arena: Control
 var arena_opts: Array = []
 var diff_opt: OptionButton
@@ -58,24 +67,17 @@ func _build_menu() -> void:
 	menu_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.ui_root.add_child(menu_root)
-	# main
-	menu_main = VBoxContainer.new()
-	menu_main.add_theme_constant_override("separation", 14)
-	hd._place(menu_main, Control.PRESET_CENTER, -200, -40, 400, 420)
-	menu_root.add_child(menu_main)
-	# stage 1.5: the click-to-move survival and old 3V3 arena modes are retired (branch archive/v0-click-control)
-	var b3 := _menu_btn("回合制 3V3   [1]", 400, 64, 24)
-	b3.pressed.connect(_open_select.bind(C.M.ROUNDS))
-	menu_main.add_child(b3)
-	var b5 := _menu_btn("联赛赛季   [3]", 400, 64, 24)
-	b5.pressed.connect(open_league)
-	menu_main.add_child(b5)
-	var b4 := _menu_btn("3C 实验 · WASD 狙击手   [2]", 400, 64, 24)
-	b4.pressed.connect(open_exp3c)
-	menu_main.add_child(b4)
-	var hint := hd._label(14, Tok.T2, HORIZONTAL_ALIGNMENT_CENTER)
-	hint.text = "WASD 移动   鼠标瞄准   左键 普攻（按住连发）   右键 特色技能（可蓄力的按住蓄力）\nQ E R 技能   B 商店   C 属性   Tab 计分板   Esc 暂停   F6 AI 托管"
-	menu_main.add_child(hint)
+	# main: title, list, career card (ui/main_menu.gd); pages open over it
+	main_menu = MainMenuT.new()
+	main_menu.setup(self, menu_root)
+	menu_main = main_menu
+	codex = CodexT.new()
+	codex.setup(self, "图鉴", menu_root)
+	settings_page = SettingsPageT.new()
+	settings_page.setup(self, "设置", menu_root)
+	help_page = HelpPageT.new()
+	help_page.setup(self, "操作说明", menu_root)
+	pages = {"codex": codex, "settings": settings_page, "help": help_page}
 	# round mode: 3V3 setup
 	menu_arena = Control.new()
 	menu_arena.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,6 +148,9 @@ func _build_menu() -> void:
 	var back2 := _menu_btn("返回", 120, 48, 18)
 	back2.pressed.connect(_show_menu)
 	bottom.add_child(back2)
+	var exp := _menu_btn("3C 实验场", 140, 48, 16)
+	exp.pressed.connect(open_exp3c)
+	bottom.add_child(exp)
 	var rule := hd._label(14, Tok.T2, HORIZONTAL_ALIGNMENT_CENTER)
 	arena_rule = rule
 	rule.text = ""
@@ -167,15 +172,23 @@ func _show_menu() -> void:
 	vw.floor_layer.queue_redraw()
 	hd.hud.visible = false
 	menu_root.visible = true
-	menu_main.visible = true
+	for p in pages.values():
+		p.close()
 	menu_arena.visible = false
 	shp._close_shop()
-	hd.center_lbl.text = "NEON DRIFT"
-	hd.center_lbl.label_settings.font_size = 104
-	hd.center_lbl.label_settings.font_color = Tok.CYAN
-	hd.center_lbl.modulate.a = 1.0
-	hd.sub_lbl.modulate.a = 1.0
-	hd.sub_lbl.text = "霓 虹 漂 移"
+	hd.center_lbl.text = ""         # the title is drawn by the main menu
+	hd.sub_lbl.text = ""
+	menu_main.visible = true
+	main_menu.refresh()
+
+## 图鉴 / 设置 / 帮助: a page over the menu. Esc comes back (state SELECT, see input/player_input.gd)
+func open_page(id: String) -> void:
+	gm.state = C.S.SELECT
+	menu_main.visible = false
+	hd.center_lbl.text = ""
+	hd.sub_lbl.text = ""
+	vw.sfx("select", 1.2, -6.0)
+	(pages[id] as Control).open()
 
 ## 3C experiment: standalone scene (exp3c/), Esc there comes back here
 func open_exp3c() -> void:

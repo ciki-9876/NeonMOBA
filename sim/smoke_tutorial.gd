@@ -63,7 +63,7 @@ func _process(_d: float) -> bool:
 	match phase:
 		"start":
 			if f == 5:
-				key(KEY_3)
+				main.mnu.open_league()
 			elif f == 8:
 				check("first career: the story starts before the pick page", lg.view == "pick" and lg.tut.running and lg.prologue_stage == 2 and lg.shell.playing(), "%s %s" % [lg.view, str(lg.shell._desc.get("title", ""))])
 				check("the opening offers the story or skipping it", str(lg.shell._desc["title"]) == "前世 · 开端" and (lg.shell._desc["choices"] as Array).size() == 2)

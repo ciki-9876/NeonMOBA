@@ -38,7 +38,7 @@ func _process(_d: float) -> bool:
 	if f > 8 and f < 80 and lg.shell.playing():
 		lg.shell._close()      # story scenes of the played season are not what is tested here
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 	elif f == 8:
 		check("first career (empty archive) goes straight to the pick", true)
 		lg.season = {}

@@ -24,7 +24,7 @@ func _process(_d: float) -> bool:
 	f += 1
 	var gm = main.gm
 	match f:
-		5: key(KEY_1)
+		5: main.mnu._open_select(0)
 		10: main.mnu._start_from_menu()
 		12: key(KEY_F6)
 		20: key(KEY_B)

@@ -152,6 +152,16 @@ func build() -> void:
 func open() -> void:
 	if season.is_empty():
 		season = Save.load_season()          # the autosave of the last session, if there is one
+	_enter()
+	if season.is_empty():
+		new_season()           # the first career goes straight to the pick; later ones pass the 记忆空间
+		return
+	Training.ensure(season)
+	view = "hub"
+	shell.set_device("room")
+
+## the screen state shared by every way in (继续 / 新游戏 / 记忆空间)
+func _enter() -> void:
 	gm.state = C.S.SELECT
 	gm._clear_world()
 	_redraw_world()
@@ -160,12 +170,29 @@ func open() -> void:
 	hd.center_lbl.text = ""
 	hd.sub_lbl.text = ""
 	root.visible = true
+
+## main menu 继续游戏: false when the save cannot be read (nothing changes then)
+func open_continue() -> bool:
 	if season.is_empty():
-		new_season()           # the first career goes straight to the pick; later ones pass the 记忆空间
-		return
-	Training.ensure(season)
-	view = "hub"
-	shell.set_device("room")
+		season = Save.load_season()
+	if season.is_empty():
+		return false
+	open()
+	return true
+
+## main menu 开始新游戏: the old save stays on disk until the 4th player is picked (_choose_pick autosaves)
+func open_new() -> void:
+	season = {}
+	_enter()
+	new_season()
+
+## main menu 记忆空间: the unlock tree and the hall of fame, outside any career
+var meta_from_menu := false
+func open_memory() -> void:
+	_enter()
+	meta_res = {}
+	_open_meta(false)
+	meta_from_menu = true
 
 ## a new career: the story first (前世 · 开端 the first time, 前世 · 回顾 later; both end with 重生 and the 4th-player
 ## scene), the pick page waits behind it
@@ -288,6 +315,9 @@ func _meta_start() -> void:
 	_career_intro()
 
 func _meta_back() -> void:
+	if meta_from_menu:
+		_to_menu()
+		return
 	if meta_new:
 		_to_menu()
 		return
@@ -393,6 +423,7 @@ func hide() -> void:
 		root.visible = false
 
 func _to_menu() -> void:
+	meta_from_menu = false
 	hide()
 	mnu._show_menu()
 

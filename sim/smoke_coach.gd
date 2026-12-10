@@ -40,7 +40,7 @@ func _process(_d: float) -> bool:
 	if f > 8 and lg.shell.playing():
 		lg.shell._close()
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 	elif f == 8:
 		t = Season.create(91, {"pick": "mute", "meta": ["recall1", "oldman"]})
 		while not Story.pending(t).is_empty():

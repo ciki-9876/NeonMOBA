@@ -94,10 +94,15 @@ func _build_audio() -> void:
 		sfx_players.append(p)
 	music = AudioStreamPlayer.new()
 	music.stream = SND["music"]
-	music.volume_db = -11.0
+	music.volume_db = GameSettings.music_db()
 	add_child(music)
 	music.finished.connect(music.play)
 	music.play()
+
+## the settings page changes the music level while it plays
+func apply_audio() -> void:
+	if music != null:
+		music.volume_db = GameSettings.music_db()
 
 func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 	if gm.sfx_origin != Vector2.INF:
@@ -114,7 +119,7 @@ func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 	sfx_i = (sfx_i + 1) % sfx_players.size()
 	p.stream = SND[n]
 	p.pitch_scale = pitch
-	p.volume_db = vol
+	p.volume_db = vol + GameSettings.sfx_db()
 	p.play()
 
 ## damage numbers, three tiers (A7): attacks small white, skills medium in the caster's role colour, crits large amber

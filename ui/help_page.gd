@@ -1,0 +1,54 @@
+extends "res://ui/menu_page.gd"
+## 操作说明: keys in a match, how the career works, where the saves are. Static text only.
+
+const Rounds = preload("res://game/rounds.gd")
+
+const KEYS := [
+	["WASD", "移动"], ["鼠标", "瞄准"], ["左键", "普攻（按住连发）"], ["右键", "特色技能（可蓄力的按住蓄力，松开释放）"],
+	["Q  E  R", "技能（朝鼠标方向释放）"], ["B", "商店（回合开局的购买阶段）"], ["C", "属性面板"], ["Tab", "计分板"],
+	["Esc", "暂停；暂停时按 Q 退出，S / H 开关震动和顿帧"], ["F6", "AI 托管（想看 AI 怎么打时用）"], ["F11", "全屏 / 窗口"],
+]
+const FLOW := [
+	["回合制 3V3", "先赢 %d 个回合。每回合开局在购买阶段买装备，中央核心开放后，占满核心或全歼对手赢下回合；回合内不复活。" % Rounds.ROUNDS_TO_WIN],
+	["生涯", "你是星火网咖战队的队长兼选手：训练、转会、续约、应付资金，一路从城市赛打到世界赛。重生带来的「前世记忆」是一局之内的信息差，也是局外的成长货币。"],
+	["比赛日", "每张图 4 选 3 登场。可以亲自上场，也可以看转播、按当前比分快进。"],
+	["自由对战", "不走生涯，直接选英雄和地图打一场 3V3，用来练手感和熟悉英雄。"],
+]
+
+func build() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 48)
+	center.add_child(row)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(520, 0)
+	left.add_theme_constant_override("separation", Tok.SP_8)
+	row.add_child(left)
+	left.add_child(Kit.label("对战操作", "LabelH"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", Tok.SP_24)
+	grid.add_theme_constant_override("v_separation", Tok.SP_8)
+	left.add_child(grid)
+	for k in KEYS:
+		var kl := Kit.label(str(k[0]), "LabelBody")
+		kl.add_theme_color_override("font_color", Tok.AMBER)
+		kl.custom_minimum_size = Vector2(90, 0)
+		grid.add_child(kl)
+		grid.add_child(text(str(k[1]), "LabelT2", 400))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(520, 0)
+	right.add_theme_constant_override("separation", Tok.SP_8)
+	row.add_child(right)
+	right.add_child(Kit.label("玩法", "LabelH"))
+	for f in FLOW:
+		right.add_child(Kit.label(str(f[0]), "LabelBody"))
+		right.add_child(text(str(f[1]), "LabelT2", 500))
+	right.add_child(Kit.spacer(Tok.SP_8))
+	right.add_child(text("存档每次推进自动保存。试玩中发现的问题，记下「哪里无聊、哪里看不懂、哪里想跳过」就够了。", "LabelHint", 500))

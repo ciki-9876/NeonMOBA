@@ -62,7 +62,7 @@ func _process(_d: float) -> bool:
 	match phase:
 		"start":
 			if f == 5:
-				key(KEY_3)
+				main.mnu.open_league()
 			elif f == 8:
 				# a new career starts with the tutorial prompt ("前世 · 开端"): take "skip", play the two rebirth lines up to the pick page
 				var guard := 0

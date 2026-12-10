@@ -24,7 +24,7 @@ func _process(_d: float) -> bool:
 	f += 1
 	var lg = main.lg
 	if f == 5:
-		key(KEY_3)
+		main.mnu.open_league()
 	elif f == 8:
 		lg._choose_pick(str(load("res://game/league/world.gd").pick_options(lg.pick_world)[0]))
 	elif f == 10:
