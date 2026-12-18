@@ -13,6 +13,9 @@ const HUMAN_TEAM := "spark"
 const CANDIDATES := ["rin", "rock", "mute"]
 
 ## league "pro" = 职业联赛 (international), "sec" = 次级联赛. mean = ability mean of generated regular players.
+## D18 / D39 (2026-12-18): 天穹的三名首发 Zero / Lux / Tower 能力 +4 / +5 / +4（不超过角色规范的单项 17、平均 16），
+## 让不干预时 S1 天穹夺冠约 60%（原 52%），
+## 前世笔记「S1 冠军是天穹」大多能应验。
 const TEAMS := {
 	"sky": {"name": "天穹", "short": "SKY", "league": "pro", "tier": 1, "mean": 13.0, "col": Color(0.5, 0.95, 0.95)},
 	"aur": {"name": "极光", "short": "AUR", "league": "pro", "tier": 1, "mean": 13.0, "col": Color(0.6, 1.0, 0.6)},
@@ -59,7 +62,7 @@ const CORE := {
 		"focus": ["teamwork", "awareness"], "prof": {"echo": 74, "seer": 50, "lumen": 40, "tide": 30}, "sig": {"echo": ""},
 		"persona": [6, 6, 2, 5, 1], "fame": 0, "contract": [0, "low"], "tagline": "看得最透、话说得最少的人"},
 	"zero": {"name": "凌霄", "handle": "Zero", "role": "carry", "team": "sky", "slot": "starter", "gender": "m", "nation": "CN",
-		"langs": {"zh": 3, "en": 2}, "age": 20, "attrs": [16, 17, 15, 15, 13, 16], "potential": [17, 19], "curve": "standard",
+		"langs": {"zh": 3, "en": 2}, "age": 20, "attrs": [17, 17, 16, 16, 14, 16], "potential": [17, 19], "curve": "standard",
 		"focus": ["teamwork", "awareness"], "prof": {"ember": 90, "falcon": 85, "drift": 70, "blade": 50}, "sig": {"ember": "ember_twin_blast", "falcon": ""},
 		"persona": [10, 5, 5, 10, 4], "fame": 80, "contract": [3, "top"], "tagline": "前世站在顶点的那个人"},
 	"king": {"name": "金正勋", "handle": "King", "role": "carry", "team": "aur", "slot": "starter", "gender": "m", "nation": "KR",
@@ -81,11 +84,11 @@ const CORE := {
 	# --- M4-6: promoted from the regular cast (numbers = what the cast seed generated for them before, so the balance
 	#     does not move) and new core characters of the 次级联赛. Story: docs/design/角色与剧情_S2-S5.md
 	"lux": {"name": "陆晓", "handle": "Lux", "role": "support", "team": "sky", "slot": "starter", "gender": "f", "nation": "CN",
-		"langs": {"zh": 3}, "age": 22, "attrs": [14, 11, 17, 10, 14, 12], "potential": [13, 15], "curve": "early",
+		"langs": {"zh": 3}, "age": 22, "attrs": [15, 12, 17, 11, 15, 13], "potential": [13, 15], "curve": "early",
 		"focus": ["awareness", "decision"], "prof": {"lumen": 83, "tide": 61, "harborlight": 44, "echo": 53, "seer": 67, "frost": 32, "falcon": 20}, "sig": {"lumen": ""},
 		"persona": [5, 8, 3, 6, 6], "fame": 45, "contract": [2, "high"], "tagline": "Zero 身边唯一敢说实话的人"},
 	"tower": {"name": "韩大成", "handle": "Tower", "role": "tank", "team": "sky", "slot": "starter", "gender": "m", "nation": "KR",
-		"langs": {"ko": 3, "zh": 2}, "age": 25, "attrs": [11, 12, 12, 17, 17, 13], "potential": [13.7, 14.7], "curve": "flash",
+		"langs": {"ko": 3, "zh": 2}, "age": 25, "attrs": [12, 13, 13, 17, 17, 14], "potential": [13.7, 14.7], "curve": "flash",
 		"focus": ["awareness", "reaction"], "prof": {"aegis": 72, "breakwater": 44, "rail": 53, "anchor": 38, "frost": 20, "falcon": 37, "drift": 21}, "sig": {"aegis": ""},
 		"persona": [6, 7, 4, 7, 8], "fame": 67, "contract": [3, "high"], "tagline": "天穹的老城墙，中文不好，坦克很好"},
 	"polar": {"name": "Astrid Lindqvist", "handle": "Polar", "role": "support", "team": "aur", "slot": "starter", "gender": "f", "nation": "SE",
@@ -177,7 +180,7 @@ const STAFF := {
 		"persona": [3, 9, 1, 4, 5], "tagline": "网吧角落里的老人，第一代职业选手", "story": true, "unlock": "oldman",
 		"coach": {"t": 13, "r": 17, "m": 18, "skills": ["still", "pool"], "pay": "low", "req": ""}},
 	"lin": {"name": "林泽", "handle": "林泽", "kind": "coach", "team": "sky", "gender": "m", "nation": "CN", "age": 41,
-		"persona": [6, 7, 5, 6, 5], "tagline": "天穹的老帅，求稳", "coach": {"t": 15, "r": 11, "m": 13, "skills": ["calm"], "pay": "high", "req": "pro"}},
+		"persona": [6, 7, 5, 6, 5], "tagline": "天穹的老帅，求稳", "coach": {"t": 17, "r": 11, "m": 13, "skills": ["calm"], "pay": "high", "req": "pro"}},
 	"park": {"name": "朴成浩", "handle": "Park", "kind": "coach", "team": "aur", "gender": "m", "nation": "KR", "age": 38,
 		"persona": [8, 6, 6, 7, 4], "tagline": "把 King 捧成王的人", "coach": {"t": 16, "r": 12, "m": 11, "skills": ["star"], "pay": "top", "req": "pro"}},
 	"zhao": {"name": "赵铁", "handle": "赵铁", "kind": "coach", "team": "rf", "gender": "m", "nation": "CN", "age": 45,

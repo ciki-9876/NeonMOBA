@@ -10,6 +10,7 @@ extends RefCounted
 const HeroesDB = preload("res://heroes_db.gd")
 const Maps = preload("res://game/maps.gd")
 const Draft = preload("res://game/league/draft.gd")
+const Keys = preload("res://game/league/keys.gd")
 const Series = preload("res://game/league/series.gd")
 const World = preload("res://game/league/world.gd")
 const People = preload("res://game/league/people.gd")
@@ -1274,13 +1275,15 @@ func _show_result(s: Dictionary) -> void:
 				var ix: float = x + 132.0 + float(side) * 136.0 + float(j) * 40.0
 				_box(content, ix, y + 76, 36, 36, Tok.BG0, Tok.a(scol(side), 0.5))
 				_portrait(content, hid, ix + 2, y + 78, 32, 32, _row(side))
-	# series MVP
+	# series MVP (compact) and, for the human club, 这场的关键 (D38-F2) under it
 	var mvp: String = Series.series_mvp(s)
 	var st: Dictionary = Series.series_stats(s)
 	var my := 308.0
 	var mh: float = FOOT_Y - 12.0 - my
-	_box(content, 16, my, 300, mh, Tok.BG1, Tok.AMBER)
-	_lbl(content, "系列赛 MVP", Tok.TX_16, Tok.AMBER, 16, my + 10, 300, HORIZONTAL_ALIGNMENT_CENTER)
+	var keys: Array = Keys.for_series(lg.season, s) if hs >= 0 else []
+	var mvp_h: float = 150.0 if not keys.is_empty() else mh
+	_box(content, 16, my, 300, mvp_h, Tok.BG1, Tok.AMBER)
+	_lbl(content, "系列赛 MVP", Tok.TX_16, Tok.AMBER, 16, my + 8, 300, HORIZONTAL_ALIGNMENT_CENTER)
 	if mvp != "" and st.has(mvp):
 		var e: Dictionary = st[mvp]
 		var hid := ""
@@ -1289,14 +1292,30 @@ func _show_result(s: Dictionary) -> void:
 			if int(e["heroes"][h]) > best_n:
 				best_n = int(e["heroes"][h])
 				hid = str(h)
-		_box(content, 106, my + 40, 120, 120, Tok.BG0, scol(int(e["side"])))
-		_portrait(content, hid, 108, my + 42, 116, 116, _row(int(e["side"])))
-		_lbl(content, Stories.player_name(lg.season, mvp), Tok.PX_24, Tok.T1, 16, my + 170, 300, HORIZONTAL_ALIGNMENT_CENTER)
-		_lbl(content, "%s · %s" % [lg._tname(Series.tid(s, int(e["side"]))), _hname(hid)], Tok.TX_12, Tok.T2, 16, my + 204, 300, HORIZONTAL_ALIGNMENT_CENTER)
-		_lbl(content, "%d / %d / %d" % [int(e["k"]), int(e["d"]), int(e["a"])], Tok.PX_24, Tok.AMBER, 16, my + 228, 300, HORIZONTAL_ALIGNMENT_CENTER)
-		_lbl(content, "伤害 %d%s" % [int(e["dmg"]), ("  治疗 %d" % int(e["heal"])) if float(e["heal"]) >= 1.0 else ""], Tok.TX_12, Tok.T2, 16, my + 266, 300, HORIZONTAL_ALIGNMENT_CENTER)
+		if keys.is_empty():
+			_box(content, 106, my + 40, 120, 120, Tok.BG0, scol(int(e["side"])))
+			_portrait(content, hid, 108, my + 42, 116, 116, _row(int(e["side"])))
+			_lbl(content, Stories.player_name(lg.season, mvp), Tok.PX_24, Tok.T1, 16, my + 170, 300, HORIZONTAL_ALIGNMENT_CENTER)
+			_lbl(content, "%s · %s" % [lg._tname(Series.tid(s, int(e["side"]))), _hname(hid)], Tok.TX_12, Tok.T2, 16, my + 204, 300, HORIZONTAL_ALIGNMENT_CENTER)
+			_lbl(content, "%d / %d / %d" % [int(e["k"]), int(e["d"]), int(e["a"])], Tok.PX_24, Tok.AMBER, 16, my + 228, 300, HORIZONTAL_ALIGNMENT_CENTER)
+			_lbl(content, "伤害 %d%s" % [int(e["dmg"]), ("  治疗 %d" % int(e["heal"])) if float(e["heal"]) >= 1.0 else ""], Tok.TX_12, Tok.T2, 16, my + 266, 300, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_box(content, 28, my + 36, 100, 100, Tok.BG0, scol(int(e["side"])))
+			_portrait(content, hid, 30, my + 38, 96, 96, _row(int(e["side"])))
+			_lbl(content, Stories.player_name(lg.season, mvp), Tok.TX_20, Tok.T1, 140, my + 38, 170)
+			_lbl(content, "%s · %s" % [lg._tname(Series.tid(s, int(e["side"]))), _hname(hid)], Tok.TX_12, Tok.T2, 140, my + 66, 170)
+			_lbl(content, "%d / %d / %d" % [int(e["k"]), int(e["d"]), int(e["a"])], Tok.TX_20, Tok.AMBER, 140, my + 86, 170)
+			_lbl(content, "伤害 %d" % int(e["dmg"]), Tok.TX_12, Tok.T2, 140, my + 114, 170)
 	else:
-		_lbl(content, "没有选手数据", Tok.TX_14, Tok.T3, 16, my + 120, 300, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, "没有选手数据", Tok.TX_14, Tok.T3, 16, my + 60, 300, HORIZONTAL_ALIGNMENT_CENTER)
+	if not keys.is_empty():
+		var ky: float = my + mvp_h + 10.0
+		var kh: float = FOOT_Y - 12.0 - ky
+		_box(content, 16, ky, 300, kh, Tok.BG1, Tok.CYAN)
+		_lbl(content, "这场的关键", Tok.TX_16, Tok.CYAN, 30, ky + 8, 270)
+		var line_h: float = (kh - 40.0) / float(keys.size())
+		for i in keys.size():
+			_wrap(content, "· " + str(keys[i]), Tok.TX_14, Tok.T1, 30, ky + 36.0 + float(i) * line_h, 272, line_h - 4.0)
 	# the stat table
 	var tx := 332.0
 	var tw: float = W - 16.0 - tx

@@ -52,7 +52,8 @@ func _initialize() -> void:
 	# ---------------------------------------------------------------- city cup loss
 	var found_out := false
 	var found_win := false
-	for seed in range(1, 40):
+	var found_runner := false
+	for seed in range(1, 60):
 		var c: Dictionary = Season.create(seed, {"pick": "mute", "prologue": true})
 		var g := 0
 		while str(c["phase"]) == "city" and g < 6:
@@ -64,17 +65,24 @@ func _initialize() -> void:
 			found_out = true
 			check("a lost city cup offers the scene sc_city_out", _offered(c).has("sc_city_out"), str(_offered(c)))
 			var n_before := _offered(c).size()
+			var money0: int = int(c["world"]["club"]["money"]) if c["world"].has("club") else 15000
 			Story.auto_resolve(c)
 			check("the scene resolves and is not offered twice", not _offered(c).has("sc_city_out") and n_before >= 1)
+			var money1: int = int(c["world"]["club"]["money"])
+			check("D22: losing the semi costs the club 1500", money0 - money1 == 1500, "%d -> %d" % [money0, money1])
 		elif bool(Story.state(c)["flags"].get("city_champ", false)) or bool(Story.state(c)["flags"].get("city_runner", false)):
 			found_win = true
+			if bool(Story.state(c)["flags"].get("city_runner", false)) and not found_runner:
+				found_runner = true
+				check("D22: a lost final offers sc_city_runner (not the semi scene)", _offered(c).has("sc_city_runner") and not _offered(c).has("sc_city_out"), str(_offered(c)))
 			if not _offered(c).has("sc_city_out"):
 				pass
 			else:
 				check("no loss scene after a good city cup", false, str(seed))
-		if found_out and found_win:
+		if found_out and found_win and found_runner:
 			break
 	check("found a seed where the city cup was lost", found_out)
+	check("found a seed where the city final was lost", found_runner)
 	# ---------------------------------------------------------------- S1 title and promotion scenes
 	for mode in ["title", "up"]:
 		var t: Dictionary = Season.create(12, {"pick": "mute"})
@@ -107,7 +115,7 @@ func _initialize() -> void:
 			check("S1 promotion without the title: the promotion scene is offered", str(t["phase"]) == "done" and off.has("sc_s1_up"), "%s %s" % [t["phase"], off])
 		check("%s: the other celebration is not offered" % mode, not off.has("sc_s1_up" if mode == "title" else "sc_s1_title"))
 	# ---------------------------------------------------------------- scene data
-	for id in ["sc_city_out", "sc_s1_title", "sc_s1_up"]:
+	for id in ["sc_city_out", "sc_city_runner", "sc_s1_title", "sc_s1_up"]:
 		var sc: Dictionary = SDB.SCENES[id]
 		var past := 0
 		for ch in sc["choices"]:

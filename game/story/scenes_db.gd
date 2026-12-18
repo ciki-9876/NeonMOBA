@@ -50,6 +50,7 @@ const CALLBACKS := {
 	"s1_roof": "第一个赛季结束那晚，天台上的风",
 	"s1_champion": "拿下次级联赛冠军的那一夜，周叔举起的那杯酒",
 	"city_loss": "城市赛半决赛倒在第三张图的那晚",
+	"city_final": "城市赛决赛差了半秒的那波团战",
 	# M4-6
 	"noon_answer": "那句「你打得像一个已经知道答案的人」",
 	"ash_prophecy": "媒体日上那句「明年就不一定了」",
@@ -332,7 +333,8 @@ const SCENES := {
 		"beats": [
 			{"s": "", "t": "城市赛的半决赛，我们倒在了第三张图。回到网吧的时候，天已经亮了，周叔正在擦门口那块写着赛程的小黑板。"},
 			{"s": "zhou", "t": ["名额的事不用愁。次级联赛是按报名排的，城市赛只管两样：奖金，和别人记不记得住你们的名字。", "联赛的位子是我交押金买下来的，跟城市赛没关系。丢的是奖金，还有面子。"]},
-			{"s": "zhou", "t": "奖金没了，这个月的账要再紧一紧。打不好，下个月的网费可没人替你们垫。"},
+			{"s": "zhou", "t": ["奖金没了，这个月的伙食补贴我先停了。泡面管够，鸡腿没有。", "奖金没了，账上要紧一紧：伙食补贴先停一个月。"]},
+			{"s": "", "t": "手机震了一下。本地电竞论坛的城市赛帖子里，星火的名字在第三行，后面跟着一句：「网吧队，意料之中。」"},
 			{"s": "", "t": "（这是重生之后的第一场败仗。比你记得的任何一场都疼。）"},
 		],
 		"choices": [
@@ -341,7 +343,25 @@ const SCENES := {
 			{"label": "「输一场，换一个教训。」", "past": true, "effects": [["t_sat", 2]],
 				"reply": [{"s": "zhou", "t": "嗯。教训要记在脑子里，别记在心里。去睡会儿。"}]},
 		],
-		"enter": [["t_sat", -4]]},
+		"enter": [["t_sat", -4], ["t_fame", -2], ["money", -1500, "城市赛失利：伙食补贴停发一个月"]]},
+
+	# D22（2026-12-18）：决赛输了也要有交代，比半决赛出局轻
+	"sc_city_runner": {"who": "hero_pc", "cast": ["hero_pc", "zhou", "bear"], "show": "cg", "bg": "cg_city_stage", "title": "决赛之后",
+		"s": 1, "from": 1, "to": 2, "prio": 200, "if": [["flag", "city_runner"]],
+		"beats": [
+			{"s": "", "t": "城市赛决赛，最后一波团战差了半秒。主持人念冠军名字的时候，大熊还盯着屏幕上那块没占满的核心。"},
+			{"s": "bear", "t": ["就差一点……就差那么一点点。", "核心就差一格。一格！"]},
+			{"s": "zhou", "t": ["亚军也有奖金，够把门口那块灯牌修好了。", "第二名的奖金，够交这个月的电费。你们自己挣的。"]},
+			{"s": "zhou", "t": "不过记住：进了次级联赛，没人管你们城市赛拿了第几。"},
+			{"s": "", "t": "（前世，你们连决赛都没进。可这一次，你清楚地知道那一波原本能赢。）"},
+		],
+		"choices": [
+			{"label": "「最后那波是我开早了。下次等他们先交技能。」", "effects": [["flag", "city_final_lesson"], ["t_form", 0.3], ["remember", "hero_pc", "city_final", 2]],
+				"reply": [{"s": "zhou", "t": "知道错在哪就好。最怕的是输了，还不知道输在哪。"}]},
+			{"label": "「亚军，也是我们的第一块奖牌。」", "past": true, "effects": [["t_sat", 2], ["rel", "bear", "hero_pc", 3]],
+				"reply": [{"s": "bear", "t": "对！我要把奖牌挂在收银台上面，让每个来上网的人都看见！"}]},
+		],
+		"enter": [["t_sat", -1]]},
 
 	"sc_s1_title": {"who": "hero_pc", "cast": ["hero_pc", "zhou", "bear", "fish"], "show": "cg", "bg": "cg_trophy_tv", "title": "冠军夜",
 		"beats": [
@@ -471,7 +491,8 @@ const SCENES := {
 				"reply": [{"s": "rin", "t": "……啰嗦。"}, {"s": "", "t": "她没再说话，但那天晚上，她第一次和大家一起点了外卖。"}]},
 			{"label": "「去睡觉。」", "past": true, "effects": [],
 				"reply": [{"s": "rin", "t": "嗯。"}]},
-		]},
+		],
+		"enter": [["flag", "zero_s2_seen"]]},
 
 	"sc_rock_night": {"who": "rock", "cast": ["rock", "hero_pc"], "show": "cg", "bg": "cg_cafe_night", "title": "夜班之后",
 		"s": 2, "from": 2, "to": 7, "prio": 60, "stage": {"rock": "夜班少年"}, "if": [["team_of", "rock", "spark"]],
@@ -724,7 +745,8 @@ const SCENES := {
 				"reply": [{"s": "zero", "t": "（他笑了一下，很短。）……你这种人，最讨厌了。"}]},
 			{"label": "「那你最好一直赢下去。」", "past": true, "effects": [["rel", "zero", "hero_pc", -5], ["stage", "zero", "对手"]],
 				"reply": [{"s": "zero", "t": "我会的。"}]},
-		]},
+		],
+		"enter": [["flag", "zero_s3_seen"]]},
 
 	"sc_tower_free": {"who": "hero_pc", "cast": ["tower", "hero_pc"], "show": "cg", "bg": "cg_cafe_night", "title": "老城墙",
 		"s": 3, "from": 1, "to": 5, "prio": 55, "if": [["free_agent", "tower"], ["league_of", "spark", "pro"]],
@@ -817,7 +839,8 @@ const SCENES := {
 				"reply": [{"s": "", "t": "凌晨三点半，江边。天穹的王牌和星火的队长，各自啃着一串烤玉米，谁都没提比赛。"}, {"s": "zero", "t": "下周，我还是会赢你。"}, {"s": "hero_pc", "t": "试试看。"}]},
 			{"label": "（已读，不回）", "past": true, "effects": [["stage", "zero", "对手"]],
 				"reply": [{"s": "", "t": "五分钟后，那条消息被撤回了。"}]},
-		]},
+		],
+		"enter": [["flag", "zero_s4_seen"]]},
 
 	"sc_polar_pass": {"who": "fish", "cast": ["polar", "fish"], "show": "cg", "bg": "cg_city_stage", "title": "最后一个赛季",
 		"s": 4, "from": 5, "to": 10, "prio": 65, "if": [["team_of", "fish", "spark"], ["team_of", "polar", "aur"], ["attr_avg", "fish", ">=", 12.5]],
@@ -911,6 +934,66 @@ const SCENES := {
 		],
 		"choices": [
 			{"label": "「这一晚，我醒着过。」", "past": true, "effects": [["remember", "hero_pc", "the_night", 3], ["t_form", 0.5]]},
+		]},
+
+	# ------------------------------------------------------------------ D38-F4（2026-12-18）：每季必有的宿敌时刻和「那一晚」的兜底
+	# 原本只有星火进了职业联赛才见得到 Zero；还在次级联赛（或这一季没碰上）时，他从远处出现：热搜、采访、体育版。
+	"sc_zero_far2": {"who": "hero_pc", "cast": ["hero_pc"], "show": "phone", "title": "热搜",
+		"s": 2, "from": 8, "to": 12, "prio": 60, "if": [["team_of", "zero", "sky"], ["not", ["flag", "zero_s2_seen"]]],
+		"beats": [
+			{"s": "", "t": "手机推送：「天穹 Zero 刷新职业联赛单季击倒纪录」。配图里他捧着 MVP 奖杯，没有笑。"},
+			{"s": "", "t": ["评论区第一条：「次级联赛那几支网吧队，这辈子都见不到这种场面吧。」两万个赞。", "热评第一：「这才叫职业选手。其他人都是来凑数的。」"]},
+			{"s": "", "t": "（前世，你就是在这样的评论区里一条一条往下翻，翻到天亮。）"},
+		],
+		"choices": [
+			{"label": "「两万个赞而已。明年，我们自己上热搜。」", "effects": [["flag", "zero_far_vow"], ["t_form", 0.2]],
+				"reply": [{"s": "", "t": "你把手机扣在桌上。训练室里，大家的键盘声一下也没停。"}]},
+			{"label": "……继续往下翻", "past": true, "effects": [["t_fatigue", 4]],
+				"reply": [{"s": "", "t": "等你抬起头，窗外已经有点亮了。"}]},
+		],
+		"enter": [["flag", "zero_s2_seen"]]},
+
+	"sc_zero_far3": {"who": "hero_pc", "cast": ["hero_pc", "zero"], "show": "phone", "title": "采访视频",
+		"s": 3, "from": 10, "to": 12, "prio": 60, "if": [["team_of", "zero", "sky"], ["not", ["flag", "zero_s3_seen"]]],
+		"beats": [
+			{"s": "", "t": "有人把天穹的赛后采访转进了战队群。主持人问 Zero：联赛里，还有谁值得你认真对待？"},
+			{"s": "zero", "t": ["……没有。", "（他想了很久。）……暂时没有。"]},
+			{"s": "", "t": "视频停在他起身离开的那一帧。他走得很快，像是在躲什么。"},
+			{"s": "", "t": "（前世再过一年，他就打不动了。没人知道为什么。你现在开始有点明白了。）"},
+		],
+		"choices": [
+			{"label": "「总有一天，他会认真看我们一眼。」", "effects": [["flag", "zero_noticed_far"], ["t_form", 0.2]]},
+			{"label": "关掉视频", "past": true, "effects": []},
+		],
+		"enter": [["flag", "zero_s3_seen"]]},
+
+	"sc_zero_far4": {"who": "hero_pc", "cast": ["hero_pc"], "show": "phone", "title": "体育版",
+		"s": 4, "from": 10, "to": 12, "prio": 60, "if": [["team_of", "zero", "sky"], ["not", ["flag", "zero_s4_seen"]]],
+		"beats": [
+			{"s": "", "t": "体育版的小标题：「Zero 连续三场评分垫底，天穹考虑轮换」。"},
+			{"s": "", "t": "配图是一张模糊的侧脸，帽檐压得很低。你认得那个坐姿：前世的你，在网吧柜台后面也是这么坐的。"},
+			{"s": "", "t": "（前世的这一年，他在季后赛前宣布休息，之后再也没回到首发。）"},
+		],
+		"choices": [
+			{"label": "给他发一条消息", "effects": [["rel", "zero", "hero_pc", 3], ["flag", "zero_msg_s4"]],
+				"reply": [{"s": "", "t": "消息显示已读。过了很久，对面回了一个字：「嗯。」"}]},
+			{"label": "「这是他自己的路。」", "past": true, "effects": []},
+		],
+		"enter": [["flag", "zero_s4_seen"]]},
+
+	# 「那一晚」的另一种：星火没进 S5 世界赛时，在网吧的大屏幕前醒着看完总决赛
+	"sc_s5_night_home": {"who": "hero_pc", "cast": ["hero_pc", "zhou"], "show": "cg", "bg": "cg_trophy_tv", "title": "那一晚",
+		"s": 5, "from": 11, "to": 13, "prio": 96, "if": [["phase", "done"], ["not", ["remembers", "hero_pc", "the_night"]]],
+		"beats": [
+			{"s": "", "t": "世界赛总决赛的那一晚，星火网咖的大屏幕开着，声音调到了最大。"},
+			{"s": "", "t": "前世的今晚，你就坐在这块屏幕前，看着看着睡着了。醒来的时候奖杯已经有了主人，你连最后一波团战都没看到。"},
+			{"s": "zhou", "t": ["又发呆？这场你得好好看。明年说不定就轮到你们了。", "看清楚了：站在上面的人，也是一场一场打上去的。"]},
+			{"s": "", "t": "这一次，你从第一张图看到了最后一波团战。屏幕上的光很亮，你一秒都没有闭眼。"},
+		],
+		"choices": [
+			{"label": "「这一晚，我醒着过。」", "past": true, "effects": [["remember", "hero_pc", "the_night", 2], ["t_form", 0.3]]},
+			{"label": "「明年，我要站在那片光里。」", "effects": [["remember", "hero_pc", "the_night", 2], ["flag", "s6_vow"], ["t_sat", 2]],
+				"reply": [{"s": "zhou", "t": "……行。那明年的电费，我先替你们攒着。"}]},
 		]},
 
 	"sc_s5_end": {"who": "hero_pc", "cast": ["hero_pc"], "show": "cg", "bg": "cg_rooftop", "title": "记忆的尽头",

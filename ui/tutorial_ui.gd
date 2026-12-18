@@ -178,6 +178,7 @@ func _finish() -> void:
 	if not skipped_all:
 		blk["seen"] = true
 		blk["prelife"] = pl.duplicate()
+		Meta.note_met(arch, ["hero_pc", "chen", "guwb", "prince", "bear", "fish", "zhou"], "前世 · 开端")   # D45
 	blk["steps"] = hints.learnt.duplicate()
 	Meta.save_archive(arch)
 	lg.prologue_stage = 0

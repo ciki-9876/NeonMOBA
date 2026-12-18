@@ -162,14 +162,20 @@ func _initialize() -> void:
 	check("selling or releasing frees a slot", bool(rs["ok"]) and (World.team(w, "spark")["players"] as Array).size() == 3, str(rs["why"]))
 	print("  " + str(rs["why"]) + "  money %d -> %d" % [money0, Finance.money(w)])
 	var signed := false
+	# a weak club may have to pay more than the asking salary (willingness rises with pay for greedy players)
 	for x in Market.free_agents(s, 60):
-		if str(x["label"]) != "不愿意" and int(x["fee"]) <= Finance.money(w):
-			var r2: Dictionary = Market.offer(s, {"pid": str(x["pid"]), "fee": int(x["fee"]), "pay": str(x["pay"]), "years": 2})
+		if int(x["fee"]) > Finance.money(w):
+			continue
+		var tiers: Array = World.PAY_TIERS.slice(maxi(0, World.PAY_TIERS.find(str(x["pay"]))))
+		for pay in tiers:
+			var r2: Dictionary = Market.offer(s, {"pid": str(x["pid"]), "fee": int(x["fee"]), "pay": str(pay), "years": 2})
 			if bool(r2["ok"]):
 				signed = true
-				print("  " + str(r2["why"]))
+				print("  " + str(r2["why"]) + "（薪资档 %s）" % pay)
 				break
-	check("a willing free agent signs", signed)
+		if signed:
+			break
+	check("a free agent signs (at the asking pay or more)", signed)
 	var rq: Dictionary = Market.hire_coach(s, "qin")
 	check("秦岚 can be hired after the night at the cafe", bool(rq["ok"]) and str(World.team(w, "spark")["coach"]) == "qin", str(rq["why"]))
 	check("her wage is on the weekly sheet", str(Finance.weekly_sheet(s)["costs"]).find("秦岚") >= 0)

@@ -1,5 +1,6 @@
 extends "res://ui/menu_page.gd"
-## 图鉴: 英雄 (all 18, skills and combo), 装备, 地图, 结局 (collected across lives, from the memory archive).
+## 图鉴: 英雄 (all 18, skills and combo), 装备, 地图, 人物 (people met in any life, D45), 结局 (collected across lives,
+## from the memory archive).
 ## Reads game data only (heroes_db, items_db, maps, career, meta); nothing here changes a save.
 
 const HeroesDB = preload("res://heroes_db.gd")
@@ -18,12 +19,16 @@ const SKILL_KEYS := [["w", "右键"], ["q", "Q"], ["e", "E"], ["r", "R"]]
 var hero_sel := ""
 var item_cat := "all"
 var map_sel := ""
+var person_sel := ""
+var _person_btns := {}
+const FACE := "res://art/m3/face_%s.png"
+const ROLE_ZH := {"tank": "坦克", "carry": "输出", "support": "辅助"}
 var _hero_btns := {}
 var _detail: VBoxContainer
 var _pane: Control
 
 func build() -> void:
-	set_tabs([["hero", "英雄"], ["item", "装备"], ["map", "地图"], ["ending", "结局"]])
+	set_tabs([["hero", "英雄"], ["item", "装备"], ["map", "地图"], ["people", "人物"], ["ending", "结局"]])
 	tab_id = "hero"
 	_pane = Control.new()
 	_pane.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -37,6 +42,7 @@ func on_tab(id: String) -> void:
 	match id:
 		"item": _items()
 		"map": _maps()
+		"people": _people()
 		"ending": _endings()
 		_: _heroes()
 
@@ -327,6 +333,135 @@ class MapThumb extends Control:
 			draw_rect(Rect2(ctr + Vector2(sx * 1000.0 * k - 5.0, -5.0), Vector2(10, 10)), Tok.T3)
 
 # ============================================================ 结局
+# ============================================================ 人物 (D45)
+func _people() -> void:
+	var arch := Meta.load_archive()
+	var met: Dictionary = arch.get("people", {})
+	var all: Array = Meta.people_ids()
+	var shown := []
+	for pid in all:
+		if met.has(pid):
+			shown.append(pid)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", Tok.SP_24)
+	_pane.add_child(row)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(6.0 * 96.0 + 5.0 * 8.0, 0)
+	left.add_theme_constant_override("separation", Tok.SP_8)
+	row.add_child(left)
+	left.add_child(Kit.label("已遇见 %d / %d · 只收录你在某一世里见过的人" % [shown.size(), all.size()], "LabelT2"))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	_person_btns.clear()
+	for pid in shown:
+		var info: Dictionary = Meta.person_info(pid)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(96, 112)
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.pressed.connect(_pick_person.bind(pid))
+		var v := VBoxContainer.new()
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 2)
+		v.add_child(_face(pid, 72))
+		var nm := Kit.label(_short_name(pid, info), "", HORIZONTAL_ALIGNMENT_CENTER)
+		nm.clip_text = true
+		nm.custom_minimum_size.x = 90
+		v.add_child(nm)
+		b.add_child(v)
+		grid.add_child(b)
+		_person_btns[pid] = b
+	var dscroll := ScrollContainer.new()
+	dscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(dscroll)
+	_detail = VBoxContainer.new()
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail.add_theme_constant_override("separation", Tok.SP_8)
+	dscroll.add_child(_detail)
+	if shown.is_empty():
+		_detail.add_child(Kit.label("还没有遇见任何人", "LabelH"))
+		_detail.add_child(text("开始一段生涯：你在剧情里、队里、赛场上见过的人，都会记在这里，下一世也还在。", "LabelT2"))
+		return
+	_pick_person(person_sel if shown.has(person_sel) else str(shown[0]))
+
+static func _short_name(pid: String, info: Dictionary) -> String:
+	var h: String = str(info.get("handle", ""))
+	return h if h != "" else str(info.get("name", pid))
+
+func _face(pid: String, box: float) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(box, box)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var path := FACE % pid
+	if not ResourceLoader.exists(path):
+		var ph := Kit.label("?", "LabelTitle", HORIZONTAL_ALIGNMENT_CENTER)
+		ph.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		holder.add_child(ph)
+		return holder
+	var tr := TextureRect.new()
+	tr.texture = load(path)
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tr)
+	return holder
+
+func _pick_person(pid: String) -> void:
+	person_sel = pid
+	for k in _person_btns:
+		(_person_btns[k] as Button).theme_type_variation = "ButtonTabOn" if str(k) == pid else ""
+	clear(_detail)
+	var info: Dictionary = Meta.person_info(pid)
+	var e: Dictionary = Meta.load_archive().get("people", {}).get(pid, {})
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", Tok.SP_16)
+	_detail.add_child(head)
+	var frame := PanelContainer.new()
+	frame.theme_type_variation = "PanelL2"
+	frame.add_child(_face(pid, 112))
+	head.add_child(frame)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", Tok.SP_4)
+	iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(iv)
+	var handle: String = str(info.get("handle", ""))
+	var real: String = str(info.get("name", ""))
+	if pid == "hero_pc":
+		handle = "你"
+	iv.add_child(Kit.label(handle if handle != "" else real, "LabelTitle"))
+	var sub := []
+	if real != "" and real != handle:
+		sub.append(real)
+	sub.append(str(info.get("kind", "")))
+	var role: String = str(info.get("role", ""))
+	if ROLE_ZH.has(role):
+		sub.append(ROLE_ZH[role])
+	iv.add_child(Kit.label(" · ".join(PackedStringArray(sub)), "LabelBody"))
+	var tagline: String = str(info.get("tagline", ""))
+	if tagline != "":
+		iv.add_child(Kit.label("「%s」" % tagline, "LabelT2"))
+	var lives: Array = e.get("lives", [])
+	var first := "第 %d 世 · %s" % [int(e.get("first", 1)), str(e.get("when", ""))]
+	_detail.add_child(text("初遇：" + first + ("　·　在 %d 世里见过" % lives.size() if lives.size() > 1 else ""), "LabelHint"))
+	var last: String = str(e.get("last", ""))
+	var pn := Kit.panel("PanelL2")
+	pn.add_child(text(("上一世（第 %d 世）的结局：\n" % int(e.get("last_life", 0)) + last) if last != "" else "打完一世之后，这里会留下他们那一世的结局。", "LabelT2" if last != "" else "LabelHint"))
+	_detail.add_child(pn)
+
 func _endings() -> void:
 	var arch := Meta.load_archive()
 	var seen: Array = arch["endings_seen"]

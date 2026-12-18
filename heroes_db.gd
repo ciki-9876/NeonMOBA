@@ -24,7 +24,7 @@ const HEROES := {
 	"drift": {
 		"name": "霓虹漂移者", "short": "漂移者", "role": "carry", "title": "射手 · 远程 · 控场法刺", "c3": true,
 		"blurb": "按住右键蓄力脉冲射线标记对手，Q 闪烁进场引爆晕眩，奇点黑洞一次清场。",
-		"stats": {"hp": 970, "atk": 86, "interval": 0.97, "def": 55, "res": 41, "mana": 644, "hpr": 5.1, "mpr": 2.9, "ms": 305},
+		"stats": {"hp": 1010, "atk": 86, "interval": 0.97, "def": 55, "res": 41, "mana": 644, "hpr": 5.1, "mpr": 2.9, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1200.0, "vision": 950.0, "radius": 16.0,
 		"sprite": "player", "art": "res://art/heroes_b/drift.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_drift.gd",
@@ -61,7 +61,7 @@ const HEROES := {
 	"blade": {
 		"name": "绯刃", "short": "绯刃", "role": "carry", "title": "近战 · 输出 · 突进爆发", "c3": true,
 		"blurb": "右键瞬影斩冲向鼠标烙下血印，处决引爆血印打出爆发，千刃剑舞化身剑影，连斩时不受伤害。",
-		"stats": {"hp": 1950, "atk": 112, "interval": 1.04, "def": 64, "res": 39, "mana": 478, "hpr": 6.7, "mpr": 2.2, "ms": 315},
+		"stats": {"hp": 1830, "atk": 109, "interval": 1.04, "def": 64, "res": 39, "mana": 478, "hpr": 6.7, "mpr": 2.2, "ms": 315},
 		"range": 150.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.25, "backswing": 0.33, "proj_speed": 0.0, "vision": 900.0, "radius": 17.0,
 		"sprite": "blade", "art": "res://art/heroes_b/blade.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_blade.gd",
@@ -140,7 +140,7 @@ const HEROES := {
 	"anchor": {
 		"name": "重锚", "short": "重锚", "role": "tank", "title": "坦克 · 近战 · 钩锁开团", "c3": true,
 		"blurb": "右键锚钩把后排拖进人堆，震地减速，深渊漩涡把一群人吸到一起晕住。",
-		"stats": {"hp": 1460, "atk": 96, "interval": 1.36, "def": 37, "res": 37, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
+		"stats": {"hp": 1540, "atk": 96, "interval": 1.36, "def": 37, "res": 37, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
 		"range": 160.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.35, "backswing": 0.4, "proj_speed": 0.0, "vision": 850.0, "radius": 21.0,
 		"sprite": "anchor", "art": "res://art/heroes_b/anchor.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 1.3, 0.4),
@@ -182,7 +182,7 @@ const HEROES := {
 	"lumen": {
 		"name": "圣光", "short": "圣光", "role": "support", "title": "辅助 · 远程 · 治疗", "c3": true,
 		"blurb": "右键隔空治疗鼠标附近的队友并驱散控制，圣光审判伤人又奶己，大招全队复苏。",
-		"stats": {"hp": 1130, "atk": 83, "interval": 1.27, "def": 40, "res": 41, "mana": 759, "hpr": 5.0, "mpr": 3.4, "ms": 300},
+		"stats": {"hp": 1190, "atk": 83, "interval": 1.27, "def": 40, "res": 41, "mana": 759, "hpr": 5.0, "mpr": 3.4, "ms": 300},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1050.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "lumen", "art": "res://art/heroes_b/lumen.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 2.2, 0.8),
@@ -303,7 +303,7 @@ const HEROES := {
 	"ember": {
 		"name": "烬星法师", "short": "烬星", "role": "carry", "title": "输出 · 远程 · 范围爆破", "c3": true,
 		"blurb": "按住右键蓄力灼焰弹，蓄得越久越粗、越远、越痛；炎爆术覆盖落点，陨星坠落收割被定住的人群。身板脆。",
-		"stats": {"hp": 1130, "atk": 90, "interval": 1.17, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
+		"stats": {"hp": 1090, "atk": 82, "interval": 1.17, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.3, "proj_speed": 1150.0, "vision": 950.0, "turn": 17.0, "radius": 16.0,
 		"sprite": "ember", "art": "res://art/heroes_b/ember.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
@@ -347,7 +347,7 @@ const HEROES := {
 	"tide": {
 		"name": "潮歌祭司", "short": "潮歌", "role": "support", "title": "辅助 · 远程 · 潮汐增益", "c3": true,
 		"blurb": "右键涌泉治疗鼠标附近的队友并持续回血，漩涡拖慢对手，全队潮汐加速；惊涛骇浪一次性治疗队友、减速对手。",
-		"stats": {"hp": 1180, "atk": 83, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
+		"stats": {"hp": 1240, "atk": 83, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
 		"range": 440.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1000.0, "vision": 1000.0, "turn": 18.0, "radius": 16.0,
 		"sprite": "tide", "art": "res://art/heroes_b/tide.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
@@ -474,7 +474,7 @@ const HEROES := {
 	"echo": {
 		"name": "回响", "short": "回响", "role": "support", "title": "辅助 · 远程 · 增益与沉默", "c3": true,
 		"blurb": "右键谐振链接给队友套盾、加攻速，静音波沉默一条线上的对手，终曲在战场中央奏响：对手减速掉血，队友回血。",
-		"stats": {"hp": 1000, "atk": 80, "interval": 1.22, "def": 44, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
+		"stats": {"hp": 960, "atk": 80, "interval": 1.22, "def": 44, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1100.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "echo", "art": "res://art/heroes_b/echo.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 0.8, 2.4),
@@ -556,7 +556,7 @@ const HEROES := {
 	"cinderline": {
 		"name": "焰缆", "short": "焰缆", "role": "carry", "title": "输出 · 远程 · 牵制收割", "c3": true,
 		"blurb": "按住右键蓄力射出贯穿火索，蓄得越久伤害越高并压低对手速度；延迟爆燃封走位，天幕贯星惩罚扎堆敌人。",
-		"stats": {"hp": 1360, "atk": 110, "interval": 0.94, "def": 49, "res": 44, "mana": 660, "hpr": 5.6, "mpr": 3.0, "ms": 310},
+		"stats": {"hp": 1490, "atk": 118, "interval": 0.94, "def": 49, "res": 44, "mana": 660, "hpr": 5.6, "mpr": 3.0, "ms": 310},
 		"range": 475.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1150.0, "vision": 960.0, "radius": 16.0,
 		"sprite": "cinderline", "art": "res://art/heroes_b/cinderline.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.35, 0.8, 0.32),

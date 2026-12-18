@@ -49,9 +49,9 @@ func _initialize() -> void:
 	check("秦岚, 陈默, 阿丽, Hans, 钟伯 start free", ["qin", "chenmo", "ali", "hans", "oldman"].all(func(x): return str(w["staff"][x]["team"]) == ""))
 	check("coaches of the clubs are settled in", Coach.ramp(w["staff"]["lin"]) == 1.0 and int(w["staff"]["lin"]["wt"]) == 4)
 	check("a club without a coach counts as the NONE sheet", Coach.attr(w, "spark", "t") == 4.0 and Coach.attr(w, "spark", "r") == 5.0)
-	# --- effects
+	# --- effects (林泽 战术 17 since D39: draft noise 1 − 0.06 × 12)
 	check("draft noise: 禁选大师 0, no coach by tier, 林泽 by 战术", Coach.draft_noise(w, World.team(w, "spark")) == 1.0
-		and is_equal_approx(Coach.draft_noise(w, World.team(w, "sky")), 1.0 - 0.06 * 10.0), str(Coach.draft_noise(w, World.team(w, "sky"))))
+		and is_equal_approx(Coach.draft_noise(w, World.team(w, "sky")), 1.0 - 0.06 * 12.0), str(Coach.draft_noise(w, World.team(w, "sky"))))
 	check("Draft.noise_for goes through the coach", Draft.noise_for(World.team(w, "sky"), w) == Coach.draft_noise(w, World.team(w, "sky")))
 	var ps := [prof(12.0, "a"), prof(12.0, "b"), prof(12.0, "c")]
 	Coach.apply_match(w, "spark", {}, ps)

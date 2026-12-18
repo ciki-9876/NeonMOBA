@@ -263,9 +263,9 @@ const MATCHES := {
 	"m1_bots": {"kind": "rounds", "to_win": 1, "ours": ["hero_pc:ember", "bear:anchor", "fish:seer"], "theirs": "bots",
 		"handicap": -4.0, "foe_hp": 0.65, "title": "星火网咖 · 三人开黑", "steps": ""},
 	"m2_trial": {"kind": "rounds", "to_win": 2, "pick": ["ember", "blade"], "ours": ["hero_pc:?", "chen:seer", "member:aegis"],
-		"theirs": "gu_team", "handicap": -2.0, "foe_hp": 0.89, "title": "电竞社 · 校队选拔", "steps": "rounds", "result": "x2"},
+		"theirs": "gu_team", "handicap": -2.0, "foe_hp": 0.83, "title": "电竞社 · 校队选拔", "steps": "rounds", "result": "x2"},
 	"m5_final": {"kind": "rounds", "to_win": 3, "ours": "draft", "theirs": "draft", "handicap": 1.0,
-		"foe_hp": {"ban_falcon": 1.0, "no_ban": 1.25},   # 校准值：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
+		"foe_hp": {"ban_falcon": 0.96, "no_ban": 1.08},   # 校准值（D42 后 2026-12-18 重校）：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
 		"title": "校际赛 · 临江理工 vs 金桥学院", "steps": "", "result": "x5"},
 }
 
@@ -290,13 +290,15 @@ const DRAFT := {
 ## 简化禁选里的对位提示，只针对这 9 个英雄。D36（2026-12-06）用 tools/counter_test.py 做 2×2 对照实测
 ## （X 对 Z 比同职业中性英雄多赢多少、再扣掉对中性对手的差，回合胜率，每格 200–400 张图），只保留置信区间不含 0 的：
 ##   绯刃克鹰隼 +10.7、鹰隼克回响 +10.0、鹰隼克重锚 +6.2、霜铠克绯刃 +5.4（个百分点）。
-## 测过但不成立的：回响克鹰隼、重锚克鹰隼（反向）、星语克鹰隼、鹰隼克霜铠、烬星克霜铠、鹰隼克磁轨、回响克磁轨。
+## D42 复测（2026-12-18，D31 和英雄调整之后，每格 200 张）：绯刃克鹰隼 +6.4、鹰隼克回响 +6.8、鹰隼克重锚 +6.8 仍然成立；
+## 霜铠克绯刃 +3.6 [−2.3, +9.4] 不再成立，从提示里撤掉。
+## 测过但不成立的：回响克鹰隼、重锚克鹰隼（反向）、星语克鹰隼、鹰隼克霜铠、烬星克霜铠、鹰隼克磁轨、回响克磁轨、霜铠克绯刃（D42）。
 ## 文案仍只说「容易」，不下绝对的断言；weak 为空表示没有测出明显吃亏的对位。
 const COUNTERS := {
 	"falcon": {"weak": ["blade"], "why": "鹰隼站桩蓄力、自己不会位移：被绯刃突进贴脸时，容易一枪都打不出来"},
 	"echo": {"weak": ["falcon"], "why": "回响身板脆、射程只有鹰隼的一半：鹰隼从远处蓄满的一枪，他够不着也躲不开"},
 	"anchor": {"weak": ["falcon"], "why": "重锚要走近才能出钩：走过去的这一路，鹰隼可以一直远远点他"},
-	"blade": {"weak": ["frost"], "why": "绯刃要贴身才能打：被霜铠定住、减速缠住，就容易冲不进后排"},
+	"blade": {"weak": [], "why": "模拟里没有测出明显吃亏的对位"},
 	"rail": {"weak": [], "why": "模拟里没有测出明显吃亏的对位"},
 	"frost": {"weak": [], "why": "模拟里没有测出明显吃亏的对位"},
 	"ember": {"weak": [], "why": "模拟里没有测出明显吃亏的对位"},

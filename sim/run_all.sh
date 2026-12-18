@@ -4,7 +4,7 @@
 #   sim/run_all.sh -q              快速：只跑 test_*（约 1–2 分钟）
 #   sim/run_all.sh -j 4            并行 4 个（默认 = CPU 核数，最多 4）
 #   sim/run_all.sh tutorial m46    只跑名字里带这些词的
-# 判定：退出码 0、输出里没有 SCRIPT ERROR、没有以 FAIL 开头的行、没有 "RESULT FAIL"。完整日志在 $LOGDIR（默认 /tmp/neon_tests）。
+# 判定：退出码 0、输出里没有 SCRIPT ERROR 和 SAVE SCHEMA（存档结构检查，见 game/league/save_schema.gd）、没有以 FAIL 开头的行、没有 "RESULT FAIL"。完整日志在 $LOGDIR（默认 /tmp/neon_tests）。
 # 环境变量：GODOT（godot 可执行文件，默认 godot），TIMEOUT（每个脚本的秒数上限，默认 600）。
 set -u
 cd "$(dirname "$0")/.."
@@ -63,6 +63,7 @@ run_one() {  # $1 = "sim/x.gd" 或 "sim/x.gd:参数"
 	[ $code -eq 124 ] && why="超时(${TIMEOUT}s)"
 	[ -z "$why" ] && [ $code -ne 0 ] && why="退出码 $code"
 	[ -z "$why" ] && grep -q "SCRIPT ERROR" "$log" && why="SCRIPT ERROR"
+	[ -z "$why" ] && grep -q "SAVE SCHEMA" "$log" && why="存档结构不符（SAVE SCHEMA）"
 	[ -z "$why" ] && grep -qE "^FAIL\b|RESULT FAIL|^FAILS: [1-9]|^fails: [1-9]" "$log" && why="$(grep -cE '^FAIL\b' "$log") 项 FAIL"
 	[ -z "$why" ] && [ -n "$args" ] && ! grep -q '"deterministic":true' "$log" && ! grep -q "DETERMINISM: OK" "$log" && why="确定性检查未通过"
 	if [ -z "$why" ]; then printf "通过  %-28s %4ds\n" "$name" $((t1 - t0)); echo "$name ok" >"$LOGDIR/$name.res"

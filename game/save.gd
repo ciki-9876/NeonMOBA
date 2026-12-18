@@ -6,7 +6,10 @@ extends RefCounted
 
 const VERSION := 2      # 2: two-tier league, fixed world, story (M1/M2); version-1 saves are not loaded
 const AUTO := "user://league_auto.sav"
+## D44: manual slots next to the autosave (user://league_1.sav …); a slot is a copy of the career when it was saved
+const SLOTS := ["1", "2", "3"]
 const MAGIC := "NEONDRIFT-SAVE"
+const SaveSchema = preload("res://game/league/save_schema.gd")
 
 static func path(slot: String) -> String:
 	return AUTO if slot == "auto" else "user://league_%s.sav" % slot
@@ -16,6 +19,9 @@ static func exists(slot := "auto") -> bool:
 
 ## true on success
 static func save_season(season: Dictionary, slot := "auto") -> bool:
+	if OS.is_debug_build():          # D40: catch misspelt keys and wrong value kinds while developing / testing
+		for e in SaveSchema.check(season):
+			push_error("SAVE SCHEMA: " + str(e))
 	var p := path(slot)
 	var tmp := p + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

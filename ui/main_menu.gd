@@ -9,6 +9,7 @@ const Save = preload("res://game/save.gd")
 const Meta = preload("res://game/league/meta.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Page = preload("res://ui/menu_page.gd")
+const SaveSlotsT = preload("res://ui/save_slots.gd")
 
 var mnu: Node = null           # ui/menus.gd
 var items: Array = []          # [{id, text, enabled, note}]
@@ -26,6 +27,7 @@ var _timer: Timer
 var _info := {}
 var _have_save := false
 var _bad_save := false
+var _any_slot := false
 var _arch := {}
 
 const MENU_W := 344.0
@@ -133,11 +135,16 @@ func refresh() -> void:
 	var lg = mnu.app.lg if mnu.app != null else null
 	_have_save = (not _info.is_empty() and Save.compatible(_info)) or (lg != null and not lg.season.is_empty())
 	_bad_save = not _info.is_empty() and not Save.compatible(_info) and not _have_save
+	_any_slot = false
+	for slot in ["auto"] + Save.SLOTS:
+		if Save.compatible(Save.peek(slot)):
+			_any_slot = true
 	_arch = Meta.load_archive()
 	var memory_open: bool = not Meta.is_new(_arch)
 	items = [
 		{"id": "continue", "text": "继续游戏", "enabled": _have_save, "note": "" if _have_save else ("存档版本不符" if _bad_save else "没有存档")},
 		{"id": "new", "text": "开始新游戏", "enabled": true, "note": ""},
+		{"id": "load", "text": "读取存档", "enabled": _any_slot, "note": "" if _any_slot else "没有存档"},
 		{"id": "free", "text": "自由对战", "enabled": true, "note": "3V3 练习"},
 		{"id": "codex", "text": "图鉴", "enabled": true, "note": ""},
 		{"id": "memory", "text": "记忆空间", "enabled": memory_open, "note": "" if memory_open else "打完一世后开启"},
@@ -241,27 +248,10 @@ func _build_career() -> void:
 		career_box.add_child(Kit.label("前世记忆 %d 点 · 已走过 %d 世 · 结局 %d / %d" % [int(_arch["memory"]), int(_arch["lives"]), int(Meta.records(_arch)["endings_seen"]), Meta.ENDING_ORDER.size()], "LabelHint"))
 
 func _phase_line(info: Dictionary) -> String:
-	var no: int = int(info.get("season_no", 1))
-	match str(info.get("phase", "")):
-		"city": return "序章 · 城市赛"
-		"regular": return "S%d · 常规赛 第 %d 周" % [no, int(info.get("week", 0)) + 1]
-		"playoffs": return "S%d · 季后赛" % no
-		"promo": return "S%d · 升降级附加赛" % no
-		"worlds": return "S%d · 世界赛" % no
-		"cup": return "S%d · 杯赛" % no
-	return "S%d · 赛季结束" % no
+	return SaveSlotsT.phase_line(info)
 
 static func _ago(t: int) -> String:
-	if t <= 0:
-		return ""
-	var d: int = int(Time.get_unix_time_from_system()) - t
-	if d < 90:
-		return "刚刚"
-	if d < 3600:
-		return "%d 分钟前" % (d / 60)
-	if d < 86400:
-		return "%d 小时前" % (d / 3600)
-	return "%d 天前" % (d / 86400)
+	return SaveSlotsT.ago(t)
 
 # ============================================================ hero card (cycles through the roster)
 func _next_hero() -> void:
@@ -362,6 +352,7 @@ func _activate(i: int) -> void:
 				_notice("存档无法读取：可能已损坏，或来自不兼容的版本。")
 				refresh()
 		"new": _new_game()
+		"load": mnu.open_page("slots")
 		"free": mnu._open_select(C.M.ROUNDS)
 		"codex": mnu.open_page("codex")
 		"memory": mnu.app.lg.open_memory()

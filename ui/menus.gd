@@ -17,6 +17,7 @@ const Ring = preload("res://view/ring.gd")
 const MainMenuT = preload("res://ui/main_menu.gd")
 const CodexT = preload("res://ui/codex.gd")
 const SettingsPageT = preload("res://ui/settings_page.gd")
+const SlotsPageT = preload("res://ui/slots_page.gd")
 const HelpPageT = preload("res://ui/help_page.gd")
 const MatchT = preload("res://game/match.gd")
 var gm: MatchT
@@ -41,6 +42,7 @@ var main_menu: Control
 var codex: Control
 var settings_page: Control
 var help_page: Control
+var slots_page: Control
 var pages := {}
 var menu_arena: Control
 var arena_opts: Array = []
@@ -77,7 +79,9 @@ func _build_menu() -> void:
 	settings_page.setup(self, "设置", menu_root)
 	help_page = HelpPageT.new()
 	help_page.setup(self, "操作说明", menu_root)
-	pages = {"codex": codex, "settings": settings_page, "help": help_page}
+	slots_page = SlotsPageT.new()
+	slots_page.setup(self, "读取存档", menu_root)
+	pages = {"codex": codex, "settings": settings_page, "help": help_page, "slots": slots_page}
 	# round mode: 3V3 setup
 	menu_arena = Control.new()
 	menu_arena.set_anchors_preset(Control.PRESET_FULL_RECT)

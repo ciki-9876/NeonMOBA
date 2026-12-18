@@ -15,12 +15,12 @@ const World = preload("res://game/league/world.gd")
 const ORDER := [["ban", 0], ["ban", 1], ["ban", 0], ["ban", 1],
 	["pick", 0], ["pick", 1], ["pick", 1], ["pick", 0], ["pick", 0], ["pick", 1]]
 
-## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger), from the D7 balance pass (2026-12-03,
-## docs/design/英雄设计体系_3C.md 第七节（三）): random lineups of all 18 heroes, 260–330 maps per hero (the four heroes
-## changed in the last round: 90–105 maps). Formula: (win rate − 50%) / 100.
-## The AI drafts with it and the quick
-## resolver uses it (Draft.value adds 2 × prior ability points).
-const HERO_PRIOR := {"ember": 0.08, "echo": 0.06, "frost": 0.05, "bedrock": 0.05, "harborlight": 0.03, "rail": 0.02, "banner": 0.02, "blade": 0.01, "lumen": 0.01, "breakwater": 0.00, "falcon": 0.00, "drift": 0.00, "aegis": -0.01, "anchor": -0.02, "tide": -0.03, "downpour": -0.05, "cinderline": -0.05, "seer": -0.06}
+## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger), from the D42 balance pass (2026-12-18,
+## docs/design/英雄设计体系_3C.md 第七节（五）): random lineups of all 18 heroes on the four core maps after D31
+## (capture 4.5 s), counted only from the batches after each hero's last change: 300–390 maps per hero, 190–220 for
+## 烬星 / 焰缆, 100–130 for 绯刃 / 漂移者. Formula: (win rate − 50%) / 100.
+## The AI drafts with it and the quick resolver uses it (Draft.value adds 2 × prior ability points).
+const HERO_PRIOR := {"blade": 0.08, "echo": 0.06, "frost": 0.04, "bedrock": 0.03, "cinderline": 0.03, "lumen": 0.02, "aegis": 0.01, "banner": 0.01, "ember": 0.00, "rail": 0.00, "harborlight": -0.02, "seer": -0.02, "anchor": -0.04, "breakwater": -0.04, "falcon": -0.04, "downpour": -0.05, "tide": -0.05, "drift": -0.06}
 
 # ------------------------------------------------------------ map veto
 ## state: {"pool": [...], "maps": [m1, m2, m3], "bans": [...], "step": 0..3}; steps: A pick, B pick, A ban, done

@@ -194,6 +194,8 @@ static func claim(season: Dictionary, arch: Dictionary, now := 0) -> Dictionary:
 		arch["endings_seen"].append(res["ending"])
 	if cid != "":
 		arch["claimed"].append(cid)
+	note_people(arch, season)
+	_people_epilogues(arch, season, int(arch["lives"]) + 1)
 	arch["lives"] = int(arch["lives"]) + 1
 	arch["hall"].append(_hall_entry(season, res, int(arch["lives"]), now))
 	while (arch["hall"] as Array).size() > HALL_MAX:
@@ -216,6 +218,127 @@ static func _hall_entry(season: Dictionary, res: Dictionary, life: int, now: int
 		"pick": World.display_name(w, pick) if pick != "" else "", "bear": Scenes.stage_of(season, "bear"), "fish": Scenes.stage_of(season, "fish"),
 		"changed": int(res["changed"]), "points": int(res["total"]), "nodes": (career.get("meta", []) as Array).duplicate()}
 
+# ============================================================ D45 图鉴「人物」: the people met, across lives
+## arch["people"] = {pid: {"first": life number it was first met in, "when": "S1 第 3 周", "lives": [life numbers],
+##                         "last": text of how the last settled life ended for this person ("" before any)}}
+## Only people of the story (core players, the staff who appear in scenes, the foreign rivals) are recorded, and only
+## once the player has met them, so the codex never shows someone from later in the story ahead of time.
+
+## every person the codex can show, in display order
+static func people_ids() -> Array:
+	var Scenes_DB = load("res://game/story/scenes_db.gd")
+	var in_scenes := {}
+	for id in Scenes_DB.SCENES:
+		for c in Scenes_DB.SCENES[id].get("cast", []):
+			in_scenes[str(c)] = true
+	var out := []
+	for pid in Cast.CORE:
+		out.append(str(pid))
+	for sid in Cast.STAFF:
+		if bool(Cast.STAFF[sid].get("story", false)) or in_scenes.has(str(sid)):
+			out.append(str(sid))
+	for rid in Cast.RIVALS:
+		out.append(str(rid))
+	return out
+
+## {"name", "handle", "tagline", "kind": 选手 / 教练 / 老板 / … , "role", "team", "gender"} from the cast tables
+static func person_info(pid: String) -> Dictionary:
+	if Cast.CORE.has(pid):
+		var c: Dictionary = Cast.CORE[pid]
+		return {"name": str(c.get("name", "")), "handle": str(c.get("handle", "")), "tagline": str(c.get("tagline", "")), "kind": "选手",
+			"role": str(c.get("role", "")), "team": str(c.get("team", "")), "gender": str(c.get("gender", "m"))}
+	if Cast.STAFF.has(pid):
+		var st: Dictionary = Cast.STAFF[pid]
+		var kinds := {"coach": "教练", "owner": "老板", "media": "媒体", "family": "家人", "friend": "朋友", "sponsor": "赞助商"}
+		return {"name": str(st.get("name", "")), "handle": str(st.get("handle", "")), "tagline": str(st.get("tagline", "")),
+			"kind": str(kinds.get(str(st.get("kind", "")), "身边的人")), "role": "", "team": str(st.get("team", "")), "gender": str(st.get("gender", "m"))}
+	if Cast.RIVALS.has(pid):
+		var r: Dictionary = Cast.RIVALS[pid]
+		return {"name": str(r.get("name", "")), "handle": pid.capitalize(), "tagline": str(r.get("tagline", "")), "kind": "外赛区宿敌",
+			"role": "", "team": str(r.get("club", "")), "gender": "m"}
+	return {}
+
+## the people of the codex met in this career: shown in the story, in a scene, in the club, or across the table in a series
+static func met_in(season: Dictionary) -> Array:
+	var Scenes = load("res://game/story/scenes.gd")
+	var Scenes_DB = load("res://game/story/scenes_db.gd")
+	var known := {}
+	for pid in people_ids():
+		known[pid] = true
+	var met := {}
+	for pid in Scenes.shown_people(season):
+		met[str(pid)] = true
+	var st: Dictionary = season.get("world", {}).get("story", {})
+	for id in st.get("scenes", {}):
+		for c in Scenes_DB.SCENES.get(id, {}).get("cast", []):
+			met[str(c)] = true
+	var w: Dictionary = season.get("world", {})
+	var human: String = str(season.get("human", ""))
+	var clubs := {human: true}
+	for s in season.get("done", []):
+		if str(s.get("a", "")) == human or str(s.get("b", "")) == human:
+			clubs[str(s["a"])] = true
+			clubs[str(s["b"])] = true
+	for t in w.get("teams", []):
+		if clubs.has(str(t.get("id", ""))):
+			for pid in t.get("players", []):
+				met[str(pid)] = true
+			if str(t.get("coach", "")) != "":
+				met[str(t["coach"])] = true
+	var out := []
+	for pid in people_ids():
+		if met.has(pid):
+			out.append(pid)
+	return out
+
+## record the people met so far in this career; true when the archive changed (then it needs saving)
+static func note_people(arch: Dictionary, season: Dictionary) -> bool:
+	if not arch.has("people"):
+		arch["people"] = {}
+	var life: int = int(arch.get("lives", 0)) + 1
+	var when := "S%d 第 %d 周" % [int(season.get("no", 1)), maxi(1, int(season.get("week", 0)))]
+	var changed := false
+	for pid in met_in(season):
+		var e: Dictionary = arch["people"].get(pid, {})
+		if e.is_empty():
+			e = {"first": life, "when": when, "lives": [], "last": ""}
+			arch["people"][pid] = e
+			changed = true
+		if not (e["lives"] as Array).has(life):
+			e["lives"].append(life)
+			changed = true
+	return changed
+
+## people met outside a career (the tutorial's past life): recorded with their own "when"
+static func note_met(arch: Dictionary, pids: Array, when: String) -> void:
+	if not arch.has("people"):
+		arch["people"] = {}
+	var life: int = int(arch.get("lives", 0)) + 1
+	var ok := {}
+	for pid in people_ids():
+		ok[pid] = true
+	for pid in pids:
+		if ok.has(str(pid)) and not arch["people"].has(str(pid)):
+			arch["people"][str(pid)] = {"first": life, "when": when, "lives": [], "last": ""}
+
+## a life is settled: keep where each person ended up (their 人物志 epilogue, or the story's ending for them)
+static func _people_epilogues(arch: Dictionary, season: Dictionary, life: int) -> void:
+	var Scenes = load("res://game/story/scenes.gd")
+	var Scenes_DB = load("res://game/story/scenes_db.gd")
+	var ends: Dictionary = Story.endings(season)
+	for pid in arch["people"]:
+		var e: Dictionary = arch["people"][pid]
+		if not (e["lives"] as Array).has(life):
+			continue
+		var text := ""
+		if Scenes_DB.STAGES.has(pid):
+			text = Scenes.epilogue(season, str(pid))
+		elif ends.has(pid):
+			text = str(ends[pid])
+		if text != "":
+			e["last"] = text
+			e["last_life"] = life
+
 # ============================================================ records for the hall of fame page
 ## {"best_ending": id|"", "worlds_titles": max, "changed": max, "naked_best": id|"", "endings_seen": n of 7}
 static func records(arch: Dictionary) -> Dictionary:
@@ -237,7 +360,7 @@ static func records(arch: Dictionary) -> Dictionary:
 # ============================================================ the archive file
 static func empty() -> Dictionary:
 	return {"memory": 0, "earned": 0, "unlocked": [], "endings_seen": [], "claimed": [], "hall": [], "lives": 0, "enabled": [],
-		"tutorial": {}}      # 新手剧情: {"done", "seen", "prelife": {x2, x5, ban_falcon, replied, chen, vow}, "steps": {教学步骤 id: true}}, see game/story/tutorial.gd
+		"tutorial": {}, "people": {}}      # people: D45 图鉴「人物」, see note_people. 新手剧情: {"done", "seen", "prelife": {x2, x5, ban_falcon, replied, chen, vow}, "steps": {教学步骤 id: true}}, see game/story/tutorial.gd
 
 ## true when nothing was ever settled (the first career skips the memory space)
 static func is_new(arch: Dictionary) -> bool:

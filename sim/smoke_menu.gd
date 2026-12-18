@@ -54,27 +54,31 @@ func _process(_d: float) -> bool:
 	match f:
 		5:
 			check("menu shows at start", main.gm.state == C.S.MENU and mm.visible)
-			check("list: continue new free codex memory settings quit", ids(mm) == ["continue", "new", "free", "codex", "memory", "settings", "quit"], str(ids(mm)))
+			check("list: continue new load free codex memory settings quit", ids(mm) == ["continue", "new", "load", "free", "codex", "memory", "settings", "quit"], str(ids(mm)))
+			check("no save: 读取存档 off", not enabled(mm, "load"))
 			check("no save: continue off, new on", not enabled(mm, "continue") and enabled(mm, "new"))
 			check("fresh archive: 记忆空间 locked", not enabled(mm, "memory"))
 			check("selection starts on 开始新游戏", mm.sel == 1)
 			mm.handle_key(KEY_DOWN)
-			check("down moves to 自由对战", mm.sel == 2)
+			check("down skips the disabled 读取存档 to 自由对战", mm.sel == 3, str(mm.sel))
 			mm.handle_key(KEY_UP)
 			mm.handle_key(KEY_UP)
-			check("up skips the disabled 继续游戏 (wraps to 退出游戏)", mm.sel == 6, str(mm.sel))
+			check("up skips the disabled 继续游戏 (wraps to 退出游戏)", mm.sel == 7, str(mm.sel))
 			check("continue with no save does nothing", not lg.open_continue())
 		6:
-			# the real keyboard path: 4 = 图鉴
-			key(KEY_4)
+			# the real keyboard path: 5 = 图鉴
+			key(KEY_5)
 		8:
-			check("key 4 opens 图鉴", main.gm.state == C.S.SELECT and m.codex.visible and not mm.visible)
+			check("key 5 opens 图鉴", main.gm.state == C.S.SELECT and m.codex.visible and not mm.visible)
 			for hid in HeroesDB.ORDER:
 				m.codex._pick_hero(str(hid))
 			check("图鉴: all %d heroes build (data-heroes get generated skill text)" % HeroesDB.ORDER.size(), m.codex.hero_sel == str(HeroesDB.ORDER[-1]))
-			for t in ["item", "map", "ending", "hero"]:
+			for t in ["item", "map", "people", "ending", "hero"]:
 				m.codex.show_tab(t)
 			check("图鉴: every tab builds", m.codex.tab_id == "hero")
+			m.codex.show_tab("people")
+			check("图鉴 · 人物 with nobody met: empty note, nobody listed", m.codex._person_btns.is_empty())
+			m.codex.show_tab("hero")
 			key(KEY_ESCAPE)
 		10:
 			check("Esc goes back to the menu", main.gm.state == C.S.MENU and mm.visible and not m.codex.visible)
@@ -139,7 +143,7 @@ func _process(_d: float) -> bool:
 			Meta.save_archive(arch)
 			m._show_menu()
 			check("after a life: 记忆空间 unlocked", enabled(mm, "memory"))
-			mm._activate(4)
+			mm._activate(5)
 			check("记忆空间 opens the unlock page", lg.view == "meta" and lg.meta_from_menu and not lg.meta_new, lg.view)
 		26:
 			var labels := []
@@ -163,6 +167,38 @@ func _process(_d: float) -> bool:
 			m.settings_page._delete_save()
 			check("删除生涯存档 removes the save", not Save.exists() and lg.season.is_empty())
 		30:
+			# D44 slots: one saved career in slot 2
+			Meta.save_archive(Meta.empty())
+			var w3: Dictionary = World.build_fixed(31, "", false)
+			var s3: Dictionary = Season.create(31, {"pick": str(World.pick_options(w3)[0]), "prologue": true, "meta": [], "flags": {}, "career_id": "menu3"})
+			check("slot 2 written", Save.save_season(s3, "2") and Save.compatible(Save.peek("2")))
+			m._show_menu()
+			check("a slot alone turns on 读取存档 (continue stays off)", enabled(mm, "load") and not enabled(mm, "continue"))
+			mm._activate(2)
+			check("读取存档 opens the slot page: autosave + 3 slots", m.slots_page.visible and m.slots_page._list.get_child_count() == 4)
+			m.slots_page._on_load("2")
+		32:
+			check("loading slot 2 opens the career", lg.view == "hub" and not lg.season.is_empty() and str(lg.season["career"]["id"]) == "menu3")
+			check("and the autosave now follows it", Save.exists() and int(Save.peek()["seed"]) == 31)
+			var arch3 := Meta.load_archive()
+			check("D45: the people of the club are recorded as met", (arch3["people"] as Dictionary).has("hero_pc") and (arch3["people"] as Dictionary).has("bear"), str((arch3["people"] as Dictionary).keys()))
+			lg._open_save_popup()
+			check("in-career 存档到槽位 popup opens", lg._save_popup != null)
+			var slots_node = lg._save_popup.find_children("*", "VBoxContainer", true, false).filter(func(n): return n.get_script() == preload("res://ui/save_slots.gd"))
+			check("popup lists the 3 slots", slots_node.size() == 1 and slots_node[0].get_child_count() == 3)
+			slots_node[0]._save("3")
+			check("save into slot 3", Save.exists("3") and int(Save.peek("3")["seed"]) == 31)
+			lg._close_save_popup()
+			check("popup closes", lg._save_popup == null)
+			lg._to_menu()
+			m.open_page("codex")
+			m.codex.show_tab("people")
+			check("图鉴 · 人物 lists the people met, first one selected", m.codex._person_btns.size() >= 3 and m.codex.person_sel != "", str(m.codex._person_btns.size()))
+			m._show_menu()
+			Save.delete("2")
+			Save.delete("3")
+			Save.delete()
+		34:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
 			print("FAILS: %d" % fails)
 			quit(1 if fails > 0 else 0)

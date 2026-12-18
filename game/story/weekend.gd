@@ -3,7 +3,8 @@ extends RefCounted
 ## the club chat; the player picks a card, plays the event and the day is spent. Without a pick the club stays at
 ## home and rests. Two mini-games ride on events: the 商业表演赛 (an instant BO3 against a local club) and the 直播
 ## (three danmu questions). State: season["cal"]["wk"] = {"state": "none" | "offered" | "done", "cards": [ids], "picked": id};
-## world["story"]["wk_seen"] = {event id: season no}, ["wk_pity"] = weekends since the last rare card, ["counters"].
+## world["story"]["wk_seen"] = {event id: season no}, ["wk_pity"] = weekends since the last rare card, ["counters"],
+## ["wk_recent"] = [[card ids] of the last RECENT offers] (D38-F3: a card offered recently is not offered again).
 ## Content: game/story/weekend_db.gd; design: docs/design/周末事件设计.md and 日历系统设计.md.
 const DB = preload("res://game/story/weekend_db.gd")
 const Rules = preload("res://game/story/rules.gd")
@@ -15,6 +16,7 @@ const RARITY_W := {"common": 70.0, "rare": 25.0, "legend": 5.0}
 const PITY := 3                       # after this many weekends without a rare card, one is guaranteed
 const STAY_HOME_FATIGUE := -8.0       # on top of the Sunday rest (-12): about -20 as designed
 const STREAM_ROUNDS := 3
+const RECENT := 2                     # D38-F3: cards of the last 2 offers (≈ 4 weeks) are left out while enough others remain
 
 # ============================================================ when
 ## the weekend of this stage: every second regular week (weeks 2, 4, 6 ...), and the last regular week (备战周末)
@@ -83,10 +85,27 @@ static func _weight(season: Dictionary, id: String, prep: bool) -> float:
 		w *= 2.0
 	return w
 
-## 2–3 cards: the "must" events first, then a weighted draw of different types, with the pity rule for rare cards
+## who proposes a card: a named person, or "" for a teammate chosen at random ("$a")
+static func proposer(id: String) -> String:
+	var who: String = str(DB.EVENTS[id].get("proposer", ""))
+	return "" if who.begins_with("$") else who
+
+## 2–3 cards: the "must" events first, then a weighted draw of different types, with the pity rule for rare cards.
+## D38-F3: cards offered in the last RECENT weekends are left out (unless fewer than 3 others remain), and one
+## named person proposes at most one card per weekend.
 static func draw(season: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var prep := is_prep(season)
 	var pool := candidates(season)
+	var recent := {}
+	for ids in season["world"]["story"].get("wk_recent", []):
+		for id in ids:
+			recent[str(id)] = true
+	var fresh := []
+	for id in pool:
+		if not recent.has(str(id)) or bool(DB.EVENTS[id].get("must", false)):
+			fresh.append(id)
+	if fresh.size() >= 3:
+		pool = fresh
 	var cards := []
 	var types := {}
 	for id in pool.duplicate():
@@ -95,17 +114,26 @@ static func draw(season: Dictionary, rng: RandomNumberGenerator) -> Array:
 			types[str(DB.EVENTS[id]["type"])] = true
 			pool.erase(id)
 	var want: int = 3 if rng.randf() < 0.7 else 2
+	var people := {}
+	for id in cards:
+		if proposer(str(id)) != "":
+			people[proposer(str(id))] = true
 	var st: Dictionary = season["world"]["story"]
 	var need_rare: bool = int(st.get("wk_pity", 0)) >= PITY
 	var guard := 0
 	while cards.size() < want and not pool.is_empty() and guard < 20:
 		guard += 1
 		var sub := []
-		for id in pool:
+		for id in pool.duplicate():
+			if proposer(str(id)) != "" and people.has(proposer(str(id))):
+				pool.erase(id)          # the same person does not ask twice in one weekend
+				continue
 			if not types.has(str(DB.EVENTS[id]["type"])) and (not need_rare or str(DB.EVENTS[id].get("rarity", "common")) != "common" or cards.size() >= want - 1):
 				sub.append(id)
 		if sub.is_empty():
 			sub = pool.duplicate()          # every type is taken: repeat a type rather than offer fewer cards
+		if sub.is_empty():
+			break
 		if need_rare and not _has_rare(cards):
 			var rares := []
 			for id in sub:
@@ -125,8 +153,15 @@ static func draw(season: Dictionary, rng: RandomNumberGenerator) -> Array:
 				break
 		cards.append(pick)
 		types[str(DB.EVENTS[pick]["type"])] = true
+		if proposer(pick) != "":
+			people[proposer(pick)] = true
 		pool.erase(pick)
 	st["wk_pity"] = 0 if _has_rare(cards) else int(st.get("wk_pity", 0)) + 1
+	var rec: Array = st.get("wk_recent", [])
+	rec.append(cards.duplicate())
+	while rec.size() > RECENT:
+		rec.pop_front()
+	st["wk_recent"] = rec
 	return cards
 
 static func _has_rare(cards: Array) -> bool:
@@ -175,7 +210,8 @@ static func offer(season: Dictionary) -> void:
 		choices.append({"label": "【%s】%s%s" % [type_name(str(e["type"])), mark, e["title"]], "effects": [["wk_go", id]]})
 	beats.append({"s": "", "t": "去哪儿？（不去的话，就在基地好好休息）"})
 	choices.append({"label": "宅着休息", "past": true, "effects": [["wk_rest"]]})
-	var scene := {"id": "wk_pick", "title": "星火战队群", "show": "phone", "bg": "", "cast": [], "beats": beats, "choices": choices, "auto": true}
+	var scene := {"id": "wk_pick", "title": "星火战队群", "show": "phone", "bg": "", "cast": [], "beats": beats, "choices": choices, "auto": true,
+		"burst": true}       # D38-F3: the whole chat at once, the cards right under it (no 「继续」 per line)
 	s["state"] = "offered"
 	s["cards"] = cards
 	Story.offer(season, "wk_pick", ctx, scene)

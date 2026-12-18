@@ -401,7 +401,7 @@ func _build_start_menu(screen: Control) -> void:
 	start_sub = Kit.label("", "LabelHint")
 	hv.add_child(start_sub)
 	v.add_child(_hsep())
-	for it in [["离开电脑，回到网咖", "room"], ["返回主菜单", "menu"]]:
+	for it in [["离开电脑，回到网咖", "room"], ["存档到槽位…", "save"], ["返回主菜单", "menu"]]:
 		var b := Kit.button(str(it[0]), "ButtonText", _start_pick.bind(str(it[1])))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		v.add_child(b)
@@ -1026,6 +1026,11 @@ func _next() -> void:
 func _show_beat() -> void:
 	_clear(cg_btns)
 	_clear(chat_btns)
+	# D38-F3: a "burst" chat (the weekend's 战队群) shows every line at once and goes straight to the choices
+	if _phase == "beats" and _is_chat() and bool(_desc.get("burst", false)):
+		while _bi < _beats.size():
+			_chat_line(_beats[_bi])
+			_bi += 1
 	if _bi < _beats.size():
 		var b: Dictionary = _beats[_bi]
 		if _is_chat():

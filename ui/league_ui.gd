@@ -19,6 +19,8 @@ const Bridge = preload("res://game/league/match_bridge.gd")
 const Stories = preload("res://game/league/stories.gd")
 const Training = preload("res://game/league/training.gd")
 const Save = preload("res://game/save.gd")
+const SaveSlotsT = preload("res://ui/save_slots.gd")
+const Kit = preload("res://ui/kit/kit.gd")
 const Story = preload("res://game/story/story.gd")
 const People = preload("res://game/league/people.gd")
 const Cast = preload("res://game/league/cast_db.gd")
@@ -178,6 +180,17 @@ func open_continue() -> bool:
 	if season.is_empty():
 		return false
 	open()
+	return true
+
+## D44 读取存档: continue the career saved in a slot ("auto" = the autosave). The autosave follows it from now on.
+func open_slot(slot: String) -> bool:
+	var s := Save.load_season(slot)
+	if s.is_empty():
+		return false
+	season = s
+	open()
+	if slot != "auto":
+		_autosave()
 	return true
 
 ## main menu 开始新游戏: the old save stays on disk until the 4th player is picked (_choose_pick autosaves)
@@ -432,6 +445,7 @@ func _on_start_action(id: String) -> void:
 	match id:
 		"room": shell.set_device("room")
 		"menu": _to_menu()
+		"save": _open_save_popup()
 		"abandon": new_season()
 
 func new_season() -> void:
@@ -461,8 +475,56 @@ func _next_season() -> void:
 
 var save_ok := true
 
+## D44 存档到槽位: a small window over the desktop with the 3 slots
+var _save_popup: Control = null
+func _open_save_popup() -> void:
+	if season.is_empty():
+		return
+	_autosave()
+	if _save_popup != null:
+		_save_popup.queue_free()
+	var shade := ColorRect.new()
+	shade.color = Tok.a(Tok.BG0, 0.7)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	hd.ui_root.add_child(shade)
+	_save_popup = shade
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var pn := Kit.panel("PanelFloat")
+	pn.custom_minimum_size = Vector2(720, 0)
+	center.add_child(pn)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", Tok.SP_12)
+	pn.add_child(col)
+	col.add_child(Kit.label("存档到槽位", "LabelTitle"))
+	var hint := Kit.label("自动存档照常更新。槽位是这一刻的副本，之后可以在主菜单「读取存档」里接着这一刻玩。", "LabelT2")
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hint)
+	var note := Kit.label("", "LabelHint")
+	var list := SaveSlotsT.new()
+	list.setup("save", season, func(slot: String, ok: bool) -> void:
+		note.text = ("已存到槽位 %s。" % slot) if ok else "没存上：写文件失败。")
+	col.add_child(list)
+	col.add_child(note)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	col.add_child(row)
+	row.add_child(Kit.button("关闭", "", _close_save_popup))
+
+func _close_save_popup() -> void:
+	if _save_popup != null:
+		_save_popup.queue_free()
+		_save_popup = null
+
 func _autosave() -> void:
 	save_ok = Save.save_season(season)
+	# D45: the codex's 人物 page lists the people met in any life (kept in the memory archive, not in the career save)
+	if bool(season.get("world", {}).get("fixed", false)):
+		var arch := Meta.load_archive()
+		if Meta.note_people(arch, season):
+			Meta.save_archive(arch)
 
 func _set_tab(t: String) -> void:
 	if t == "training":

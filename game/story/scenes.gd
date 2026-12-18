@@ -192,7 +192,8 @@ static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
 		avail.append(Rules.all(season, c.get("if", []), ctx))
 	return {"scene": true, "id": id, "title": str(sc.get("title", "")), "show": str(sc.get("show", "cg")), "bg": str(sc.get("bg", "")),
 		"cast": sc.get("cast", []), "beats": beats(season, sc.get("beats", []), id, ctx), "choices": labels, "avail": avail, "kind": "major",
-		"text": str(sc.get("title", "")), "auto": bool(sc.get("auto", WK.EVENTS.has(id)))}
+		"text": str(sc.get("title", "")), "auto": bool(sc.get("auto", WK.EVENTS.has(id))),
+		"burst": bool(sc.get("burst", false))}
 
 ## beats with conditions checked, variants picked (fixed per career), callbacks and names filled in
 static func beats(season: Dictionary, src: Array, salt: String, ctx := {}) -> Array:

@@ -61,7 +61,7 @@ func _initialize() -> void:
 	var zp: Array = World.team(w, "zp")["players"]
 	var iw: Array = World.team(w, "iw")["players"]
 	check("零点 / 钢铁意志 keep 4 players with their core characters", zp.size() == 4 and zp.has("noon") and iw.size() == 4 and iw.has("prince"), "%s %s" % [zp, iw])
-	check("promoted regulars keep their generated numbers (Lux 13.0, Tower 13.7)", absf(World.rating(w["players"]["lux"]) - 13.0) < 0.05 and absf(World.rating(w["players"]["tower"]) - 13.7) < 0.05)
+	check("promoted regulars keep their numbers (Lux 13.8, Tower 14.3 after D39)", absf(World.rating(w["players"]["lux"]) - 13.83) < 0.05 and absf(World.rating(w["players"]["tower"]) - 14.33) < 0.05)
 	check("core traits are carried over (Polar clutch)", (w["players"]["polar"]["traits"] as Array).has("clutch"))
 	# ---------------------------------------------------------------- data rules of the scenes
 	var set_f := {}
