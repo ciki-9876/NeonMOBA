@@ -15,6 +15,7 @@ func run(sec: float) -> void:
 		gm.step(MatchT.DT)
 
 func _initialize() -> void:
+	load("res://game/rounds.gd").TUNE["orb"] = 0.0      # revives only; the energy orb has its own check (test_growth.gd)
 	gm = MatchT.new()
 	root.add_child(gm)
 	gm._start_rounds(["ember", "aegis", "lumen"], ["drift", "anchor", "tide"], 1, 5, {"human": true})

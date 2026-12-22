@@ -111,9 +111,10 @@ func _process(_d: float) -> bool:
 			t["phase"] = "done"
 			var shown: Array = Scenes.shown_people(t)
 			check("人物 page: the brothers and the people the story touched, not everyone", shown.has("bear") and shown.size() < Scenes.DB.STAGES.size(), str(shown))
-			lg.shell.set_device("phone")
-			lg._show_people()
 			phase = "end"
+			lg.shell.set_device("pc")
+			lg._open_app("notes")
+			lg._set_tab("people")
 			wait = 5
 		"end":
 			check("endings are judged for the core characters", Story.endings(t).size() >= 20, str(Story.endings(t).size()))
