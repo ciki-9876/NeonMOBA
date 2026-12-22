@@ -224,7 +224,7 @@ func _markdown() -> String:
 	for k in T.DRAFT["lines"]:
 		for b in T.DRAFT["lines"][k]:
 			md += "- `%s`　%s\n" % [k, _line(b).substr(2)]
-	md += "\n克制提示（第 4 步用模拟确认）：\n\n| 英雄 | 怕谁 | 提示文字 |\n|---|---|---|\n"
+	md += "\n英雄提示（「怕谁」只写模拟里成立的对位）：\n\n| 英雄 | 怕谁 | 提示文字 |\n|---|---|---|\n"
 	for hid in T.COUNTERS:
 		var w := []
 		for x in T.COUNTERS[hid]["weak"]:

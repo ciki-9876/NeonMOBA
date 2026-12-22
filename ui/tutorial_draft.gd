@@ -341,7 +341,7 @@ func _notes() -> String:
 				out += "· %s 对上 %s 容易吃亏：%s\n" % [_hname(str(h)), _hname(str(w[0])), str(w[1])]
 		return out if out != "" else "· 这一套阵容没有明显吃亏的对位。\n"
 	if sel == "":
-		return "点一个英雄看他的对位提示（只是参考）。"
+		return "点一个英雄看他的特点。"
 	var cur := T.draft_current(d)
 	var foes: Array = (d["picks"][1] as Dictionary).values()
 	var c: Dictionary = DB.COUNTERS.get(sel, {})

@@ -88,7 +88,9 @@ func _initialize() -> void:
 	s3["done"] = [c]
 	var k2 := []
 	Keys._counters(k2, c, side)
-	check("a verified counter is named", not k2.is_empty() and str(k2[0][2]).contains("实测成立的克制"), str(k2))
+	# the claim follows the table: named when falcon > echo is listed there, silent when it is not (D47: no pair holds)
+	var listed: bool = (load("res://game/story/tutorial_db.gd").COUNTERS["echo"]["weak"] as Array).has("falcon")
+	check("a counter is named only when the table lists it", k2.is_empty() != listed, str(k2))
 	# 3. a tired starter
 	var s4 := s.duplicate(true)
 	var t := base.duplicate(true)
