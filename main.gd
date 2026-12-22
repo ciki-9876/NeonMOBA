@@ -114,8 +114,40 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F11:
 		GameSettings.toggle_fullscreen()
 		get_viewport().set_input_as_handled()
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F3:
+		_toggle_fps()
+		get_viewport().set_input_as_handled()
+
+## F3: frame rate and the slowest frame of the last second, in the lower left corner
+var _fps: Label = null
+var _worst := 0.0
+var _fps_t := 0.0
+func _toggle_fps() -> void:
+	if _fps == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 120
+		add_child(cl)
+		_fps = Label.new()
+		_fps.add_theme_font_size_override("font_size", 16)
+		_fps.add_theme_color_override("font_outline_color", Color.BLACK)
+		_fps.add_theme_constant_override("outline_size", 6)
+		cl.add_child(_fps)
+		_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_fps.position = Vector2(8, 690)
+		return
+	_fps.visible = not _fps.visible
+
+func _show_fps(delta: float) -> void:
+	_worst = maxf(_worst, delta / maxf(Engine.time_scale, 0.01))
+	_fps_t += delta / maxf(Engine.time_scale, 0.01)
+	if _fps_t >= 1.0:
+		_fps.text = "FPS %d · 最慢 %.1f 毫秒" % [int(Engine.get_frames_per_second()), _worst * 1000.0]
+		_fps_t = 0.0
+		_worst = 0.0
 
 func _process(delta: float) -> void:
+	if _fps != null and _fps.visible:
+		_show_fps(delta)
 	hd._update_fx_ui(delta)
 	if gm.state == C.S.MENU or gm.state == C.S.SELECT:
 		vw.menu_frame(delta)

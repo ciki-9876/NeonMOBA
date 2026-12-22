@@ -59,7 +59,8 @@ func _build_env() -> void:
 	sv = SubViewport.new()
 	sv.size = Vector2i(1280, 720)
 	sv.own_world_3d = true
-	sv.msaa_3d = Viewport.MSAA_4X
+	sv.msaa_3d = Viewport.MSAA_2X
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	sv.use_hdr_2d = false
 	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(sv)
@@ -76,7 +77,7 @@ func _build_env() -> void:
 	K.outline_px = 2.0
 	w3 = Node3D.new()
 	sv.add_child(w3)
-	St.env(w3, Color("191337"), Color("b3a9f2"), 0.70, {"fog": Color("33256b"), "fog_d": 0.0105, "glow": 0.62, "sat": 1.04, "con": 1.03, "curve": 1.95})
+	St.env(w3, Color("191337"), Color("b3a9f2"), 0.70, {"fog": Color("33256b"), "fog_d": 0.0105, "ssao": false, "glow": 0.62, "sat": 1.04, "con": 1.03, "curve": 1.95})
 	var s := St.sun(w3, Vector3(-58, 34, 0), Color("fff0d8"), 1.42)
 	s.directional_shadow_max_distance = 48.0
 	St.sun(w3, Vector3(-22, -150, 0), Color("8a8cff"), 0.30, false)
@@ -90,6 +91,7 @@ func build_above(world: Node2D) -> void:
 	super(world)
 	world2d = world
 	world.visible = not toy
+	_glow2d(not toy)
 	var cl := CanvasLayer.new()
 	cl.layer = 0
 	add_child(cl)
@@ -99,11 +101,18 @@ func build_above(world: Node2D) -> void:
 	cl.add_child(bars)
 	bars.draw.connect(_draw_bars)
 
+## the glow of the 2D canvas is for the neon pixel view; the 3D picture has its own, a second one only costs time
+func _glow2d(on: bool) -> void:
+	for n in get_children():
+		if n is WorldEnvironment:
+			(n as WorldEnvironment).environment.glow_enabled = on
+
 ## the settings page switches between the 3D and the classic pixel picture; works in the middle of a match
 func apply_style() -> void:
 	toy = not GameSettings.classic_view
 	if world2d != null:
 		world2d.visible = not toy
+	_glow2d(not toy)
 	if bars != null:
 		bars.visible = toy
 	if not toy:
@@ -250,11 +259,12 @@ func _stands(R: float) -> void:
 	var rg := RandomNumberGenerator.new()
 	rg.seed = 4
 	K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), K.mat(Color("1d1842"), {"line": 0.0, "rim": 0.0}))
-	var body := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.17, 0.13], 7, Vector3(0, 0, 1), 2)
-	var headm := K.ell(Vector3(0.13, 0.13, 0.13), 8, 6)
-	var stick := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.028, 0.028], 5, Vector3(0, 0, 1), 1)
+	# thousands of them, a few pixels each: as few triangles as the shape allows (measured on an M1: the first version cost 3 ms)
+	var body := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.17, 0.13], 5, Vector3(0, 0, 1), 1)
+	var headm := K.ell(Vector3(0.14, 0.14, 0.14), 6, 4)
+	var stick := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.030, 0.030], 3, Vector3(0, 0, 1), 1, false)
 	var pts := []
-	for ring in 13:
+	for ring in 9:
 		var rr: float = R + 3.9 + ring * 0.92
 		var y: float = -2.2 + (rr - R - 3.2) * 0.4375
 		var n: int = int(TAU * rr / 0.66)
@@ -519,6 +529,34 @@ func ground_at(mp: Vector2) -> Vector2:
 	var q: Vector3 = a + d * ((0.35 - a.y) / d.y)
 	return Vector2(q.x, q.z) / U
 
+## keeps the frame rate: when the average frame of 1.5 s is slower than 60 a second, the 3D picture is drawn a little
+## smaller (never below 60 %) and scaled up; the HUD keeps its full resolution. If that does not help (the processor is the
+## limit, not the graphics), the size goes back up and stays.
+var _q_t := 0.0
+var _q_n := 0
+var _q_prev := 0.0
+var _q_fail := 0
+func _adapt(delta: float) -> void:
+	var d: float = delta / maxf(Engine.time_scale, 0.01)
+	if d > 0.2 or _q_fail >= 2:            # a hitch (loading, window moved) is not a slow computer
+		return
+	_q_t += d
+	_q_n += 1
+	if _q_t < 1.5:
+		return
+	var avg: float = _q_t / _q_n
+	_q_t = 0.0
+	_q_n = 0
+	if _q_prev > 0.0:
+		if avg > _q_prev * 0.96:
+			_q_fail += 1
+			sv.scaling_3d_scale = minf(1.0, sv.scaling_3d_scale + 0.1)
+		_q_prev = 0.0
+		return
+	if avg > 0.0182 and sv.scaling_3d_scale > 0.61:
+		_q_prev = avg
+		sv.scaling_3d_scale -= 0.1
+
 ## where the mouse points in the arena
 func aim_point() -> Vector2:
 	if not toy or not _built:
@@ -543,6 +581,13 @@ func _hcol(h) -> Color:
 	return _norm(h.def["col"])
 
 # ============================================================ one-off effects (called by the match)
+## effect meshes are built once and kept (building one in script costs up to a millisecond)
+var _meshes := {}
+func _mesh(key: String, make: Callable) -> Mesh:
+	if not _meshes.has(key):
+		_meshes[key] = make.call()
+	return _meshes[key]
+
 func _shards(p: Vector3, col: Color, n: int, spd: float, life: float, size := 0.09) -> void:
 	var q := CPUParticles3D.new()
 	q.one_shot = true
@@ -560,7 +605,8 @@ func _shards(p: Vector3, col: Color, n: int, spd: float, life: float, size := 0.
 	cv.add_point(Vector2(0, 1))
 	cv.add_point(Vector2(1, 0))
 	q.scale_amount_curve = cv
-	q.mesh = K.crystal(size * 0.6, size, size, 4)
+	size = snappedf(size, 0.02)
+	q.mesh = _mesh("c%.2f" % size, func() -> Mesh: return K.crystal(size * 0.6, size, size, 4))
 	q.material_override = K.glow(col, 1.7)
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	q.position = p
@@ -582,14 +628,15 @@ func _ring(pos: Vector2, r0: float, r1: float, life: float, col: Color, width: f
 		return
 	var c := _norm(col)
 	var mi := MeshInstance3D.new()
-	mi.mesh = K.torus(1.0, 0.014 + width * 0.0008, 64, 6)
+	var wq: float = snappedf(width, 2.0)
+	mi.mesh = _mesh("t%d" % int(wq), func() -> Mesh: return K.torus(1.0, 0.014 + wq * 0.0008, 48, 5))
 	var m := K.add_glow(Color(c.r, c.g, c.b, 0.95), 1.7)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = p3(pos, 0.12)
 	mi.scale = Vector3.ONE * maxf(0.05, r0 * U)
 	fx3.add_child(mi)
-	var dome := K.part(fx3, K.ell(Vector3(1.0, 0.62, 1.0), 24, 12), K.add_glow(Color(c.r, c.g, c.b, 0.13), 1.0), p3(pos, 0.0))
+	var dome := K.part(fx3, _mesh("dome", func() -> Mesh: return K.ell(Vector3(1.0, 0.62, 1.0), 20, 10)), K.add_glow(Color(c.r, c.g, c.b, 0.13), 1.0), p3(pos, 0.0))
 	dome.scale = mi.scale
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var tw := mi.create_tween().set_parallel(true)
@@ -943,6 +990,7 @@ func frame(delta: float) -> void:
 	if sv.size != want and want.x > 0:
 		sv.size = want
 	tt += delta
+	_adapt(delta)
 	floor_mat.set_shader_parameter("t", tt)
 	_sync_heroes(maxf(delta, 0.0001))
 	_sync_shots()

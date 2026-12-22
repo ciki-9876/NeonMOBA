@@ -29,41 +29,41 @@ const PEAKS := [[14, 0.25], [16, 0.35], [18, 0.45]]
 ## plus {"type": "sp"} = an item-like special). w = what the node is worth in the quick resolver (rune-stack units).
 const DIRS := {
 	"initiate": {"role": "tank", "name": "先手", "line": "第一个冲进去的人", "keys": ["decision", "reaction"], "nodes": [
-		[12, "快一步", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
-		[45, "硬闯", "受到的控制时间 -20%", [{"type": "sp", "key": "tenacity", "v": 0.2}]],
-		[110, "开团护盾", "每回合第一次吃到技能时获得 140 护盾，冷却 -5%", [{"type": "sp", "key": "spell_shield", "v": 140.0}, {"type": "stat", "key": "cdr", "v": 5.0}]]]},
+		[15, "快一步", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
+		[60, "硬闯", "受到的控制时间 -20%", [{"type": "sp", "key": "tenacity", "v": 0.2}]],
+		[140, "开团护盾", "每回合第一次吃到技能时获得 140 护盾，冷却 -5%", [{"type": "sp", "key": "spell_shield", "v": 140.0}, {"type": "stat", "key": "cdr", "v": 5.0}]]]},
 	"guard": {"role": "tank", "name": "守护", "line": "站在队友前面的人", "keys": ["teamwork", "composure"], "nodes": [
-		[12, "站得住", "物防、法防 +7", [{"type": "stat", "key": "def", "v": 7.0}, {"type": "stat", "key": "res", "v": 7.0}]],
-		[45, "寒意", "500 范围内对手的攻击变慢 12%", [{"type": "sp", "key": "as_aura", "v": [0.12, 500.0]}]],
-		[110, "不倒", "每秒回复 0.6% 最大生命，生命 +60", [{"type": "sp", "key": "heart", "v": 0.6}, {"type": "stat", "key": "hp", "v": 60.0}]]]},
+		[15, "站得住", "物防、法防 +7", [{"type": "stat", "key": "def", "v": 7.0}, {"type": "stat", "key": "res", "v": 7.0}]],
+		[60, "寒意", "500 范围内对手的攻击变慢 12%", [{"type": "sp", "key": "as_aura", "v": [0.12, 500.0]}]],
+		[140, "不倒", "每秒回复 0.6% 最大生命，生命 +60", [{"type": "sp", "key": "heart", "v": 0.6}, {"type": "stat", "key": "hp", "v": 60.0}]]]},
 	"hold": {"role": "tank", "name": "占点", "line": "核心上赶不走的人", "keys": ["awareness", "composure"], "nodes": [
-		[12, "扎根", "生命 +50", [{"type": "stat", "key": "hp", "v": 50.0}]],
-		[45, "喘口气", "脱离战斗后生命回复翻倍，回复 +3", [{"type": "sp", "key": "regen_ooc", "v": 2.0}, {"type": "stat", "key": "hpr", "v": 3.0}]],
-		[110, "破甲", "普攻让对手物防 -14，持续 3 秒", [{"type": "sp", "key": "armor_break", "v": [14.0, 3.0]}]]]},
+		[15, "扎根", "生命 +50", [{"type": "stat", "key": "hp", "v": 50.0}]],
+		[60, "喘口气", "脱离战斗后生命回复翻倍，回复 +3", [{"type": "sp", "key": "regen_ooc", "v": 2.0}, {"type": "stat", "key": "hpr", "v": 3.0}]],
+		[140, "破甲", "普攻让对手物防 -14，持续 3 秒", [{"type": "sp", "key": "armor_break", "v": [14.0, 3.0]}]]]},
 	"dive": {"role": "carry", "name": "突进", "line": "收割残局的人", "keys": ["mechanics", "reaction"], "nodes": [
-		[12, "快步", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
-		[45, "抽身", "受伤后 2 秒内移速 +15%", [{"type": "sp", "key": "hurt_haste", "v": [0.15, 2.0]}]],
-		[110, "残局专家", "吸血 +7%，生命低于 35% 时翻倍", [{"type": "stat", "key": "ls", "v": 7.0}, {"type": "sp", "key": "low_ls", "v": 0.35}]]]},
+		[15, "快步", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
+		[60, "抽身", "受伤后 2 秒内移速 +15%", [{"type": "sp", "key": "hurt_haste", "v": [0.15, 2.0]}]],
+		[140, "残局专家", "吸血 +7%，生命低于 35% 时翻倍", [{"type": "stat", "key": "ls", "v": 7.0}, {"type": "sp", "key": "low_ls", "v": 0.35}]]]},
 	"steady": {"role": "carry", "name": "持续", "line": "每一下都不落空的人", "keys": ["mechanics", "composure"], "nodes": [
-		[12, "稳手", "攻速 +12%", [{"type": "stat", "key": "as", "v": 12.0}]],
-		[45, "找准时机", "普攻有 18% 几率造成 150% 伤害", [{"type": "sp", "key": "crit", "v": [0.18, 1.5]}]],
-		[110, "一击定局", "攻击距离 +30，远距离命中伤害 +12%", [{"type": "stat", "key": "range", "v": 30.0}, {"type": "sp", "key": "far_bonus", "v": 0.12}]]]},
+		[15, "稳手", "攻速 +12%", [{"type": "stat", "key": "as", "v": 12.0}]],
+		[60, "找准时机", "普攻有 18% 几率造成 150% 伤害", [{"type": "sp", "key": "crit", "v": [0.18, 1.5]}]],
+		[140, "一击定局", "攻击距离 +30，远距离命中伤害 +12%", [{"type": "stat", "key": "range", "v": 30.0}, {"type": "sp", "key": "far_bonus", "v": 0.12}]]]},
 	"burst": {"role": "carry", "name": "爆发", "line": "一套技能带走的人", "keys": ["decision", "mechanics"], "nodes": [
-		[12, "蓄势", "技能强度 +7%", [{"type": "stat", "key": "pow", "v": 7.0}]],
-		[45, "抢节奏", "蓄力时间 -15%，冷却 -4%", [{"type": "sp", "key": "charge_fast", "v": 0.15}, {"type": "stat", "key": "cdr", "v": 4.0}]],
-		[110, "以战养战", "技能伤害的 10% 转为生命，技能强度 +6%", [{"type": "sp", "key": "spell_vamp", "v": 0.10}, {"type": "stat", "key": "pow", "v": 6.0}]]]},
+		[15, "蓄势", "技能强度 +7%", [{"type": "stat", "key": "pow", "v": 7.0}]],
+		[60, "抢节奏", "蓄力时间 -15%，冷却 -4%", [{"type": "sp", "key": "charge_fast", "v": 0.15}, {"type": "stat", "key": "cdr", "v": 4.0}]],
+		[140, "以战养战", "技能伤害的 10% 转为生命，技能强度 +6%", [{"type": "sp", "key": "spell_vamp", "v": 0.10}, {"type": "stat", "key": "pow", "v": 6.0}]]]},
 	"heal": {"role": "support", "name": "救援", "line": "把队友拉回来的人", "keys": ["teamwork", "awareness"], "nodes": [
-		[12, "暖手", "治疗和护盾 +8%", [{"type": "sp", "key": "heal_amp", "v": 0.08}]],
-		[45, "余量", "法力 +120，回复 +1.5", [{"type": "stat", "key": "mana", "v": 120.0}, {"type": "stat", "key": "mpr", "v": 1.5}]],
-		[110, "双份", "治疗和护盾 +18%，冷却 -5%", [{"type": "sp", "key": "heal_amp", "v": 0.18}, {"type": "stat", "key": "cdr", "v": 5.0}]]]},
+		[15, "暖手", "治疗和护盾 +8%", [{"type": "sp", "key": "heal_amp", "v": 0.08}]],
+		[60, "余量", "法力 +120，回复 +1.5", [{"type": "stat", "key": "mana", "v": 120.0}, {"type": "stat", "key": "mpr", "v": 1.5}]],
+		[140, "双份", "治疗和护盾 +18%，冷却 -5%", [{"type": "sp", "key": "heal_amp", "v": 0.18}, {"type": "stat", "key": "cdr", "v": 5.0}]]]},
 	"control": {"role": "support", "name": "控场", "line": "让对手难受的人", "keys": ["decision", "awareness"], "nodes": [
-		[12, "先出手", "冷却 -5%", [{"type": "stat", "key": "cdr", "v": 5.0}]],
-		[45, "压制", "技能命中后，对手受到的治疗和护盾 -25%，持续 2.5 秒", [{"type": "sp", "key": "grievous", "v": [0.25, 2.5]}]],
-		[110, "一环扣一环", "技能强度 +8%，冷却 -6%", [{"type": "stat", "key": "pow", "v": 8.0}, {"type": "stat", "key": "cdr", "v": 6.0}]]]},
+		[15, "先出手", "冷却 -5%", [{"type": "stat", "key": "cdr", "v": 5.0}]],
+		[60, "压制", "技能命中后，对手受到的治疗和护盾 -25%，持续 2.5 秒", [{"type": "sp", "key": "grievous", "v": [0.25, 2.5]}]],
+		[140, "一环扣一环", "技能强度 +8%，冷却 -6%", [{"type": "stat", "key": "pow", "v": 8.0}, {"type": "stat", "key": "cdr", "v": 6.0}]]]},
 	"roam": {"role": "support", "name": "游走", "line": "哪里都有他的人", "keys": ["reaction", "awareness"], "nodes": [
-		[12, "轻装", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
-		[45, "眼观六路", "视野 +130，受伤后 2 秒内移速 +12%", [{"type": "stat", "key": "vision", "v": 130.0}, {"type": "sp", "key": "hurt_haste", "v": [0.12, 2.0]}]],
-		[110, "抓不住", "受到的控制时间 -20%，生命 +60", [{"type": "sp", "key": "tenacity", "v": 0.2}, {"type": "stat", "key": "hp", "v": 60.0}]]]},
+		[15, "轻装", "移速 +12", [{"type": "stat", "key": "ms", "v": 12.0}]],
+		[60, "眼观六路", "视野 +130，受伤后 2 秒内移速 +12%", [{"type": "stat", "key": "vision", "v": 130.0}, {"type": "sp", "key": "hurt_haste", "v": [0.12, 2.0]}]],
+		[140, "抓不住", "受到的控制时间 -20%，生命 +60", [{"type": "sp", "key": "tenacity", "v": 0.2}, {"type": "stat", "key": "hp", "v": 60.0}]]]},
 }
 const NODE_W := [2, 2, 3]              # quick resolver: rune-stack units per node
 const DIR_TRAIN := 1.0                 # points per training day
@@ -227,7 +227,7 @@ static func auto_plan(p: Dictionary) -> String:
 
 # ============================================================ 符文
 static func slots(p: Dictionary) -> int:
-	return 3 if nodes(p) >= 3 else 2
+	return 1 + int(nodes(p) >= 1) + int(nodes(p) >= 3)
 
 static func worn(p: Dictionary) -> Array:
 	return p.get("runes", [])
@@ -293,14 +293,17 @@ static func offer(season: Dictionary, key: String, title: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([int(season["seed"]), int(season["no"]), key, "reward"])
 	var pool: Array = RunesDB.POOL.duplicate()
+	# what a win can bring grows with the league: 次级联赛 mostly common runes, 职业联赛 rare and epic ones
+	var pro: bool = str(World.team(season["world"], str(season["human"])).get("league", "sec")) == "pro"
+	var wt: Dictionary = {2: 0.6, 3: 1.0, 4: 0.6} if pro else {2: 1.0, 3: 0.3, 4: 0.06}
 	var opts := []
 	while opts.size() < 3 and not pool.is_empty():
 		var tot := 0.0
 		for rid in pool:
-			tot += 1.0 if int(RunesDB.RUNES[rid]["w"]) <= 2 else 0.55
+			tot += float(wt[int(RunesDB.RUNES[rid]["w"])])
 		var r := rng.randf() * tot
 		for rid in pool:
-			r -= 1.0 if int(RunesDB.RUNES[rid]["w"]) <= 2 else 0.55
+			r -= float(wt[int(RunesDB.RUNES[rid]["w"])])
 			if r <= 0.0:
 				opts.append(str(rid))
 				pool.erase(rid)
@@ -388,14 +391,35 @@ static func settle(season: Dictionary) -> void:
 	auto_equip(season["world"], str(season["human"]))
 
 # ============================================================ into a match
+## players of the other clubs have the same system: how far they are follows from how good they are, so nothing has to be
+## simulated or saved for them. [nodes, runes]; [] = a player of the human club (his real ones count) or no league player
+const HUMAN := "spark"             # Cast.HUMAN_TEAM (cast_db.gd is not preloaded here: cyclic)
+const AI_NODES := [9.5, 12.5, 15.5]       # mean ability from which an opponent has the 1st / 2nd / 3rd node
+const AI_RUNES := [9.5, 12.0, 15.0]       # ... and a 1st / 2nd / 3rd rune
+static func _ai_build(p: Dictionary) -> Array:
+	if str(p.get("team", "")) in ["", HUMAN] or not p.has("role"):
+		return []
+	var r: float = World.rating(p)
+	var n := 0
+	for x in AI_NODES:
+		n += int(r >= float(x))
+	var fit: Array = RunesDB.POOL.filter(func(id): return str(RunesDB.RUNES[id]["role"]) in ["", str(p["role"])])
+	var out := []
+	var h: int = absi(hash(str(p.get("id", ""))))
+	for i in AI_RUNES.size():
+		if r >= float(AI_RUNES[i]):
+			out.append(fit[(h / (i * 7 + 1) + i * 5) % fit.size()])
+	return [n, out]
+
 ## the mods of one player on one hero (runes he wears, his direction's nodes, his signature ability)
 static func mods_for(p: Dictionary, hid: String) -> Array:
 	var out := []
-	for rid in worn(p):
+	var ai: Array = _ai_build(p)
+	for rid in worn(p) if ai.is_empty() else ai[1]:
 		out.append_array(RunesDB.RUNES.get(rid, {}).get("mods", []))
-	if p.has("dir") and str(HeroesDB.HEROES[hid]["role"]) == str(p.get("role", "")):
+	if (p.has("dir") or not ai.is_empty()) and str(HeroesDB.HEROES[hid]["role"]) == str(p.get("role", "")):
 		var nd: Array = DIRS[dir_of(p)]["nodes"]
-		for i in nodes(p):
+		for i in nodes(p) if ai.is_empty() else int(ai[0]):
 			out.append_array(nd[i][3])
 	if sig_ready(p, hid):
 		out.append_array(RunesDB.signature_mods(Profiles.signature(p, hid), hid))
@@ -407,10 +431,11 @@ static func sig_ready(p: Dictionary, hid: String) -> bool:
 ## the same in rune-stack units for the instant resolver
 static func stacks_for(p: Dictionary, hid: String) -> int:
 	var n := 0
-	for rid in worn(p):
+	var ai: Array = _ai_build(p)
+	for rid in worn(p) if ai.is_empty() else ai[1]:
 		n += int(RunesDB.RUNES.get(rid, {}).get("w", 0))
-	if p.has("dir") and str(HeroesDB.HEROES[hid]["role"]) == str(p.get("role", "")):
-		for i in nodes(p):
+	if (p.has("dir") or not ai.is_empty()) and str(HeroesDB.HEROES[hid]["role"]) == str(p.get("role", "")):
+		for i in nodes(p) if ai.is_empty() else int(ai[0]):
 			n += int(NODE_W[i])
 	if sig_ready(p, hid):
 		n += SIG_W

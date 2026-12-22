@@ -56,6 +56,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		if gm.state == C.S.SELECT:
 			if k == KEY_ESCAPE: mnu._show_menu()
+			elif k in [KEY_ENTER, KEY_KP_ENTER] and mnu.menu_arena.visible: mnu._start_from_menu()
 			return
 		if gm.state == C.S.END:
 			if gm.dead_timer > 0.6:
