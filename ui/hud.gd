@@ -154,6 +154,12 @@ func _build_ui() -> void:
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.color = Color(1, 1, 1, 0)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# only the edges of the screen flash: a full-screen red at every hit hid the fight (2026-12-22)
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR.a *= smoothstep(0.55, 1.25, length((UV - 0.5) * 2.0)) * 1.3; }"
+	var fm := ShaderMaterial.new()
+	fm.shader = sh
+	flash_rect.material = fm
 	ui_root.add_child(flash_rect)
 
 	hud = Control.new()
