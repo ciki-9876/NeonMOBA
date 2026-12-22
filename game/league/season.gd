@@ -23,6 +23,7 @@ const Calendar = preload("res://game/league/calendar.gd")
 const Worlds = preload("res://game/league/worlds.gd")
 const Meta = preload("res://game/league/meta.gd")
 const Cup = preload("res://game/league/cup.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const LEAGUES := ["pro", "sec"]
 const LAST_SEASON := 6        # the career ends after S6 (M4-1)
@@ -49,6 +50,8 @@ static func create(seed: int, opts := {}) -> Dictionary:
 	var season := _make(world, seed, 1, [])
 	if bool(opts.get("prologue", false)):
 		_start_city(season)
+		if str(season["phase"]) == "city":
+			season["news"] = []       # the league preview comes when the city cup is over
 	Story.start_career(season)
 	for f in opts.get("flags", []):
 		Story.state(season)["flags"][str(f)] = true
@@ -88,6 +91,9 @@ static func _make(world: Dictionary, seed: int, no: int, history: Array) -> Dict
 	rng.seed = seed * 7919 + 13 + no * 104729
 	season["rng_state"] = rng.state
 	Training.ensure(season)
+	if str(season["human"]) != "" and bool(world.get("fixed", false)):
+		for role in ["tank", "carry", "support"]:
+			World.new_specialist(world, "spec_s%d_%s" % [no, role], role, seed)
 	Stories.preseason(season)
 	return season
 
@@ -172,6 +178,7 @@ static func quick_rest(season: Dictionary, skip_human := true) -> void:
 	if not skip_human:
 		Training.commit_human(season)
 		Story.auto_resolve(season)
+		Growth.settle(season)
 	var rng := rng_of(season)
 	var hs := human_series(season)
 	for s in current_series(season):
@@ -185,6 +192,7 @@ static func quick_rest(season: Dictionary, skip_human := true) -> void:
 
 ## bookkeeping of a finished series (call exactly once per series)
 static func finish_series(season: Dictionary, s: Dictionary) -> void:
+	Growth.on_series(season, s)
 	if str(s.get("league", "")) == "cup":         # 联赛杯: own prizes, no standings, no domestic stats
 		Cup.finish(season, s)
 		return
@@ -261,12 +269,25 @@ static func advance(season: Dictionary) -> void:
 				var f0: Dictionary = Series.create("city_final", str(rds[0][0]["winner"]), str(rds[0][1]["winner"]), "final", -1)
 				f0["league"] = "city"
 				rds.append([f0])
+				# lost the semi: a match for third place, so the last week of the cup still has something to play for
+				for sm in rds[0]:
+					if str(season["human"]) in [str(sm["a"]), str(sm["b"])] and str(sm["winner"]) != str(season["human"]):
+						var oth: Dictionary = rds[0][1] if sm == rds[0][0] else rds[0][0]
+						var lo: String = str(oth["b"]) if str(oth["winner"]) == str(oth["a"]) else str(oth["a"])
+						var t0: Dictionary = Series.create("city_third", str(season["human"]), lo, "third", -1)
+						t0["league"] = "city"
+						rds[1].append(t0)
 			else:
 				var fin: Dictionary = rds[1][0]
 				cy["champion"] = str(fin["winner"])
 				cy["runner"] = str(fin["b"]) if str(fin["winner"]) == str(fin["a"]) else str(fin["a"])
+				if (rds[1] as Array).size() > 1:
+					cy["third"] = str(rds[1][1]["winner"])
 				season["phase"] = "regular"
+				Stories.preseason(season)
 				Story.on_city_end(season)
+				if str(cy["champion"]) == str(season["human"]):
+					Growth.city_prize(season)
 		"cup":
 			var cr := rng_of(season)
 			Cup.after_stage(season, cr)

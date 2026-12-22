@@ -13,7 +13,7 @@ const ItemsDB = preload("res://items_db.gd")
 
 const OK_SHOW := 1.2            # seconds a ticked-off step stays on the bar
 const DUMMY_DONE_SHOW := 3.0
-const COND_STEPS := ["buy_late", "down"]     # popups that are not part of the ordered list
+const COND_STEPS := ["buy_late", "down", "orb"]     # popups that are not part of the ordered list
 
 var lg                          # ui/league_ui.gd
 var hints := HintsT.new()
@@ -50,8 +50,8 @@ func build(parent: Control) -> void:
 	draft.hints = hints
 	draft.build(parent)
 	_bar = PanelContainer.new()
-	_bar.add_theme_stylebox_override("panel", lg.hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.AMBER, 0.8)))
-	lg.hd._place(_bar, Control.PRESET_TOP_LEFT, 20, 84, 620, 60)   # top left: the shop opens on the right
+	_bar.add_theme_stylebox_override("panel", lg.hd._block(Tok.a(Tok.BG1, 0.97), Tok.AMBER, 18, 12))
+	lg.hd._place(_bar, Control.PRESET_TOP_LEFT, 16, 84, 344, 60)   # a narrow card on the left: the banner under the score and the shop on the right stay free
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.visible = false
 	var v := VBoxContainer.new()
@@ -367,6 +367,8 @@ func _sample(delta: float) -> void:
 		if p.dead and p.revive_wait and r.phase == "live":
 			_pop = "down"
 			_down_shown = true
+		elif not r.orb.is_empty() and int(r.orb["team"]) == p.team and r.phase == "live" and not p.dead:
+			_pop = "orb"
 	if _pop == "" and _down_shown:
 		_down_shown = false
 		hints.learnt["down"] = true

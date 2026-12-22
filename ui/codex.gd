@@ -139,7 +139,7 @@ func _pick_hero(hid: String) -> void:
 		ico.custom_minimum_size = Vector2(48, 48)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_SCALE
-		ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(ico)
 		var t: String = str(tips.get(key, ""))
@@ -214,7 +214,7 @@ func _item_card(id: String, it: Dictionary) -> Control:
 	ico.custom_minimum_size = Vector2(48, 48)
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_SCALE
-	ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	h.add_child(ico)
 	var v := VBoxContainer.new()
@@ -281,6 +281,7 @@ func _maps() -> void:
 	var def: Dictionary = Maps.MAPS[mid]
 	var th := MapThumb.new()
 	th.def = def
+	th.mid = map_sel
 	th.custom_minimum_size = Vector2(400, 400)
 	row.add_child(th)
 	var info := VBoxContainer.new()
@@ -307,10 +308,17 @@ func _pick_map(mid: String) -> void:
 ## top-down thumbnail of a map's terrain (the same drawing as the draft screen's map cards)
 class MapThumb extends Control:
 	var def: Dictionary = {}
+	var mid := ""
 
 	func _draw() -> void:
 		var w: float = size.x
 		var h: float = size.y
+		var pic: Texture2D = Art.tex("res://art/toy/map_%s.png" % mid)
+		if pic != null:
+			var q: float = minf(w, h)
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			draw_texture_rect(pic, Rect2((w - q) * 0.5, (h - q) * 0.5, q, q), false)
+			return
 		draw_rect(Rect2(0, 0, w, h), Tok.BG0)
 		var ctr := Vector2(w * 0.5, h * 0.5)
 		var k: float = (minf(w, h) * 0.5 - 8.0) / ARENA_R
@@ -415,7 +423,7 @@ func _face(pid: String, box: float) -> Control:
 	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(tr)
 	return holder

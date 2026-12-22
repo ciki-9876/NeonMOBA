@@ -10,11 +10,11 @@ extends RefCounted
 ## the contents of free-form maps (stats, flags, logs, history tables) are not.
 
 const RECORDS := {
-	"season": {"awards": "D?", "cal": "D?", "career": "D", "champion": "S", "city": "D?", "cup": "D?", "done": "A", "forced_down": "A?", "history": "A", "hstats": "D", "human": "S", "leagues": "D", "moves": "D", "news": "A", "no": "N", "phase": "S", "promo": "A", "pstats": "D", "rng_state": "N", "seed": "N", "train": "D", "week": "N", "window": "D?", "world": "D", "worlds": "D?"},
+	"season": {"awards": "D?", "cal": "D?", "career": "D", "champion": "S", "city": "D?", "cup": "D?", "done": "A", "forced_down": "A?", "history": "A", "hstats": "D", "human": "S", "leagues": "D", "moves": "D", "news": "A", "no": "N", "phase": "S", "play_mode": "S?", "promo": "A", "pstats": "D", "rng_state": "N", "seed": "N", "train": "D", "week": "N", "window": "D?", "world": "D", "worlds": "D?"},
 	"world": {"club": "D?", "coach_v": "B?", "fixed": "B", "free": "A", "players": "D", "rels": "D", "seed": "N", "staff": "D", "story": "D", "teams": "A", "walkons": "A"},
 	"story": {"budget": "D", "cb_used": "D", "cool": "D", "counters": "D?", "failed": "D", "flags": "D", "happened": "D", "known": "D", "log": "A", "mem": "D", "pending": "A", "scene_last": "D", "scene_missed": "D", "scenes": "D", "stage": "D", "stage_log": "A", "uid": "N", "wk_pity": "N?", "wk_recent": "A?", "wk_seen": "D?"},
-	"club": {"bankrupt": "B", "crisis": "N", "ledger": "A", "loans": "A", "money": "N", "staff_pay": "D"},
-	"player": {"age": "N", "attrs": "D", "bench_streak": "N", "cast": "S", "contract": "D", "curve": "S", "fame": "N", "fatigue": "N", "focus": "A", "form": "N", "gender": "S", "id": "S", "langs": "D", "leaving": "B?", "name": "S", "nation": "S", "persona": "D", "played_wk": "B?", "pot": "N?", "pot_range": "A", "prof": "D", "real": "S", "respect": "N", "retired": "B?", "role": "S", "sat": "N", "sig": "D", "suspended": "N?", "tagline": "S?", "team": "S", "traits": "A", "wt": "N", "xp": "D"},
+	"club": {"bankrupt": "B", "crisis": "N", "ledger": "A", "loans": "A", "money": "N", "staff_pay": "D", "runes": "D?", "base": "D?", "noted": "A?", "rewards": "A?"},
+	"player": {"age": "N", "attrs": "D", "bench_streak": "N", "cast": "S", "contract": "D", "curve": "S", "dir": "S?", "dirxp": "N?", "runes": "A?", "fame": "N", "fatigue": "N", "focus": "A", "form": "N", "gender": "S", "id": "S", "langs": "D", "leaving": "B?", "name": "S", "nation": "S", "persona": "D", "played_wk": "B?", "pot": "N?", "pot_range": "A", "prof": "D", "real": "S", "respect": "N", "retired": "B?", "role": "S", "sat": "N", "sig": "D", "spec": "B?", "suspended": "N?", "tagline": "S?", "team": "S", "traits": "A", "wt": "N", "xp": "D"},
 	"team": {"budget": "N?", "coach": "S", "col": "C", "human": "B", "id": "S", "league": "S", "name": "S", "players": "A", "region": "S?", "runes": "D", "short": "S", "tier": "N"},
 	"league": {"champion": "S", "playoffs": "A", "runner": "S", "teams": "A", "weeks": "A"},
 	"series": {"a": "S", "b": "S", "best_of": "N", "draft": "D", "group": "N?", "id": "S", "kind": "S", "league": "S", "lineup": "A?", "maps": "A", "round": "N?", "score": "A", "veto": "D", "week": "N", "winner": "S"},
@@ -23,7 +23,7 @@ const RECORDS := {
 	"train": {"ai_key": "N", "human_key": "N", "log": "A", "log_key": "N?", "plans": "D"},
 	"cup": {"champion": "S", "out": "D", "over": "B", "rounds": "A", "runner": "S", "stages": "N", "teams": "A"},
 	"worlds": {"champion": "S", "groups": "A", "names": "D", "over": "B", "place": "D", "rounds": "A", "runner": "S", "shorts": "D", "teams": "A"},
-	"city": {"champion": "S", "rounds": "A", "runner": "S", "teams": "A"},
+	"city": {"champion": "S", "rounds": "A", "runner": "S", "teams": "A", "third": "S?"},
 	"history": {"awards": "D", "champions": "D", "cup": "D", "human": "D", "moves": "D", "no": "N", "runners": "D", "tables": "D", "worlds": "D"},
 	"staff": {"age": "N", "coach": "D?", "gender": "S", "handle": "S", "id": "S", "kind": "S", "name": "S", "nation": "S", "persona": "D", "story": "B?", "tagline": "S", "team": "S", "unlock": "S?", "wt": "N?"},
 	"contract": {"pay": "S", "years": "N"},

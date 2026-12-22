@@ -59,9 +59,9 @@ func _menu_btn(text: String, w: float, h: float, size: int) -> Button:
 	b.add_theme_font_size_override("font_size", Tok.snap_size(size))
 	b.add_theme_color_override("font_color", Tok.T1)
 	b.add_theme_color_override("font_hover_color", Tok.WARN)
-	b.add_theme_stylebox_override("normal", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.CYAN, 0.7)))
-	b.add_theme_stylebox_override("hover", hd._panel_style(Tok.a(Tok.BG2, 0.95), Tok.WARN))
-	b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.a(Tok.BG1, 0.95), Tok.WARN))
+	b.add_theme_stylebox_override("normal", hd._block(Tok.BG2, Tok.LINE))
+	b.add_theme_stylebox_override("hover", hd._block(Tok.LINE, Tok.WARN))
+	b.add_theme_stylebox_override("pressed", hd._block(Tok.BG1, Tok.WARN))
 	return b
 
 func _build_menu() -> void:
@@ -87,6 +87,19 @@ func _build_menu() -> void:
 	menu_arena.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu_arena.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_root.add_child(menu_arena)
+	var bg := Art.rect(Art.tex("res://art/m3/cg_city_stage.png"), Vector2.ZERO)
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	menu_arena.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Tok.a(Tok.BG0, 0.80)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_arena.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tl := hd._label(36, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
+	tl.text = "回合制 3V3"
+	hd._place(tl, Control.PRESET_CENTER, -400, -290, 800, 70)
+	menu_arena.add_child(tl)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 60)
 	hd._place(cols, Control.PRESET_CENTER, -400, -170, 800, 330)
@@ -203,8 +216,7 @@ func _open_select(m: int) -> void:
 	sel_mode = m
 	menu_main.visible = false
 	menu_arena.visible = true
-	hd.center_lbl.label_settings.font_size = 56
-	hd.center_lbl.text = "回合制 3V3"
+	hd.center_lbl.text = ""
 	arena_rule.text = "先赢 %d 个回合获胜 · 每回合开局购买装备 · 中央核心开放后占满或全歼对手赢下回合 · 回合内不复活、没有升级" % Rounds.ROUNDS_TO_WIN
 	hd.sub_lbl.text = ""
 	vw.sfx("select", 1.2, -6.0)

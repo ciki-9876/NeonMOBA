@@ -245,8 +245,8 @@ static func _gen_player(rng: RandomNumberGenerator, pid: String, nm: String, rol
 		var hid: String = own[i]
 		if i < n_sig:
 			prof[hid] = 70 + pool_rng.randi() % 28
-			var abil := _sig_for(hid)
-			sig[hid] = str(abil[pool_rng.randi() % abil.size()]) if not abil.is_empty() else ""
+			var abil := _sig_for(hid)       # one ability: "" = the hero's only one (Profiles.signature)
+			sig[hid] = str(abil[pool_rng.randi() % abil.size()]) if abil.size() > 1 else ""
 		else:
 			prof[hid] = 20 + pool_rng.randi() % 55
 	_shuffle(pool_rng, other)
@@ -319,6 +319,30 @@ static func new_walkon(world: Dictionary, rng: RandomNumberGenerator, role: Stri
 	var r := rating(p)
 	p["pot_range"] = [snappedf(r + 1.0, 0.1), snappedf(minf(19.0, r + (6.0 if rng.randf() < 0.15 else 3.5)), 0.1)]   # 15%: a hidden talent
 	_add_player(world, p, "")
+	_roll_potential(p, rng)
+	return pid
+
+## a specialist (养成 v2): an unattached player with two real strengths and four gaps — cheap, willing, and worth more than
+## his mean ability says. From its own stream, so nobody else in the world changes.
+static func new_specialist(world: Dictionary, key: String, role: String, run_seed: int) -> String:
+	var Growth = load("res://game/league/growth.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([Cast.CAST_SEED, run_seed, key])
+	var pid := new_walkon(world, rng, role)
+	var p: Dictionary = world["players"][pid]
+	var ds: Array = Growth.dirs_of(role)
+	var d: String = str(ds[rng.randi() % ds.size()])
+	for k in Profiles.ATTRS:
+		p["attrs"][k] = 7 + rng.randi() % 3
+	for k in Growth.DIRS[d]["keys"]:
+		p["attrs"][k] = 14 + (1 if rng.randf() < 0.35 else 0)
+	p["dir"] = d
+	p["age"] = 18 + rng.randi() % 5
+	p["persona"]["pride"] = mini(5, int(p["persona"]["pride"]))
+	p["persona"]["ambition"] = mini(6, int(p["persona"]["ambition"]))
+	p["spec"] = true
+	var r := rating(p)
+	p["pot_range"] = [snappedf(r + 1.0, 0.1), snappedf(r + 3.5, 0.1)]
 	_roll_potential(p, rng)
 	return pid
 
@@ -409,6 +433,8 @@ static func move_player(world: Dictionary, pid: String, tid: String) -> String:
 	var old: String = str(p["team"])
 	if old != "":
 		team(world, old)["players"].erase(pid)
+		if bool(team(world, old).get("human", false)):
+			load("res://game/league/growth.gd").on_leave(world, pid)
 	world["free"].erase(pid)
 	var released := ""
 	p["team"] = tid
@@ -434,6 +460,8 @@ static func move_player(world: Dictionary, pid: String, tid: String) -> String:
 				worst = q
 		if worst != "":
 			t["players"].erase(worst)
+			if bool(t.get("human", false)):
+				load("res://game/league/growth.gd").on_leave(world, worst)
 			world["players"][worst]["team"] = ""
 			world["players"][worst]["wt"] = 0
 			world["free"].append(worst)

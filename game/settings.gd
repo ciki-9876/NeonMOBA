@@ -10,6 +10,8 @@ static var master := 1.0       # 0..1, the Master bus
 static var sfx := 1.0          # 0..1, on top of the per-sound volumes
 static var music := 1.0        # 0..1
 static var fullscreen := false
+static var classic_view := false   # the match drawn as 2D pixel art instead of the 3D toy view
+static var reticle := true         # show the aiming circle in career matches (game/hands.gd)
 static var _loaded := false
 
 const MUSIC_BASE_DB := -11.0   # the music player's own level (view/presenter.gd), the slider scales it
@@ -25,6 +27,8 @@ static func load_all() -> void:
 	sfx = clampf(float(cf.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
 	music = clampf(float(cf.get_value("audio", "music", 1.0)), 0.0, 1.0)
 	fullscreen = bool(cf.get_value("display", "fullscreen", false))
+	classic_view = bool(cf.get_value("display", "classic_view", false))
+	reticle = bool(cf.get_value("display", "reticle", true))
 
 static func save_all() -> void:
 	var cf := ConfigFile.new()
@@ -32,6 +36,8 @@ static func save_all() -> void:
 	cf.set_value("audio", "sfx", sfx)
 	cf.set_value("audio", "music", music)
 	cf.set_value("display", "fullscreen", fullscreen)
+	cf.set_value("display", "classic_view", classic_view)
+	cf.set_value("display", "reticle", reticle)
 	cf.save(path)
 
 static func reset() -> void:
@@ -39,6 +45,8 @@ static func reset() -> void:
 	sfx = 1.0
 	music = 1.0
 	fullscreen = false
+	classic_view = false
+	reticle = true
 	FxPrefs.shake = true
 	FxPrefs.hitstop = true
 	FxPrefs.save_prefs()

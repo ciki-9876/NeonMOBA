@@ -38,10 +38,14 @@ func setup(m: Node, root: Control) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(self)
-	# left shade so the title and the list read over the moving grid
+	# the picture: the café with the first line-up (rendered from the 3D models), a shade on the left for the text
+	var pic := Art.rect(Art.tex("res://art/m3/menu_bg.png"), Vector2.ZERO)
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(pic)
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([Tok.a(Tok.BG0, 0.94), Tok.a(Tok.BG0, 0.82), Tok.a(Tok.BG0, 0.0)])
+	grad.colors = PackedColorArray([Tok.a(Tok.BG0, 0.90), Tok.a(Tok.BG0, 0.66), Tok.a(Tok.BG0, 0.0)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = grad
 	gt.fill_from = Vector2(0, 0)
@@ -84,7 +88,10 @@ func _build_left() -> void:
 	add_child(col)
 	var title := Kit.label("NEON DRIFT", "LabelBig")
 	title.add_theme_font_size_override("font_size", 72)
-	title.add_theme_color_override("font_color", Tok.hdr(Tok.CYAN, 1.2))
+	title.add_theme_color_override("font_color", Tok.T1)
+	title.add_theme_color_override("font_shadow_color", Tok.AMBER)
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	title.add_theme_constant_override("shadow_offset_x", 0)
 	col.add_child(title)
 	var sub := Kit.label("霓 虹 漂 移", "LabelTitle")
 	col.add_child(sub)
@@ -107,26 +114,27 @@ func _build_left() -> void:
 	foot.add_child(ver)
 
 func _build_right() -> void:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", Tok.SP_16)
-	col.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	col.offset_left = -456
-	col.offset_right = -72
-	col.offset_top = 72
-	col.offset_bottom = -72
+	# two low cards side by side, so the picture above them stays free
+	var col := HBoxContainer.new()
+	col.add_theme_constant_override("separation", Tok.SP_12)
+	col.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	col.offset_left = -724
+	col.offset_right = -32
+	col.offset_top = -168
+	col.offset_bottom = -28
 	add_child(col)
+	hero_card = Kit.panel("PanelGlass")
+	hero_card.custom_minimum_size = Vector2(320, 0)
+	col.add_child(hero_card)
+	hero_box = VBoxContainer.new()
+	hero_box.add_theme_constant_override("separation", Tok.SP_4)
+	hero_card.add_child(hero_box)
 	career_card = Kit.panel("PanelGlass")
-	career_card.custom_minimum_size = Vector2(0, 150)
+	career_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(career_card)
 	career_box = VBoxContainer.new()
 	career_box.add_theme_constant_override("separation", Tok.SP_4)
 	career_card.add_child(career_box)
-	hero_card = Kit.panel("PanelGlass")
-	hero_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(hero_card)
-	hero_box = VBoxContainer.new()
-	hero_box.add_theme_constant_override("separation", Tok.SP_8)
-	hero_card.add_child(hero_box)
 
 # ============================================================ state
 ## re-read the save and the memory archive; called every time the menu shows
@@ -190,16 +198,13 @@ func _build_list() -> void:
 		btns.append(b)
 
 func _style(selected: bool, primary: bool) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Tok.BG2 if selected else Tok.a(Tok.BG1, 0.72)
-	sb.border_color = (Tok.AMBER if primary else Tok.CYAN) if selected else Tok.LINE
-	sb.border_width_left = 6 if selected else 4
-	sb.set_corner_radius_all(Tok.RADIUS)
+	var fill: Color = (Tok.AMBER if primary else Tok.CYAN) if selected else Tok.BG1
+	var sb: StyleBoxFlat = preload("res://ui/kit/ui_theme.gd").block(fill, Tok.edge(fill) if selected else Tok.LINE, 16)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 12
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
-	sb.anti_aliasing = false
+	sb.anti_aliasing = true
 	return sb
 
 func _paint() -> void:
@@ -211,7 +216,7 @@ func _paint() -> void:
 		for s in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(s, st)
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var col: Color = Tok.T3 if not bool(items[i]["enabled"]) else (Tok.AMBER if on and primary else Tok.T1)
+		var col: Color = Tok.T3 if not bool(items[i]["enabled"]) else (Tok.BG0 if on else Tok.T1)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
 			b.add_theme_color_override(c, col)
 
@@ -268,49 +273,27 @@ func _show_hero() -> void:
 	var hid: String = str(HeroesDB.ORDER[_hero_i % HeroesDB.ORDER.size()])
 	var def: Dictionary = HeroesDB.HEROES[hid]
 	var role: String = str(def["role"])
-	hero_box.add_child(Kit.label("英雄图鉴 · %d / %d" % [_hero_i + 1, HeroesDB.ORDER.size()], "LabelHint"))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", Tok.SP_16)
+	row.add_theme_constant_override("separation", Tok.SP_12)
 	hero_box.add_child(row)
-	var frame := PanelContainer.new()
-	frame.theme_type_variation = "PanelL2"
-	frame.add_child(Page.hero_portrait(mnu.gm, hid, 112))
-	row.add_child(frame)
+	row.add_child(Page.hero_portrait(mnu.gm, hid, 108))
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", Tok.SP_4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(info)
+	info.add_child(Kit.label("英雄 %d / %d" % [_hero_i + 1, HeroesDB.ORDER.size()], "LabelHint"))
 	var nm := Kit.label(str(def["name"]), "LabelH")
 	nm.add_theme_color_override("font_color", Tok.role_color(role))
 	info.add_child(nm)
-	info.add_child(Kit.label(str(def.get("title", "")), "LabelT2"))
-	hero_box.add_child(Page.text(str(def.get("blurb", "")), "LabelBody"))
-	hero_box.add_child(Kit.spacer(Tok.SP_8))
 	var sk := HBoxContainer.new()
-	sk.add_theme_constant_override("separation", Tok.SP_16)
-	hero_box.add_child(sk)
-	var icons: Dictionary = def.get("icons", {})
+	sk.add_theme_constant_override("separation", 6)
+	info.add_child(sk)
 	for key in ["w", "q", "e", "r"]:
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 2)
-		cell.custom_minimum_size = Vector2(76, 0)
-		sk.add_child(cell)
-		var ico := TextureRect.new()
-		var tk: String = str(icons.get(key, ""))
-		if mnu.gm.TEX.has(tk):
-			ico.texture = mnu.gm.TEX[tk]
-		ico.custom_minimum_size = Vector2(48, 48)
-		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ico.stretch_mode = TextureRect.STRETCH_SCALE
-		ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		ico.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cell.add_child(ico)
-		cell.add_child(Kit.label(str(def["skills"][key]["name"]), "LabelHint", HORIZONTAL_ALIGNMENT_CENTER))
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero_box.add_child(fill)
-	hero_box.add_child(Kit.label("全部英雄、装备、地图和结局，都在「图鉴」里", "LabelHint"))
+		var tk: String = str((def.get("icons", {}) as Dictionary).get(key, ""))
+		var ico := Art.rect(mnu.gm.TEX.get(tk, null), Vector2(38, 38))
+		ico.mouse_filter = Control.MOUSE_FILTER_PASS
+		ico.tooltip_text = str(def["skills"][key]["name"])
+		sk.add_child(ico)
 
 # ============================================================ actions
 func handle_key(k: int) -> bool:

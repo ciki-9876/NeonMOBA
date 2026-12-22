@@ -339,3 +339,42 @@ static func targets(season: Dictionary, league := "") -> Array:
 			out.append({"pid": str(pid), "tid": str(t["id"]), "value": value(p), "fee": asking_price(w, str(pid)), "will": wl, "label": will_label(wl), "pay": demand(p)})
 	out.sort_custom(func(a, b): return int(a["value"]) > int(b["value"]))
 	return out
+
+## three people worth a call right now: affordable, willing, and strong in one thing. [{... + "why"}]
+static func recommend(season: Dictionary, n := 3) -> Array:
+	var Draft = load("res://game/league/draft.gd")
+	var Growth = load("res://game/league/growth.gd")
+	var w: Dictionary = season["world"]
+	var h: String = str(season["human"])
+	var cash: int = maxi(3000, Finance.money(w))
+	var mine := {}
+	for pid in World.team(w, h)["players"]:
+		var p: Dictionary = w["players"][pid]
+		mine[str(p["role"])] = maxf(float(mine.get(str(p["role"]), 0.0)), Draft.role_value(p, str(p["role"])) + Growth.peak(p))
+	var out := []
+	for x in free_agents(season, 60) + targets(season):
+		if float(x["will"]) < ACCEPT or int(x["fee"]) > cash:
+			continue
+		var q: Dictionary = w["players"][str(x["pid"])]
+		var pk: float = Growth.peak(q)
+		if pk <= 0.0:            # somebody with at least one real strength
+			continue
+		var v: float = Draft.role_value(q, str(q["role"])) + pk
+		var gain: float = v - float(mine.get(str(q["role"]), 0.0))
+		var ks: Array = []
+		for k in Growth.DIRS[Growth.dir_of(q)]["keys"]:
+			ks.append("%s %d" % [load("res://game/profiles.gd").ATTR_NAMES[k], int(q["attrs"][k])])
+		x["gain"] = gain + (0.6 if bool(q.get("spec", false)) else 0.0) + 0.4 * pk
+		x["why"] = "%s。%s，%s" % [str(Growth.DIRS[Growth.dir_of(q)]["line"]), "、".join(PackedStringArray(ks)),
+			"现在就比我们的同位置队员强" if gain > 0.15 else ("能马上轮换" if gain > -0.8 else "值得慢慢带")]
+		out.append(x)
+	out.sort_custom(func(a, b): return float(a["gain"]) > float(b["gain"]))
+	# one per role first
+	var pick := []
+	var roles := {}
+	for x in out:
+		var r: String = str(w["players"][str(x["pid"])]["role"])
+		if not roles.has(r) and pick.size() < n:
+			roles[r] = true
+			pick.append(x)
+	return pick

@@ -7,6 +7,8 @@ extends RefCounted
 ##    "sig": {"anchor": "anchor_far_hook"}}       # signature heroes -> their exclusive ability (game/runes_db.gd SIGNATURES)
 ## How each ability drives the AI: hero_ai.gd apply_profile(); design: docs (核心对战规则与选手属性设计).
 
+const RunesDB = preload("res://game/runes_db.gd")
+
 const ATTRS := ["reaction", "mechanics", "awareness", "decision", "teamwork", "composure"]
 const ATTR_NAMES := {"reaction": "反应", "mechanics": "操作", "awareness": "意识", "decision": "决断", "teamwork": "配合", "composure": "心态"}
 
@@ -60,4 +62,7 @@ static func effective(p: Dictionary, hero_id: String, swing := {}) -> Dictionary
 	return out
 
 static func signature(p: Dictionary, hero_id: String) -> String:
-	return str(p.get("sig", {}).get(hero_id, ""))
+	var sg: Dictionary = p.get("sig", {})
+	if not sg.has(hero_id):
+		return ""
+	return str(sg[hero_id]) if str(sg[hero_id]) != "" else RunesDB.default_signature(hero_id)

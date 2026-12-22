@@ -77,6 +77,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				hd.center_lbl.label_settings.font_color = Color(0.4, 1.0, 1.0)
 				hd.center_lbl.modulate.a = 1.0
 				hd.center_lbl.text = "暂停" if gm.paused else ""
+				hd.center_lbl.label_settings.font_color = Tok.T1
+				hd.end_dim.visible = gm.paused
 				_pause_hint()
 			return
 		if gm.paused:
@@ -117,6 +119,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		if shp.shop_open:
 			return
+		if k == KEY_SPACE and gm.rounds != null and gm.rounds.phase == "buy" and not gm.autopilot and not hd.bc_watch:
+			gm.rounds.ready_now = true       # done shopping: the round starts at once
+			return
 		# round mode: the dead player decides on reviving (R = start the countdown, X = stay down)
 		if gm.player != null and gm.player.dead and gm.rounds != null and gm.player.revive_wait and not gm.autopilot:
 			if k == KEY_R:
@@ -155,7 +160,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _press(s: String) -> void:
 	if gm.player == null or gm.player.dead or gm.autopilot:
 		return
-	gm.player.ctl_aim = get_global_mouse_position()
+	gm.player.ctl_aim = _aim(true)
 	var err: String = gm.player.press(s)
 	if err != "":
 		_deny(err)
@@ -207,6 +212,14 @@ func _learn(s: String) -> void:
 	vw.sfx("learn")
 	vw._ring(gm.player.position, 10, 90, 0.35, Color(1.6, 1.4, 0.4), 4)
 
+## the mouse in the arena, through the captain's hands when they count (game/hands.gd, D35)
+func _aim(_press_now: bool) -> Vector2:
+	var p: Vector2 = vw.aim_point()
+	if gm.hands == null:
+		return p
+	gm.hands.raw = p
+	return gm.hands.now(gm.player)
+
 ## every frame: WASD + mouse into the player's controller (skipped while the AI drives it: F6)
 func _hold_move(_d: float) -> void:
 	var h = gm.player
@@ -223,7 +236,7 @@ func _hold_move(_d: float) -> void:
 	if Input.is_physical_key_pressed(KEY_A): mv.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_D): mv.x += 1.0
 	h.ctl_move = mv.normalized()
-	h.ctl_aim = get_global_mouse_position()
+	h.ctl_aim = _aim(false)
 	h.ctl_fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	h.ctl_hold = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 

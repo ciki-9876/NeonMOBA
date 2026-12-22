@@ -75,7 +75,7 @@ func _num(v: float) -> String:
 func _item_text(id: String, with_price: bool) -> String:
 	var it: Dictionary = ItemsDB.DB[id]
 	var cat_name: String = CAT_NAMES.get(it["cat"], "")
-	var out := "[b][color=#ffd34f]%s[/color][/b]  [color=#a8a3cc]%s[/color]   [color=#ffd34f]%d 金[/color]\n" % [it["name"], cat_name, int(it["cost"])]
+	var out := "[b][color=#ffd76a]%s[/color][/b]  [color=#c3bbe8]%s[/color]   [color=#ffd76a]%d 金[/color]\n" % [it["name"], cat_name, int(it["cost"])]
 	var stv: Dictionary = it["stats"]
 	var parts := []
 	for k in stv:
@@ -87,19 +87,19 @@ func _item_text(id: String, with_price: bool) -> String:
 			nm += "（近战减半）"
 		parts.append(("+%s%s" if nm.begins_with("%") else "+%s %s") % [_num(amount), nm])
 	if not parts.is_empty():
-		out += "[color=#edebff]" + "   ".join(PackedStringArray(parts)) + "[/color]\n"
+		out += "[color=#f6f2ff]" + "   ".join(PackedStringArray(parts)) + "[/color]\n"
 	var spc: Dictionary = it["special"]
 	var note: String = it["note"]
 	for k in spc:
 		var v = spc[k]
 		match k:
-			"scepter": out += "[color=#6fa8ff]%s[/color]\n" % (str(gm.player.def.get("scepter_note", "")) if gm.player != null else "")
+			"scepter": out += "[color=#74aeff]%s[/color]\n" % (str(gm.player.def.get("scepter_note", "")) if gm.player != null else "")
 			"crit", "arc", "pierce", "armor_break", "grievous", "charge_fast", "tenacity", "spell_shield", "regen_ooc", "charge_move", "hurt_haste", "far_bonus", "heal_amp", "as_aura", "heart", "low_ls", "spell_vamp":
 				pass   # described by the item note (tools/gen_items.py)
 			"shard":
 				if gm.player != null: note = str(gm.player.def.get("shard_note", note))
 	if note != "":
-		out += "[color=#6fe3b0]被动：%s[/color]\n" % note if not spc.has("shard") else "[color=#6fe3b0]%s[/color]\n" % note
+		out += "[color=#6fe3c0]被动：%s[/color]\n" % note if not spc.has("shard") else "[color=#6fe3c0]%s[/color]\n" % note
 	var comps: Array = it["comps"]
 	if not comps.is_empty() and gm.player != null:
 		var avail: Array = gm.player.inv.duplicate()
@@ -109,16 +109,16 @@ func _item_text(id: String, with_price: bool) -> String:
 			var nm2: String = ItemsDB.DB[c]["name"]
 			if j >= 0:
 				avail.remove_at(j)
-				cn.append("[color=#5be38c]%s ✓[/color]" % nm2)
+				cn.append("[color=#6fe39a]%s ✓[/color]" % nm2)
 			else:
 				cn.append("%s(%d)" % [nm2, int(ItemsDB.DB[c]["cost"])])
 		if int(it["recipe"]) > 0:
 			cn.append("升级(%d)" % int(it["recipe"]))
-		out += "[color=#a8a3cc]合成：[/color]" + " + ".join(PackedStringArray(cn)) + "\n"
+		out += "[color=#c3bbe8]合成：[/color]" + " + ".join(PackedStringArray(cn)) + "\n"
 		if with_price:
 			var need := gm.shop_price_for(gm.player, id)
 			if need < int(it["cost"]):
-				out += "[color=#ffd34f]已有部分配件，还需 %d 金[/color]\n" % need
+				out += "[color=#ffd76a]已有部分配件，还需 %d 金[/color]\n" % need
 	return out
 
 func _strip_bb(text: String) -> String:
@@ -132,7 +132,7 @@ func _rt(size: int) -> RichTextLabel:
 	r.fit_content = true
 	r.scroll_active = false
 	r.add_theme_font_override("normal_font", vw.ui_font)
-	r.add_theme_font_override("bold_font", vw.ui_font)
+	r.add_theme_font_override("bold_font", Tok.pixel if Tok.pixel != null else vw.ui_font)
 	size = Tok.snap_size(size)
 	r.add_theme_font_size_override("normal_font_size", size)
 	r.add_theme_font_size_override("bold_font_size", size)
@@ -144,64 +144,66 @@ func _small_btn(text: String, w: float) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(w, 28)
-	b.add_theme_font_override("font", vw.ui_font)
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_stylebox_override("normal", hd._panel_style(Tok.a(Tok.BG1, 0.95), Tok.a(Tok.CYAN, 0.6)))
-	b.add_theme_stylebox_override("hover", hd._panel_style(Tok.a(Tok.LINE, 0.95), Tok.WARN))
-	b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.a(Tok.BG2, 0.95), Tok.WARN))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return b
 
 func _build_ui_v3() -> void:
 	var ap := PanelContainer.new()
-	hd._place(ap, Control.PRESET_BOTTOM_LEFT, 16, -168, 300, 160)
-	ap.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.CYAN, 0.6)))
+	hd._place(ap, Control.PRESET_BOTTOM_LEFT, 16, -168, 306, 158)
+	ap.add_theme_stylebox_override("panel", hd._block(Tok.BG1, Tok.LINE, 18, 12))
+	ap.visible = false       # only while the shop is open; C shows the full list
 	hd.hud.add_child(ap)
 	hd.attr_panel = ap
 	hd.attr_rt = _rt(15)
 	ap.add_child(hd.attr_rt)
 	hd.stats_panel = PanelContainer.new()
 	hd._place(hd.stats_panel, Control.PRESET_CENTER_LEFT, 16, -302, 360, 420)
-	hd.stats_panel.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.95), Tok.a(Tok.CYAN, 0.8)))
+	hd.stats_panel.add_theme_stylebox_override("panel", hd._block(Tok.BG1, Tok.LINE, 18, 14))
 	hd.stats_panel.visible = false
 	hd.hud.add_child(hd.stats_panel)
 	hd.stats_rt = _rt(15)
 	hd.stats_panel.add_child(hd.stats_rt)
+	# the six item slots, the money and the shop button in the lower right corner
 	var ip := PanelContainer.new()
-	hd._place(ip, Control.PRESET_BOTTOM_RIGHT, -244, -168, 228, 160)
-	ip.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.92), Tok.a(Tok.WARN, 0.6)))
+	hd._place(ip, Control.PRESET_BOTTOM_RIGHT, -300, -138, 286, 128)
+	ip.add_theme_stylebox_override("panel", hd._block(Tok.a(Tok.BG1, 0.95), Tok.LINE, 18, 8))
 	hd.hud.add_child(ip)
 	hd.inv_panel = ip
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 4)
-	ip.add_child(iv)
-	var top := HBoxContainer.new()
-	iv.add_child(top)
-	gold_lbl = hd._label(20, Tok.WARN)
-	gold_lbl.custom_minimum_size = Vector2(110, 0)
-	top.add_child(gold_lbl)
-	var shop_btn := _small_btn("商店 (B)", 96)
-	shop_btn.pressed.connect(func(): _close_shop() if shop_open else _open_shop())
-	top.add_child(shop_btn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	ip.add_child(row)
 	var igrid := GridContainer.new()
 	igrid.columns = 3
 	igrid.add_theme_constant_override("h_separation", 6)
 	igrid.add_theme_constant_override("v_separation", 6)
-	iv.add_child(igrid)
+	row.add_child(igrid)
 	for i in 6:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(66, 50)
+		b.custom_minimum_size = Vector2(50, 48)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_stylebox_override("normal", hd._panel_style(Tok.BG1, Tok.T3))
-		b.add_theme_stylebox_override("hover", hd._panel_style(Tok.BG2, Tok.WARN))
-		b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.BG2, Tok.WARN))
+		b.add_theme_stylebox_override("normal", hd._block(Tok.BG0, Tok.LINE, 11, 3))
+		b.add_theme_stylebox_override("hover", hd._block(Tok.BG2, Tok.WARN, 11, 3))
+		b.add_theme_stylebox_override("pressed", hd._block(Tok.BG2, Tok.WARN, 11, 3))
 		b.gui_input.connect(_on_inv_input.bind(i))
 		igrid.add_child(b)
 		inv_slots.append(b)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 6)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(side)
+	gold_lbl = hd._label(20, Tok.WARN, HORIZONTAL_ALIGNMENT_CENTER)
+	side.add_child(gold_lbl)
+	var shop_btn := _small_btn("商店 B", 84)
+	shop_btn.theme_type_variation = "ButtonPrimary"
+	shop_btn.custom_minimum_size = Vector2(84, 44)
+	shop_btn.pressed.connect(func(): _close_shop() if shop_open else _open_shop())
+	side.add_child(shop_btn)
 	shop = PanelContainer.new()
-	hd._place(shop, Control.PRESET_BOTTOM_RIGHT, -620, -612, 604, 436)
-	shop.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.96), Tok.a(Tok.WARN, 0.9)))
+	hd._place(shop, Control.PRESET_BOTTOM_RIGHT, -640, -604, 626, 456)
+	shop.add_theme_stylebox_override("panel", hd._block(Tok.BG1, Tok.LINE, 20, 12))
 	shop.visible = false
 	hd.hud.add_child(shop)
 	var sv := VBoxContainer.new()
@@ -250,7 +252,7 @@ func _rebuild_shop_grid() -> void:
 		if it["cat"] != shop_tab: continue
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(66, 70)
+		b.custom_minimum_size = Vector2(68, 78)
 		b.icon = gm.TEX["it_" + str(id)]
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -260,16 +262,16 @@ func _rebuild_shop_grid() -> void:
 		b.add_theme_font_size_override("font_size", 12)
 		b.add_theme_color_override("font_color", Tok.WARN)
 		var rec: bool = gm.tut_recommend.has(str(id))
-		b.add_theme_stylebox_override("normal", hd._panel_style(Tok.a(Tok.AMBER, 0.18) if rec else Tok.BG1, Tok.AMBER if rec else Tok.T3))
-		b.add_theme_stylebox_override("hover", hd._panel_style(Tok.BG2, Tok.WARN))
-		b.add_theme_stylebox_override("pressed", hd._panel_style(Tok.BG2, Tok.WARN))
+		b.add_theme_stylebox_override("normal", hd._block(Tok.AMBER.lerp(Tok.BG1, 0.62) if rec else Tok.BG2, Tok.AMBER if rec else Tok.LINE, 13, 5))
+		b.add_theme_stylebox_override("hover", hd._block(Tok.LINE, Tok.WARN, 13, 5))
+		b.add_theme_stylebox_override("pressed", hd._block(Tok.LINE, Tok.WARN, 13, 5))
 		b.set_meta("id", id)
 		b.pressed.connect(_buy.bind(str(id)))
 		b.gui_input.connect(_on_shop_input.bind(str(id)))
 		b.mouse_entered.connect(_shop_hover_set.bind(str(id)))
 		shop_grid.add_child(b)
 	for k in shop_tabs:
-		(shop_tabs[k] as Button).modulate = Tok.MOD_SELECTED if k == shop_tab else Tok.MOD_IDLE
+		(shop_tabs[k] as Button).theme_type_variation = "ButtonPrimary" if k == shop_tab else ""
 		var tab_rec := false
 		for rid in gm.tut_recommend:
 			if str(ItemsDB.DB[str(rid)]["cat"]) == str(k):
@@ -325,7 +327,7 @@ func _refresh_inv() -> void:
 var _ui_t := 0.0
 func _update_ui_v3(delta: float) -> void:
 	var p := gm.player
-	gold_lbl.text = "金 %d" % int(p.gold)
+	gold_lbl.text = "%d 金" % int(p.gold)
 	_ui_t -= delta
 	if _ui_t > 0.0: return
 	_ui_t = 0.25
@@ -335,8 +337,8 @@ func _update_ui_v3(delta: float) -> void:
 		_refresh_inv()
 	var g := func(k: String) -> float: return float(p.ST.get(k, 0.0))
 	var dfp := func(x: float) -> int: return int(round((1.0 - gm.def_mult(x)) * 100.0))
-	hd.attr_rt.text = "攻击力 %d [color=#5be38c]+%d[/color]   攻速 %d%%（%.2f 秒）\n物防 %d（减伤 %d%%）  法防 %d（减伤 %d%%）\n技能强度 %d%%   冷却缩减 %d%%\n移速 %d   吸血 %d%%\n[color=#a8a3cc]按 C 查看详细属性[/color]" % [
-		int(p.atk_base_display()), int(p.atk_bonus_display()), int(round(p.atk_rate() * 100.0)), p.atk_interval(),
+	hd.attr_rt.text = "攻击力 %d [color=#6fe39a]+%d[/color]   每秒攻击 %.1f 次\n物防 %d（减伤 %d%%）  法防 %d（减伤 %d%%）\n技能强度 %d%%   冷却缩减 %d%%\n移速 %d   吸血 %d%%\n[color=#c3bbe8]按 C 查看详细属性[/color]" % [
+		int(p.atk_base_display()), int(p.atk_bonus_display()), 1.0 / maxf(p.atk_interval(), 0.01),
 		int(p.armor_val()), dfp.call(p.armor_val()), int(p.mr_val()), dfp.call(p.mr_val()),
 		int(round(g.call("pow") * 100.0)), int(round(g.call("cdr") * 100.0)),
 		int(p.move_speed()), int(round(g.call("ls") * 100.0))]
@@ -345,9 +347,9 @@ func _update_ui_v3(delta: float) -> void:
 		var upg := []
 		if p.shard_owned: upg.append("特化芯片")
 		if p.has_scepter(): upg.append("终极协议")
-		hd.stats_rt.text = "[b][color=#ffd34f]%s[/color][/b]   [color=#a8a3cc]英雄面板固定，属性全部来自装备与符文；升级只获得技能点[/color]\n\n攻击力  %d + [color=#5be38c]%d[/color]%s\n攻击速度  %d%%（攻击间隔 %.2f 秒，英雄基础 %.2f 秒）\n攻击距离  %d%s    弹道速度  %d    视野  %d\n物理防御  %d（物理减伤 %d%%）\n法术防御  %d（法术减伤 %d%%）\n移动速度  %d\n生命  %d    回复 %.1f / 秒\n法力  %d    回复 %.1f / 秒\n技能强度  %d%%    冷却缩减  %d%%    吸血  %d%%\n暴击  %s\n英雄强化  %s" % [
+		hd.stats_rt.text = "[b][color=#ffd76a]%s[/color][/b]   [color=#c3bbe8]英雄面板固定，属性全部来自装备与符文；升级只获得技能点[/color]\n\n攻击力  %d + [color=#6fe39a]%d[/color]%s\n攻击速度  %d%%（攻击间隔 %.2f 秒，英雄基础 %.2f 秒）\n攻击距离  %d%s    弹道速度  %d    视野  %d\n物理防御  %d（物理减伤 %d%%）\n法术防御  %d（法术减伤 %d%%）\n移动速度  %d\n生命  %d    回复 %.1f / 秒\n法力  %d    回复 %.1f / 秒\n技能强度  %d%%    冷却缩减  %d%%    吸血  %d%%\n暴击  %s\n英雄强化  %s" % [
 			p.def["name"],
-			int(p.atk_base_display()), int(p.atk_bonus_display()), ("  [color=#ffd34f](双倍伤害神符)[/color]" if p.dd_t > 0.0 else ""),
+			int(p.atk_base_display()), int(p.atk_bonus_display()), ("  [color=#ffd76a](双倍伤害神符)[/color]" if p.dd_t > 0.0 else ""),
 			int(round(p.atk_rate() * 100.0)), p.atk_interval(), float(p.def["stats"]["interval"]), int(p.atk_range()), ("（近战）" if bool(p.def["melee"]) else ""),
 			int(p.proj_speed()), int(g.call("vision")),
 			int(p.armor_val()), dfp.call(p.armor_val()), int(p.mr_val()), dfp.call(p.mr_val()), int(p.move_speed()),

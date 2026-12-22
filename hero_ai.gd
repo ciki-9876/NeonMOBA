@@ -178,6 +178,8 @@ func update(d: float) -> void:
 	_update_retreat(hpf, foe_heroes, brain)
 	if retreating and not was_retreating:
 		_cover_end = -1.0
+	if _try_orb():
+		return
 	if retreating:
 		if _try_support(foe_heroes, brain):
 			return
@@ -262,6 +264,26 @@ func _objective_leash(brain) -> bool:
 			_amove(brain.slot(h))
 			return true
 	return false
+
+## the energy orb: the closest hero of the outnumbered side goes for it (it brings a teammate back); an aware hero of the
+## leading side takes it away when it is near. Returns true when it issued the order.
+func _try_orb() -> bool:
+	if g.rounds == null or (g.rounds.orb as Dictionary).is_empty() or h.casting():
+		return false
+	var o: Dictionary = g.rounds.orb
+	var p: Vector2 = o["pos"]
+	var mine: bool = int(o["team"]) == h.team
+	var d: float = h.position.distance_to(p)
+	if not mine and (d > 520.0 or _roll("orb", 3.0) > 0.15 + 0.6 * _aware01()):
+		return false
+	if mine and _roll("orb", 3.0) > 0.55 + 0.45 * _aware01():
+		return false
+	for u in g.heroes:
+		if u.team == h.team and u != h and not u.dead and u.position.distance_to(p) < d:
+			return false
+	target = null
+	_move(p)
+	return true
 
 func _aware01() -> float:
 	return clampf(1.0 - aware_noise / 70.0, 0.0, 1.0)

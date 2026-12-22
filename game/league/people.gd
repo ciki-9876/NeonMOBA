@@ -5,10 +5,12 @@ extends RefCounted
 const Profiles = preload("res://game/profiles.gd")
 const World = preload("res://game/league/world.gd")
 const Cast = preload("res://game/league/cast_db.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const FORM_MAX := 3.0
 const FORM_DECAY := 0.6          # form keeps 60% per week
 const PLAY_FATIGUE := 6.0        # fatigue of playing a series (only players who were on the field)
+const HAND_FATIGUE := 10.0       # the captain, when the player played him himself (D35 C): bench him sometimes
 const GEL_WEEKS := 6.0           # a new player's teamwork malus fades over this many weeks
 const GEL_MALUS := 2.0
 ## team communication: mean common language level of the three starters -> teamwork modifier
@@ -24,7 +26,7 @@ static func match_profile(world: Dictionary, p: Dictionary, mates: Array) -> Dic
 	var q: Dictionary = p.duplicate(false)
 	var a := {}
 	var pen := fatigue_penalty(p)
-	var form: float = float(p.get("form", 0.0))
+	var form: float = float(p.get("form", 0.0)) + Growth.peak(p)       # 专精: high key abilities lift the whole player
 	for k in Profiles.ATTRS:
 		a[k] = clampf(float(p["attrs"][k]) - pen + form, 1.0, 20.0)
 	a["teamwork"] = clampf(float(a["teamwork"]) + teamwork_mod(world, str(p["id"]), mates), 1.0, 20.0)
@@ -88,6 +90,7 @@ static func after_series(world: Dictionary, s: Dictionary) -> void:
 	for side in 2:
 		var tid: String = str(s["a"] if side == 0 else s["b"])
 		var played := {}
+		var hand := false              # D35 C: the captain played at least one map with his own hands
 		var mvps := {}
 		var won_maps := 0
 		var lost_maps := 0
@@ -99,6 +102,7 @@ static func after_series(world: Dictionary, s: Dictionary) -> void:
 			for pid in m["players"]:
 				if int(m["players"][pid].get("side", -1)) == side:
 					played[pid] = true
+			hand = hand or bool(m.get("hand", false))
 			if str(m.get("mvp", "")) != "":
 				mvps[str(m["mvp"])] = int(mvps.get(str(m["mvp"]), 0)) + 1
 		var won: bool = str(s["winner"]) == tid
@@ -107,7 +111,7 @@ static func after_series(world: Dictionary, s: Dictionary) -> void:
 				continue
 			var p: Dictionary = world["players"][pid]
 			p["played_wk"] = true
-			p["fatigue"] = clampf(float(p.get("fatigue", 0.0)) + PLAY_FATIGUE, 0.0, 100.0)
+			p["fatigue"] = clampf(float(p.get("fatigue", 0.0)) + (HAND_FATIGUE if hand and str(pid) == Cast.PROTAGONIST else PLAY_FATIGUE), 0.0, 100.0)
 			var df := 0.4 * float(won_maps) - 0.4 * float(lost_maps) + 0.6 * float(mvps.get(pid, 0))
 			p["form"] = clampf(float(p.get("form", 0.0)) + df, -FORM_MAX, FORM_MAX)
 			p["fame"] = clampi(int(p.get("fame", 0)) + (1 if won else 0) + int(mvps.get(pid, 0)) + (2 if won and str(s["kind"]) == "final" else 0), 0, 100)
@@ -134,7 +138,7 @@ static func weekly(world: Dictionary, ranks: Dictionary, playing: Dictionary) ->
 		p["respect"] = lerpf(float(p.get("respect", 70.0)), 70.0, 0.2)
 		var target := sat_target(world, p, ranks)
 		if tid != "":
-			target = clampf(target + Coach.sat_bonus(world, tid), 0.0, 100.0)
+			target = clampf(target + Coach.sat_bonus(world, tid) + (Growth.sat_extra(world) if bool(World.team(world, tid).get("human", false)) else 0.0), 0.0, 100.0)
 		var cur: float = float(p.get("sat", 70.0))
 		var rate := 0.3
 		if target < cur:

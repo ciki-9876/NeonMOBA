@@ -162,7 +162,7 @@ func tick_world(d: float) -> void:
 			if dist < r + float(e.radius):
 				g.damage(h, e, dps * d, "dot", "magic")
 		if Engine.get_process_frames() % 3 == 0:
-			var a: float = g.rng.randf() * TAU
+			var a: float = randf() * TAU          # cosmetic: never from the match rng (it would depend on the frame rate)
 			g._burst(p + Vector2.RIGHT.rotated(a) * r, Color(1.6, 0.6, 2.4), 2, 60.0, 0.4, 2.0)
 		if float(s["t"]) >= float(s["dur"]):
 			var inside: Array = g.foes_in(h.team, p, r)

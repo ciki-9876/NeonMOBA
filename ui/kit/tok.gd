@@ -1,26 +1,27 @@
 class_name Tok
 extends RefCounted
 ## Design tokens (docs/design/美术质量评估与改进方案.md 第五节).
-## Two layers, like Fluent 2: GLOBAL = raw palette; ALIAS = what a screen means ("surface", "text", "accent").
+## Style (2026-12-21): the 3D toy look of the art — rounded blocks with a thick lower edge, warm orange as the one accent,
+## a rounded typeface (资源圆体). Two layers, like Fluent 2: GLOBAL = raw palette; ALIAS = what a screen means ("surface", "text", "accent").
 ## Screens use ALIAS functions or the semantic consts; they never write Color(...) literals.
 
 # ---------------------------------------------------------------- global layer (12 colour tokens + roles)
-const BG0 := Color("#0B0A18")      # base / desktop
-const BG1 := Color("#14122A")      # panel
-const BG2 := Color("#1E1B3A")      # raised / hover
-const LINE := Color("#2E2A55")     # every border and divider
-const T1 := Color("#EDEBFF")       # primary text
-const T2 := Color("#A8A3CC")       # secondary text
-const T3 := Color("#6B6790")       # hints
-const AMBER := Color("#FFB547")    # spark / primary action / this week's focus (one big use per screen)
-const CYAN := Color("#4FD8FF")     # selected / interactive / high attribute
-const PINK := Color("#FF4FA3")     # neon accent, match + broadcast packaging only
-const WIN := Color("#5BE38C")
-const LOSE := Color("#FF5A6A")
-const WARN := Color("#FFD34F")
-const TANK := Color("#6FA8FF")
-const CARRY := Color("#FF8A5B")
-const SUPPORT := Color("#6FE3B0")
+const BG0 := Color("#140F2E")      # base / wells
+const BG1 := Color("#231C4A")      # panel (toy block)
+const BG2 := Color("#332A68")      # raised / hover
+const LINE := Color("#4B4090")     # every border and divider
+const T1 := Color("#F6F2FF")       # primary text
+const T2 := Color("#C3BBE8")       # secondary text
+const T3 := Color("#958CC4")       # hints
+const AMBER := Color("#FF9F43")    # spark / primary action / this week's focus (one big use per screen)
+const CYAN := Color("#62D2FF")     # selected / interactive / high attribute
+const PINK := Color("#FF6FB0")     # neon accent, match + broadcast packaging only
+const WIN := Color("#6FE39A")
+const LOSE := Color("#FF6F7E")
+const WARN := Color("#FFD76A")
+const TANK := Color("#74AEFF")
+const CARRY := Color("#FF8F5E")
+const SUPPORT := Color("#6FE3C0")
 
 # battlefield side colours (docs/design/对战美术评估与优化方案.md A1): the viewer's side is cyan, the opposing side red, nothing else.
 # Green is kept for healing only. All ground markings stay below 1.0 so they never enter the glow pass.
@@ -43,7 +44,7 @@ const MOD_DIM2 := Color(0.4, 0.38, 0.5)
 const MOD_DISABLED := Color(0.5, 0.5, 0.55)
 
 # ---------------------------------------------------------------- scales
-# font tiers at the 1280x720 base. Pixel font = multiples of 12, body font = 12/14/16/20.
+# font tiers at the 1280x720 base. Display font (Heavy) = 24 / 36, body font (Medium) = 12/14/16/20.
 const PX_36 := 36
 const PX_24 := 24
 const TX_20 := 20
@@ -60,7 +61,9 @@ const SP_16 := 16
 const SP_24 := 24
 const SP_32 := 32
 const BORDER := 2
-const RADIUS := 4
+const RADIUS := 12               # toy blocks: big soft corners
+const RADIUS_S := 8              # chips, bars, small wells
+const EDGE := 4                  # the thick lower edge that makes a block look solid
 
 const PALETTE := {
 	"bg0": BG0, "bg1": BG1, "bg2": BG2, "line": LINE, "t1": T1, "t2": T2, "t3": T3,
@@ -91,7 +94,7 @@ static func fx(c: Color, alpha: float = FX_ALPHA) -> Color:
 
 # fonts are set once by main.gd; before that (tests, headless) they stay null and Godot's fallback font is used
 static var sans: Font = null
-static var pixel: Font = null
+static var pixel: Font = null          # the display font (资源圆体 Heavy; the name is from the pixel era)
 
 # ---------------------------------------------------------------- alias layer
 static func surface(level := 1) -> Color:
@@ -119,9 +122,17 @@ static func role_color(role: String) -> Color:
 static func a(c: Color, alpha: float) -> Color:
 	return Color(c.r, c.g, c.b, alpha)
 
-## font for a size: pixel font for the two big tiers (it only looks right at multiples of 12), sans for the rest
+## the lower edge of a block of this colour
+static func edge(c: Color) -> Color:
+	return Color(c.r * 0.62, c.g * 0.55, c.b * 0.66, c.a)
+
+## "#rrggbb" for BBCode
+static func hexs(c: Color) -> String:
+	return "#" + c.to_html(false)
+
+## font for a size: the display font for the two big tiers and everything above, the body font for the rest
 static func font_for(size: int) -> Font:
-	if size in PIXEL_TIERS and pixel != null:
+	if size >= PX_24 and pixel != null:
 		return pixel
 	return sans
 

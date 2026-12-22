@@ -3,7 +3,8 @@ extends Node2D
 ## Builds the modules, wires them together and drives the fixed-step simulation loop.
 ##
 ##   game/match.gd          simulation of one match (units, combat, rules). Runs headless: see sim/sim_cli.gd
-##   view/presenter.gd      effects, audio, camera, world drawing
+##   view/presenter.gd      effects, audio, camera, world drawing (2D)
+##   view/view3d.gd         the 3D toy picture on top of it (default; settings can switch back)
 ##   ui/hud.gd              in-game HUD, scoreboard, end screen
 ##   ui/shop_ui.gd          shop & inventory UI
 ##   ui/menus.gd            menus and match setup
@@ -13,7 +14,7 @@ extends Node2D
 
 const C = preload("res://game/consts.gd")
 const MatchT = preload("res://game/match.gd")
-const Presenter = preload("res://view/presenter.gd")
+const Presenter = preload("res://view/presenter.gd")      # the classic 2D picture (also what headless runs use)
 const Hud = preload("res://ui/hud.gd")
 const ShopUI = preload("res://ui/shop_ui.gd")
 const Menus = preload("res://ui/menus.gd")
@@ -35,7 +36,11 @@ var acc := 0.0
 
 func _ready() -> void:
 	gm = MatchT.new()
-	vw = Presenter.new()
+	# headless runs draw nothing, so they keep the light 2D presenter (NEON_VIEW3D=1 forces the 3D one: smoke test)
+	if DisplayServer.get_name() == "headless" and OS.get_environment("NEON_VIEW3D") == "":
+		vw = Presenter.new()
+	else:
+		vw = load("res://view/view3d.gd").new()
 	hd = Hud.new()
 	shp = ShopUI.new()
 	mnu = Menus.new()
@@ -55,16 +60,16 @@ func _ready() -> void:
 	var sys_font := SystemFont.new()
 	sys_font.font_names = PackedStringArray(["PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "sans-serif"])
 	sys_font.font_weight = 600
-	var bundled: Font = load("res://art/fonts/NotoSansSC-Medium-subset.otf") as Font
+	var bundled: Font = load(UITheme.SANS_PATH) as Font
 	if bundled != null:
-		bundled.fallbacks = [sys_font]   # emoji / rare symbols the subset lacks still fall back to the system
+		bundled.fallbacks = [load("res://art/fonts/NotoSansSC-Medium-subset.otf"), sys_font]   # emoji / rare symbols the subset lacks still fall back to the system
 		vw.ui_font = bundled
 	else:
 		vw.ui_font = sys_font
 	ThemeDB.fallback_font = vw.ui_font
-	# design tokens: body font + pixel font for the two big tiers (titles, numbers); the pixel font is optional
+	# design tokens: body font + display font for the big tiers (titles, numbers)
 	Tok.sans = vw.ui_font
-	var px: Font = load("res://art/fonts/FusionPixel-12-sc-subset.otf") as Font
+	var px: Font = load(UITheme.PIXEL_PATH) as Font
 	if px != null:
 		px.fallbacks = [bundled if bundled != null else sys_font]
 		Tok.pixel = px

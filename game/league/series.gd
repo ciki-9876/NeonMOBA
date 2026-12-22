@@ -15,6 +15,7 @@ const World = preload("res://game/league/world.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const People = preload("res://game/league/people.gd")
 const Coach = preload("res://game/league/coach.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const ROLE_ORDER := ["carry", "tank", "support"]
 
@@ -75,6 +76,7 @@ static func roles_of(s: Dictionary, world: Dictionary, side: int) -> Dictionary:
 		out[r] = People.match_profile(world, world["players"][str(l[r])], mates)
 		profs.append(out[r])
 	Coach.apply_match(world, tid(s, side), s, profs)      # M4-4: the head coach
+	Growth.apply_match(world, tid(s, side), profs)        # 数据室
 	return out
 
 ## players of a side not in the lineup (match profiles), for substitutions
@@ -87,6 +89,7 @@ static func bench_of(s: Dictionary, world: Dictionary, side: int) -> Array:
 			out.append(People.match_profile(world, world["players"][pid], on))
 	var ctx: Dictionary = s.duplicate(false)
 	Coach.apply_match(world, tid(s, side), ctx, out)
+	Growth.apply_match(world, tid(s, side), out)
 	return out
 
 ## everything the AI decides for the given sides (both when none is human): veto, draft

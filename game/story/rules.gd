@@ -17,7 +17,7 @@ const CONDITIONS := ["season", "week", "phase", "team_of", "same_team", "free_ag
 const EFFECTS := ["attr", "prof", "potential", "persona", "trait_add", "trait_remove", "fame", "form", "satisfaction", "respect",
 	"fatigue", "rel", "contract_pay", "move", "release", "retire", "coach", "flag", "unflag", "news", "chain", "recall", "money",
 	"suspend", "suspend_team", "relegate", "fold", "lang", "stage", "remember", "renew", "leave", "loan", "sell_best",
-	"t_sat", "t_rel", "t_fatigue", "t_form", "t_fame", "count", "roll", "minigame", "wk_go", "wk_rest", "stream_next", "unretire"]
+	"t_sat", "t_rel", "t_fatigue", "t_form", "t_fame", "count", "roll", "minigame", "wk_go", "wk_rest", "stream_next", "unretire", "hire", "rune"]
 
 static func arg(v, ctx: Dictionary):
 	if typeof(v) == TYPE_STRING and str(v).begins_with("$"):
@@ -290,6 +290,13 @@ static func apply_one(season: Dictionary, e: Array, ctx: Dictionary, rng: Random
 			var Coach = load("res://game/league/coach.gd")
 			Coach.ensure(w)
 			Coach.assign(w, str(a[1]), str(a[2]))     # the club's previous coach becomes free (M4-4)
+		"hire":
+			# like "coach", but as a signing of the human club: the coach is on the payroll
+			var Coach2 = load("res://game/league/coach.gd")
+			Coach2.ensure(w)
+			Coach2.hire(season, str(a[1]))
+		"rune":
+			load("res://game/league/growth.gd").add_rune(w, str(a[1]))
 		"flag": st["flags"][str(a[1])] = true
 		"unflag": st["flags"].erase(str(a[1]))
 		"news": return fill(season, str(a[1]), ctx)

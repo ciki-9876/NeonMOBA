@@ -203,6 +203,8 @@ const STAFF := {
 		"persona": [4, 7, 3, 4, 5], "tagline": "次级联赛退下来的助教，话少", "coach": {"t": 9, "r": 11, "m": 10, "skills": ["gel"], "pay": "low", "req": ""}},
 	"ali": {"name": "李丽", "handle": "阿丽", "kind": "coach", "team": "", "gender": "f", "nation": "CN", "age": 26,
 		"persona": [7, 6, 3, 5, 8], "tagline": "前青训教练，想带一支自己的队", "coach": {"t": 8, "r": 13, "m": 11, "skills": ["youth"], "pay": "low", "req": ""}},
+	"laohan": {"name": "韩志远", "handle": "老韩", "kind": "coach", "team": "", "gender": "m", "nation": "CN", "age": 44,
+		"persona": [4, 8, 2, 5, 8], "tagline": "在网吧修了八年电脑的前职业选手", "coach": {"t": 11, "r": 10, "m": 9, "skills": ["comeback"], "pay": "low", "req": ""}},
 	"hans": {"name": "Hans", "handle": "Hans", "kind": "coach", "team": "", "gender": "m", "nation": "DE", "age": 47,
 		"persona": [7, 5, 6, 7, 5], "tagline": "欧洲回流的老教练", "coach": {"t": 13, "r": 9, "m": 11, "skills": ["comeback"], "pay": "mid", "req": "pro"}},
 	# --- M4-6 story people

@@ -10,7 +10,7 @@ extends Node
 
 const BASE := "res://art/m3/base_spark.png"
 ## hotspots of the base room as fractions of the 320x180 picture: [x0, y0, x1, y1, label]
-const BASE_HOT := {"pc": [0.29, 0.45, 0.56, 0.72, "电脑"], "phone": [0.60, 0.66, 0.68, 0.75, "手机"]}
+const BASE_HOT := {"pc": [0.288, 0.462, 0.558, 0.752, "电脑"], "phone": [0.642, 0.662, 0.702, 0.842, "手机"]}
 const FACE_DIR := "res://art/m3/face_%s.png"
 const CG_DIR := "res://art/m3/%s.png"
 
@@ -20,6 +20,7 @@ var shp: Node
 var root: Control                 # everything of the league screens
 var room: Control                 # the base room (16:9 picture + hotspots)
 var room_info: RichTextLabel      # club / week / money over the room
+var room_goals: VBoxContainer     # the goal bar over the room (filled by ui/pages.gd)
 var room_hint: Label              # what to do next, under the room picture
 var badge: Label                  # unread messages on the phone hotspot
 var pc := {}
@@ -52,6 +53,7 @@ signal close_window
 # ============================================================ build
 func build(parent: Control) -> void:
 	root = Control.new()
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.visible = false
 	parent.add_child(root)
@@ -68,16 +70,11 @@ func build(parent: Control) -> void:
 	arc.add_child(room)
 	var pic := TextureRect.new()
 	pic.texture = load(BASE)
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
 	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	room.add_child(pic)
-	var sign: Label = hd._label(20, Tok.AMBER, HORIZONTAL_ALIGNMENT_CENTER)
-	sign.text = "星 火 网 咖"
-	_frac(sign, 0.37, 0.055, 0.63, 0.17)
-	sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	room.add_child(sign)
 	for k in BASE_HOT:
 		var h: Array = BASE_HOT[k]
 		var b := Button.new()
@@ -100,12 +97,16 @@ func build(parent: Control) -> void:
 		_frac(tag, h[0] - 0.05, h[1] - 0.05, h[2] + 0.05, h[1])
 		room.add_child(tag)
 	badge = hd._label(14, Tok.LOSE, HORIZONTAL_ALIGNMENT_CENTER)
-	_frac(badge, 0.60, 0.585, 0.68, 0.65)
+	_frac(badge, 0.60, 0.575, 0.745, 0.62)
 	room.add_child(badge)
 	room_info = shp._rt(16)
 	room_info.fit_content = true
-	_frac(room_info, 0.015, 0.015, 0.36, 0.25)
+	_frac(room_info, 0.015, 0.115, 0.5, 0.25)
 	room.add_child(room_info)
+	room_goals = VBoxContainer.new()
+	room_goals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frac(room_goals, 0.01, 0.012, 0.99, 0.1)
+	room.add_child(room_goals)
 	room_hint = hd._label(16, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
 	room_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_frac(room_hint, 0.1, 0.9, 0.9, 0.99)
@@ -175,7 +176,7 @@ func _tex(path: String) -> Texture2D:
 func _pix(path: String, px: int) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = _tex(path)
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(px, px)
@@ -255,10 +256,14 @@ func _make_desktop() -> Dictionary:
 	win_icon = _pix(ICON % "cal", 32)
 	bar.add_child(win_icon)
 	var title := Kit.label("", "LabelH")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.clip_text = true
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(title)
+	var status := Kit.label("", "LabelT2")           # the stage (or what the page wants to say) next to the title
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status.clip_text = true
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	bar.add_child(status)
 	var mn := Kit.button("—", "ButtonText", func() -> void: close_window.emit())
 	mn.tooltip_text = "最小化"
 	mn.custom_minimum_size = Vector2(44, 32)
@@ -275,16 +280,12 @@ func _make_desktop() -> Dictionary:
 	var tabs := HBoxContainer.new()                  # the app's pages, as tabs under the title bar
 	tabs.add_theme_constant_override("separation", Tok.SP_4)
 	v.add_child(tabs)
-	v.add_child(_hsep())
-	var status := Kit.label("", "LabelT2")
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(status)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 6)
+	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	var actions := HBoxContainer.new()
@@ -864,6 +865,25 @@ func set_device(dev: String) -> void:
 	room.modulate = Color.WHITE if dev == "room" else Tok.MOD_DIM
 	device_changed.emit(dev)
 
+## base upgrades show in the room: a picture layer per room and level (art/m3/base_<room><level>.png), when it exists
+var base_layers := {}
+func set_base_levels(lv: Dictionary) -> void:
+	for r in lv:
+		var path := "res://art/m3/base_%s%d.png" % [r, int(lv[r])]
+		var t: Texture2D = _tex(path) if int(lv[r]) > 0 else null
+		if not base_layers.has(r):
+			var tr := TextureRect.new()
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_SCALE
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			room.add_child(tr)
+			room.move_child(tr, 1)
+			base_layers[r] = tr
+		(base_layers[r] as TextureRect).texture = t
+		(base_layers[r] as TextureRect).visible = t != null
+
 func set_room_info(info_bb: String, hint: String, unread: int) -> void:
 	room_info.text = info_bb
 	room_hint.text = hint
@@ -888,17 +908,19 @@ func _build_cg() -> void:
 	arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cg.add_child(arc)
 	cg_bg = TextureRect.new()
-	cg_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	cg_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	cg_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cg_bg.stretch_mode = TextureRect.STRETCH_SCALE
 	cg_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arc.add_child(cg_bg)
 	cg_title = hd._label(20, Tok.WARN)
+	cg_title.label_settings.outline_size = 10
+	cg_title.label_settings.outline_color = Tok.BG1
 	hd._place(cg_title, Control.PRESET_TOP_LEFT, 24, 16, 600, 30)
 	cg.add_child(cg_title)
 	# picture scenes: dialogue box at the bottom with a portrait
 	cg_box = PanelContainer.new()
-	cg_box.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.BG0, 0.88), Tok.a(Tok.AMBER, 0.7)))
+	cg_box.add_theme_stylebox_override("panel", hd._block(Tok.a(Tok.BG1, 0.96), Tok.LINE, 22, 16))
 	cg_box.anchor_left = 0.0
 	cg_box.anchor_right = 1.0
 	cg_box.anchor_top = 1.0
@@ -914,7 +936,7 @@ func _build_cg() -> void:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cg_box.add_child(h)
 	cg_face = TextureRect.new()
-	cg_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	cg_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	cg_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cg_face.custom_minimum_size = Vector2(168, 168)
 	cg_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -993,7 +1015,7 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 func _style_chat(on_pc: bool) -> void:
 	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.98), Tok.LINE if not on_pc else Tok.CYAN)
 	sb.set_border_width_all(12 if not on_pc else 3)
-	sb.set_corner_radius_all(28 if not on_pc else 6)
+	sb.set_corner_radius_all(28 if not on_pc else 18)
 	sb.set_content_margin_all(16)
 	chat_box.add_theme_stylebox_override("panel", sb)
 	var half: float = 230.0 if not on_pc else 400.0
@@ -1096,7 +1118,7 @@ func _say(b: Dictionary) -> void:
 	var fp: String = FACE_DIR % spk
 	cg_face.texture = load(fp) if spk != "" and ResourceLoader.exists(fp) else null
 	cg_face.visible = cg_face.texture != null
-	cg_text.text = ("[color=#a8a3cc][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
+	cg_text.text = ("[color=#c3bbe8][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
 
 func _chat_line(b: Dictionary) -> void:
 	var spk: String = str(b.get("s", ""))
@@ -1107,7 +1129,7 @@ func _chat_line(b: Dictionary) -> void:
 	txt.custom_minimum_size = Vector2(300, 0)
 	txt.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
 	if spk == "":
-		txt.text = "[center][color=#a8a3cc]%s[/color][/center]" % b["t"]
+		txt.text = "[center][color=#c3bbe8]%s[/color][/center]" % b["t"]
 		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(txt)
 	else:
@@ -1125,7 +1147,7 @@ func _chat_line(b: Dictionary) -> void:
 		var fp: String = FACE_DIR % spk
 		if ResourceLoader.exists(fp):
 			face.texture = load(fp)
-		face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.custom_minimum_size = Vector2(40, 40)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

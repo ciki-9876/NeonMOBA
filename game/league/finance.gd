@@ -55,6 +55,9 @@ static func weekly_sheet(season: Dictionary) -> Dictionary:
 	inc.append(["赞助（%s）" % World.LEAGUE_NAMES.get(lg, lg), int(SPONSOR.get(lg, 1500))])
 	if int(fame * FAME_SPONSOR) > 0:
 		inc.append(["人气加成", int(fame * FAME_SPONSOR)])
+	var Growth = load("res://game/league/growth.gd")
+	if Growth.income(w) > 0:
+		inc.append(["直播间收入", Growth.income(w)])
 	for pid in t["players"]:
 		var p: Dictionary = w["players"][pid]
 		cost.append(["工资 · %s" % p["name"], int(PAY.get(str(p["contract"].get("pay", "low")), 400))])
@@ -64,6 +67,8 @@ static func weekly_sheet(season: Dictionary) -> Dictionary:
 			cost.append(["工资 · %s" % World.display_name(w, str(sid)), int(PAY.get(str(c["staff_pay"][sid]), 1200))])
 	var Coach = load("res://game/league/coach.gd")
 	cost.append(["场地与日常开销", int(UPKEEP * Coach.cost_mult(w, h))])
+	if Growth.upkeep(w) > 0:
+		cost.append(["基地维护", Growth.upkeep(w)])
 	for l in c["loans"]:
 		cost.append(["还款 · %s" % l["name"], mini(int(l["per"]), int(l["left"]))])
 	var net := 0

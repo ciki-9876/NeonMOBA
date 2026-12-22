@@ -14,6 +14,7 @@ const Training = preload("res://game/league/training.gd")
 const Finance = preload("res://game/league/finance.gd")
 const Weekend = preload("res://game/story/weekend.gd")
 const Coach = preload("res://game/league/coach.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const DAY_NAMES := ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const MATCH_DAY := 5
@@ -149,7 +150,10 @@ static func run_day(season: Dictionary) -> void:
 				if focus == "rest":
 					f -= REST
 				else:
-					var r: Dictionary = Training.apply_session(p, focus, rng, DAY_TRAIN * Coach.train_mult(w, str(season["human"]), p, focus))
+					var r: Dictionary = Training.apply_session(p, focus, rng, DAY_TRAIN * Coach.train_mult(w, str(season["human"]), p, focus) * Growth.train_mult(w))
+					var nd: int = Growth.add_points(p, Growth.DIR_TRAIN)
+					if nd > 0:
+						lines.append("%s 解锁「%s」" % [p["name"], Growth.DIRS[Growth.dir_of(p)]["nodes"][Growth.nodes(p) - 1][1]])
 					f = float(p.get("fatigue", 0.0)) + TRAIN_FATIGUE + Coach.train_fatigue_extra(w, str(season["human"]))
 					if focus.begins_with("hero:"):
 						var tr: Dictionary = c["trained"].get(str(pid), {})
@@ -166,7 +170,7 @@ static func run_day(season: Dictionary) -> void:
 			"bond":
 				f -= 6.0
 				p["sat"] = clampf(float(p.get("sat", 70.0)) + 3.0, 0.0, 100.0)
-		p["fatigue"] = clampf(f - DAILY_RECOVER, 0.0, 100.0)
+		p["fatigue"] = clampf(f - DAILY_RECOVER - Growth.recover_extra(w), 0.0, 100.0)
 	if d == FREE_DAY:
 		_week_decay(season, ids)
 	elif d == WORK_DAYS - 1 and bool(c["scouted"]):
@@ -186,7 +190,7 @@ static func _focus(season: Dictionary, pid: String, rng: RandomNumberGenerator) 
 		var p: Dictionary = season["world"]["players"][pid]
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([int(season["seed"]), int(c["key"]), pid])
-		var auto := Training.auto_plan(p, r)
+		var auto := Growth.auto_plan(p)
 		c["focus"][pid] = "attr:" + str(Training.Profiles.ATTRS[0]) if auto == "rest" else auto
 	return str(c["focus"][pid])
 
@@ -271,9 +275,10 @@ static func fixtures(season: Dictionary) -> Array:
 	if h == "" or lg == "":
 		return out
 	var weeks: Array = season["leagues"][lg]["weeks"]
+	var cw: int = load("res://game/league/cup.gd").stages(season)      # weeks the 联赛杯 took so far
 	for wi in weeks.size():
 		for s in weeks[wi]:
 			if str(s["a"]) == h or str(s["b"]) == h:
-				out.append({"week": wi, "date": date(season, wi, MATCH_DAY)["text"], "opp": str(s["b"]) if str(s["a"]) == h else str(s["a"]), "kind": "regular",
+				out.append({"week": wi, "date": date(season, wi + (cw if wi >= int(season["week"]) else 0), MATCH_DAY)["text"], "opp": str(s["b"]) if str(s["a"]) == h else str(s["a"]), "kind": "regular",
 					"series": s})
 	return out

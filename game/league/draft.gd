@@ -11,6 +11,7 @@ const HeroesDB = preload("res://heroes_db.gd")
 const Profiles = preload("res://game/profiles.gd")
 const Maps = preload("res://game/maps.gd")
 const World = preload("res://game/league/world.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const ORDER := [["ban", 0], ["ban", 1], ["ban", 0], ["ban", 1],
 	["pick", 0], ["pick", 1], ["pick", 1], ["pick", 0], ["pick", 0], ["pick", 1]]
@@ -125,7 +126,7 @@ static func apply(d: Dictionary, hid: String) -> void:
 ## how good player p is on hero hid, in "ability points" (the unit of game/profiles.gd attrs):
 ## the mean ability scaled by the proficiency stage, a signature-hero bonus and the hero's general strength
 static func value(p: Dictionary, hid: String) -> float:
-	var v: float = World.rating(p) * float(Profiles.stage(p, hid)[2])
+	var v: float = (World.rating(p) + Growth.role_bonus(p)) * float(Profiles.stage(p, hid)[2])
 	if (p.get("sig", {}) as Dictionary).has(hid):
 		v += 0.6
 	return v + float(HERO_PRIOR.get(hid, 0.0)) * 2.0

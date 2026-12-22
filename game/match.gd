@@ -14,6 +14,8 @@ const Ring = preload("res://view/ring.gd")
 const Rounds = preload("res://game/rounds.gd")
 const Profiles = preload("res://game/profiles.gd")
 const RunesDB = preload("res://game/runes_db.gd")
+const Growth = preload("res://game/league/growth.gd")
+const Hands = preload("res://game/hands.gd")
 const Terrain = preload("res://game/terrain.gd")
 const Maps = preload("res://game/maps.gd")
 const Commentary = preload("res://game/league/commentary.gd")
@@ -69,6 +71,9 @@ var winner := -1
 var difficulty := 1
 var brains := {}
 var last_cfg := {}
+var hands = null                  # game/hands.gd: the captain's abilities on the player's own hands (D35)
+var hands_ai := false
+var last_seen := {}
 ## display names of team 0 / team 1 (league matches pass the real team names)
 var team_names := ["霓虹队", "赤潮队"]
 func _slice(path: String, rows: Array) -> void:
@@ -102,6 +107,8 @@ func _load_assets() -> void:
 		at.atlas = icons
 		at.region = Rect2((i % C.ICON_COLS) * 24, (i / C.ICON_COLS) * 24, 24, 24)
 		TEX["it_" + str(order[i])] = at
+	if DisplayServer.get_name() != "headless":
+		Art.patch(TEX, HeroesDB.HEROES, order)
 
 # ============================================================ flow
 func _clear_world() -> void:
@@ -117,6 +124,8 @@ func _clear_world() -> void:
 	team0.clear()
 	player = null
 	rounds = null
+	hands = null
+	last_seen = {}
 	terrain = null
 	brains = {}
 	autopilot = false
@@ -208,12 +217,20 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 			h.profile = tp[i] if i < tp.size() else Profiles.from_difficulty(diff)
 			var page: Dictionary = (runes[tm] if tm < runes.size() else {}).get(hid, {})
 			var mods: Array = RunesDB.rune_mods(page, hid)
-			mods.append_array(RunesDB.signature_mods(Profiles.signature(h.profile, hid), hid))
+			mods.append_array(Growth.mods_for(h.profile, hid))
 			h.apply_mods(mods)
 			if h.ai != null:
 				h.ai.apply_profile(h.profile)
 			if is_p:
 				player = h
+	hands = null
+	hands_ai = bool(setup.get("hands_ai", false))
+	if bool(setup.get("hands", false)) and player != null and (human or hands_ai):
+		hands = Hands.new()
+		hands.setup(setup.get("hands_profile", player.profile), str(player.hid), match_seed if hands_ai else -1)
+		for h2 in heroes:
+			if h2.team == player.team and h2 != player and h2.ai != null:
+				h2.ai.engage_delay *= hands.follow
 	brains = {0: TeamAI.new(), 1: TeamAI.new()}
 	brains[0].setup(self, 0)
 	brains[1].setup(self, 1)
@@ -282,7 +299,7 @@ func substitute(tm: int, si: int, bi: int) -> bool:
 	h.profile = in_p
 	var page: Dictionary = (team_runes[tm] if tm < team_runes.size() else {}).get(h.hid, {})
 	var mods: Array = RunesDB.rune_mods(page, h.hid)
-	mods.append_array(RunesDB.signature_mods(Profiles.signature(in_p, h.hid), h.hid))
+	mods.append_array(Growth.mods_for(in_p, h.hid))
 	h.apply_mods(mods)
 	if h.ai != null:
 		h.ai.apply_profile(in_p)
@@ -304,6 +321,8 @@ func _give_control(h: Hero) -> void:
 			player.ai = ai
 	player = h
 	h.is_player = true
+	if hands != null:
+		hands.setup(h.profile, str(h.hid))
 	autopilot = false
 
 ## telegraphed areas and skillshots of the other team, for AI dodging (kit.threats())
@@ -644,6 +663,8 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	elif dtype == "magic":
 		a *= def_mult(tgt.mr_val())
 	a *= tgt.dmg_taken_mult()
+	if src_hero and tgt.is_hero and src.team != tgt.team and rounds != null:
+		a *= rounds.last_stand(src.team)       # D47: the outnumbered side hits harder and takes less
 	if src_hero and kind == "skill" and tgt.is_hero:
 		var gv: Array = src.sp().get("grievous", [])
 		if not gv.is_empty():
@@ -756,6 +777,24 @@ func _announce_revive(h) -> void:
 		hd.comment(Commentary.revive(n, hd.cname(h), int(rounds.revives_left[h.team])))
 	_feed("%s %s 开始读秒复活（%d 秒，全队剩余 %d 次）" % [n, ("你" if h.is_player and not autopilot else h.display_name()), int(rounds.REVIVE_TIME), int(rounds.revives_left[h.team])],
 		Color(0.6, 1.8, 1.2) if h.team == 0 else Color(1.8, 1.0, 0.6))
+
+## the energy orb (game/rounds.gd): what = "spawn" | "taken" | "denied", tm = the side it is about
+func _announce_orb(what: String, tm: int, p: Vector2) -> void:
+	var mine: bool = tm == (player.team if player != null else 0)
+	var col: Color = Tok.hdr(Tok.WARN)
+	_ring(p, 30, 240, 0.6, col, 8)
+	match what:
+		"spawn":
+			sfx("rune", 1.2)
+			toast("能量球出现在我们这一侧！捡起它，队友当场回到战场" if mine else "对手那侧出现了能量球，抢掉它！", Tok.WARN, 3.0)
+			_feed("能量球出现", col)
+		"taken":
+			sfx("levelup", 1.1)
+			_burst(p, col, 24, 260.0)
+			_feed("%s 捡到能量球，队友当场归队" % str(team_names[tm]).trim_suffix("队"), col)
+		"denied":
+			sfx("rune", 0.8)
+			_feed("%s 抢走了能量球" % str(team_names[tm]).trim_suffix("队"), col)
 
 func _kill_feed(v, k, kt: int) -> void:
 	var kname: String = k.display_name() if k != null else "环境"
@@ -966,6 +1005,11 @@ func step(d: float) -> void:
 		for h in heroes:
 			if h.ai != null and (not h.is_player or autopilot):
 				h.ai.update(d)
+	if hands != null and not player.dead and (hands_ai or (player.is_player and not autopilot)):
+		if hands_ai:
+			hands.raw = player.ctl_aim      # experiment: the AI plays through the player's hands
+		player.ctl_aim = hands.step(player, d)
+	_note_seen()
 	for h in heroes:
 		sfx_origin = h.position if not h.is_player else Vector2.INF
 		h.update(d)
@@ -973,6 +1017,14 @@ func step(d: float) -> void:
 	sfx_origin = Vector2.INF
 	_update_bolts(d)
 	_separate_heroes()
+
+## where the viewer's team last saw each opponent: {uid: [position, time]} (the minimap shows it for hands.memory seconds)
+func _note_seen() -> void:
+	if vw == null or player == null:
+		return
+	for u in heroes:
+		if u.team != player.team and not u.dead and visible_to(u, player.team):
+			last_seen[u.uid] = [u.position, t]
 
 # ============================================================ forwarding stubs
 # Presentation/UI calls made by the simulation. They do nothing when the match runs headless.

@@ -1,0 +1,971 @@
+extends "res://view/presenter.gd"
+## 3D 玩具风的对战画面（默认）。读同一份对局状态（gm），规则、AI 和随机数都不变；设置里可以换回「经典像素画面」
+## （GameSettings.classic_view），那时所有调用原样交给 2D 的 presenter。模型和材质在 toy/。
+const K := preload("res://toy/kit.gd")
+const Hs := preload("res://toy/heroes.gd")
+const St := preload("res://toy/stage.gd")
+const AREA := preload("res://toy/area.gdshader")
+const FLOOR := preload("res://toy/floor.gdshader")
+const U := 0.01
+const ALLY := Color("4fc8ff")
+const FOE := Color("ff5a6e")
+const HEALC := Color("6ff0b8")
+
+var w3: Node3D
+var arena: Node3D
+var fx3: Node3D
+var cam3: Camera3D
+var bars: Control
+var floor_mat: ShaderMaterial
+var core_mat: ShaderMaterial
+var core_node: Node3D
+var core_beam: MeshInstance3D
+var core_light: OmniLight3D
+var hs := {}             # hero -> {"n": Node3D, "base": mat, ...}
+var bolt_pool: Array = []
+var shot_pool: Array = []
+var area_pool: Array = []
+var pop: Array = []      # damage numbers {"p": Vector3, "t", "text", "col", "size"}
+var tt := 0.0
+var toy := true          # false: the classic 2D pixel view
+var cur3: Node3D         # nodes made for this match only (spawn rings, orb)
+var orb_node: Node3D
+var orb_ring: ShaderMaterial
+var orb_ringq: MeshInstance3D
+var spawn_q: Array = []
+var aim_strip: MeshInstance3D
+var aim_m: StandardMaterial3D
+var line_pool: Array = []
+var hole_pool: Array = []
+var sticks: MultiMeshInstance3D
+var _built := false
+var arena_lights: Array = []
+var cam_pitch := 52.0
+var cam_fov := 27.0
+var cam_scale := 1.0
+
+func side_col(tm: int) -> Color:
+	return ALLY if tm == _viewer() else FOE
+
+# ============================================================ set-up
+var sv: SubViewport
+var world2d: Node2D
+const MAX_H := 1080        # the 3D picture is never drawn larger than this (Retina screens would ask for 4x the pixels)
+var screen3: TextureRect
+func _build_env() -> void:
+	super()
+	toy = not GameSettings.classic_view
+	# the 3D world lives in its own viewport, so its colour grading never touches the HUD
+	sv = SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.own_world_3d = true
+	sv.msaa_3d = Viewport.MSAA_4X
+	sv.use_hdr_2d = false
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(sv)
+	var cl0 := CanvasLayer.new()
+	cl0.layer = -20
+	add_child(cl0)
+	screen3 = TextureRect.new()
+	screen3.texture = sv.get_texture()
+	screen3.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	screen3.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen3.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen3.visible = false
+	cl0.add_child(screen3)
+	K.outline_px = 2.0
+	w3 = Node3D.new()
+	sv.add_child(w3)
+	St.env(w3, Color("191337"), Color("b3a9f2"), 0.70, {"fog": Color("33256b"), "fog_d": 0.0105, "glow": 0.62, "sat": 1.04, "con": 1.03, "curve": 1.95})
+	var s := St.sun(w3, Vector3(-58, 34, 0), Color("fff0d8"), 1.42)
+	s.directional_shadow_max_distance = 48.0
+	St.sun(w3, Vector3(-22, -150, 0), Color("8a8cff"), 0.30, false)
+	cam3 = St.cam(w3, Vector3(0, 18, 14), Vector3.ZERO, cam_fov)
+	arena = Node3D.new()
+	w3.add_child(arena)
+	fx3 = Node3D.new()
+	w3.add_child(fx3)
+
+func build_above(world: Node2D) -> void:
+	super(world)
+	world2d = world
+	world.visible = not toy
+	var cl := CanvasLayer.new()
+	cl.layer = 0
+	add_child(cl)
+	bars = Control.new()
+	bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(bars)
+	bars.draw.connect(_draw_bars)
+
+## the settings page switches between the 3D and the classic pixel picture; works in the middle of a match
+func apply_style() -> void:
+	toy = not GameSettings.classic_view
+	if world2d != null:
+		world2d.visible = not toy
+	if bars != null:
+		bars.visible = toy
+	if not toy:
+		screen3.visible = false
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		floor_layer.queue_redraw()
+	elif gm.rounds != null and gm.state == C.S.PLAY and not _built:
+		_reset3()
+
+static func p3(p: Vector2, y := 0.0) -> Vector3:
+	return Vector3(p.x * U, y, p.y * U)
+
+func _quad(size: float) -> PlaneMesh:
+	var m := PlaneMesh.new()
+	m.size = Vector2(size, size)
+	return m
+
+func _area_mat(kind: int, col: Color, rad: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = AREA
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("col", col)
+	m.set_shader_parameter("rad", rad)
+	return m
+
+func _build_arena() -> void:
+	for c in arena.get_children():
+		c.queue_free()
+	var R: float = C.ARENA_R * U
+	floor_mat = ShaderMaterial.new()
+	floor_mat.shader = FLOOR
+	floor_mat.set_shader_parameter("R", R)
+	var fl := K.part(arena, K.disc(R + 0.55, 96), floor_mat)
+	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# platform edge
+	var trim := K.mat(Color("4a4390"), {"rim": 0.5, "gloss": 0.3})
+	K.part(arena, K.lathe([Vector2(R + 0.50, 0.0), Vector2(R + 0.58, 0.16), Vector2(R + 0.95, 0.16), Vector2(R + 1.05, 0.02), Vector2(R + 0.98, -0.5), Vector2(R + 0.55, -1.6)], 96), trim)
+	K.part(arena, K.torus(R + 0.77, 0.055, 120, 8), K.glow(Color("8f7dff"), 1.7), Vector3(0, 0.18, 0))
+	for tm in 2:
+		var a0: float = PI * 0.72 if tm == 0 else -PI * 0.28
+		K.part(arena, K.torus(R + 0.77, 0.075, 60, 8, a0, a0 + PI * 0.56), K.glow(side_col(tm), 2.2), Vector3(0, 0.185, 0))
+	_stands(R)
+	var t = gm.terrain
+	if t != null:
+		for pl in t.circles:
+			_pillar(p3(pl[0]), float(pl[1]) * U)
+		for rc in t.rects:
+			_wall(rc)
+		for i in t.brush.size():
+			_brush(p3(t.brush[i][0]), float(t.brush[i][1]) * U, i)
+	for tm in 2:
+		_pad(tm)
+	_core()
+
+func _pillar(p: Vector3, r: float) -> void:
+	var n := K.pivot(arena, p)
+	var stone := K.mat(Color("8d86c9"), {"rim": 0.45, "gloss": 0.2})
+	var dark := K.mat(Color("565092"), {"rim": 0.35})
+	K.part(n, K.lathe([Vector2(0, 0.24), Vector2(r * 0.98, 0.24), Vector2(r * 1.06, 0.18), Vector2(r * 1.10, 0.0)], 6), dark)
+	K.part(n, K.lathe([Vector2(0, 0.62), Vector2(r * 0.74, 0.62), Vector2(r * 0.84, 0.56), Vector2(r * 0.80, 0.28), Vector2(r * 0.90, 0.20)], 6), stone)
+	K.part(n, K.lathe([Vector2(0, 0.80), Vector2(r * 0.70, 0.79), Vector2(r * 0.98, 0.72), Vector2(r * 0.98, 0.62), Vector2(r * 0.74, 0.58)], 6), dark)
+	K.part(n, K.torus(r * 1.00, 0.030, 6, 6), K.glow(Color("b9a2ff"), 1.8), Vector3(0, 0.67, 0))
+	K.part(n, K.crystal(r * 0.34, 0.30, 0.16, 6), K.mat(Color("d8c8ff"), {"emit": 0.7, "flat": true}), Vector3(0, 0.98, 0))
+
+func _wall(rc: Rect2) -> void:
+	var c := p3(rc.get_center())
+	var s := Vector3(rc.size.x * U, 0.50, rc.size.y * U)
+	var n := K.pivot(arena, c)
+	var body := K.mat(Color("7f78bd"), {"rim": 0.45, "gloss": 0.2})
+	var dark := K.mat(Color("544e90"), {"rim": 0.35})
+	K.part(n, K.rbox(Vector3(s.x + 0.10, 0.22, s.z + 0.10), 0.05), dark, Vector3(0, 0.10, 0))
+	K.part(n, K.rbox(s, 0.09), body, Vector3(0, 0.30, 0))
+	var along_x: bool = s.x >= s.z
+	var L: float = maxf(s.x, s.z)
+	var led := K.glow(Color("a48bff"), 1.8)
+	K.part(n, K.rbox(Vector3(L - 0.35, 0.05, 0.07) if along_x else Vector3(0.07, 0.05, L - 0.35), 0.02), led, Vector3(0, 0.565, 0))
+	var k: int = maxi(2, int(L / 1.2))
+	for i in k + 1:
+		var o: float = -L / 2.0 + 0.16 + (L - 0.32) * i / k
+		var pp := Vector3(o, 0.32, 0) if along_x else Vector3(0, 0.32, o)
+		K.part(n, K.rbox(Vector3(0.22, 0.66, s.z + 0.14) if along_x else Vector3(s.x + 0.14, 0.66, 0.22), 0.06), dark, pp)
+
+func _brush(p: Vector3, r: float, seed_i: int) -> void:
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 99 + seed_i
+	var blade := K.loft([Vector3(0, 0, 0), Vector3(0.03, 0.26, 0.02), Vector3(0.16, 0.56, 0.04)], [Vector2(0.10, 0.05), Vector2(0.15, 0.05), Vector2(0.006, 0.006)], 6, Vector3(0, 0, 1), 4, false)
+	var cols := [Color("3fb894"), Color("63d6a4"), Color("2f9488")]
+	for q in 3:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = blade
+		var cnt: int = int(r * r * 11.0)
+		mm.instance_count = cnt
+		for i in cnt:
+			var a: float = rg.randf() * TAU
+			var d: float = sqrt(rg.randf()) * r * 0.96
+			var b := Basis(Vector3.UP, rg.randf() * TAU).scaled(Vector3.ONE * rg.randf_range(0.75, 1.25))
+			mm.set_instance_transform(i, Transform3D(b, p + Vector3(cos(a) * d, 0, sin(a) * d)))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = K.mat(cols[q], {"rim": 0.30, "rim_col": Color("c8ffe6"), "line": 0.6, "line_col": Color("14404a")})
+		arena.add_child(mi)
+	var ground := MeshInstance3D.new()
+	ground.mesh = _quad(r * 2.3)
+	var gm2 := _area_mat(1, Color(0.18, 0.62, 0.52, 0.55), r)
+	ground.material_override = gm2
+	ground.position = p + Vector3(0, 0.012, 0)
+	arena.add_child(ground)
+
+func _pad(tm: int) -> void:
+	var p := p3(gm.home_pos(tm))
+	var c := side_col(tm)
+	var n := K.pivot(arena, p)
+	K.part(n, K.lathe([Vector2(0, 0.055), Vector2(1.55, 0.055), Vector2(1.70, 0.0)], 6), K.mat(Color("3d3878").lerp(c, 0.18), {"line": 0.6, "rim": 0.0}))
+	K.part(n, K.torus(1.58, 0.035, 6, 6), K.glow(c, 1.9), Vector3(0, 0.07, 0))
+	K.part(n, K.torus(0.62, 0.028, 6, 6), K.glow(c, 1.6), Vector3(0, 0.07, 0))
+	K.part(n, K.plate(K.star_poly(4, 0.42, 0.13), 0.05, 0.02), K.glow(c, 1.3), Vector3(0, 0.075, 0), Vector3(-90, 0, 0))
+	arena_lights.append(St.omni(w3, p + Vector3(0, 1.6, 0), c, 1.6, 5.5))
+
+func _core() -> void:
+	core_node = K.pivot(arena, p3(gm.rounds.core_pos()))
+	var r: float = gm.rounds.CORE_R * U
+	var q := MeshInstance3D.new()
+	q.mesh = _quad(r * 2.0 * 1.06)
+	core_mat = _area_mat(2, ALLY, r)
+	core_mat.set_shader_parameter("col2", FOE)
+	core_mat.set_shader_parameter("boost", 1.5)
+	q.material_override = core_mat
+	q.position.y = 0.022
+	core_node.add_child(q)
+	var cr := K.pivot(core_node, Vector3(0, 1.55, 0), Vector3.ZERO, "crystal")
+	K.part(cr, K.crystal(0.30, 0.58, 0.46, 6), K.mat(Color("b9a4ff"), {"emit": 0.22, "emit_col": Color("9a80ff"), "flat": true, "gloss": 0.5, "shade": Color("7d62d8")}))
+	K.part(cr, K.torus(0.55, 0.022, 40, 6), K.glow(Color("cfc4ff"), 1.5), Vector3.ZERO, Vector3(20, 0, 14))
+	core_beam = K.part(core_node, K.lathe([Vector2(0.42, 5.0), Vector2(0.55, 0.0)], 24), K.add_glow(Color(0.55, 0.5, 1.0, 0.055), 1.0))
+	core_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mi in cr.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 2      # not lit by the lamp that sits inside it
+	core_light = St.omni(w3, p3(gm.rounds.core_pos()) + Vector3(0, 1.8, 0), Color("b9a8ff"), 1.3, 5.0)
+	core_light.light_cull_mask = 1
+	arena_lights.append(core_light)
+
+## the venue around the platform: stands with a crowd and light sticks, big screens, light cones
+func _stands(R: float) -> void:
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 4
+	K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), K.mat(Color("1d1842"), {"line": 0.0, "rim": 0.0}))
+	var body := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.17, 0.13], 7, Vector3(0, 0, 1), 2)
+	var headm := K.ell(Vector3(0.13, 0.13, 0.13), 8, 6)
+	var stick := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.028, 0.028], 5, Vector3(0, 0, 1), 1)
+	var pts := []
+	for ring in 13:
+		var rr: float = R + 3.9 + ring * 0.92
+		var y: float = -2.2 + (rr - R - 3.2) * 0.4375
+		var n: int = int(TAU * rr / 0.66)
+		for i in n:
+			if rg.randf() < 0.86:
+				var a: float = TAU * i / n + rg.randf_range(-0.012, 0.012)
+				pts.append(Transform3D(Basis(Vector3.UP, -a + PI / 2).scaled(Vector3.ONE * rg.randf_range(0.80, 1.0)), Vector3(cos(a) * rr, y + 0.05, sin(a) * rr)))
+	var cols := [Color("4a3f8a"), Color("5a4596"), Color("3d3478")]
+	for q in 3:
+		for part_i in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = body if part_i == 0 else headm
+			var sel := []
+			for i in range(q, pts.size(), 3):
+				sel.append(pts[i])
+			mm.instance_count = sel.size()
+			for i in sel.size():
+				var tf: Transform3D = sel[i]
+				mm.set_instance_transform(i, tf if part_i == 0 else tf.translated(Vector3(0, 0.50, 0)))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.material_override = K.mat(cols[q] if part_i == 0 else Color("c79a8a") if q == 0 else Color("a87c78") if q == 1 else Color("8c6a72"), {"line": 0.0, "rim": 0.5, "rim_col": Color("8f7dff")})
+			arena.add_child(mi)
+	var sc := [ALLY, FOE, Color("ffd36a"), Color("d08bff")]
+	for q in 4:
+		var mm2 := MultiMesh.new()
+		mm2.transform_format = MultiMesh.TRANSFORM_3D
+		mm2.mesh = stick
+		var sel2 := []
+		for i in pts.size():
+			var tf: Transform3D = pts[i]
+			var left: bool = tf.origin.x < 0
+			var pick: int = (0 if left else 1) if rg.randf() < 0.72 else 2 + rg.randi() % 2
+			if pick == q and rg.randf() < 0.42:
+				sel2.append(tf.translated(Vector3(rg.randf_range(-0.12, 0.12), 0.52, 0)).rotated_local(Vector3(0, 0, 1), rg.randf_range(-0.5, 0.5)))
+		mm2.instance_count = sel2.size()
+		for i in sel2.size():
+			mm2.set_instance_transform(i, sel2[i])
+		var mi2 := MultiMeshInstance3D.new()
+		mi2.multimesh = mm2
+		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi2.material_override = K.glow(sc[q], 1.9)
+		arena.add_child(mi2)
+	for a in [35.0, 145.0, 215.0, 325.0]:
+		var d := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
+		var n3 := K.pivot(arena, d * (R + 1.9) + Vector3(0, -0.4, 0))
+		n3.rotation.y = atan2(-d.x, -d.z)
+		var col: Color = ALLY if d.x < 0 else FOE
+		K.part(n3, K.rbox(Vector3(0.20, 3.2, 0.20), 0.05), K.mat(Color("3b3672")), Vector3(0, 1.2, 0))
+		K.part(n3, K.rbox(Vector3(1.9, 1.15, 0.14), 0.06), K.mat(Color("2b2658")), Vector3(0, 2.9, 0))
+		K.part(n3, K.rbox(Vector3(1.72, 0.97, 0.05), 0.03), K.glow(col.darkened(0.45), 1.0), Vector3(0, 2.9, 0.07))
+		K.part(n3, K.plate(K.star_poly(4, 0.40, 0.13), 0.05, 0.02), K.glow(col.lightened(0.35), 1.6), Vector3(0, 2.9, 0.11))
+
+# ============================================================ heroes
+func _hero_node(h) -> Dictionary:
+	var n: Node3D = Hs.make(str(h.hid), str(h.def["role"]), _hcol(h))
+	w3.add_child(n)
+	var c := side_col(h.team)
+	var sc := Color("5e0f28") if h.team != _viewer() else Color("10285e")
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.set_instance_shader_parameter("side", Color(sc, 0.75))
+	var base := MeshInstance3D.new()
+	base.mesh = _quad(1.0)
+	var bm := _area_mat(3, c, 0.6)
+	bm.set_shader_parameter("boost", 1.25)
+	base.material_override = bm
+	base.position.y = 0.03
+	w3.add_child(base)
+	var bub := K.part(w3, K.ell(Vector3(0.78, 0.95, 0.78), 24, 16), K.add_glow(Color(0.8, 0.9, 1.0, 0.10), 1.0))
+	bub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return {"n": n, "base": base, "bm": bm, "bubble": bub, "fade": 0.0, "pos": h.position, "phase": 0.0, "flash": 0.0, "hp": h.hp, "yaw": PI / 2 - h.face, "lean": 0.0, "dead": false,
+		"body": n.get_node("body"), "armL": n.find_child("armL", true, false), "armR": n.find_child("armR", true, false), "head": n.find_child("head", true, false),
+		"legL": n.find_child("legL", true, false), "legR": n.find_child("legR", true, false), "scarf": n.find_child("scarf", true, false), "weapon": n.find_child("weapon", true, false),
+		"meshes": n.find_children("*", "MeshInstance3D", true, false), "act": 0.0, "act_kind": ""}
+
+func _sync_heroes(d: float) -> void:
+	for h in gm.heroes:
+		if not hs.has(h):
+			hs[h] = _hero_node(h)
+		var s: Dictionary = hs[h]
+		var n: Node3D = s["n"]
+		var vis: bool = not h.dead and _seen(h)
+		n.visible = vis
+		(s["base"] as Node3D).visible = vis
+		var bub: MeshInstance3D = s["bubble"]
+		var ban: bool = h.has_buff("banish")
+		bub.visible = vis and (ban or h.barrier > 1.0)
+		if bub.visible:
+			bub.position = p3(h.position, 0.75)
+			(bub.material_override as StandardMaterial3D).albedo_color = Color(0.75, 0.55, 1.0, 0.30) if ban else Color(0.85, 0.93, 1.0, 0.13)
+		# own heroes hiding in the brush are see-through
+		var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
+		if absf(fade - float(s["fade"])) > 0.01:
+			s["fade"] = fade
+			for mi in s["meshes"]:
+				(mi as GeometryInstance3D).transparency = fade
+		if h.dead:
+			if not bool(s["dead"]):
+				s["dead"] = true
+				_shards(p3(s["pos"], 0.6), side_col(h.team), 26, 3.4, 0.9)
+			continue
+		s["dead"] = false
+		var mv: Vector2 = h.position - (s["pos"] as Vector2)
+		s["pos"] = h.position
+		var spd: float = mv.length() / maxf(d, 0.001)
+		var run: float = clampf(spd / 180.0, 0.0, 1.6)
+		s["phase"] = float(s["phase"]) + d * (3.0 + 9.0 * run)
+		var ph: float = s["phase"]
+		n.position = p3(h.position)
+		s["yaw"] = lerp_angle(float(s["yaw"]), PI / 2 - h.face, 1.0 - exp(-18.0 * d))
+		n.rotation.y = s["yaw"]
+		var body: Node3D = s["body"]
+		var legs: bool = s["legL"] != null
+		var fwd := Vector2.from_angle(h.face)
+		var along: float = fwd.dot(mv.normalized()) if mv.length() > 0.01 else 0.0
+		s["lean"] = lerpf(float(s["lean"]), run * along * 0.20, 1.0 - exp(-10.0 * d))
+		body.rotation.x = s["lean"]
+		body.position.y = absf(sin(ph)) * 0.075 * minf(run, 1.0) + sin(ph * 0.6) * 0.012
+		body.rotation.z = sin(ph) * 0.06 * minf(run, 1.0)
+		if legs:
+			(s["legL"] as Node3D).rotation.x = sin(ph) * 0.75 * minf(run, 1.0)
+			(s["legR"] as Node3D).rotation.x = -sin(ph) * 0.75 * minf(run, 1.0)
+		var al: Node3D = s["armL"]
+		var ar: Node3D = s["armR"]
+		var swing: float = sin(ph) * 0.35 * minf(run, 1.0)
+		var tl := Vector3(swing, 0, 0)
+		var trr := Vector3(-swing, 0, 0)
+		var melee: bool = bool(h.def["melee"])
+		if h.atk_phase == 1:
+			var k: float = clampf(1.0 - h.atk_t / maxf(h.atk_total, 0.01), 0.0, 1.0)
+			if melee:
+				trr = Vector3(-1.9 * k, 0.5 * k, 0)
+			else:
+				tl = Vector3(-0.7 * k, 0, 0)
+		elif h.atk_phase == 2:
+			var k2: float = clampf(h.atk_t / maxf(h.atk_bs_total, 0.01), 0.0, 1.0)
+			if melee:
+				trr = Vector3(0.9 * k2, -0.9 * k2, 0)
+			else:
+				tl = Vector3(-0.5 * k2, 0, 0)
+		if h.casting() or h.charging != "":
+			tl = Vector3(-1.25, 0, 0.25)
+			trr = Vector3(-1.25, 0, -0.25)
+			body.position.y += 0.05
+		al.rotation = al.rotation.lerp(tl, 1.0 - exp(-24.0 * d))
+		ar.rotation = ar.rotation.lerp(trr, 1.0 - exp(-24.0 * d))
+		if s["scarf"] != null:
+			(s["scarf"] as Node3D).rotation = Vector3(0.12 + sin(tt * 5.0) * 0.08 - 0.10 * run, sin(tt * 3.1) * 0.16, 0)
+		if h.stun > 0.0:
+			(s["head"] as Node3D).rotation.z = sin(tt * 9.0) * 0.18
+		else:
+			(s["head"] as Node3D).rotation.z = 0.0
+		if float(h.hp) < float(s["hp"]) - 4.0:
+			s["flash"] = 1.0
+		s["hp"] = h.hp
+		s["flash"] = maxf(0.0, float(s["flash"]) - d * 9.0)
+		for mi in s["meshes"]:
+			(mi as MeshInstance3D).set_instance_shader_parameter("flash", float(s["flash"]) * 0.5)
+		var b: MeshInstance3D = s["base"]
+		b.position = p3(h.position, 0.03)
+		b.scale = Vector3.ONE * (1.05 + h.radius * 0.012)
+		(s["bm"] as ShaderMaterial).set_shader_parameter("k", h.face)
+
+# ============================================================ projectiles and ground areas
+func _sync_shots() -> void:
+	var i := 0
+	for b in gm.bolts:
+		if i >= bolt_pool.size():
+			var n := Node3D.new()
+			w3.add_child(n)
+			K.part(n, K.loft([Vector3(0, 0, -0.16), Vector3(0, 0, 0.14)], [0.045, 0.062], 8, Vector3.UP, 1), K.glow(Color.WHITE, 2.2))
+			var tail := K.part(n, K.loft([Vector3(0, 0, -0.95), Vector3(0, 0, -0.30), Vector3(0, 0, 0.10)], [0.004, 0.055, 0.085], 8, Vector3.UP, 2, false), K.add_glow(Color(1, 1, 1, 0.7), 1.0))
+			bolt_pool.append([n, tail])
+		var e: Array = bolt_pool[i]
+		var nn: Node3D = e[0]
+		nn.visible = true
+		nn.position = p3(b["pos"], 0.72)
+		var dir: Vector2 = b["dir"]
+		nn.rotation = Vector3(0, atan2(dir.x, dir.y), 0)
+		var ow = b["owner"]
+		var c := side_col(int(b["team"]))
+		if ow != null and is_instance_valid(ow) and int(b["team"]) == _viewer():
+			c = c.lerp(_hcol(ow), 0.45)
+		var m: StandardMaterial3D = (e[1] as MeshInstance3D).material_override
+		m.albedo_color = Color(c.r * 1.6, c.g * 1.6, c.b * 1.6, 0.75)
+		i += 1
+	for j in range(i, bolt_pool.size()):
+		(bolt_pool[j][0] as Node3D).visible = false
+	i = 0
+	var ai := 0
+	for h in gm.heroes:
+		if "shots" in h.kit:
+			for sh in h.kit.shots:
+				if i >= shot_pool.size():
+					var n2 := Node3D.new()
+					w3.add_child(n2)
+					K.part(n2, K.ell(Vector3(0.5, 0.5, 0.62)), K.glow(Color.WHITE, 2.0), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.55)
+					var hull := K.part(n2, K.ell(Vector3(0.5, 0.5, 0.75)), K.add_glow(Color(1, 1, 1, 0.5), 1.0))
+					var tl := K.part(n2, K.loft([Vector3(0, 0, -3.6), Vector3(0, 0, -1.4), Vector3(0, 0, 0.1)], [0.02, 0.26, 0.46], 10, Vector3.UP, 3, false), K.add_glow(Color(1, 1, 1, 0.4), 1.0))
+					var ol := St.omni(n2, Vector3(0, 0.4, 0), Color.WHITE, 2.2, 3.6)
+					shot_pool.append([n2, hull, tl, ol])
+				var e2: Array = shot_pool[i]
+				var n3: Node3D = e2[0]
+				n3.visible = true
+				n3.position = p3(sh["pos"], 0.62)
+				var d2: Vector2 = sh["dir"]
+				n3.rotation = Vector3(0, atan2(d2.x, d2.y), 0)
+				var ss: float = maxf(0.45, float(sh["w"]) * U * 0.72)
+				n3.scale = Vector3.ONE * ss
+				var trl: Array = sh.get("trail", [])
+				var tlen: float = 1.2
+				if trl.size() >= 1:
+					tlen = clampf((sh["pos"] as Vector2).distance_to(trl[0]) * U, 0.8, 5.5)
+				(e2[2] as Node3D).scale = Vector3(1, 1, tlen / ss / 3.6)
+				var c2: Color = _norm(sh["col"])
+				((e2[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c2.r * 1.5, c2.g * 1.5, c2.b * 1.5, 0.55)
+				((e2[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c2.r * 1.3, c2.g * 1.3, c2.b * 1.3, 0.45)
+				(e2[3] as OmniLight3D).light_color = c2
+				i += 1
+		if "zones" in h.kit:
+			for z in h.kit.zones:
+				if ai >= area_pool.size():
+					var q := MeshInstance3D.new()
+					q.mesh = _quad(2.0)
+					q.material_override = _area_mat(0, FOE, 2.0)
+					w3.add_child(q)
+					var cur := K.part(q, K.lathe([Vector2(1.0, 0.42), Vector2(1.0, 0.0)], 48), K.add_glow(Color(1, 1, 1, 0.12), 1.0))
+					area_pool.append([q, cur])
+				var q2: MeshInstance3D = area_pool[ai][0]
+				q2.visible = true
+				var r: float = float(z["r"]) * U
+				q2.position = p3(z["pos"], 0.035 + 0.002 * ai)
+				q2.scale = Vector3(r, 1.0, r)
+				var mm: ShaderMaterial = q2.material_override
+				var c3: Color = HEALC if bool(z["heal"]) else side_col(int(z["team"]))
+				mm.set_shader_parameter("kind", 0 if str(z["kind"]) == "delay" else 1)
+				mm.set_shader_parameter("col", c3)
+				mm.set_shader_parameter("rad", r)
+				mm.set_shader_parameter("k", clampf(float(z["t"]) / maxf(float(z["dur"]), 0.01), 0.0, 1.0))
+				mm.set_shader_parameter("t", tt)
+				mm.set_shader_parameter("boost", 1.35)
+				((area_pool[ai][1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c3.r, c3.g, c3.b, 0.07)
+				ai += 1
+	for j in range(i, shot_pool.size()):
+		(shot_pool[j][0] as Node3D).visible = false
+	for j in range(ai, area_pool.size()):
+		(area_pool[j][0] as Node3D).visible = false
+
+## pixels of the 3D picture per unit of the 2D canvas
+func _s2() -> Vector2:
+	return Vector2(sv.size) / get_viewport().get_visible_rect().size
+
+## the point of the arena floor (2D world units) under a point of the canvas
+func ground_at(mp: Vector2) -> Vector2:
+	var q0: Vector2 = mp * _s2()
+	var a: Vector3 = cam3.project_ray_origin(q0)
+	var d: Vector3 = cam3.project_ray_normal(q0)
+	if d.y > -0.0001:
+		return gm.player.position
+	var q: Vector3 = a + d * ((0.35 - a.y) / d.y)
+	return Vector2(q.x, q.z) / U
+
+## where the mouse points in the arena
+func aim_point() -> Vector2:
+	if not toy or not _built:
+		return super()
+	return ground_at(get_viewport().get_mouse_position())
+
+## a point of the arena on the canvas (for tests and the tutorial)
+func to_screen(p: Vector2, y := 0.0) -> Vector2:
+	return cam3.unproject_position(p3(p, y)) / _s2()
+
+func menu_frame(delta: float) -> void:
+	super(delta)
+	if screen3.visible:
+		screen3.visible = false
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func _norm(c: Color) -> Color:
+	var m: float = maxf(c.r, maxf(c.g, c.b))
+	return Color(c.r / m, c.g / m, c.b / m) if m > 1.0 else Color(c.r, c.g, c.b)
+
+func _hcol(h) -> Color:
+	return _norm(h.def["col"])
+
+# ============================================================ one-off effects (called by the match)
+func _shards(p: Vector3, col: Color, n: int, spd: float, life: float, size := 0.09) -> void:
+	var q := CPUParticles3D.new()
+	q.one_shot = true
+	q.amount = n
+	q.lifetime = life
+	q.explosiveness = 1.0
+	q.direction = Vector3(0, 1, 0)
+	q.spread = 85.0
+	q.gravity = Vector3(0, -7.0, 0)
+	q.initial_velocity_min = spd * 0.5
+	q.initial_velocity_max = spd
+	q.scale_amount_min = 0.5
+	q.scale_amount_max = 1.2
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 1))
+	cv.add_point(Vector2(1, 0))
+	q.scale_amount_curve = cv
+	q.mesh = K.crystal(size * 0.6, size, size, 4)
+	q.material_override = K.glow(col, 1.7)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = p
+	fx3.add_child(q)
+	q.emitting = true
+	var tw := q.create_tween()
+	tw.tween_interval(life + 0.2)
+	tw.tween_callback(q.queue_free)
+
+func _burst(pos: Vector2, col: Color, amount := 14, spd := 300.0, life := 0.5, scl := 3.0) -> void:
+	if not toy:
+		super(pos, col, amount, spd, life, scl)
+		return
+	_shards(p3(pos, 0.55), _norm(col), mini(amount, 26), clampf(spd * 0.012, 1.4, 4.5), life + 0.15, 0.045 + 0.014 * scl)
+
+func _ring(pos: Vector2, r0: float, r1: float, life: float, col: Color, width: float) -> void:
+	if not toy:
+		super(pos, r0, r1, life, col, width)
+		return
+	var c := _norm(col)
+	var mi := MeshInstance3D.new()
+	mi.mesh = K.torus(1.0, 0.014 + width * 0.0008, 64, 6)
+	var m := K.add_glow(Color(c.r, c.g, c.b, 0.95), 1.7)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = p3(pos, 0.12)
+	mi.scale = Vector3.ONE * maxf(0.05, r0 * U)
+	fx3.add_child(mi)
+	var dome := K.part(fx3, K.ell(Vector3(1.0, 0.62, 1.0), 24, 12), K.add_glow(Color(c.r, c.g, c.b, 0.13), 1.0), p3(pos, 0.0))
+	dome.scale = mi.scale
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(r1 * U, 1.0, r1 * U), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tw.tween_property(dome, "scale", Vector3(r1 * U, r1 * U * 0.8, r1 * U), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(dome.material_override, "albedo_color:a", 0.0, life * 0.8)
+	tw.chain().tween_callback(mi.queue_free)
+	tw.tween_callback(dome.queue_free)
+
+func swing_fx(h, dir: Vector2, strong: bool) -> void:
+	if not toy:
+		super(h, dir, strong)
+		return
+	var c: Color = side_col(h.team).lerp(_hcol(h), 0.5)
+	var reach: float = h.melee_reach() * U
+	var arc: float = h.melee_arc()
+	var base: float = dir.angle()
+	var P := []
+	for ring in 5:
+		var row := PackedVector3Array()
+		for i in 21:
+			var k: float = float(i) / 20.0
+			var a: float = base - arc / 2.0 + arc * k
+			var w: float = sin(k * PI)
+			var rr: float = reach * (1.0 - 0.34 * w * float(ring) / 4.0)
+			row.append(Vector3(cos(a) * rr, 0.62 + 0.10 * sin(float(ring) / 4.0 * PI), sin(a) * rr))
+		P.append(row)
+	var m := K.add_glow(Color(c.r, c.g, c.b, 0.85), 1.9)
+	var mi := K.part(fx3, K.surf(P, false, true), m, p3(h.position))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.22).set_ease(Tween.EASE_IN)
+	tw.tween_callback(mi.queue_free)
+	sfx("ahit", rng.randf_range(0.6, 0.75), -8.0, 0.04)
+
+func slash_fx(h, tgt, strong: bool) -> void:
+	if not toy:
+		super(h, tgt, strong)
+		return
+	swing_fx(h, (tgt.position - h.position).normalized(), strong)
+
+func x_slash_fx(p: Vector2, col: Color) -> void:
+	if not toy:
+		super(p, col)
+		return
+	_shards(p3(p, 0.7), _norm(col), 18, 3.5, 0.5)
+
+func beam_fx(a: Vector2, b: Vector2, col: Color, scl := 1.0) -> void:
+	if not toy:
+		super(a, b, col, scl)
+		return
+	var c := _norm(col)
+	var d := p3(b, 0.7) - p3(a, 0.7)
+	for k in 2:
+		var m: StandardMaterial3D = K.add_glow(Color(1, 1, 1, 1), 2.0) if k == 0 else K.add_glow(Color(c.r, c.g, c.b, 0.6), 1.5)
+		var mi := K.part(fx3, K.loft([Vector3.ZERO, d], [0.09 * scl, 0.09 * scl] if k == 0 else [0.26 * scl, 0.26 * scl], 10, Vector3.UP, 1), m, p3(a, 0.7))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tw := mi.create_tween()
+		tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
+		tw.tween_callback(mi.queue_free)
+
+func _bolt(a: Vector2, b: Vector2, col := Color(2.4, 2.2, 0.8)) -> void:
+	if not toy:
+		super(a, b, col)
+		return
+	var pts := []
+	var rad := []
+	for i in 8:
+		var q := a.lerp(b, i / 7.0)
+		if i > 0 and i < 7:
+			q += (b - a).orthogonal().normalized() * rng.randf_range(-16, 16)
+		pts.append(p3(q, 0.7))
+		rad.append(0.035)
+	var c := _norm(col)
+	for k in 2:
+		var m := K.add_glow(Color(1, 1, 1, 0.95) if k == 0 else Color(c.r, c.g, c.b, 0.55), 2.0)
+		var mi := K.part(fx3, K.loft(pts, rad if k == 0 else rad.map(func(x): return x * 3.0), 6, Vector3.UP, 1), m)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tw := mi.create_tween()
+		tw.tween_property(m, "albedo_color:a", 0.0, 0.24)
+		tw.tween_callback(mi.queue_free)
+
+func ghost(h, p: Vector2, col: Color) -> void:
+	if not toy:
+		super(h, p, col)
+		return
+	_shards(p3(p, 0.6), _norm(col), 12, 1.6, 0.5)
+
+func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter := 0.0) -> void:
+	if not toy:
+		super(pos, text, style, _always, jitter)
+		return
+	var col := Color.WHITE
+	var size := 20
+	match style:
+		"big": col = Color("ffd34f"); size = 32
+		"skill": col = Color("9ff0ff"); size = 26
+		"skill_tank": col = Tok.TANK; size = 24
+		"skill_carry": col = Tok.CARRY; size = 24
+		"skill_support": col = Tok.SUPPORT; size = 24
+		"crit": col = Tok.AMBER; size = 30
+		"heal": col = HEALC; size = 24
+		"gold": col = Color("ffd34f"); size = 18
+	if pop.size() > 44:
+		pop.pop_front()
+	pop.append({"p": p3(pos + Vector2(rng.randf_range(-1, 1) * maxf(jitter, 12.0), 0), 1.5), "t": 0.0, "text": text, "col": col, "size": size})
+
+# ============================================================ overlay: bars, names, numbers
+const ST_ICON := {"stun": "status_stun", "root": "status_root", "silence": "status_silence", "taunt": "status_taunt", "mark": "status_mark", "charged": "status_charged"}
+var _st_tex := {}
+func _st(n: String) -> Texture2D:
+	if not _st_tex.has(n):
+		var p := "res://art/toy/%s.png" % n
+		_st_tex[n] = load(p) if ResourceLoader.exists(p) else null
+	return _st_tex[n]
+
+const TALL := {"seer": 2.15, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner": 2.15, "harborlight": 2.1, "aegis": 2.0, "rail": 1.95, "breakwater": 1.95, "bedrock": 2.0}
+const INK := Color(0.08, 0.05, 0.18, 0.94)
+
+func _draw_bars() -> void:
+	if not toy or not _built or (gm.state != C.S.PLAY and gm.state != C.S.END):
+		return
+	var w := 76.0
+	for h in gm.heroes:
+		if h.dead or not _seen(h) or not hs.has(h):
+			continue
+		var c: Vector2 = cam3.unproject_position(p3(h.position, float(TALL.get(str(h.hid), 1.85)))) / _s2()
+		var o := c + Vector2(-w / 2 + 7, -8)
+		var col: Color = side_col(h.team) if not h.is_player or hd.bc_watch else Color("6fe39a")
+		bars.draw_style_box(_sb(INK, 5), Rect2(o - Vector2(4, 4), Vector2(w + 8, 18)))
+		var k: float = clampf(h.hp / h.max_hp, 0.0, 1.0)
+		bars.draw_style_box(_sb(Color(0.24, 0.19, 0.44), 3), Rect2(o, Vector2(w, 7)))
+		if k > 0.03:
+			bars.draw_style_box(_sb(col, 3), Rect2(o, Vector2(w * k, 7)))
+			bars.draw_rect(Rect2(o + Vector2(2, 1), Vector2(maxf(0.0, w * k - 4), 2)), col.lightened(0.45))
+		if h.barrier > 0.0:
+			bars.draw_rect(Rect2(o + Vector2(w * k, 0), Vector2(minf(w - w * k + 4.0, w * h.barrier / h.max_hp), 7)), Color.WHITE)
+		for q in range(1, 5):
+			bars.draw_rect(Rect2(o + Vector2(w * q / 5.0 - 0.5, 0), Vector2(1, 7)), Color(INK, 0.7))
+		bars.draw_rect(Rect2(o + Vector2(0, 8.5), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.45, 0.62, 1.0))
+		# level badge on the left end
+		bars.draw_circle(o + Vector2(-8, 5), 10.0, INK)
+		bars.draw_circle(o + Vector2(-8, 5), 8.0, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(h.role(), Tok.T2))
+		bars.draw_string(Tok.pixel, o + Vector2(-18, 9.5), str(h.level), HORIZONTAL_ALIGNMENT_CENTER, 20, 12, INK)
+		var nm: String = str(h.display_name())
+		_label(o + Vector2(-20, -8), nm, w + 40, 13, Color.WHITE if h.is_player else col.lightened(0.45))
+		# what the hero is casting or charging
+		var kc := -1.0
+		if h.charging != "":
+			kc = h.charge
+		elif h.casting() and h.cast_t > 0.0:
+			kc = clampf(1.0 - h.cast_t / maxf(h.cast_point_total(), 0.01), 0.0, 1.0)
+		if kc >= 0.0:
+			var cc := Tok.WARN if kc >= 1.0 else _hcol(h).lightened(0.2)
+			bars.draw_style_box(_sb(INK, 3), Rect2(o + Vector2(-1, 14), Vector2(w + 2, 7)))
+			bars.draw_style_box(_sb(cc, 2), Rect2(o + Vector2(0, 15), Vector2(maxf(4.0, w * kc), 5)))
+			if h.casting() and not h.is_player and h.sdef.has(h.cast_skill):
+				_label(o + Vector2(-20, 34), str(h.sdef[h.cast_skill]["name"]), w + 40, 12, cc.lightened(0.3))
+		var x: float = o.x + w + 6.0
+		for sn in ST_ICON:
+			var on: bool = h.stun > 0.0 if sn == "stun" else h.silence > 0.0 if sn == "silence" else h.mark > 0.0 if sn == "mark" else h.charged > 0.0 if sn == "charged" else h.has_buff(sn)
+			var tx := _st(str(ST_ICON[sn]))
+			if on and tx != null:
+				bars.draw_texture_rect(tx, Rect2(Vector2(x, o.y - 7), Vector2(22, 22)), false)
+				x += 22.0
+	_draw_reticle()
+	if not gm.rounds.orb.is_empty():
+		var od: Vector2 = cam3.unproject_position(p3(gm.rounds.orb["pos"], 1.75)) / _s2()
+		_label(od + Vector2(-60, 0), (hd._short(gm.team_names[int(gm.rounds.orb["team"])]) + "的能量球") if hd.bc_watch else "救援能量球" if int(gm.rounds.orb["team"]) == _viewer() else "对手的能量球", 120, 13, Color("ffe08a"))
+	for q in pop:
+		var pp: Vector2 = cam3.unproject_position(q["p"]) / _s2() + Vector2(0, -44.0 * (1.0 - pow(1.0 - minf(float(q["t"]) / 0.6, 1.0), 3.0)))
+		var al: float = clampf((0.75 - float(q["t"])) / 0.35, 0.0, 1.0)
+		var sz: int = int(q["size"])
+		bars.draw_string_outline(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, 7, Color(0.05, 0.03, 0.13, al))
+		bars.draw_string(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, Color(q["col"], al))
+
+## the aiming circle: as wide as the captain's shots scatter at that distance; the dot is where the hero aims right now
+func _draw_reticle() -> void:
+	if gm.hands == null or gm.autopilot or hd.bc_watch or gm.player == null or gm.player.dead or not GameSettings.reticle:
+		return
+	var mp: Vector2 = get_viewport().get_mouse_position()
+	var c0: Vector2 = to_screen(gm.player.position, 0.35)
+	var r: float = clampf(tan(deg_to_rad(gm.hands.spread)) * mp.distance_to(c0), 5.0, 60.0)
+	bars.draw_arc(mp, r + 1.0, 0, TAU, 40, INK, 4.0)
+	bars.draw_arc(mp, r + 1.0, 0, TAU, 40, Color(1, 1, 1, 0.85), 1.8)
+	bars.draw_circle(to_screen(gm.player.ctl_aim, 0.35), 3.0, Tok.WARN)
+
+func _label(p: Vector2, t: String, w: float, size: int, col: Color) -> void:
+	bars.draw_string_outline(ui_font, p, t, HORIZONTAL_ALIGNMENT_CENTER, w, size, 5, INK)
+	bars.draw_string(ui_font, p, t, HORIZONTAL_ALIGNMENT_CENTER, w, size, col)
+
+var _sbs := {}
+func _sb(c: Color, r: int) -> StyleBoxFlat:
+	var key := "%s%d" % [c.to_html(), r]
+	if not _sbs.has(key):
+		var s := StyleBoxFlat.new()
+		s.bg_color = c
+		s.set_corner_radius_all(r)
+		_sbs[key] = s
+	return _sbs[key]
+
+# ============================================================ frame
+func _v_world_cleared() -> void:
+	super()
+	for c in fx3.get_children():
+		c.queue_free()
+	pop = []
+
+func _v_match_started() -> void:
+	super()
+	_built = false
+	if toy:
+		_reset3()
+
+## build the arena and the heroes of the match that runs now
+func _reset3() -> void:
+	for h in hs:
+		for k in ["n", "base", "bubble"]:
+			(hs[h][k] as Node).queue_free()
+	hs.clear()
+	for l in arena_lights:
+		l.queue_free()
+	arena_lights = []
+	_build_arena()
+	_match_nodes()
+	_built = true
+
+## markers that belong to one match: spawn circles, the energy orb, the aim strip
+func _match_nodes() -> void:
+	if cur3 != null:
+		cur3.queue_free()
+	cur3 = Node3D.new()
+	w3.add_child(cur3)
+	spawn_q = []
+	for tm in 2:
+		var q := MeshInstance3D.new()
+		q.mesh = _quad(2.0)
+		var r: float = gm.rounds.SPAWN_R * U
+		var m := _area_mat(1, side_col(tm), r)
+		m.set_shader_parameter("boost", 1.3)
+		q.material_override = m
+		q.position = p3(gm.home_pos(tm), 0.03)
+		q.scale = Vector3(r, 1, r)
+		cur3.add_child(q)
+		spawn_q.append(q)
+	orb_node = Node3D.new()
+	cur3.add_child(orb_node)
+	K.part(orb_node, K.ell(Vector3(0.30, 0.30, 0.30), 20, 14), K.glow(Color("ffe08a"), 1.8), Vector3(0, 0.75, 0))
+	for k in 3:
+		K.part(orb_node, K.torus(0.46, 0.028, 36, 6), K.glow(Color("fff4d0"), 1.6), Vector3(0, 0.75, 0), Vector3(60 * k, 40 * k, 0), Vector3.ONE).name = "ring%d" % k
+	K.part(orb_node, K.plate(K.star_poly(4, 0.20, 0.07), 0.05, 0.01), K.glow(Color("ffffff"), 2.0), Vector3(0, 1.45, 0)).name = "mark"
+	orb_ringq = MeshInstance3D.new()
+	orb_ringq.mesh = _quad(2.0)
+	orb_ring = _area_mat(0, ALLY, 0.75)
+	orb_ring.set_shader_parameter("boost", 1.4)
+	orb_ringq.material_override = orb_ring
+	orb_ringq.position.y = 0.04
+	orb_ringq.scale = Vector3(1.05, 1, 1.05)
+	orb_node.add_child(orb_ringq)
+	orb_node.visible = false
+	aim_m = K.add_glow(Color(0.6, 0.95, 1.0, 0.16), 1.0)
+	aim_strip = K.part(cur3, K.rbox(Vector3(1.0, 0.005, 0.05), 0.002, 1), aim_m)
+	aim_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _sync_marks() -> void:
+	var r = gm.rounds
+	for q in spawn_q:
+		(q as Node3D).visible = r.phase == "buy"
+		((q as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("t", tt)
+	orb_node.visible = not r.orb.is_empty()
+	if orb_node.visible:
+		var k: float = clampf(float(r.orb["t"]) / r.ORB_WARN, 0.0, 1.0)
+		orb_node.position = p3(r.orb["pos"])
+		orb_ring.set_shader_parameter("col", side_col(int(r.orb["team"])))
+		orb_ring.set_shader_parameter("k", k)
+		orb_ring.set_shader_parameter("t", tt)
+		for c in orb_node.get_children():
+			if c == orb_ringq:
+				continue
+			(c as Node3D).scale = Vector3.ONE * (0.25 + 0.75 * k) * (1.0 + 0.06 * sin(tt * 6.0))
+		for i in 3:
+			(orb_node.get_node("ring%d" % i) as Node3D).rotation += Vector3(0.03, 0.02 + i * 0.01, 0.0)
+	var h = gm.player
+	aim_strip.visible = h != null and not h.dead and not hd.bc_watch and r.phase != "post"
+	if aim_strip.visible:
+		var reach: float = h.melee_reach() if bool(h.def["melee"]) else h.bolt_reach()
+		var col := Color(0.6, 0.95, 1.0, 0.15)
+		if h.charging != "":
+			reach = float(h.kit.ai_meta(h.charging).get("reach", 800.0)) * lerpf(0.8, 1.4, h.charge) / 1.4
+			col = Color(1.0, 0.85, 0.3, 0.55) if h.charge >= 1.0 else Color(1.0, 0.5, 0.4, 0.2 + 0.3 * h.charge)
+		aim_m.albedo_color = col
+		var a := Vector2.from_angle(h.face)
+		aim_strip.position = p3(h.position + a * (h.radius + reach) * 0.5, 0.05)
+		aim_strip.rotation.y = -h.face
+		aim_strip.scale = Vector3(maxf(0.1, (reach - h.radius) * U), 1, 1.0 + 1.5 * h.charge)
+	# the two hand-written kits: Drift's singularities, Blade's slashes and oath marks
+	var li := 0
+	var hi := 0
+	for hh in gm.heroes:
+		if "slashes" in hh.kit:
+			for sl in hh.kit.slashes:
+				if li >= line_pool.size():
+					var mi := K.part(w3, K.loft([Vector3(0, 0, -0.5), Vector3(0, 0, 0), Vector3(0, 0, 0.5)], [0.02, 0.10, 0.02], 8, Vector3.UP, 4), K.add_glow(Color(1.0, 0.5, 0.6, 0.9), 1.8))
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					line_pool.append(mi)
+				var ln: MeshInstance3D = line_pool[li]
+				var a3 := p3(sl[0], 0.7)
+				var b3 := p3(sl[1], 0.7)
+				ln.visible = a3.distance_to(b3) > 0.05
+				if ln.visible:
+					ln.position = (a3 + b3) * 0.5
+					ln.rotation = Vector3(0, atan2(b3.x - a3.x, b3.z - a3.z), 0)
+					ln.scale = Vector3(1, 1, a3.distance_to(b3))
+				(ln.material_override as StandardMaterial3D).albedo_color.a = 1.0 - float(sl[2]) / 0.25
+				li += 1
+		if "sings" in hh.kit:
+			for sg in hh.kit.sings:
+				if hi >= hole_pool.size():
+					var hn := Node3D.new()
+					w3.add_child(hn)
+					K.part(hn, K.ell(Vector3(0.24, 0.24, 0.24), 20, 14), K.glow(Color("1a0a34"), 1.0), Vector3(0, 0.6, 0))
+					for q3 in 4:
+						K.part(hn, K.torus(1.0 - 0.2 * q3, 0.030, 48, 6, 0.6 * q3, 0.6 * q3 + 4.2), K.glow(Color("c77bff") if q3 % 2 == 0 else Color("62e8ff"), 1.8), Vector3(0, 0.10 + 0.12 * q3, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					K.part(hn, K.disc(1.0, 48), K.add_glow(Color(0.5, 0.2, 0.9, 0.22), 1.0), Vector3(0, 0.03, 0))
+					hole_pool.append(hn)
+				var hq: Node3D = hole_pool[hi]
+				hq.visible = true
+				hq.position = p3(sg["pos"])
+				var rr: float = float(sg["r"]) * U
+				hq.scale = Vector3(rr, 1.0, rr) * (1.0 - 0.25 * float(sg["t"]) / maxf(float(sg["dur"]), 0.01))
+				for q4 in range(1, 5):
+					(hq.get_child(q4) as Node3D).rotation.y = tt * (2.2 + q4)
+				hi += 1
+	for i in range(li, line_pool.size()):
+		(line_pool[i] as Node3D).visible = false
+	for i in range(hi, hole_pool.size()):
+		(hole_pool[i] as Node3D).visible = false
+
+func frame(delta: float) -> void:
+	super(delta)
+	if not toy or gm.rounds == null:
+		return
+	if not _built:
+		_reset3()
+	screen3.visible = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var ws: Vector2 = Vector2(get_window().size)
+	var fit: float = minf(1.0, float(MAX_H) / maxf(ws.y, 1.0))
+	var want := Vector2i(ws * fit)
+	if sv.size != want and want.x > 0:
+		sv.size = want
+	tt += delta
+	floor_mat.set_shader_parameter("t", tt)
+	_sync_heroes(maxf(delta, 0.0001))
+	_sync_shots()
+	_sync_marks()
+	var r = gm.rounds
+	core_mat.set_shader_parameter("t", tt if r.core_open() else 0.0)
+	core_mat.set_shader_parameter("k", r.capture[_viewer()])
+	core_mat.set_shader_parameter("k2", r.capture[1 - _viewer()])
+	core_mat.set_shader_parameter("boost", 1.6 if r.core_open() else 0.7)
+	core_beam.visible = r.core_open()
+	(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
+	(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07
+	var keep := []
+	for q in pop:
+		q["t"] = float(q["t"]) + delta
+		if float(q["t"]) < 0.75:
+			keep.append(q)
+	pop = keep
+	# the 3D camera frames what the 2D camera frames
+	var wide: float = 12.8 / maxf(_zoom, 0.1) * cam_scale
+	var dist: float = wide / (2.0 * tan(deg_to_rad(cam_fov * 0.5)) * 16.0 / 9.0)
+	var tg := p3(cam.get_screen_center_position(), 0.3) + Vector3(0, 0, 0.55)
+	var sh := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * (gm.shake if FxPrefs.shake else 0.0) * 0.006
+	cam3.position = tg + Vector3(0, sin(deg_to_rad(cam_pitch)), cos(deg_to_rad(cam_pitch))) * dist + sh
+	cam3.look_at(tg + sh, Vector3.UP)
+	bars.queue_redraw()

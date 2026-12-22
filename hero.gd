@@ -80,6 +80,8 @@ var refund_tokens := 0
 var profile := {}
 ## stat bonuses from runes / signature abilities (same keys as item stats)
 var mods_stats := {}
+## item-like specials from runes / 成长方向 nodes ({"type": "sp"} mods): the highest value of a kind counts, items included
+var mods_sp: Array = []
 ## measurement for the batch simulator (sim/sim_cli.gd): damage, skillshots, telegraph hits, ...
 var stats := {}
 var _prev_pos := Vector2.ZERO
@@ -140,6 +142,8 @@ func fit_pixels(z: float) -> void:
 ## small portrait for HUD cards and the kill feed: the first frame of the hero's art
 var _portrait: Texture2D = null
 func portrait() -> Texture2D:
+	if _portrait == null:
+		_portrait = Art.hero(hid)
 	if _portrait == null and spr != null and spr.texture != null:
 		if spr.texture is AtlasTexture:   # legacy atlas rows: frame 0 is sliced already
 			_portrait = g.TEX.get(str(def["sprite"]) + "_0", spr.texture)
@@ -328,6 +332,7 @@ func recalc() -> void:
 	var spx := {"crit": [0.0, 1.0], "arc": [], "pierce": 0, "armor_break": [], "grievous": [], "charge_fast": 0.0,
 		"tenacity": 0.0, "spell_shield": 0.0, "regen_ooc": 1.0, "charge_move": 1.0, "hurt_haste": [], "far_bonus": 0.0,
 		"heal_amp": 0.0, "as_aura": [], "heart": 0.0, "low_ls": 0.0, "spell_vamp": 0.0, "scepter": false}
+	var specials: Array = mods_sp.duplicate()
 	for k0 in mods_stats:
 		var k: String = STAT_ALIAS.get(k0, k0)
 		if k == "cdr":
@@ -342,7 +347,8 @@ func recalc() -> void:
 				cdr_keep *= 1.0 - float(stv[k]) / 100.0
 			elif b.has(k):
 				b[k] += float(stv[k])
-		var spc: Dictionary = it["special"]
+		specials.append(it["special"])
+	for spc: Dictionary in specials:
 		for k in spc:
 			match k:
 				"crit":
@@ -861,8 +867,11 @@ func apply_mods(mods: Array) -> void:
 		return
 	rune_mods = mods.duplicate()
 	mods_stats = {}
+	mods_sp = []
 	for m in mods:
-		if str(m["type"]) == "stat":
+		if str(m["type"]) == "sp":
+			mods_sp.append({m["key"]: m["v"]})
+		elif str(m["type"]) == "stat":
 			mods_stats[m["key"]] = float(mods_stats.get(m["key"], 0.0)) + float(m["v"])
 	_upg_state = "?"
 	recalc()
@@ -886,7 +895,7 @@ func _sync_skill_mods() -> void:
 	var touched := false
 	for m in mods:
 		var ty := str(m["type"])
-		if ty == "stat":
+		if ty == "stat" or ty == "sp":
 			continue
 		if not touched:
 			sdef = sdef.duplicate(true)   # never patch the shared HeroesDB definition

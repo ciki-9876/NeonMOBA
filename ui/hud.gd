@@ -68,6 +68,9 @@ var _sub_sig := ""
 # ---- M4-5 转播 HUD of league maps: scorebug (all league maps); economy panel and commentary (watched maps only)
 ## panels that belong to one hero's controls (hidden while spectating, A4)
 var hero_bar: PanelContainer
+var hero_pic: TextureRect
+var end_dim: ColorRect
+var top_bar: Control
 var attr_panel: PanelContainer
 var inv_panel: PanelContainer
 ## spectator layer (A4/A5/A6): player cards, icon kill feed, banners, camera strip
@@ -108,6 +111,25 @@ func _place(c: Control, preset: int, l: float, tp: float, w: float, h: float) ->
 	c.offset_right = l + w
 	c.offset_bottom = tp + h
 
+const UITheme := preload("res://ui/kit/ui_theme.gd")
+## the same toy block as the rest of the UI: rounded, with a thick lower edge
+func _block(bg: Color, border: Color, radius := Tok.RADIUS, margin := Tok.SP_8) -> StyleBoxFlat:
+	return UITheme.block(bg, border, radius, margin)
+
+var _draw_sbs := {}
+## cached rounded boxes for _draw functions
+func _dsb(c: Color, r: int) -> StyleBoxFlat:
+	var k := "%s/%d" % [c.to_html(), r]
+	if not _draw_sbs.has(k):
+		if _draw_sbs.size() > 200:
+			_draw_sbs.clear()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = c
+		sb.set_corner_radius_all(r)
+		sb.anti_aliasing = true
+		_draw_sbs[k] = sb
+	return _draw_sbs[k]
+
 func _panel_style(bg: Color, border: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Tok.snap_color(bg)
@@ -115,7 +137,7 @@ func _panel_style(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.set_border_width_all(Tok.BORDER)
 	sb.set_corner_radius_all(Tok.RADIUS)
 	sb.set_content_margin_all(Tok.SP_8)
-	sb.anti_aliasing = false
+	sb.anti_aliasing = true
 	return sb
 
 # ============================================================ HUD
@@ -124,6 +146,7 @@ func _build_ui() -> void:
 	ui.layer = 5
 	add_child(ui)
 	ui_root = Control.new()
+	ui_root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # rendered pictures, not pixel art
 	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(ui_root)
@@ -141,7 +164,13 @@ func _build_ui() -> void:
 	time_lbl = _label(32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_place(time_lbl, Control.PRESET_CENTER_TOP, -200, 8, 400, 40)
 	hud.add_child(time_lbl)
+	top_bar = Control.new()
+	_place(top_bar, Control.PRESET_CENTER_TOP, -330, 0, 660, 104)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.draw.connect(_draw_top)
+	hud.add_child(top_bar)
 	score_rt = shp._rt(30)
+	score_rt.modulate.a = 0.0          # the text stays for tests; _draw_top draws the score
 	_place(score_rt, Control.PRESET_CENTER_TOP, -380, 6, 760, 44)
 	score_rt.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hud.add_child(score_rt)
@@ -155,7 +184,7 @@ func _build_ui() -> void:
 	_place(buff_lbl, Control.PRESET_TOP_LEFT, 20, 42, 500, 60)
 	hud.add_child(buff_lbl)
 	deny_lbl = _label(22, Color(1.0, 0.35, 0.35), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(deny_lbl, Control.PRESET_CENTER_BOTTOM, -300, -210, 600, 30)
+	_place(deny_lbl, Control.PRESET_CENTER_BOTTOM, -300, -176, 600, 30)
 	hud.add_child(deny_lbl)
 	respawn_lbl = _label(30, Color(1.0, 0.5, 0.55), HORIZONTAL_ALIGNMENT_CENTER)
 	_place(respawn_lbl, Control.PRESET_CENTER, -300, -150, 600, 50)
@@ -185,80 +214,68 @@ func _build_ui() -> void:
 	minimap.draw.connect(vw._draw_minimap)
 	hud.add_child(minimap)
 
-	# ---- bottom hero panel (DOTA-like)
+	# ---- bottom hero panel: portrait + level, health / mana, the four skills
 	var bar := PanelContainer.new()
 	hero_bar = bar
-	_place(bar, Control.PRESET_CENTER_BOTTOM, -330, -168, 660, 160)
-	bar.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.03, 0.09, 0.92), Color(0.3, 0.8, 1.0, 0.8)))
+	_place(bar, Control.PRESET_CENTER_BOTTOM, -262, -138, 524, 128)
+	bar.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.95), Tok.LINE, 18, 8))
 	hud.add_child(bar)
 	var root := Control.new()
-	root.custom_minimum_size = Vector2(644, 144)
+	root.custom_minimum_size = Vector2(504, 106)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.add_child(root)
-	lvl_lbl = _label(30, Color(1.0, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
-	lvl_lbl.position = Vector2(0, 6)
-	lvl_lbl.size = Vector2(80, 60)
-	root.add_child(lvl_lbl)
-	var lv_cap := _label(13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
-	lv_cap.text = "等级"
-	lv_cap.size = Vector2(80, 18)
-	root.add_child(lv_cap)
-	var xp_back := ColorRect.new()
-	xp_back.position = Vector2(8, 66)
-	xp_back.size = Vector2(64, 6)
-	xp_back.color = Color(0.15, 0.12, 0.05)
-	root.add_child(xp_back)
-	xp_fill = ColorRect.new()
-	xp_fill.size = Vector2(0, 6)
-	xp_fill.color = Color(1.0, 0.85, 0.3)
-	xp_back.add_child(xp_fill)
-	points_lbl = _label(13, Color(1.0, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
-	points_lbl.position = Vector2(0, 74)
-	points_lbl.size = Vector2(80, 20)
+	var pf := Panel.new()
+	pf.position = Vector2(0, 0)
+	pf.size = Vector2(86, 86)
+	pf.add_theme_stylebox_override("panel", _block(Tok.BG2, Tok.CYAN, 14, 0))
+	pf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pf)
+	hero_pic = Art.rect(null, Vector2(76, 76))
+	hero_pic.position = Vector2(5, 3)
+	pf.add_child(hero_pic)
+	var lb := Panel.new()
+	lb.position = Vector2(-4, 58)
+	lb.size = Vector2(32, 32)
+	lb.add_theme_stylebox_override("panel", _block(Tok.WARN, Tok.edge(Tok.WARN), 16, 0))
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(lb)
+	lvl_lbl = _label(16, Tok.BG0, HORIZONTAL_ALIGNMENT_CENTER)
+	lvl_lbl.label_settings.outline_size = 0
+	lvl_lbl.label_settings.font = Tok.pixel
+	lvl_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lvl_lbl.size = Vector2(32, 29)
+	lb.add_child(lvl_lbl)
+	var xp_back := _bar_back(root, Vector2(2, 94), Vector2(82, 7))
+	xp_fill = _bar_fill(xp_back, Tok.WARN)
+	points_lbl = _label(13, Tok.WARN, HORIZONTAL_ALIGNMENT_CENTER)
+	points_lbl.position = Vector2(-10, -26)
+	points_lbl.size = Vector2(106, 20)
 	root.add_child(points_lbl)
+	var hp_back := _bar_back(root, Vector2(98, 0), Vector2(406, 20))
+	hp_fill = _bar_fill(hp_back, Tok.WIN)
+	hp_txt = _label(12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	hp_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hp_txt.size = Vector2(406, 20)
+	hp_back.add_child(hp_txt)
+	var mp_back := _bar_back(root, Vector2(98, 23), Vector2(406, 12))
+	mp_fill = _bar_fill(mp_back, Color("5f8dff"))
+	mp_txt = _label(12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	mp_txt.visible = false
+	mp_back.add_child(mp_txt)
+	Kit.tip(mp_back, "法力：放技能要用，自动回复")
 	# 3C order on screen: right-click signature skill first, then Q E R (the right-click lives in slot "w")
 	var keys := ["w", "q", "e", "r"]
 	for i in 4:
-		_make_slot(root, keys[i], Vector2(92 + i * 112, 22), 72)
-	var hp_back := ColorRect.new()
-	hp_back.position = Vector2(8, 106)
-	hp_back.size = Vector2(628, 16)
-	hp_back.color = Color(0.1, 0.03, 0.03)
-	root.add_child(hp_back)
-	hp_fill = ColorRect.new()
-	hp_fill.size = Vector2(628, 16)
-	hp_fill.color = Color(0.25, 0.8, 0.3)
-	hp_back.add_child(hp_fill)
-	hp_txt = _label(13, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	hp_txt.position = Vector2(0, -3)
-	hp_txt.size = Vector2(628, 18)
-	hp_back.add_child(hp_txt)
-	var mp_back := ColorRect.new()
-	mp_back.position = Vector2(8, 124)
-	mp_back.size = Vector2(628, 14)
-	mp_back.color = Color(0.03, 0.04, 0.12)
-	root.add_child(mp_back)
-	mp_fill = ColorRect.new()
-	mp_fill.size = Vector2(628, 14)
-	mp_fill.color = Color(0.25, 0.45, 1.0)
-	mp_back.add_child(mp_fill)
-	mp_txt = _label(12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	mp_txt.position = Vector2(0, -3)
-	mp_txt.size = Vector2(628, 16)
-	mp_back.add_child(mp_txt)
-	silence_icon = TextureRect.new()
-	silence_icon.texture = gm.TEX["silence"]
-	silence_icon.position = Vector2(600, 0)
-	silence_icon.size = Vector2(32, 32)
-	silence_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	silence_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_make_slot(root, keys[i], Vector2(98 + i * 103, 41), 58)
+	silence_icon = Art.rect(Art.status("silence"), Vector2(34, 34))
+	silence_icon.position = Vector2(470, -40)
 	silence_icon.visible = false
 	root.add_child(silence_icon)
 
 	# ---- selected unit panel
 	sel_panel = PanelContainer.new()
-	_place(sel_panel, Control.PRESET_BOTTOM_LEFT, 16, -330, 300, 150)
-	sel_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.04, 0.03, 0.09, 0.88), Color(1.0, 0.4, 0.5, 0.7)))
+	_place(sel_panel, Control.PRESET_BOTTOM_LEFT, 16, -300, 300, 150)
+	sel_panel.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.95), Tok.LOSE, 16))
 	hud.add_child(sel_panel)
 	var sv := VBoxContainer.new()
 	sel_panel.add_child(sv)
@@ -276,7 +293,7 @@ func _build_ui() -> void:
 	# ---- scoreboard (Tab)
 	board = PanelContainer.new()
 	_place(board, Control.PRESET_CENTER, -420, -250, 840, 420)
-	board.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.08, 0.95), Color(0.3, 0.8, 1.0, 0.8)))
+	board.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.98), Tok.LINE, 18, 14))
 	board.visible = false
 	hud.add_child(board)
 	board_rt = shp._rt(15)
@@ -287,60 +304,103 @@ func _build_ui() -> void:
 	sub_box.visible = false
 	hud.add_child(sub_box)
 
+	# the end of a map: a card behind the texts, so they never lie on top of the heroes
+	end_dim = ColorRect.new()
+	end_dim.color = Tok.a(Tok.BG0, 0.62)
+	end_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_dim.visible = false
+	ui_root.add_child(end_dim)
+	var ec := Panel.new()
+	ec.add_theme_stylebox_override("panel", _block(Tok.BG1, Tok.LINE, 28, 0))
+	ec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(ec, Control.PRESET_CENTER, -360, -220, 720, 400)
+	end_dim.add_child(ec)
 	center_lbl = _label(84, Color(0.4, 1.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	center_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(center_lbl, Control.PRESET_CENTER, -640, -300, 1280, 130)
+	_place(center_lbl, Control.PRESET_CENTER, -640, -206, 1280, 110)
 	ui_root.add_child(center_lbl)
 	sub_lbl = _label(20, Color(0.9, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
-	_place(sub_lbl, Control.PRESET_CENTER, -640, -160, 1280, 360)
+	_place(sub_lbl, Control.PRESET_CENTER, -340, -80, 680, 250)
 	ui_root.add_child(sub_lbl)
 	_build_broadcast()
+
+func _bar_back(root: Control, p: Vector2, sz: Vector2) -> Panel:
+	var b := Panel.new()
+	b.position = p
+	b.size = sz
+	b.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	b.add_theme_stylebox_override("panel", _dsb(Tok.BG0, int(sz.y / 2.0)))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(b)
+	return b
+
+## the coloured part of a bar with a lighter strip on top; its owner sets size.x
+func _bar_fill(back: Panel, col: Color) -> ColorRect:
+	var f := ColorRect.new()
+	f.color = col
+	f.size = back.size
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_child(f)
+	var hi := ColorRect.new()
+	hi.color = Tok.a(Color.WHITE, 0.28)
+	hi.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	hi.offset_top = 2
+	hi.offset_bottom = maxf(3.0, back.size.y * 0.32)
+	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(hi)
+	return f
 
 func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	var box := Control.new()
 	box.position = pos
-	box.size = Vector2(size, size)
+	box.size = Vector2(size + 40, size + 8)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(box)
-	var icon := TextureRect.new()
-	icon.texture = gm.TEX["icon_attr"] if key == "attr" else gm.TEX["icon_" + key]
-	icon.size = Vector2(size, size)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := Art.rect(null, Vector2(size, size))
 	box.add_child(icon)
-	var cdr := ColorRect.new()
-	cdr.color = Color(0, 0, 0, 0.7)
+	var cdr := Panel.new()
+	cdr.add_theme_stylebox_override("panel", _dsb(Color(0.05, 0.03, 0.14, 0.72), 12))
 	cdr.size = Vector2(size, 0)
 	cdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(cdr)
-	var cdl := _label(22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var cdl := _label(24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	cdl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cdl.size = Vector2(size, size)
 	box.add_child(cdl)
-	var kl := _label(14, Color(1, 1, 1, 0.9))
-	kl.text = ("右键" if key == "w" else key.to_upper()) if key != "attr" else ""
-	kl.position = Vector2(3, 0)
-	box.add_child(kl)
-	var ml := _label(12, Color(0.5, 0.7, 1.0), HORIZONTAL_ALIGNMENT_RIGHT)
-	ml.position = Vector2(0, size - 16)
-	ml.size = Vector2(size - 3, 16)
+	# to the right of the tile: the key on a cap, the mana cost, the level pips
+	var cap := Panel.new()
+	cap.position = Vector2(size + 4, 2)
+	cap.size = Vector2(34 if key == "w" else 24, 24)
+	cap.add_theme_stylebox_override("panel", _block(Tok.T1, Tok.T3, 7, 0))
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(cap)
+	var kl := _label(13, Tok.BG0, HORIZONTAL_ALIGNMENT_CENTER)
+	kl.label_settings.outline_size = 0
+	kl.text = "右键" if key == "w" else key.to_upper()
+	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kl.size = cap.size - Vector2(0, 3)
+	cap.add_child(kl)
+	var ml := _label(12, Color("9fbcff"))
+	ml.position = Vector2(size + 5, 27)
+	ml.size = Vector2(36, 16)
 	box.add_child(ml)
 	var pips := HBoxContainer.new()
-	pips.position = Vector2(0, size + 3)
+	pips.position = Vector2(size + 5, 48)
 	pips.add_theme_constant_override("separation", 3)
 	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pips)
 	var plus := Button.new()
 	plus.text = "+"
 	plus.focus_mode = Control.FOCUS_NONE
-	plus.position = Vector2(size / 2 - 14, -26)
-	plus.size = Vector2(28, 24)
-	plus.add_theme_font_size_override("font_size", 18)
-	var psb := _panel_style(Color(0.35, 0.25, 0.0, 0.95), Color(1.0, 0.85, 0.3))
-	psb.set_content_margin_all(0)
+	plus.position = Vector2(size / 2 - 15, -34)
+	plus.size = Vector2(30, 28)
+	plus.add_theme_font_size_override("font_size", 20)
+	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+		plus.add_theme_color_override(st, Tok.BG0)
+	var psb := _block(Tok.WARN, Tok.edge(Tok.WARN), 9, 0)
 	plus.add_theme_stylebox_override("normal", psb)
-	plus.add_theme_stylebox_override("hover", _panel_style(Color(0.6, 0.45, 0.05), Color(1.0, 0.95, 0.5)))
+	plus.add_theme_stylebox_override("hover", _block(Tok.AMBER, Tok.edge(Tok.AMBER), 9, 0))
 	plus.add_theme_stylebox_override("pressed", psb)
 	plus.pressed.connect(inp._learn.bind(key))
 	box.add_child(plus)
@@ -348,6 +408,7 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 
 ## re-skin the skill bar for the player's hero
 func _setup_hud() -> void:
+	hero_pic.texture = Art.hero(str(gm.player.hid))
 	var icons: Dictionary = gm.player.def["icons"]
 	for key in slots:
 		var sl: Dictionary = slots[key]
@@ -361,10 +422,9 @@ func _setup_hud() -> void:
 		for c in pips.get_children():
 			pips.remove_child(c)
 			c.queue_free()
-		var pw := (size - 3 * (n - 1)) / n
 		for i in n:
 			var p := ColorRect.new()
-			p.custom_minimum_size = Vector2(pw, 5)
+			p.custom_minimum_size = Vector2((34.0 - 3.0 * (n - 1)) / n if n > 1 else 10.0, 5)
 			p.color = Color(0.25, 0.25, 0.3)
 			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			pips.add_child(p)
@@ -382,22 +442,23 @@ func _fmt(sec: float) -> String:
 	return "%d:%02d" % [int(sec) / 60, int(sec) % 60]
 
 func _hud_match_ended(win: bool) -> void:
+	end_dim.visible = true
 	Engine.time_scale = 1.0
 	shp._close_shop()
 	center_lbl.modulate.a = 1.0
 	sub_lbl.modulate.a = 1.0
-	center_lbl.label_settings.font_size = 92
+	center_lbl.label_settings.font_size = 72
 	respawn_lbl.text = ""
 	if bc_watch and gm.rounds != null:
 		_broadcast_map_end()
 		return
 	if win:
-		center_lbl.label_settings.font_color = Color(1.0, 0.9, 0.4)
-		center_lbl.text = "VICTORY"
+		center_lbl.label_settings.font_color = Tok.WARN
+		center_lbl.text = "胜 利"
 		_flash(Color(1, 1, 1, 0.6))
 	else:
-		center_lbl.label_settings.font_color = Color(1.0, 0.35, 0.6)
-		center_lbl.text = "DEFEAT"
+		center_lbl.label_settings.font_color = Tok.LOSE
+		center_lbl.text = "惜 败"
 	if gm.rounds != null:
 		var league: bool = bool(gm.last_cfg.get("setup", {}).get("league", false))
 		sub_lbl.text = "回合  %s  %d  :  %d  %s     用时 %s\n\n%s：%s   %d / %d / %d\n\n%s" % [
@@ -441,15 +502,15 @@ func _announce(text: String, col: Color, dur := 1.6) -> void:
 	for old in banner_box.get_children():
 		old.queue_free()
 	var strip := Panel.new()
-	strip.add_theme_stylebox_override("panel", _panel_style(Tok.a(Tok.BG0, 0.9), Tok.a(c, 0.9)))
+	strip.add_theme_stylebox_override("panel", _block(Tok.BG1, c, 16, 0))
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.size = Vector2(560, 40)
-	strip.position = Vector2(-280, 0)
+	strip.size = Vector2(520, 48)
+	strip.position = Vector2(-260, 0)
 	banner_box.add_child(strip)
 	var l := _label(24, c, HORIZONTAL_ALIGNMENT_CENTER)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.text = text
-	l.size = Vector2(560, 40)
+	l.size = Vector2(520, 43)
 	strip.add_child(l)
 	strip.modulate.a = 0.0
 	var tw := strip.create_tween()
@@ -479,7 +540,7 @@ func _draw_kf() -> void:
 		var kw_: float = f.get_string_size(kn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var w: float = 28.0 + 6.0 + kw_ + 22.0 + 28.0 + 6.0 + vw_ + 16.0
 		var x: float = x1 - w
-		kf_layer.draw_rect(Rect2(x, y, w, 32), Tok.a(Tok.BG0, 0.85 * a))
+		kf_layer.draw_style_box(_dsb(Tok.a(Tok.BG1, snappedf(0.92 * a, 0.1)), 12), Rect2(x, y, w, 32))
 		var cx: float = x + 6.0
 		if k != null:
 			_draw_icon(kf_layer, k, Rect2(cx, y + 2, 28, 28), Tok.side(k.team, vt), a)
@@ -496,11 +557,12 @@ func _draw_kf() -> void:
 
 ## a hero's portrait in a frame of its side colour
 func _draw_icon(c: Control, h, r: Rect2, side: Color, a := 1.0) -> void:
-	c.draw_rect(r, Tok.a(Tok.BG2, a))
+	var ra: int = int(r.size.x * 0.28)
+	c.draw_style_box(_dsb(Tok.a(side, snappedf(a, 0.1)), ra), r)
+	c.draw_style_box(_dsb(Tok.a(side.lerp(Tok.BG1, 0.72), snappedf(a, 0.1)), ra - 1), r.grow(-2))
 	var tex: Texture2D = h.portrait()
 	if tex != null:
 		c.draw_texture_rect(tex, r.grow(-2), false, Tok.a(Color.WHITE, a))
-	c.draw_rect(r, Tok.a(side, a), false, 2.0)
 
 ## player name of a hero (falls back to the hero name)
 func _pname(h) -> String:
@@ -524,15 +586,16 @@ func _draw_cards() -> void:
 			var y: float = H - 12.0 - (hs.size() - i) * 58.0 + 4.0
 			var dead: bool = h.dead
 			var a: float = 0.55 if dead else 1.0
-			bc_cards.draw_rect(Rect2(x, y, 236, 54), Tok.a(Tok.BG1, 0.92))
-			bc_cards.draw_rect(Rect2(x, y, 3, 54), side)
+			bc_cards.draw_style_box(_dsb(Tok.edge(side), 14), Rect2(x, y + 2, 236, 54))
+			bc_cards.draw_style_box(_dsb(Tok.BG1, 13), Rect2(x + 2, y, 232, 53))
 			_draw_icon(bc_cards, h, Rect2(x + 9, y + 7, 40, 40), side, a)
 			bc_cards.draw_string(f, Vector2(x + 56, y + 19), _pname(h), HORIZONTAL_ALIGNMENT_LEFT, 110, 14, Tok.a(Tok.T1, a))
 			bc_cards.draw_string(f, Vector2(x + 168, y + 19), str(h.display_name()), HORIZONTAL_ALIGNMENT_RIGHT, 48, 12, Tok.a(Tok.T2, a))
-			bc_cards.draw_rect(Rect2(x + 56, y + 26, 160, 6), Tok.a(Tok.BG2, 1.0))
-			bc_cards.draw_rect(Rect2(x + 56, y + 26, 160.0 * clampf(h.hp / h.max_hp, 0.0, 1.0), 6), Tok.a(side, a))
+			bc_cards.draw_style_box(_dsb(Tok.BG0, 4), Rect2(x + 56, y + 25, 160, 9))
+			if h.hp > 0.0 and not dead:
+				bc_cards.draw_style_box(_dsb(side, 4), Rect2(x + 56, y + 25, maxf(8.0, 160.0 * clampf(h.hp / h.max_hp, 0.0, 1.0)), 9))
 			if h.barrier > 0.0:
-				bc_cards.draw_rect(Rect2(x + 56, y + 33, 160.0 * clampf(h.barrier / h.max_hp, 0.0, 1.0), 2), Tok.T1)
+				bc_cards.draw_rect(Rect2(x + 56, y + 35, 160.0 * clampf(h.barrier / h.max_hp, 0.0, 1.0), 2), Tok.T1)
 			# ultimate ready: a filled amber dot; on cooldown: an empty ring
 			var ult_ok: bool = int(h.sk.get("r", 0)) > 0 and float(h.cds.get("r", 1.0)) <= 0.0 and not dead
 			var uc := Vector2(x + 224, y + 14)
@@ -608,15 +671,15 @@ func _update_fx_ui(delta: float) -> void:
 	buff_lbl.text = "   ".join(PackedStringArray(buffs))
 	shp._update_ui_v3(delta)
 	lvl_lbl.text = str(p.level)
-	xp_fill.size.x = 64.0 * (1.0 if p.level >= 25 else clampf(p.xp / p.xp_need(), 0.0, 1.0))
+	xp_fill.size.x = 82.0 * (1.0 if p.level >= 25 else clampf(p.xp / p.xp_need(), 0.0, 1.0))
 	var learnable := false
 	for sk in ["q", "e", "r"]:
 		if p.can_learn(sk):
 			learnable = true
 	points_lbl.text = ("技能点 %d" % p.skill_points) if p.skill_points > 0 and learnable else ""
-	hp_fill.size.x = 628.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
+	hp_fill.size.x = 406.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
 	hp_txt.text = "%d / %d   +%.1f" % [int(p.hp), int(p.max_hp), p.hp_regen()]
-	mp_fill.size.x = 628.0 * clampf(p.mana / p.mana_max, 0.0, 1.0)
+	mp_fill.size.x = 406.0 * clampf(p.mana / p.mana_max, 0.0, 1.0)
 	mp_txt.text = "%d / %d   +%.1f" % [int(p.mana), int(p.mana_max), p.mp_regen()]
 	silence_icon.visible = p.silence > 0.0
 	for s in slots:
@@ -624,7 +687,7 @@ func _update_fx_ui(delta: float) -> void:
 		var size: float = sl["size"]
 		var lv: int = int(p.sk[s])
 		var icon := sl["icon"] as TextureRect
-		icon.modulate = Color(1, 1, 1) if lv > 0 else Color(0.35, 0.35, 0.4)
+		icon.modulate = Color(1, 1, 1) if lv > 0 else Color(0.42, 0.40, 0.55)
 		var active: bool = s != "attr" and p.sdef[s]["type"] != "passive"
 		var cdv := 0.0
 		var cdmax := 1.0
@@ -632,7 +695,7 @@ func _update_fx_ui(delta: float) -> void:
 			cdv = float(p.cds[s])
 			cdmax = p.skill_cd(s)
 		var frac := clampf(cdv / maxf(cdmax, 0.01), 0.0, 1.0)
-		(sl["cd"] as ColorRect).size = Vector2(size, size * frac)
+		(sl["cd"] as Control).size = Vector2(size, size * frac)
 		(sl["cdl"] as Label).text = ("%d" % int(ceil(cdv))) if cdv > 0.0 else ""
 		var ml := sl["mana"] as Label
 		if active and lv > 0:
@@ -647,7 +710,7 @@ func _update_fx_ui(delta: float) -> void:
 			icon.modulate = Color(1.8, 1.8, 1.2)
 		var pips := sl["pips"] as HBoxContainer
 		for i in pips.get_child_count():
-			(pips.get_child(i) as ColorRect).color = Color(1.0, 0.85, 0.3) if i < lv else Color(0.25, 0.25, 0.3)
+			(pips.get_child(i) as ColorRect).color = Tok.WARN if i < lv else Tok.LINE
 		(sl["plus"] as Button).visible = p.can_learn(s)
 	# selection panel
 	var sel = inp.selected
@@ -671,11 +734,11 @@ func _update_fx_ui(delta: float) -> void:
 func _update_board() -> void:
 	var txt := ""
 	if gm.rounds != null:
-		txt = "[center][b][color=#ffd23f]计分板[/color][/b]   [color=#8a92b8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
+		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
-		txt += "[center][font_size=12][color=#a8a3cc]每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [int(gm.rounds.CORE_UNLOCK), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
+		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [int(gm.rounds.CORE_UNLOCK), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
 	for tm in 2:
-		var hc := "#5fe8ff" if tm == 0 else "#ff6a6a"
+		var hc := "#62d2ff" if tm == 0 else "#ff6f7e"
 		txt += "\n[color=%s][b]%s  %d[/b][/color]\n" % [hc, str(gm.team_names[tm]), gm.team_kills[tm]]
 		for h in gm.heroes:
 			if h.team != tm: continue
@@ -684,14 +747,15 @@ func _update_board() -> void:
 				names.append(ItemsDB.DB[id]["name"])
 			var st := ""
 			if h.dead:
-				st = ("[color=#80ffb0]复活 %ds[/color]" % int(ceil(h.revive_t))) if h.revive_t >= 0.0 else "[color=#ff8080]阵亡[/color]"
+				st = ("[color=#6fe39a]复活 %ds[/color]" % int(ceil(h.revive_t))) if h.revive_t >= 0.0 else "[color=#ff6f7e]阵亡[/color]"
 			var heal_txt := ("   治疗 %d" % int(h.heal_done)) if h.heal_done >= 1.0 else ""
-			txt += "  %s%s[color=#8a92b8]（%s）[/color]  Lv.%d   %d / %d / %d   金 %d%s   %s %s\n" % [
-				("[color=#ffff80]你·[/color]" if h.is_player else ""), h.display_name(), HeroesDB.ROLE_NAMES[h.role()], h.level, h.kills, h.deaths, h.assists, int(h.gold),
+			txt += "  %s%s[color=#c3bbe8]（%s）[/color]  Lv.%d   %d / %d / %d   金 %d%s   %s %s\n" % [
+				("[color=#ffd76a]你·[/color]" if h.is_player else ""), h.display_name(), HeroesDB.ROLE_NAMES[h.role()], h.level, h.kills, h.deaths, h.assists, int(h.gold),
 				heal_txt, "、".join(PackedStringArray(names)), st]
 	board_rt.text = txt
 
 func _hud_world_cleared() -> void:
+	end_dim.visible = false
 	kf_entries.clear()
 	for c in banner_box.get_children():
 		c.queue_free()
@@ -723,14 +787,60 @@ func _short(n) -> String:
 	var s := str(n)
 	return s.trim_suffix("队") if s.length() > 2 else s
 
+## the score plate of a match that is not on air: two team blocks, the round and the clock, round pips, capture bars
+func _draw_top() -> void:
+	if gm.rounds == null or bc_on or gm.player == null:
+		return
+	var r = gm.rounds
+	var o := top_bar
+	var W := 660.0
+	var f: Font = Tok.pixel
+	for tm in 2:
+		var c: Color = Tok.side(tm, gm.viewer_team())
+		var x: float = 0.0 if tm == 0 else W - 236.0
+		o.draw_style_box(_dsb(Tok.edge(c), 14), Rect2(x, 9, 236, 42))
+		o.draw_style_box(_dsb(c, 14), Rect2(x, 6, 236, 41))
+		var nx: float = x + 14.0
+		o.draw_string(f, Vector2(nx, 34), _short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_LEFT if tm == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 208, 20, Tok.BG0)
+		for i in int(r.to_win):
+			var px: float = x + 236.0 - 22.0 - i * 17.0 - (12.0 if tm == 0 else 0.0) if tm == 0 else x + 34.0 + i * 17.0
+			o.draw_circle(Vector2(px, 27), 6.0, Tok.a(Tok.BG0, 0.35))
+			if i < int(r.score[tm]):
+				o.draw_circle(Vector2(px, 27), 5.0, Tok.T1)
+	o.draw_style_box(_dsb(Tok.LINE, 18), Rect2(W / 2 - 104, 2, 208, 58))
+	o.draw_style_box(_dsb(Tok.BG1, 17), Rect2(W / 2 - 102, 2, 204, 53))
+	var clock: String = _fmt(maxf(0.0, r.time_left()))
+	o.draw_string(f, Vector2(W / 2 - 100, 34), str(int(r.score[0])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(0, gm.viewer_team()))
+	o.draw_string(f, Vector2(W / 2 + 48, 34), str(int(r.score[1])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(1, gm.viewer_team()))
+	o.draw_string(f, Vector2(W / 2 - 52, 28), clock, HORIZONTAL_ALIGNMENT_CENTER, 104, 24, Tok.T1)
+	o.draw_string(Tok.sans, Vector2(W / 2 - 60, 46), "第 %d 回合" % int(r.round_n), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Tok.T2)
+	_draw_capture(o, W / 2, 62.0)
+
+## both sides' share of the core, growing from the middle outwards
+func _draw_capture(o: Control, cx: float, y: float) -> void:
+	var r = gm.rounds
+	if r.phase != "live" or not r.core_open() or r.practice:
+		return
+	for tm in 2:
+		var c: Color = Tok.side(tm, gm.viewer_team())
+		var k: float = clampf(float(r.capture[tm]), 0.0, 1.0)
+		var x: float = cx - 156.0 if tm == 0 else cx + 6.0
+		o.draw_style_box(_dsb(Tok.a(Tok.BG0, 0.9), 6), Rect2(x, y, 150, 12))
+		if k > 0.02:
+			var w: float = maxf(10.0, 146.0 * k)
+			o.draw_style_box(_dsb(c, 5), Rect2(x + 148.0 - w if tm == 0 else x + 2.0, y + 2, w, 8))
+
 func _update_rounds_hud(p) -> void:
 	var r = gm.rounds
-	score_rt.text = "[center][color=#5fe8ff]%s  %d[/color]   [color=#8a92b8]第 %d 回合 · %s[/color]   [color=#ff6a6a]%d  %s[/color][/center]" % [
+	top_bar.queue_redraw()
+	if attr_panel != null:
+		attr_panel.visible = shp.shop_open and not bc_watch
+	score_rt.text = "[center][color=#62d2ff]%s  %d[/color]   [color=#c3bbe8]第 %d 回合 · %s[/color]   [color=#ff6f7e]%d  %s[/color][/center]" % [
 		_short(gm.team_names[0]), r.score[0], r.round_n, _fmt(maxf(0.0, r.time_left())), r.score[1], _short(gm.team_names[1])]
 	var txt := ""
 	match r.phase:
 		"buy":
-			txt = "购买阶段 · %d 秒后开战%s" % [int(ceil(r.time_left())), "" if bc_watch else "（B 打开商店）"]
+			txt = "购买阶段 · %d 秒后开战%s" % [int(ceil(r.time_left())), "" if bc_watch else "（B 商店 · 空格 准备好了）"]
 			if p.refund_tokens > 0 and not bc_watch:
 				txt += " · 本回合可原价卖出一件装备"
 		"live":
@@ -739,7 +849,7 @@ func _update_rounds_hud(p) -> void:
 			elif not r.core_open():
 				txt = "核心 %d 秒后开放" % int(ceil(r.CORE_UNLOCK - r.phase_t))
 			else:
-				txt = "核心开放 · 占领  %s %d%%  /  %s %d%%" % [_short(gm.team_names[0]), int(r.capture[0] * 100.0), _short(gm.team_names[1]), int(r.capture[1] * 100.0)]
+				txt = "核心开放 · 占领  %s %d%%  /  %s %d%%" % [_short(gm.team_names[0]), int(r.capture[0] * 100.0), _short(gm.team_names[1]), int(r.capture[1] * 100.0)] if bc_on else "核心开放，站进圈里占领"
 				if r.phase_t >= r.OVERTIME_AT:
 					txt += " · 决战：占领速度 ×2"
 		"post":
@@ -818,12 +928,12 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 		toast("回合收入 +%d 金%s" % [int(pay), "（连败 %d，补偿递增；下回合可原价卖出一件装备）" % streak if w != gm.player.team else ""], Color(1.0, 0.85, 0.3), 4.0)
 
 # ============================================================ M4-5 转播 HUD
-const BC_CYAN := Color(0.37, 0.91, 1.0)
-const BC_RED := Color(1.0, 0.42, 0.42)
+const BC_CYAN := Tok.CYAN
+const BC_RED := Tok.LOSE
 
 func _build_broadcast() -> void:
 	bc_bug_bg = Panel.new()
-	bc_bug_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.9), Color(1.0, 0.82, 0.25, 0.8)))
+	bc_bug_bg.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.96), Tok.LINE, 18))
 	bc_bug_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(bc_bug_bg, Control.PRESET_CENTER_TOP, -330, 4, 660, 62)
 	hud.add_child(bc_bug_bg)
@@ -832,9 +942,9 @@ func _build_broadcast() -> void:
 	_place(bc_bug, Control.PRESET_CENTER_TOP, -322, 6, 644, 56)
 	hud.add_child(bc_bug)
 	bc_eco_bg = Panel.new()
-	bc_eco_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.88), Color(0.3, 0.8, 1.0, 0.6)))
+	bc_eco_bg.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.94), Tok.LINE, 16))
 	bc_eco_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(bc_eco_bg, Control.PRESET_TOP_LEFT, 12, 8, 300, 96)
+	_place(bc_eco_bg, Control.PRESET_TOP_LEFT, 12, 8, 300, 82)
 	hud.add_child(bc_eco_bg)
 	bc_eco = shp._rt(14)
 	bc_eco.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -843,14 +953,14 @@ func _build_broadcast() -> void:
 	bc_lead_back = ColorRect.new()
 	bc_lead_back.color = BC_RED
 	bc_lead_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(bc_lead_back, Control.PRESET_TOP_LEFT, 22, 86, 276, 6)
+	_place(bc_lead_back, Control.PRESET_TOP_LEFT, 22, 70, 276, 6)
 	hud.add_child(bc_lead_back)
 	bc_lead_a = ColorRect.new()
 	bc_lead_a.color = BC_CYAN
 	bc_lead_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc_lead_back.add_child(bc_lead_a)
 	bc_cmt_bg = Panel.new()
-	bc_cmt_bg.add_theme_stylebox_override("panel", _panel_style(Color(0.03, 0.02, 0.09, 0.82), Color(1.0, 0.82, 0.25, 0.5)))
+	bc_cmt_bg.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.94), Tok.LINE, 16))
 	bc_cmt_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(bc_cmt_bg, Control.PRESET_CENTER_BOTTOM, -380, -128, 760, 76)
 	hud.add_child(bc_cmt_bg)
@@ -898,8 +1008,8 @@ func _broadcast_start() -> void:
 		event_lbl.offset_top = 70.0
 		event_lbl.offset_bottom = 94.0
 	else:
-		event_lbl.offset_top = 46.0
-		event_lbl.offset_bottom = 70.0
+		event_lbl.offset_top = 76.0
+		event_lbl.offset_bottom = 100.0
 	banner_box.offset_top = event_lbl.offset_bottom + 6.0
 	banner_box.offset_bottom = banner_box.offset_top + 40.0
 	kf_entries.clear()
@@ -941,7 +1051,7 @@ func comment(text: String) -> void:
 func _pips(n: int, total: int, col: String) -> String:
 	var out := ""
 	for i in total:
-		out += ("[color=%s]●[/color]" % col) if i < n else "[color=#3a3f5c]●[/color]"
+		out += ("[color=%s]●[/color]" % col) if i < n else "[color=#4b4090]●[/color]"
 	return out
 
 func _update_broadcast(r) -> void:
@@ -949,8 +1059,8 @@ func _update_broadcast(r) -> void:
 		return
 	var to_win: int = r.to_win
 	var ss: Array = bc_info.get("series_score", [0, 0])
-	bc_bug.text = "[center][color=#5fe8ff]%s[/color]  %s  [b][color=#ffd23f]%d : %d[/color][/b]  %s  [color=#ff6a6a]%s[/color][/center]\n[center][font_size=14][color=#8a92b8]第 %d 图 · %s · 第 %d 回合 %s · %s %d : %d[/color][/font_size][/center]" % [
-		_short(gm.team_names[0]), _pips(r.score[0], to_win, "#5fe8ff"), r.score[0], r.score[1], _pips(r.score[1], to_win, "#ff6a6a"), _short(gm.team_names[1]),
+	bc_bug.text = "[center][color=#62d2ff]%s[/color]  %s  [b][color=#ffd76a]%d : %d[/color][/b]  %s  [color=#ff6f7e]%s[/color][/center]\n[center][font_size=14][color=#c3bbe8]第 %d 图 · %s · 第 %d 回合 %s · %s %d : %d[/color][/font_size][/center]" % [
+		_short(gm.team_names[0]), _pips(r.score[0], to_win, "#62d2ff"), r.score[0], r.score[1], _pips(r.score[1], to_win, "#ff6f7e"), _short(gm.team_names[1]),
 		int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", "")), r.round_n, _fmt(maxf(0.0, r.time_left())), str(bc_info.get("label", "")), int(ss[0]), int(ss[1])]
 	if not bc_watch:
 		return
@@ -964,7 +1074,7 @@ func _update_broadcast(r) -> void:
 			if h.team == tm:
 				lv += float(h.level)
 				n += 1
-		lines += "[color=%s]%s[/color]  经济 %d   击倒 %d   均级 %.1f\n" % ["#5fe8ff" if tm == 0 else "#ff6a6a", _short(gm.team_names[tm]), w0 if tm == 0 else w1, int(gm.team_kills[tm]), lv / maxf(1.0, float(n))]
+		lines += "[color=%s]%s[/color]  经济 %d   击倒 %d   均级 %.1f\n" % ["#62d2ff" if tm == 0 else "#ff6f7e", _short(gm.team_names[tm]), w0 if tm == 0 else w1, int(gm.team_kills[tm]), lv / maxf(1.0, float(n))]
 	bc_eco.text = lines
 	bc_lead_a.size = Vector2(276.0 * clampf(float(w0) / maxf(1.0, float(w0 + w1)), 0.0, 1.0), 6.0)
 	if r.phase == "live":

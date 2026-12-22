@@ -5,7 +5,7 @@ const MatchT = preload("res://game/match.gd")
 const C = preload("res://game/consts.gd")
 const Profiles = preload("res://game/profiles.gd")
 var gm: MatchT
-var opt := {"games": "20", "seed": "1", "map": "core_pillars", "out": "/tmp/pv_combat.jsonl", "attr_a": "11", "attr_b": "11"}
+var opt := {"games": "20", "seed": "1", "map": "core_pillars", "out": "/tmp/pv_combat.jsonl", "attr_a": "11", "attr_b": "11", "set": ""}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -14,6 +14,8 @@ func _initialize() -> void:
 		if i + 1 < args.size():
 			opt[args[i].trim_prefix("--")] = args[i + 1]
 		i += 2
+	for kv in str(opt["set"]).split(",", false):          # --set rally=0.3,last=0.15,orb=0
+		load("res://game/rounds.gd").TUNE[kv.get_slice("=", 0)] = float(kv.get_slice("=", 1))
 	gm = MatchT.new()
 	root.add_child(gm)
 	var f := FileAccess.open(str(opt["out"]), FileAccess.WRITE)

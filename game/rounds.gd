@@ -11,6 +11,10 @@ extends RefCounted
 ## spawn with full hp / mana (cooldowns keep running, they are not refreshed). Each team has REVIVES_PER_MAP
 ## revives for the whole map; reviving is a choice (the player presses R, the AI decides in ai_wants_revive).
 ## A team with no hero standing (everyone dead or counting down) loses the round. New rounds revive for free.
+## Comeback rules (D47, 2026-12-21): the core opens at 5 s, so the teams meet early; ultimates keep their cooldown between
+## rounds (the side two rounds behind gets them back at once); a side that loses a hero rallies (heal, basic skills sooner)
+## and the outnumbered heroes hit harder and take less; and an energy orb appears (one when a side is one down, one more at two down) on the outnumbered side of
+## the core — picking it up brings a fallen teammate back on the spot, the leading side can take it away (orb below).
 ## No levels, no creeps, no passive income: growth comes only from items.
 ## Map mechanics are meant to be swappable later (escort, crystals, ...): everything specific to the
 ## core lives in _update_core / core_* below.
@@ -26,11 +30,12 @@ var foe_hp := 1.0          # tutorial matches: the health multiplier of team 1 (
 const BUY_TIME := 10.0
 const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
-const CORE_UNLOCK := 10.0
+const CORE_UNLOCK := 5.0          # D47: 10 -> 5
 const OVERTIME_AT := 60.0
-const POST_TIME := 4.0
+const POST_TIME := 3.0
 const CORE_R := 230.0
-const CAPTURE_TIME := 4.5        # seconds of uncontested presence to fill the bar. D31 (2026-12-18): 8 -> 4.5, rounds end by capture 14% -> 44%
+const CAPTURE_TIME := 6.5        # seconds of uncontested presence to fill the bar. D31 (2026-12-18): 8 -> 4.5; D47 (2026-12-21): 4.5 -> 6.5, because the
+                                 # core opens at 5 s now and the fight should go on after the first knock-out
 const SPAWN_R := 170.0           # heroes are held inside this radius during the buy phase
 const HERO_LEVEL := 12           # fixed hero level (no in-match levelling)
 const HP_MULT := 0.55            # hero max hp multiplier in round mode (fight length knob). 2026-11-26: 0.8 -> 0.55 with the hit-rate pass and revives (TTK ~6.4 s -> ~5 s)
@@ -45,6 +50,15 @@ const KILL_PAY := 150.0
 const REVIVE_TIME := 10.0
 const REVIVES_PER_MAP := 5
 const ASSIST_PAY := 50.0
+## --- comeback rules; TUNE is a static var so sim/pv_combat.gd --set can sweep it
+static var TUNE := {"rally": 0.35, "rally_cd": 0.5, "last": 0.22, "orb": 1.0, "orb_hp": 0.6, "behind_pay": 400.0, "cap": CAPTURE_TIME}
+const ORB_WARN := 1.2            # seconds from the first loss until the orb can be picked up
+const ORB_LIFE := 14.0
+const ORB_DIST := 430.0          # from the core towards the outnumbered side's home
+const ORB_R := 75.0
+var ready_now := false           # the player pressed 准备: the buy phase ends at once (every AI has already shopped)
+var orb := {}                    # {"pos", "team": the side it appeared for, "t": age}; {} = none
+var orb_lv := [0, 0]             # how many heroes down each side was when its last orb came: one orb at -1, one more at -2
 
 var g
 var phase := "buy"
@@ -77,6 +91,8 @@ func time_left() -> float:
 	return POST_TIME - phase_t
 
 func spawn_pos(tm: int, i: int) -> Vector2:
+	if practice and tm == 1:           # the dummies stand in front of the player from the first second
+		return g.home_pos(0) + Vector2(430.0, (i - 1) * 170.0)
 	var home: Vector2 = g.home_pos(tm)
 	return home + Vector2(0, (i - 1) * 70.0)
 
@@ -127,7 +143,10 @@ func start_round() -> void:
 	lanes = [-1, -1]
 	phase = "buy"
 	phase_t = 0.0
+	ready_now = false
 	capture = [0.0, 0.0]
+	orb = {}
+	orb_lv = [0, 0]
 	var idx := [0, 0]
 	g.bolts.clear()
 	for h in g.heroes:
@@ -138,8 +157,11 @@ func start_round() -> void:
 		h.recalc()
 		h.hp = h.max_hp
 		h.mana = h.mana_max
+		# ultimates carry their cooldown over; the side two rounds behind starts with everything ready
+		var fresh: bool = round_n == 1 or int(score[1 - h.team]) - int(score[h.team]) >= 2
 		for s in h.cds:
-			h.cds[s] = 0.0
+			if fresh or s != "r":
+				h.cds[s] = 0.0
 		h.face = (core_pos() - p).angle()
 		h.respawn_t = 0.0
 		h.revive_t = -1.0
@@ -156,9 +178,9 @@ func update(d: float) -> void:
 		"buy":
 			for h in g.heroes:
 				var home: Vector2 = g.home_pos(h.team)
-				if h.position.distance_to(home) > SPAWN_R:
+				if h.position.distance_to(home) > SPAWN_R and not practice:
 					h.position = home + (h.position - home).limit_length(SPAWN_R)
-			if phase_t >= (0.6 if practice else (FIRST_BUY_TIME if round_n == 1 else BUY_TIME)):
+			if phase_t >= (0.6 if practice else (FIRST_BUY_TIME if round_n == 1 else BUY_TIME)) or (ready_now and phase_t >= 2.0):
 				phase = "live"
 				phase_t = 0.0
 				for h in g.heroes:
@@ -166,6 +188,7 @@ func update(d: float) -> void:
 				g.round_live.emit(round_n)
 		"live":
 			_update_revives(d)
+			_update_orb(d)
 			_update_core(d)
 			_check_round_end()
 		"post":
@@ -194,7 +217,7 @@ func _update_core(d: float) -> void:
 		if in_core(h):
 			n[h.team] += 1
 			h.stat_add("core_time", d)
-	var rate := d / CAPTURE_TIME * (2.0 if phase_t >= OVERTIME_AT else 1.0)
+	var rate: float = d / float(TUNE["cap"]) * (2.0 if phase_t >= OVERTIME_AT else 1.0)
 	for tm in 2:
 		if n[tm] > 0 and n[1 - tm] == 0:
 			capture[tm] = minf(1.0, capture[tm] + rate)
@@ -247,6 +270,8 @@ func end_round(w: int, reason: String) -> void:
 		else:
 			loss_streak[tm] += 1
 		var pay: float = WIN_PAY if won else loss_pay(loss_streak[tm])
+		if int(score[1 - tm]) + (1 if 1 - tm == w and not won else 0) - int(score[tm]) >= 2:
+			pay += float(TUNE["behind_pay"])      # two rounds behind: a little more to buy back into the map
 		for h in g.heroes:
 			if h.team == tm:
 				h.gold += pay
@@ -263,6 +288,75 @@ func on_hero_killed(v, k, helpers: Array) -> void:
 		k.gold += KILL_PAY
 	for hh in helpers:
 		hh.gold += ASSIST_PAY
+	if phase != "live" or practice:
+		return
+	# the teammates still standing rally
+	var up := [0, 0]
+	for hh in g.heroes:
+		if hh != v and not hh.dead:
+			up[hh.team] += 1
+			if hh.team == v.team and float(TUNE["rally"]) > 0.0:
+				hh.hp = minf(hh.max_hp, hh.hp + hh.max_hp * float(TUNE["rally"]))
+				for s in ["w", "q", "e"]:
+					hh.cds[s] = float(hh.cds[s]) * float(TUNE["rally_cd"])
+	var down: int = up[1 - v.team] - up[v.team]
+	if up[v.team] > 0 and down > int(orb_lv[v.team]) and float(TUNE["orb"]) > 0.0:
+		orb_lv[v.team] = down
+		_spawn_orb(v.team)
+
+# ------------------------------------------------------------ the energy orb
+func _spawn_orb(tm: int) -> void:
+	var p: Vector2 = core_pos() + (g.home_pos(tm) - core_pos()).normalized() * ORB_DIST
+	if g.terrain != null:
+		p = g.terrain.push_out(p, 60.0)
+	orb = {"pos": p, "team": tm, "t": 0.0}
+	g._announce_orb("spawn", tm, p)
+
+func orb_ready() -> bool:
+	return not orb.is_empty() and float(orb["t"]) >= ORB_WARN
+
+func _update_orb(d: float) -> void:
+	if orb.is_empty():
+		return
+	orb["t"] = float(orb["t"]) + d
+	if float(orb["t"]) > ORB_LIFE:
+		orb = {}
+		return
+	if not orb_ready():
+		return
+	var who = null
+	var bd := ORB_R
+	for h in g.heroes:
+		if not h.dead and h.position.distance_to(orb["pos"]) < bd:
+			bd = h.position.distance_to(orb["pos"])
+			who = h
+	if who == null:
+		return
+	var p: Vector2 = orb["pos"]
+	var mine: bool = who.team == int(orb["team"])
+	orb = {}
+	who.stat_add("orbs")
+	if not mine:
+		who.hp = minf(who.max_hp, who.hp + who.max_hp * 0.25)
+		g._announce_orb("denied", who.team, p)
+		return
+	# a fallen teammate comes back on the spot: first one who is not already on his way
+	var back = null
+	for h in g.heroes:
+		if h.team == who.team and h.dead and (back == null or (float(back.revive_t) >= 0.0 and float(h.revive_t) < 0.0)):
+			back = h
+	if back == null:
+		who.hp = minf(who.max_hp, who.hp + who.max_hp * 0.4)
+	else:
+		_revive(back, p + (g.home_pos(who.team) - p).normalized() * 70.0, float(TUNE["orb_hp"]))
+	g._announce_orb("taken", who.team, p)
+
+## damage factor of the side with fewer heroes standing (match.gd damage())
+func last_stand(src_team: int) -> float:
+	if phase != "live" or practice:
+		return 1.0
+	var df: int = _alive(1 - src_team) - _alive(src_team)
+	return clampf(1.0 + float(TUNE["last"]) * float(df), 0.6, 1.4)
 
 ## the dead hero spends one of its team's revives and starts the countdown. Returns false if not possible.
 func request_revive(h) -> bool:
@@ -296,7 +390,7 @@ func _update_revives(d: float) -> void:
 				if ai_wants_revive(h):
 					request_revive(h)
 
-func _revive(h) -> void:
+func _revive(h, at := Vector2.INF, frac := 1.0) -> void:
 	var i := 0
 	for o in g.heroes:
 		if o == h:
@@ -306,7 +400,11 @@ func _revive(h) -> void:
 	var p := spawn_pos(h.team, i)
 	h.revive_t = -1.0
 	h.respawn_t = 0.0
+	if at != Vector2.INF:
+		p = g.terrain.push_out(at, 30.0) if g.terrain != null else at
 	h.respawn(p)                 # full hp / mana, statuses cleared; cooldowns are kept
+	h.hp = h.max_hp * frac
+	h.revive_wait = false
 	h.face = (core_pos() - p).angle()
 	h.dmg_log = {}
 	g._ring(p, 24, 220, 0.6, Tok.hdr(h.team_color()), 8)
@@ -322,7 +420,7 @@ func ai_wants_revive(h) -> bool:
 	var t_left := LIVE_MAX - phase_t
 	if t_left < REVIVE_TIME + 6.0:
 		return false
-	var cap_rate := (2.0 if phase_t >= OVERTIME_AT else 1.0) / CAPTURE_TIME
+	var cap_rate: float = (2.0 if phase_t >= OVERTIME_AT else 1.0) / float(TUNE["cap"])
 	var foe_cap_eta: float = (1.0 - float(capture[1 - tm])) / cap_rate
 	var foe_on_core := false
 	for o in g.heroes:

@@ -10,6 +10,7 @@ extends RefCounted
 const HeroesDB = preload("res://heroes_db.gd")
 const Rounds = preload("res://game/rounds.gd")
 const Draft = preload("res://game/league/draft.gd")
+const Growth = preload("res://game/league/growth.gd")
 
 const K_ROUND := 0.112
 const FORM_SD := 0.8          # day-to-day form of a whole team, ability points
@@ -30,6 +31,7 @@ static func strength(side: Dictionary) -> float:
 		var stacks := 0
 		for r in page:
 			stacks += int(page[r])
+		stacks += Growth.stacks_for(side["profiles"][i], hid)       # 养成 v2: worn runes, direction nodes, signature
 		s += float(stacks) * RUNE_PER_STACK
 	return s / 3.0
 

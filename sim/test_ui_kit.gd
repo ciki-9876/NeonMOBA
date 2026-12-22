@@ -54,7 +54,7 @@ func _init() -> void:
 	ok(Tok.snap_size(32) == 36 and Tok.snap_size(56) == 56, "big sizes: 32->36, scoreboard sizes untouched")
 	ok(Tok.snap_color(Color(0.3, 0.8, 1.0, 0.5)) == Color(Tok.CYAN.r, Tok.CYAN.g, Tok.CYAN.b, 0.5), "cyan-ish snaps to CYAN, alpha kept")
 	ok(Tok.snap_color(Color(2.0, 0.5, 0.5)) == Color(2.0, 0.5, 0.5), "HDR colour passes through")
-	ok(Tok.BG0.to_html(false).to_lower() == "0b0a18" and Tok.AMBER.to_html(false).to_lower() == "ffb547", "palette values")
+	ok(Tok.BG0.to_html(false).to_lower() == "140f2e" and Tok.AMBER.to_html(false).to_lower() == "ff9f43", "palette values")
 	ok(Tok.role_color("tank") == Tok.TANK and Tok.result_color(false) == Tok.LOSE, "alias layer")
 
 	print("== theme")

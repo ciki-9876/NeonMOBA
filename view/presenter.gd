@@ -197,6 +197,10 @@ func _draw_aim(o: Node2D, h) -> void:
 		o.draw_line(h.position + dir * (h.radius + 10.0), h.position + dir * r, Color(0.6, 2.0, 2.4, 0.18), 1.5)
 		o.draw_arc(h.position, h.atk_range(), h.face - 0.25, h.face + 0.25, 8, Color(0.6, 2.0, 2.4, 0.35), 2.0)
 
+## where the mouse points in the arena (the 3D view projects it onto its floor)
+func aim_point() -> Vector2:
+	return cam.get_global_mouse_position()
+
 ## camera: centred on the player with a look-ahead toward the cursor; its height follows the hero's vision
 ## (more vision = higher camera, capped) and charge skills pull it back further while charging
 var _zoom := 1.0
@@ -217,7 +221,7 @@ func _update_camera(delta: float) -> void:
 			var cz: float = float(h.charge_cfg().get("zoom", 1.0))
 			target_z = maxf(0.45, target_z * lerpf(1.0, cz, h.charge))
 		if not h.dead:
-			look = ((cam.get_global_mouse_position() - h.position) * 0.18).limit_length(160.0)
+			look = ((aim_point() - h.position) * 0.18).limit_length(160.0)
 	# rest only on zoom levels where an art pixel (Hero.SPRITE_SCALE world units) is a whole number of screen pixels
 	var step: float = 1.0 / Hero.SPRITE_SCALE
 	target_z = clampf(roundf(target_z / step) * step, 2.0 * step, 1.0)
@@ -437,8 +441,9 @@ func _draw_minimap() -> void:
 	var m := hd.minimap
 	var c := Vector2(92, 92)
 	var k := 86.0 / C.ARENA_R
-	m.draw_circle(c, 90.0, Color(0.03, 0.02, 0.08, 0.85))
-	m.draw_arc(c, 88.0, 0, TAU, 64, Color(0.5, 1.0, 2.0, 0.8), 2.0)
+	m.draw_circle(c + Vector2(0, 3), 92.0, Tok.LINE)
+	m.draw_circle(c, 91.0, Tok.LINE)
+	m.draw_circle(c, 88.0, Color(Tok.BG1, 0.96))
 	for tm in 2:
 		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(Tok.side(tm, _viewer()), 0.35))
 	if gm.rounds != null:
@@ -450,14 +455,28 @@ func _draw_minimap() -> void:
 			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.7, 0.75, 1.0, 0.9))
 		for rc in gm.terrain.rects:
 			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), Color(0.7, 0.75, 1.0, 0.9))
+	# opponents out of sight: where they were last seen, fading (longer with the captain's 意识)
+	if not hd.bc_watch and gm.player != null:
+		var mem: float = float(gm.hands.memory) if gm.hands != null else 4.0
+		for h in gm.heroes:
+			if h.dead or h.team == _viewer() or _seen(h) or not gm.last_seen.has(h.uid):
+				continue
+			var ls: Array = gm.last_seen[h.uid]
+			var a: float = 1.0 - (gm.t - float(ls[1])) / maxf(mem, 0.1)
+			if a <= 0.0:
+				continue
+			var lp: Vector2 = c + (ls[0] as Vector2) * k
+			if gm.hands != null and gm.hands.brush_hint and gm.terrain != null and gm.terrain.brush_at(ls[0]) >= 0:
+				m.draw_circle(lp, 9.0, Color(Tok.LOSE, 0.35))
+			m.draw_arc(lp, 4.0, 0, TAU, 14, Color(Tok.LOSE, 0.25 + 0.6 * a), 2.0)
 	for h in gm.heroes:
 		if h.dead or not _seen(h): continue
 		var col: Color = h.team_color()
 		m.draw_circle(c + h.position * k, 5.0 if h.is_player else 3.5, col)
 		if h.is_player:
 			m.draw_arc(c + h.position * k, 7.0, 0, TAU, 16, Color.WHITE, 1.5)
-	var vr := Rect2(c + (cam.get_screen_center_position() - Vector2(640, 360) / cam.zoom.x) * k, Vector2(1280, 720) / cam.zoom.x * k)
-	m.draw_rect(vr, Color(1, 1, 1, 0.5), false, 1.0)
+	var vr := Rect2(c + (cam.get_screen_center_position() - Vector2(640, 360) / cam.zoom.x) * k, Vector2(1280, 720) / cam.zoom.x * k).intersection(Rect2(c - Vector2(84, 84), Vector2(168, 168)))
+	m.draw_rect(vr, Color(1, 1, 1, 0.35), false, 1.0)
 
 func _draw_overlay() -> void:
 	if gm.state == C.S.MENU or gm.state == C.S.SELECT: return
@@ -812,6 +831,12 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
+	if not r.orb.is_empty():
+		var ok: float = clampf(float(r.orb["t"]) / r.ORB_WARN, 0.0, 1.0)
+		var oc: Color = Tok.side(int(r.orb["team"]), _viewer())
+		o.draw_circle(r.orb["pos"], r.ORB_R, Color(oc, 0.15))
+		o.draw_arc(r.orb["pos"], r.ORB_R, -PI / 2, -PI / 2 + TAU * ok, 40, oc, 4.0)
+		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), Tok.WARN)
 	var p: Vector2 = r.core_pos()
 	var rad: float = r.CORE_R
 	if r.core_open():

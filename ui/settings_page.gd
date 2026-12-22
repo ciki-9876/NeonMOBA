@@ -24,6 +24,10 @@ func build() -> void:
 	_toggle(col, "full", "全屏", "F11 随时切换", func() -> bool: return GameSettings.fullscreen, func(v: bool) -> void:
 		GameSettings.fullscreen = v
 		GameSettings.apply())
+	_toggle(col, "classic", "经典像素画面", "对战画面换回 2D 像素风；3D 画面在你的电脑上不流畅时可以打开", func() -> bool: return GameSettings.classic_view, func(v: bool) -> void:
+		GameSettings.classic_view = v
+		_apply_view())
+	_toggle(col, "reticle", "准星圈", "生涯里亲自上场时，显示主角「操作」能力带来的出手偏差；圈越小越准", func() -> bool: return GameSettings.reticle, func(v: bool) -> void: GameSettings.reticle = v)
 	_toggle(col, "shake", "屏幕震动", "受击、击倒、大招时镜头抖动；容易头晕可以关掉", func() -> bool: return FxPrefs.shake, func(v: bool) -> void: FxPrefs.shake = v)
 	_toggle(col, "hitstop", "命中顿帧", "技能命中和击倒时的短暂停顿；暂停界面里按 S / H 也能切换", func() -> bool: return FxPrefs.hitstop, func(v: bool) -> void: FxPrefs.hitstop = v)
 
@@ -51,6 +55,10 @@ func build() -> void:
 	col.add_child(r2)
 	r2.add_child(Kit.button("恢复默认设置", "", _defaults))
 	r2.add_child(Kit.label("", "LabelT2"))
+
+func _apply_view() -> void:
+	if mnu.vw.has_method("apply_style"):
+		mnu.vw.apply_style()
 
 func on_open() -> void:
 	_sync()
@@ -122,10 +130,10 @@ func _bar(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
+	sb.set_corner_radius_all(Tok.RADIUS_S)
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
-	sb.anti_aliasing = false
+	sb.anti_aliasing = true
 	return sb
 
 ## controls show the stored values (without sending them back through the setters)
@@ -149,6 +157,7 @@ func _save() -> void:
 
 func _defaults() -> void:
 	GameSettings.reset()
+	_apply_view()
 	mnu.vw.apply_audio()
 	_sync()
 

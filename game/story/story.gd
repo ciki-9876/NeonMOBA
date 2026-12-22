@@ -44,6 +44,8 @@ static func on_city_end(season: Dictionary) -> void:
 		st["flags"]["city_champ"] = true
 	elif str(cy["runner"]) == h:
 		st["flags"]["city_runner"] = true
+	elif str(cy.get("third", "")) == h:
+		st["flags"]["city_third"] = true      # lost the semi, won the match for third place
 	else:
 		st["flags"]["city_out"] = true
 
@@ -90,6 +92,7 @@ static func on_stage_start(season: Dictionary) -> void:
 		if int(season["week"]) >= 1:
 			_generic(season, _rng(season, 2))
 	Scenes.direct(season)
+	load("res://game/league/goals.gd").claim_notes(season)       # rewritten notes pay a rune choice
 
 ## a finished series: the human club meets people (notes "meet:<id>")
 static func on_series(season: Dictionary, s: Dictionary) -> void:

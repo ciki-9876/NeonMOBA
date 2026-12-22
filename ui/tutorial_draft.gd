@@ -26,6 +26,7 @@ var on_step: Callable        # called with a hint id when the player completed t
 
 func build(parent: Control) -> void:
 	root = Control.new()
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.visible = false

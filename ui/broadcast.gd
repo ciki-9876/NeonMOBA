@@ -11,6 +11,7 @@ const HeroesDB = preload("res://heroes_db.gd")
 const Maps = preload("res://game/maps.gd")
 const Draft = preload("res://game/league/draft.gd")
 const Keys = preload("res://game/league/keys.gd")
+const Goals = preload("res://game/league/goals.gd")
 const Series = preload("res://game/league/series.gd")
 const World = preload("res://game/league/world.gd")
 const People = preload("res://game/league/people.gd")
@@ -34,7 +35,7 @@ const LIMIT_PICK := 40.0
 ## hero pool grid: 6 a row (one role per row with 18 heroes) inside the 616 px middle column
 const POOL_COLS := 6
 const POOL_W := 96.0
-const WIN_LINES := {"semi": "晋级总决赛", "final": "夺得总冠军", "promo": "赢下升降级附加赛", "group": "赢下小组赛"}
+const WIN_LINES := {"semi": "晋级总决赛", "final": "夺得总冠军", "third": "拿回第三名", "promo": "赢下升降级附加赛", "group": "赢下小组赛"}
 const SKILL_KEYS := [["w", "右键"], ["q", "Q"], ["e", "E"], ["r", "R"]]
 ## 7x7 pixel glyphs of the three roles: shield, sword, cross
 const GLYPH := {
@@ -76,6 +77,7 @@ var _tex := {}
 
 func build(parent: Control) -> void:
 	root = Control.new()
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.visible = false
@@ -164,8 +166,10 @@ func _box(parent: Control, x: float, y: float, w: float, h: float, bg: Color, bo
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(Tok.RADIUS)
-	sb.anti_aliasing = false
+	sb.set_corner_radius_all(int(minf(Tok.RADIUS, minf(w, h) * 0.28)))
+	sb.anti_aliasing = true
+	if h >= 60.0 and w >= 60.0 and bg.a > 0.5:      # big boxes are toy blocks with a thick lower edge
+		sb.border_width_bottom = bw + 3
 	p.add_theme_stylebox_override("panel", sb)
 	p.position = Vector2(x, y)
 	p.size = Vector2(w, h)
@@ -212,7 +216,6 @@ func _hit(parent: Control, x: float, y: float, w: float, h: float, cb: Callable,
 	hov.border_color = Tok.AMBER
 	hov.set_border_width_all(2)
 	hov.set_corner_radius_all(Tok.RADIUS)
-	hov.anti_aliasing = false
 	b.add_theme_stylebox_override("normal", empty)
 	b.add_theme_stylebox_override("hover", hov if cb.is_valid() else empty)
 	b.add_theme_stylebox_override("pressed", hov if cb.is_valid() else empty)
@@ -247,6 +250,11 @@ func _slash(parent: Control, x: float, y: float, w: float, h: float) -> void:
 func _map_thumb(parent: Control, mid: String, x: float, y: float, w: float, h: float, dim := false) -> void:
 	var def: Dictionary = Maps.MAPS.get(mid, {})
 	_paint(parent, x, y, w, h, func(n: Control) -> void:
+		var pic: Texture2D = Art.tex("res://art/toy/map_%s.png" % mid)
+		if pic != null:                  # the 3D arena from above (toy/shot_maps.gd); the drawing below is the fallback
+			var q: float = minf(w, h)
+			n.draw_texture_rect(pic, Rect2((w - q) * 0.5, (h - q) * 0.5, q, q), false)
+			return
 		n.draw_rect(Rect2(0, 0, w, h), Tok.BG0)
 		var ctr := Vector2(w * 0.5, h * 0.5)
 		var k: float = (minf(w, h) * 0.5 - 6.0) / ARENA_R
@@ -276,6 +284,11 @@ func _ptex(hid: String, row := 0) -> Texture2D:
 	var key := "%s_%d" % [hid, row]
 	if _tex.has(key):
 		return _tex[key]
+	var pic: Texture2D = Art.hero(hid, row >= 10)      # rendered picture; the pixel sheet below is the fallback
+	if pic != null:
+		_tex[key] = pic
+		return pic
+	row = row % 10
 	var def: Dictionary = HeroesDB.HEROES.get(hid, {})
 	var base: AtlasTexture = null
 	if def.has("art") and ResourceLoader.exists(str(def["art"])):
@@ -304,21 +317,19 @@ func _ptex(hid: String, row := 0) -> Texture2D:
 	_tex[key] = out
 	return out
 
-## a hero picture scaled by a whole number (pixel art stays crisp), centred in the box
+## a hero picture centred in the box: the bust, or the whole figure from 90 px up
 func _portrait(parent: Control, hid: String, x: float, y: float, w: float, h: float, row := 0, tint := Color.WHITE) -> TextureRect:
-	var tex := _ptex(hid, row)
+	var tex := _ptex(hid, row + (10 if minf(w, h) >= 90.0 else 0))
 	if tex == null:
 		return null
 	var tw: float = maxf(1.0, float(tex.get_width()))
 	var th: float = maxf(1.0, float(tex.get_height()))
 	var k: float = minf(w / tw, h / th)
-	if k >= 1.0:
-		k = floorf(k)
 	var tr := TextureRect.new()
 	tr.texture = tex
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.size = Vector2(tw * k, th * k)
 	tr.position = Vector2(roundf(x + (w - tw * k) * 0.5), roundf(y + (h - th * k) * 0.5))
 	tr.modulate = tint
@@ -737,6 +748,16 @@ func _show_lineup(s: Dictionary) -> void:
 			var tx: float = 16.0 if side == 0 else W - 16.0 - 400.0
 			_team_panel(s, side, tx, y0 + 40, 400)
 	var btns: Array = [["进入禁选", lg._start_map_draft, 150, "ButtonPrimary"]]
+	if hs >= 0:
+		# 只打关键图: the maps that cannot end the series are resolved with one click, the key maps are played
+		var key: bool = Goals.key_map(s)
+		var mode: String = Goals.play_mode(lg.season)
+		if mode == "key" and not key:
+			btns = [["自己打这张", lg._start_map_draft, 120], ["快进这张图 ▶", lg._auto_map, 160, "ButtonPrimary"]]
+		btns.push_front(["只打关键图：%s" % ("开" if mode == "key" else "关"), lg._toggle_play_mode, 150])
+		if key:
+			_box(content, W * 0.5 - 90, HEAD_H + 6, 180, 26, Tok.a(Tok.AMBER, 0.25), Tok.AMBER, 2)
+			_lbl(content, "关键图 · 可能决定胜负", Tok.TX_12, Tok.AMBER, W * 0.5 - 90, HEAD_H + 10, 180, HORIZONTAL_ALIGNMENT_CENTER)
 	if hs < 0:
 		btns.append(["整个系列赛直接出结果", lg._skip_series, 210])
 	btns.append(["返回赛程", lg._back_to_hub, 120])
@@ -1075,7 +1096,7 @@ func _fill_detail() -> void:
 			tr.texture = lg.gm.TEX[ik]
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_SCALE
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			tr.position = Vector2(sx + 34, 10)
 			tr.size = Vector2(32, 32)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1253,7 +1274,7 @@ func _show_result(s: Dictionary) -> void:
 	_lbl(content, "%s  %s" % [wname, line], Tok.PX_36, wc, 16, 84, W - 32, HORIZONTAL_ALIGNMENT_CENTER)
 	if hs >= 0:
 		var win: bool = win_side == hs
-		_lbl(content, "VICTORY" if win else "DEFEAT", Tok.PX_24, Tok.AMBER if win else Tok.LOSE, 16, 128, W - 32, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, "赢下系列赛" if win else "输掉系列赛", Tok.PX_24, Tok.AMBER if win else Tok.LOSE, 16, 128, W - 32, HORIZONTAL_ALIGNMENT_CENTER)
 	# map strip
 	var maps: Array = s["maps"]
 	var mw := 404.0

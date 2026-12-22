@@ -109,24 +109,24 @@ static func text(s: String, variant := "LabelT2", width := 0.0) -> Label:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
-## a hero's picture, frame 0 cropped to its pixels, scaled by a whole number to fit the box
+## a hero's picture fitted to the box: the bust, or the whole figure from 100 px up
 static func hero_portrait(gm: Node, hid: String, box: float, row := 0) -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(box, box)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := hero_tex(gm, hid, row)
+	var tex: Texture2D = Art.hero(hid, box >= 100.0)
+	if tex == null:
+		tex = hero_tex(gm, hid, row)
 	if tex == null:
 		return holder
 	var tw: float = maxf(1.0, float(tex.get_width()))
 	var th: float = maxf(1.0, float(tex.get_height()))
 	var k: float = minf(box / tw, box / th)
-	if k >= 1.0:
-		k = floorf(k)
 	var tr := TextureRect.new()
 	tr.texture = tex
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.size = Vector2(tw * k, th * k)
 	tr.position = Vector2(roundf((box - tw * k) * 0.5), roundf((box - th * k) * 0.5))
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
