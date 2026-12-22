@@ -16,12 +16,11 @@ const Growth = preload("res://game/league/growth.gd")
 const ORDER := [["ban", 0], ["ban", 1], ["ban", 0], ["ban", 1],
 	["pick", 0], ["pick", 1], ["pick", 1], ["pick", 0], ["pick", 0], ["pick", 1]]
 
-## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger), from the D42 balance pass (2026-12-18,
-## docs/design/英雄设计体系_3C.md 第七节（五）): random lineups of all 18 heroes on the four core maps after D31
-## (capture 4.5 s), counted only from the batches after each hero's last change: 300–390 maps per hero, 190–220 for
-## 烬星 / 焰缆, 100–130 for 绯刃 / 漂移者. Formula: (win rate − 50%) / 100.
+## win-rate prior of each hero in AI-vs-AI play (logit units, + = stronger), from the balance pass after D47 (2026-12-22,
+## docs/design/英雄设计体系_3C.md 第七节（六）): random lineups of all 18 heroes, 270–300 maps per hero; heroes whose numbers
+## changed after those batches are set near 0. Formula: (win rate − 50%) × 0.6 (shrunk: one batch swings ±10 points).
 ## The AI drafts with it and the quick resolver uses it (Draft.value adds 2 × prior ability points).
-const HERO_PRIOR := {"blade": 0.08, "echo": 0.06, "frost": 0.04, "bedrock": 0.03, "cinderline": 0.03, "lumen": 0.02, "aegis": 0.01, "banner": 0.01, "ember": 0.00, "rail": 0.00, "harborlight": -0.02, "seer": -0.02, "anchor": -0.04, "breakwater": -0.04, "falcon": -0.04, "downpour": -0.05, "tide": -0.05, "drift": -0.06}
+const HERO_PRIOR := {"aegis": 0.05, "seer": 0.04, "frost": 0.03, "tide": 0.03, "blade": 0.01, "falcon": 0.01, "breakwater": 0.01, "bedrock": 0.00, "cinderline": 0.00, "rail": 0.00, "lumen": 0.00, "downpour": 0.00, "anchor": 0.00, "banner": -0.01, "echo": -0.02, "drift": -0.02, "harborlight": -0.03, "ember": -0.03}
 
 # ------------------------------------------------------------ map veto
 ## state: {"pool": [...], "maps": [m1, m2, m3], "bans": [...], "step": 0..3}; steps: A pick, B pick, A ban, done

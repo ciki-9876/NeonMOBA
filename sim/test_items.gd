@@ -35,7 +35,7 @@ func _initialize() -> void:
 	d.inv = ["chip", "blade", "core"]
 	d.recalc()
 	check("as +15% shortens the interval", near(d.atk_interval(), 0.97 / ((as0 + 15.0) / 100.0 * Tune.ATTACK_SPEED_MULT)), str(d.atk_interval()))
-	check("atk +10", near(d.atk_dmg(), 96.0 * Tune.ATTACK_DAMAGE_MULT), str(d.atk_dmg()))
+	check("atk +10", near(d.atk_dmg(), (float(load("res://heroes_db.gd").HEROES["drift"]["stats"]["atk"]) + 10.0) * Tune.ATTACK_DAMAGE_MULT), str(d.atk_dmg()))
 	check("pow +10%", near(d.pow_mult(), 1.1))
 	# skill power applies to skill damage, not to attacks
 	e.hp = e.max_hp

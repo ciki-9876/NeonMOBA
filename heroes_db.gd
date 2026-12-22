@@ -24,7 +24,7 @@ const HEROES := {
 	"drift": {
 		"name": "霓虹漂移者", "short": "漂移者", "role": "carry", "title": "射手 · 远程 · 控场法刺", "c3": true,
 		"blurb": "按住右键蓄力脉冲射线标记对手，Q 闪烁进场引爆晕眩，奇点黑洞一次清场。",
-		"stats": {"hp": 1010, "atk": 86, "interval": 0.97, "def": 55, "res": 41, "mana": 644, "hpr": 5.1, "mpr": 2.9, "ms": 305},
+		"stats": {"hp": 1070, "atk": 91, "interval": 0.97, "def": 55, "res": 41, "mana": 644, "hpr": 5.1, "mpr": 2.9, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1200.0, "vision": 950.0, "radius": 16.0,
 		"sprite": "player", "art": "res://art/heroes_b/drift.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_drift.gd",
@@ -61,7 +61,7 @@ const HEROES := {
 	"blade": {
 		"name": "绯刃", "short": "绯刃", "role": "carry", "title": "近战 · 输出 · 突进爆发", "c3": true,
 		"blurb": "右键瞬影斩冲向鼠标烙下血印，处决引爆血印打出爆发，千刃剑舞化身剑影，连斩时不受伤害。",
-		"stats": {"hp": 1830, "atk": 109, "interval": 1.04, "def": 64, "res": 39, "mana": 478, "hpr": 6.7, "mpr": 2.2, "ms": 315},
+		"stats": {"hp": 1660, "atk": 99, "interval": 1.04, "def": 64, "res": 39, "mana": 478, "hpr": 6.7, "mpr": 2.2, "ms": 315},
 		"range": 150.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.25, "backswing": 0.33, "proj_speed": 0.0, "vision": 900.0, "radius": 17.0,
 		"sprite": "blade", "art": "res://art/heroes_b/blade.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_blade.gd",
@@ -99,7 +99,7 @@ const HEROES := {
 	"aegis": {
 		"name": "铁壁", "short": "铁壁", "role": "tank", "title": "坦克 · 近战 · 守护先手", "c3": true,
 		"blurb": "右键盾冲撞向鼠标、晕住落点的对手，给队友套上守护誓约，战吼嘲讽把火力全拉到自己身上。",
-		"stats": {"hp": 1600, "atk": 90, "interval": 1.24, "def": 53, "res": 39, "mana": 478, "hpr": 7.0, "mpr": 2.2, "ms": 300},
+		"stats": {"hp": 1450, "atk": 82, "interval": 1.24, "def": 53, "res": 39, "mana": 478, "hpr": 7.0, "mpr": 2.2, "ms": 300},
 		"range": 150.0, "arc": 120.0, "melee": true,
 		"atk_point": 0.3, "backswing": 0.36, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
 		"sprite": "aegis", "art": "res://art/heroes_b/aegis.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.5, 1.4, 2.4),
@@ -140,7 +140,7 @@ const HEROES := {
 	"anchor": {
 		"name": "重锚", "short": "重锚", "role": "tank", "title": "坦克 · 近战 · 钩锁开团", "c3": true,
 		"blurb": "右键锚钩把后排拖进人堆，震地减速，深渊漩涡把一群人吸到一起晕住。",
-		"stats": {"hp": 1540, "atk": 96, "interval": 1.36, "def": 37, "res": 37, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
+		"stats": {"hp": 1760, "atk": 109, "interval": 1.3, "def": 50, "res": 42, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
 		"range": 160.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.35, "backswing": 0.4, "proj_speed": 0.0, "vision": 850.0, "radius": 21.0,
 		"sprite": "anchor", "art": "res://art/heroes_b/anchor.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 1.3, 0.4),
@@ -160,7 +160,7 @@ const HEROES := {
 				"effects": [{"do": "damage", "on": "enemies", "at": "self", "r": 260.0, "amt": [55, 90, 125, 160]},
 					{"do": "slow", "on": "enemies", "at": "self", "r": 260.0, "pct": 0.4, "dur": 1.8},
 					{"do": "fx", "kind": "ring", "at": "self", "r": 260.0}, {"do": "sfx", "name": "slam"}, {"do": "shake", "v": 6.0}]},
-			"e": {"name": "铁锈之躯", "type": "passive", "max": 4, "passive": {"regen": [2, 3, 4, 5], "def": [12, 18, 24, 30]}},
+			"e": {"name": "铁锈之躯", "type": "passive", "max": 4, "passive": {"regen": [2, 3, 4, 5], "def": [12, 18, 24, 30], "res": [8, 12, 16, 20], "dr": [0.06, 0.08, 0.10, 0.12]}},
 			"r": {"name": "深渊漩涡", "type": "point", "max": 3, "ind": "circle", "radius": 300.0, "range": 650,
 				"mana": [150, 175, 200], "cd": [80.0, 70.0, 60.0], "cast_point": 0.3,
 				"effects": [{"do": "sfx", "name": "singularity", "pitch": 0.7},
@@ -182,7 +182,7 @@ const HEROES := {
 	"lumen": {
 		"name": "圣光", "short": "圣光", "role": "support", "title": "辅助 · 远程 · 治疗", "c3": true,
 		"blurb": "右键隔空治疗鼠标附近的队友并驱散控制，圣光审判伤人又奶己，大招全队复苏。",
-		"stats": {"hp": 1190, "atk": 83, "interval": 1.27, "def": 40, "res": 41, "mana": 759, "hpr": 5.0, "mpr": 3.4, "ms": 300},
+		"stats": {"hp": 1200, "atk": 84, "interval": 1.27, "def": 40, "res": 41, "mana": 759, "hpr": 5.0, "mpr": 3.4, "ms": 300},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1050.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "lumen", "art": "res://art/heroes_b/lumen.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 2.2, 0.8),
@@ -217,7 +217,7 @@ const HEROES := {
 	"seer": {
 		"name": "星语", "short": "星语", "role": "support", "title": "辅助 · 远程 · 控制保护", "c3": true,
 		"blurb": "右键星缚射出星链定住第一个碰到的对手，星辉屏障给队友加盾加速，星界庇护让队友在关键时刻免疫一切。",
-		"stats": {"hp": 1220, "atk": 81, "interval": 1.14, "def": 46, "res": 41, "mana": 721, "hpr": 4.7, "mpr": 3.2, "ms": 305},
+		"stats": {"hp": 1100, "atk": 73, "interval": 1.14, "def": 46, "res": 41, "mana": 721, "hpr": 4.7, "mpr": 3.2, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.32, "proj_speed": 1150.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "seer", "art": "res://art/heroes_b/seer.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.4, 0.8, 2.6),
@@ -259,7 +259,7 @@ const HEROES := {
 	"frost": {
 		"name": "霜铠卫士", "short": "霜铠", "role": "tank", "title": "坦克 · 近战 · 冰封控场", "c3": true,
 		"blurb": "右键寒冰冲击远程减速，壁垒顶在前排，绝对零度把一群人定在原地。挥动冰锤横扫身前一片。",
-		"stats": {"hp": 2120, "atk": 112, "interval": 1.3, "def": 56, "res": 39, "mana": 503, "hpr": 7.6, "mpr": 2.3, "ms": 300},
+		"stats": {"hp": 1860, "atk": 98, "interval": 1.3, "def": 56, "res": 39, "mana": 503, "hpr": 7.6, "mpr": 2.3, "ms": 300},
 		"range": 150.0, "arc": 110.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "turn": 15.0, "radius": 20.0,
 		"sprite": "frost", "art": "res://art/heroes_b/frost.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.2, 2.2, 2.8),
@@ -303,7 +303,7 @@ const HEROES := {
 	"ember": {
 		"name": "烬星法师", "short": "烬星", "role": "carry", "title": "输出 · 远程 · 范围爆破", "c3": true,
 		"blurb": "按住右键蓄力灼焰弹，蓄得越久越粗、越远、越痛；炎爆术覆盖落点，陨星坠落收割被定住的人群。身板脆。",
-		"stats": {"hp": 1090, "atk": 82, "interval": 1.17, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
+		"stats": {"hp": 1230, "atk": 93, "interval": 1.0, "def": 49, "res": 43, "mana": 797, "hpr": 6.0, "mpr": 3.5, "ms": 305},
 		"range": 470.0, "melee": false,
 		"atk_point": 0.25, "backswing": 0.3, "proj_speed": 1150.0, "vision": 950.0, "turn": 17.0, "radius": 16.0,
 		"sprite": "ember", "art": "res://art/heroes_b/ember.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.8, 0.9, 0.2),
@@ -317,7 +317,7 @@ const HEROES := {
 						{"do": "damage", "on": "target", "amt": {"v": 122, "charge": [0.6, 1.4]}},
 						{"do": "fx", "kind": "burst", "at": "target", "r": 120.0, "col": Color(2.8, 0.9, 0.2)}]}]},
 			"q": {"name": "炎爆术", "type": "point", "max": 4, "ind": "circle", "radius": 220.0, "range": 700,
-				"mana": [100, 110, 120, 130], "cd": [11.0, 10.0, 9.0, 8.0], "cast_point": 0.25,
+				"mana": [90, 100, 110, 120], "cd": [10.0, 9.0, 8.0, 7.0], "cast_point": 0.25,
 				"effects": [{"do": "delay", "t": 0.45, "r": 220.0, "col": Color(2.8, 0.9, 0.2), "then": [
 					{"do": "damage", "on": "enemies", "at": "pos", "r": 220.0, "amt": [85, 135, 185, 235]},
 					{"do": "slow", "on": "enemies", "at": "pos", "r": 220.0, "pct": 0.4, "dur": 2.0},
@@ -325,7 +325,7 @@ const HEROES := {
 					{"do": "sfx", "name": "nova", "pitch": 0.9}]}]},
 			"e": {"name": "余烬", "type": "passive", "max": 4, "passive": {"as": [8, 16, 24, 32], "ms": [10, 18, 26, 34], "dr": [0.06, 0.09, 0.12, 0.15]}},
 			"r": {"name": "陨星坠落", "type": "point", "max": 3, "ind": "circle", "radius": 340.0, "range": 800,
-				"mana": [180, 230, 280], "cd": [90.0, 75.0, 60.0], "cast_point": 0.3,
+				"mana": [180, 230, 280], "cd": [75.0, 65.0, 55.0], "cast_point": 0.3,
 				"effects": [{"do": "sfx", "name": "singularity", "pitch": 1.3},
 					{"do": "delay", "t": 1.0, "r": 340.0, "col": Color(2.8, 0.7, 0.1), "then": [
 						{"do": "damage", "on": "enemies", "at": "pos", "r": 340.0, "amt": [220, 330, 440]},
@@ -347,7 +347,7 @@ const HEROES := {
 	"tide": {
 		"name": "潮歌祭司", "short": "潮歌", "role": "support", "title": "辅助 · 远程 · 潮汐增益", "c3": true,
 		"blurb": "右键涌泉治疗鼠标附近的队友并持续回血，漩涡拖慢对手，全队潮汐加速；惊涛骇浪一次性治疗队友、减速对手。",
-		"stats": {"hp": 1240, "atk": 83, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
+		"stats": {"hp": 1230, "atk": 82, "interval": 1.24, "def": 43, "res": 41, "mana": 759, "hpr": 4.7, "mpr": 3.4, "ms": 305},
 		"range": 440.0, "melee": false,
 		"atk_point": 0.28, "backswing": 0.32, "proj_speed": 1000.0, "vision": 1000.0, "turn": 18.0, "radius": 16.0,
 		"sprite": "tide", "art": "res://art/heroes_b/tide.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.4, 2.2, 2.0),
@@ -387,7 +387,7 @@ const HEROES := {
 	"rail": {
 		"name": "磁轨守卫", "short": "磁轨", "role": "tank", "title": "坦克 · 近战 · 蓄力冲锋", "c3": true,
 		"blurb": "按住右键蓄力磁暴冲锋，蓄得越久冲得越远、晕得越久；电磁牵引把一群人吸到身边，磁极领域护住全队。",
-		"stats": {"hp": 1600, "atk": 92, "interval": 1.3, "def": 50, "res": 37, "mana": 470, "hpr": 7.0, "mpr": 2.2, "ms": 300},
+		"stats": {"hp": 1560, "atk": 90, "interval": 1.3, "def": 50, "res": 37, "mana": 470, "hpr": 7.0, "mpr": 2.2, "ms": 300},
 		"range": 150.0, "arc": 110.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
 		"sprite": "rail", "art": "res://art/heroes_b/rail.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.6, 1.2, 2.8),
@@ -430,7 +430,7 @@ const HEROES := {
 	"falcon": {
 		"name": "鹰隼", "short": "鹰隼", "role": "carry", "title": "射手 · 远程 · 蓄力狙击", "c3": true,
 		"blurb": "按住右键蓄力狙击，蓄满一枪贯穿全场；震爆雷炸开一片并减速，鹰眼让普攻更快、站得更稳，穿云狙击从远处收割。",
-		"stats": {"hp": 1300, "atk": 100, "interval": 1.0, "def": 50, "res": 41, "mana": 600, "hpr": 4.8, "mpr": 2.8, "ms": 305},
+		"stats": {"hp": 1360, "atk": 104, "interval": 1.0, "def": 50, "res": 41, "mana": 600, "hpr": 4.8, "mpr": 2.8, "ms": 305},
 		"range": 480.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1250.0, "vision": 1050.0, "radius": 16.0,
 		"sprite": "falcon", "art": "res://art/heroes_b/falcon.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 2.0, 0.6),
@@ -474,7 +474,7 @@ const HEROES := {
 	"echo": {
 		"name": "回响", "short": "回响", "role": "support", "title": "辅助 · 远程 · 增益与沉默", "c3": true,
 		"blurb": "右键谐振链接给队友套盾、加攻速，静音波沉默一条线上的对手，终曲在战场中央奏响：对手减速掉血，队友回血。",
-		"stats": {"hp": 960, "atk": 80, "interval": 1.22, "def": 44, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
+		"stats": {"hp": 980, "atk": 82, "interval": 1.22, "def": 44, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1100.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "echo", "art": "res://art/heroes_b/echo.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 0.8, 2.4),
@@ -516,7 +516,7 @@ const HEROES := {
 	"breakwater": {
 		"name": "岸垒", "short": "岸垒", "role": "tank", "title": "坦克 · 近战 · 阵地守护", "c3": true,
 		"blurb": "部署堤门为队友撑起护盾并震慑近身敌人，踏浪震击封住突破口，回潮壁垒守住一片战场。",
-		"stats": {"hp": 1620, "atk": 96, "interval": 1.24, "def": 54, "res": 42, "mana": 520, "hpr": 7.4, "mpr": 2.5, "ms": 300},
+		"stats": {"hp": 1510, "atk": 90, "interval": 1.24, "def": 54, "res": 42, "mana": 520, "hpr": 7.4, "mpr": 2.5, "ms": 300},
 		"range": 150.0, "arc": 115.0, "melee": true,
 		"atk_point": 0.31, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
 		"sprite": "breakwater", "art": "res://art/heroes_b/breakwater.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.35, 1.15, 1.75),
@@ -556,7 +556,7 @@ const HEROES := {
 	"cinderline": {
 		"name": "焰缆", "short": "焰缆", "role": "carry", "title": "输出 · 远程 · 牵制收割", "c3": true,
 		"blurb": "按住右键蓄力射出贯穿火索，蓄得越久伤害越高并压低对手速度；延迟爆燃封走位，天幕贯星惩罚扎堆敌人。",
-		"stats": {"hp": 1490, "atk": 118, "interval": 0.94, "def": 49, "res": 44, "mana": 660, "hpr": 5.6, "mpr": 3.0, "ms": 310},
+		"stats": {"hp": 1280, "atk": 102, "interval": 0.94, "def": 49, "res": 44, "mana": 660, "hpr": 5.6, "mpr": 3.0, "ms": 310},
 		"range": 475.0, "melee": false,
 		"atk_point": 0.22, "backswing": 0.3, "proj_speed": 1150.0, "vision": 960.0, "radius": 16.0,
 		"sprite": "cinderline", "art": "res://art/heroes_b/cinderline.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.35, 0.8, 0.32),
@@ -597,7 +597,7 @@ const HEROES := {
 	"harborlight": {
 		"name": "归灯", "short": "归灯", "role": "support", "title": "辅助 · 远程 · 治疗与照护", "c3": true,
 		"blurb": "右键点亮归航灯，为队友治疗、套盾并驱散；Q 灯索减速敌人，灯火常明照护附近队友，R 为整队争取反攻窗口。",
-		"stats": {"hp": 1150, "atk": 85, "interval": 1.17, "def": 45, "res": 45, "mana": 780, "hpr": 5.8, "mpr": 3.4, "ms": 305},
+		"stats": {"hp": 1220, "atk": 90, "interval": 1.17, "def": 45, "res": 45, "mana": 780, "hpr": 5.8, "mpr": 3.4, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1080.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "harborlight", "art": "res://art/heroes_b/harborlight.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.1, 2.15, 1.55),
@@ -637,7 +637,7 @@ const HEROES := {
 	"bedrock": {
 		"name": "裂岩", "short": "裂岩", "role": "tank", "title": "坦克 · 近战 · 地形控场", "c3": true,
 		"blurb": "右键震开一道地裂，定住直线上的对手；岩甲护住自己并震伤身边的人，地陷在一片区域里蓄力后把所有人眩晕。",
-		"stats": {"hp": 1760, "atk": 94, "interval": 1.28, "def": 58, "res": 44, "mana": 500, "hpr": 7.2, "mpr": 2.4, "ms": 300},
+		"stats": {"hp": 1890, "atk": 101, "interval": 1.28, "def": 58, "res": 44, "mana": 500, "hpr": 7.2, "mpr": 2.4, "ms": 300},
 		"range": 150.0, "arc": 115.0, "melee": true,
 		"atk_point": 0.32, "backswing": 0.38, "proj_speed": 0.0, "vision": 850.0, "radius": 20.0,
 		"sprite": "bedrock", "art": "res://art/heroes_b/bedrock.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(1.9, 1.25, 0.7),
@@ -677,7 +677,7 @@ const HEROES := {
 	"downpour": {
 		"name": "疾雨", "short": "疾雨", "role": "carry", "title": "输出 · 远程 · 持续火力", "c3": true,
 		"blurb": "双枪射手。右键翻滚到鼠标方向并提高攻速，扫射贯穿一条线并减速，暴雨在一片区域里持续倾泻子弹。攻速越堆越快。",
-		"stats": {"hp": 1480, "atk": 98, "interval": 0.86, "def": 55, "res": 41, "mana": 620, "hpr": 5.0, "mpr": 2.9, "ms": 310},
+		"stats": {"hp": 1350, "atk": 89, "interval": 0.86, "def": 55, "res": 41, "mana": 620, "hpr": 5.0, "mpr": 2.9, "ms": 310},
 		"range": 475.0, "melee": false,
 		"atk_point": 0.18, "backswing": 0.26, "proj_speed": 1200.0, "vision": 950.0, "radius": 16.0,
 		"sprite": "downpour", "art": "res://art/heroes_b/downpour.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(0.8, 1.9, 2.6),
@@ -717,7 +717,7 @@ const HEROES := {
 	"banner": {
 		"name": "旗语", "short": "旗语", "role": "support", "title": "辅助 · 远程 · 增益指挥", "c3": true,
 		"blurb": "右键在地上插下战旗：旗下的友方更快、攻速更高，对手被拖慢；号角震晕一条线上的第一个人，冲锋号让全队一起压上。",
-		"stats": {"hp": 1220, "atk": 84, "interval": 1.18, "def": 46, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
+		"stats": {"hp": 1260, "atk": 86, "interval": 1.18, "def": 46, "res": 41, "mana": 740, "hpr": 4.8, "mpr": 3.3, "ms": 305},
 		"range": 450.0, "melee": false,
 		"atk_point": 0.26, "backswing": 0.32, "proj_speed": 1100.0, "vision": 1000.0, "radius": 16.0,
 		"sprite": "banner", "art": "res://art/heroes_b/banner.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.6, 0.7, 0.9),
