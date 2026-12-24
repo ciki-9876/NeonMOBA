@@ -5,7 +5,6 @@ extends RefCounted
 ##   {"type": "skill", "skill": "q", "key": "width"|"cd"|..., "add": n | "mul": n}          top-level skill field
 ##   {"type": "skill", "skill": "q", "op": "slow", "key": "dur", "add": n | "mul": n}       every effect block {"do": op}
 ##   {"type": "append", "skill": "w", "effect": {...effect block...}}                       extra effect (data heroes)
-## Numbers may be per-level arrays where the skill field is one; "add"/"mul" are applied element-wise.
 
 ## Two kinds of runes:
 ##   * team pages (AI clubs, the 手感 memories): stat runes "r_*", stackable, per hero (rune_mods below)
@@ -54,7 +53,7 @@ const SIGNATURES := {
 		"mods": [{"type": "skill", "skill": "w", "key": "cast_point", "add": -0.12}]},
 	"ember_twin_blast": {"hero": "ember", "name": "余火", "desc": "炎爆术落地后在原地留下 1.5 秒的灼烧",
 		"mods": [{"type": "append", "skill": "q", "effect": {"do": "zone", "dur": 1.5, "tick": 0.5, "r": 180.0, "at": "pos",
-			"each": [{"do": "damage", "on": "enemies", "at": "pos", "r": 180.0, "amt": [10, 15, 20, 25]}]}}]},
+			"each": [{"do": "damage", "on": "enemies", "at": "pos", "r": 180.0, "amt": 25}]}}]},
 	"frost_cold_aura": {"hero": "frost", "name": "寒潮", "desc": "霜之壁垒的减速范围 +80",
 		"mods": [{"type": "skill", "skill": "q", "op": "slow", "key": "r", "add": 80.0}]},
 	"drift_aftershock": {"hero": "drift", "name": "余震", "desc": "相位闪烁落点的电击范围 +50",

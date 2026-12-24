@@ -41,8 +41,7 @@ var sub_lbl: Label
 var deny_lbl: Label
 var toast_box: VBoxContainer
 var feed_box: VBoxContainer
-var lvl_lbl: Label
-var xp_fill: ColorRect
+var hero_name_lbl: Label
 var hp_fill: ColorRect
 var hp_txt: Label
 var mp_fill: ColorRect
@@ -54,7 +53,6 @@ var sel_hp: Label
 var sel_desc: Label
 var silence_icon: TextureRect
 var flash_rect: ColorRect
-var points_lbl: Label
 var attr_rt: RichTextLabel
 var stats_panel: PanelContainer
 var stats_rt: RichTextLabel
@@ -220,7 +218,7 @@ func _build_ui() -> void:
 	minimap.draw.connect(vw._draw_minimap)
 	hud.add_child(minimap)
 
-	# ---- bottom hero panel: portrait + level, health / mana, the four skills
+	# ---- bottom hero panel: portrait + name, health / mana, the four skills
 	var bar := PanelContainer.new()
 	hero_bar = bar
 	_place(bar, Control.PRESET_CENTER_BOTTOM, -262, -138, 524, 128)
@@ -232,31 +230,17 @@ func _build_ui() -> void:
 	bar.add_child(root)
 	var pf := Panel.new()
 	pf.position = Vector2(0, 0)
-	pf.size = Vector2(86, 86)
+	pf.size = Vector2(88, 104)
 	pf.add_theme_stylebox_override("panel", _block(Tok.BG2, Tok.CYAN, 14, 0))
 	pf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(pf)
 	hero_pic = Art.rect(null, Vector2(76, 76))
-	hero_pic.position = Vector2(5, 3)
+	hero_pic.position = Vector2(6, 3)
 	pf.add_child(hero_pic)
-	var lb := Panel.new()
-	lb.position = Vector2(-4, 58)
-	lb.size = Vector2(32, 32)
-	lb.add_theme_stylebox_override("panel", _block(Tok.WARN, Tok.edge(Tok.WARN), 16, 0))
-	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(lb)
-	lvl_lbl = _label(16, Tok.BG0, HORIZONTAL_ALIGNMENT_CENTER)
-	lvl_lbl.label_settings.outline_size = 0
-	lvl_lbl.label_settings.font = Tok.pixel
-	lvl_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lvl_lbl.size = Vector2(32, 29)
-	lb.add_child(lvl_lbl)
-	var xp_back := _bar_back(root, Vector2(2, 94), Vector2(82, 7))
-	xp_fill = _bar_fill(xp_back, Tok.WARN)
-	points_lbl = _label(13, Tok.WARN, HORIZONTAL_ALIGNMENT_CENTER)
-	points_lbl.position = Vector2(-10, -26)
-	points_lbl.size = Vector2(106, 20)
-	root.add_child(points_lbl)
+	hero_name_lbl = _label(13, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
+	hero_name_lbl.position = Vector2(0, 80)
+	hero_name_lbl.size = Vector2(88, 18)
+	pf.add_child(hero_name_lbl)
 	var hp_back := _bar_back(root, Vector2(98, 0), Vector2(406, 20))
 	hp_fill = _bar_fill(hp_back, Tok.WIN)
 	hp_txt = _label(12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
@@ -374,9 +358,9 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	cdl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cdl.size = Vector2(size, size)
 	box.add_child(cdl)
-	# to the right of the tile: the key on a cap, the mana cost, the level pips
+	# to the right of the tile: the key on a cap, the mana cost
 	var cap := Panel.new()
-	cap.position = Vector2(size + 4, 2)
+	cap.position = Vector2(size + 4, 7)
 	cap.size = Vector2(34 if key == "w" else 24, 24)
 	cap.add_theme_stylebox_override("panel", _block(Tok.T1, Tok.T3, 7, 0))
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -388,52 +372,21 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	kl.size = cap.size - Vector2(0, 3)
 	cap.add_child(kl)
 	var ml := _label(12, Color("9fbcff"))
-	ml.position = Vector2(size + 5, 27)
+	ml.position = Vector2(size + 5, 35)
 	ml.size = Vector2(36, 16)
 	box.add_child(ml)
-	var pips := HBoxContainer.new()
-	pips.position = Vector2(size + 5, 48)
-	pips.add_theme_constant_override("separation", 3)
-	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(pips)
-	var plus := Button.new()
-	plus.text = "+"
-	plus.focus_mode = Control.FOCUS_NONE
-	plus.position = Vector2(size / 2 - 15, -34)
-	plus.size = Vector2(30, 28)
-	plus.add_theme_font_size_override("font_size", 20)
-	for st in ["font_color", "font_hover_color", "font_pressed_color"]:
-		plus.add_theme_color_override(st, Tok.BG0)
-	var psb := _block(Tok.WARN, Tok.edge(Tok.WARN), 9, 0)
-	plus.add_theme_stylebox_override("normal", psb)
-	plus.add_theme_stylebox_override("hover", _block(Tok.AMBER, Tok.edge(Tok.AMBER), 9, 0))
-	plus.add_theme_stylebox_override("pressed", psb)
-	plus.pressed.connect(inp._learn.bind(key))
-	box.add_child(plus)
-	slots[key] = {"box": box, "icon": icon, "cd": cdr, "cdl": cdl, "mana": ml, "pips": pips, "plus": plus, "size": size}
+	slots[key] = {"box": box, "icon": icon, "cd": cdr, "cdl": cdl, "mana": ml, "size": size}
 
 ## re-skin the skill bar for the player's hero
 func _setup_hud() -> void:
 	hero_pic.texture = Art.hero(str(gm.player.hid))
+	hero_name_lbl.text = str(gm.player.display_name())
 	var icons: Dictionary = gm.player.def["icons"]
 	for key in slots:
 		var sl: Dictionary = slots[key]
-		var size: float = sl["size"]
-		var n := 10
 		if key != "attr":
 			(sl["icon"] as TextureRect).texture = gm.TEX[icons[key]]
-			n = int(gm.player.sdef[key]["max"])
 			(sl["box"] as Control).tooltip_text = str(gm.player.kit.tip(key))
-		var pips := sl["pips"] as HBoxContainer
-		for c in pips.get_children():
-			pips.remove_child(c)
-			c.queue_free()
-		for i in n:
-			var p := ColorRect.new()
-			p.custom_minimum_size = Vector2((34.0 - 3.0 * (n - 1)) / n if n > 1 else 10.0, 5)
-			p.color = Color(0.25, 0.25, 0.3)
-			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pips.add_child(p)
 
 func _load_best() -> void:
 	if FileAccess.file_exists("user://neondrift2.save"):
@@ -603,7 +556,7 @@ func _draw_cards() -> void:
 			if h.barrier > 0.0:
 				bc_cards.draw_rect(Rect2(x + 56, y + 35, 160.0 * clampf(h.barrier / h.max_hp, 0.0, 1.0), 2), Tok.T1)
 			# ultimate ready: a filled amber dot; on cooldown: an empty ring
-			var ult_ok: bool = int(h.sk.get("r", 0)) > 0 and float(h.cds.get("r", 1.0)) <= 0.0 and not dead
+			var ult_ok: bool = float(h.cds.get("r", 1.0)) <= 0.0 and not dead
 			var uc := Vector2(x + 224, y + 14)
 			if ult_ok:
 				bc_cards.draw_circle(uc, 5.0, Tok.AMBER)
@@ -676,13 +629,6 @@ func _update_fx_ui(delta: float) -> void:
 	if p.has_buff("dr"): buffs.append("减伤 %d%%" % int(p.buff_v("dr") * 100.0))
 	buff_lbl.text = "   ".join(PackedStringArray(buffs))
 	shp._update_ui_v3(delta)
-	lvl_lbl.text = str(p.level)
-	xp_fill.size.x = 82.0 * (1.0 if p.level >= 25 else clampf(p.xp / p.xp_need(), 0.0, 1.0))
-	var learnable := false
-	for sk in ["q", "e", "r"]:
-		if p.can_learn(sk):
-			learnable = true
-	points_lbl.text = ("技能点 %d" % p.skill_points) if p.skill_points > 0 and learnable else ""
 	hp_fill.size.x = 406.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
 	hp_txt.text = "%d / %d   +%.1f" % [int(p.hp), int(p.max_hp), p.hp_regen()]
 	mp_fill.size.x = 406.0 * clampf(p.mana / p.mana_max, 0.0, 1.0)
@@ -691,20 +637,19 @@ func _update_fx_ui(delta: float) -> void:
 	for s in slots:
 		var sl: Dictionary = slots[s]
 		var size: float = sl["size"]
-		var lv: int = int(p.sk[s])
 		var icon := sl["icon"] as TextureRect
-		icon.modulate = Color(1, 1, 1) if lv > 0 else Color(0.42, 0.40, 0.55)
+		icon.modulate = Color(1, 1, 1)
 		var active: bool = s != "attr" and p.sdef[s]["type"] != "passive"
 		var cdv := 0.0
 		var cdmax := 1.0
-		if active and lv > 0:
+		if active:
 			cdv = float(p.cds[s])
 			cdmax = p.skill_cd(s)
 		var frac := clampf(cdv / maxf(cdmax, 0.01), 0.0, 1.0)
 		(sl["cd"] as Control).size = Vector2(size, size * frac)
 		(sl["cdl"] as Label).text = ("%d" % int(ceil(cdv))) if cdv > 0.0 else ""
 		var ml := sl["mana"] as Label
-		if active and lv > 0:
+		if active:
 			var mc: float = p.sv(s, "mana")
 			ml.text = "%d" % int(mc)
 			ml.label_settings.font_color = Color(0.5, 0.7, 1.0) if p.mana >= mc else Color(1.0, 0.3, 0.3)
@@ -714,10 +659,6 @@ func _update_fx_ui(delta: float) -> void:
 			icon.modulate = Color(0.6, 0.3, 0.8)
 		if s == inp.targeting:
 			icon.modulate = Color(1.8, 1.8, 1.2)
-		var pips := sl["pips"] as HBoxContainer
-		for i in pips.get_child_count():
-			(pips.get_child(i) as ColorRect).color = Tok.WARN if i < lv else Tok.LINE
-		(sl["plus"] as Button).visible = p.can_learn(s)
 	# selection panel
 	var sel = inp.selected
 	if sel != null and is_instance_valid(sel) and sel != p and not sel.dead:
@@ -728,7 +669,7 @@ func _update_fx_ui(delta: float) -> void:
 		if sel.stun > 0.0: extra += "  ·  晕眩"
 		var arm: float = sel.armor_val()
 		if sel.is_hero:
-			sel_name.text = "%s  Lv.%d  %s" % [sel.display_name(), sel.level, ("（队友）" if sel.team == p.team else "（对方）")]
+			sel_name.text = "%s  %s" % [sel.display_name(), ("（队友）" if sel.team == p.team else "（对方）")]
 			sel_hp.text = "生命 %d / %d%s\n物防 %d（减伤 %d%%）   法防 %d（减伤 %d%%）\n%d / %d / %d   攻击力 %d" % [int(sel.hp), int(sel.max_hp), extra, int(arm), int(round((1.0 - gm.def_mult(arm)) * 100.0)), int(sel.mr_val()), int(round((1.0 - gm.def_mult(sel.mr_val())) * 100.0)), sel.kills, sel.deaths, sel.assists, int(sel.atk_dmg())]
 			var names := []
 			for id in sel.inv:
@@ -742,7 +683,7 @@ func _update_board() -> void:
 	if gm.rounds != null:
 		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
-		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [int(gm.rounds.CORE_UNLOCK), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
+		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；%s。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
 	for tm in 2:
 		var hc := "#62d2ff" if tm == 0 else "#ff6f7e"
 		txt += "\n[color=%s][b]%s  %d[/b][/color]\n" % [hc, str(gm.team_names[tm]), gm.team_kills[tm]]
@@ -755,8 +696,8 @@ func _update_board() -> void:
 			if h.dead:
 				st = ("[color=#6fe39a]复活 %ds[/color]" % int(ceil(h.revive_t))) if h.revive_t >= 0.0 else "[color=#ff6f7e]阵亡[/color]"
 			var heal_txt := ("   治疗 %d" % int(h.heal_done)) if h.heal_done >= 1.0 else ""
-			txt += "  %s%s[color=#c3bbe8]（%s）[/color]  Lv.%d   %d / %d / %d   金 %d%s   %s %s\n" % [
-				("[color=#ffd76a]你·[/color]" if h.is_player else ""), h.display_name(), HeroesDB.ROLE_NAMES[h.role()], h.level, h.kills, h.deaths, h.assists, int(h.gold),
+			txt += "  %s%s[color=#c3bbe8]（%s）[/color]   %d / %d / %d   金 %d%s   %s %s\n" % [
+				("[color=#ffd76a]你·[/color]" if h.is_player else ""), h.display_name(), HeroesDB.ROLE_NAMES[h.role()], h.kills, h.deaths, h.assists, int(h.gold),
 				heal_txt, "、".join(PackedStringArray(names)), st]
 	board_rt.text = txt
 
@@ -825,11 +766,11 @@ func _draw_top() -> void:
 ## both sides' share of the core, growing from the middle outwards
 func _draw_capture(o: Control, cx: float, y: float) -> void:
 	var r = gm.rounds
-	if r.phase != "live" or not r.core_open() or r.practice:
+	if r.phase != "live" or not r.obj.is_open():
 		return
 	for tm in 2:
 		var c: Color = Tok.side(tm, gm.viewer_team())
-		var k: float = clampf(float(r.capture[tm]), 0.0, 1.0)
+		var k: float = clampf(r.obj.progress(tm), 0.0, 1.0)
 		var x: float = cx - 156.0 if tm == 0 else cx + 6.0
 		o.draw_style_box(_dsb(Tok.a(Tok.BG0, 0.9), 6), Rect2(x, y, 150, 12))
 		if k > 0.02:
@@ -852,12 +793,8 @@ func _update_rounds_hud(p) -> void:
 		"live":
 			if r.practice:
 				txt = "热手练习 · 打木桩，练完自动结束"
-			elif not r.core_open():
-				txt = "核心 %d 秒后开放" % int(ceil(r.CORE_UNLOCK - r.phase_t))
 			else:
-				txt = "核心开放 · 占领  %s %d%%  /  %s %d%%" % [_short(gm.team_names[0]), int(r.capture[0] * 100.0), _short(gm.team_names[1]), int(r.capture[1] * 100.0)] if bc_on else "核心开放，站进圈里占领"
-				if r.phase_t >= r.OVERTIME_AT:
-					txt += " · 决战：占领速度 ×2"
+				txt = r.obj.hud_line(_short(gm.team_names[0]), _short(gm.team_names[1]), bc_on)
 		"post":
 			txt = "回合结束 · 下一回合即将开始"
 	event_lbl.text = txt
@@ -1074,23 +1011,17 @@ func _update_broadcast(r) -> void:
 	var w0 := _worth(0)
 	var w1 := _worth(1)
 	for tm in 2:
-		var lv := 0.0
-		var n := 0
-		for h in gm.heroes:
-			if h.team == tm:
-				lv += float(h.level)
-				n += 1
-		lines += "[color=%s]%s[/color]  经济 %d   击倒 %d   均级 %.1f\n" % ["#62d2ff" if tm == 0 else "#ff6f7e", _short(gm.team_names[tm]), w0 if tm == 0 else w1, int(gm.team_kills[tm]), lv / maxf(1.0, float(n))]
+		lines += "[color=%s]%s[/color]  经济 %d   击倒 %d\n" % ["#62d2ff" if tm == 0 else "#ff6f7e", _short(gm.team_names[tm]), w0 if tm == 0 else w1, int(gm.team_kills[tm])]
 	bc_eco.text = lines
 	bc_lead_a.size = Vector2(276.0 * clampf(float(w0) / maxf(1.0, float(w0 + w1)), 0.0, 1.0), 6.0)
 	if r.phase == "live":
-		if r.core_open() and not bc_core_said:
+		if r.obj.is_open() and not bc_core_said:
 			bc_core_said = true
-			comment(Commentary.core_open())
+			comment(r.obj.say_open())
 		for tm in 2:
-			if float(r.capture[tm]) >= 0.7 and not bool(bc_cap_said[tm]):
+			if r.obj.progress(tm) >= 0.7 and not bool(bc_cap_said[tm]):
 				bc_cap_said[tm] = true
-				comment(Commentary.capture_close(_short(gm.team_names[tm]), int(float(r.capture[tm]) * 100.0)))
+				comment(r.obj.say_close(_short(gm.team_names[tm]), int(r.obj.progress(tm) * 100.0)))
 	if bc_cmt_t > 0.0:
 		bc_cmt_t -= get_process_delta_time()
 		if bc_cmt_t < 1.0:

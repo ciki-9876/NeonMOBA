@@ -347,7 +347,7 @@ func _update_ui_v3(delta: float) -> void:
 		var upg := []
 		if p.shard_owned: upg.append("特化芯片")
 		if p.has_scepter(): upg.append("终极协议")
-		hd.stats_rt.text = "[b][color=#ffd76a]%s[/color][/b]   [color=#c3bbe8]英雄面板固定，属性全部来自装备与符文；升级只获得技能点[/color]\n\n攻击力  %d + [color=#6fe39a]%d[/color]%s\n攻击速度  %d%%（攻击间隔 %.2f 秒，英雄基础 %.2f 秒）\n攻击距离  %d%s    弹道速度  %d    视野  %d\n物理防御  %d（物理减伤 %d%%）\n法术防御  %d（法术减伤 %d%%）\n移动速度  %d\n生命  %d    回复 %.1f / 秒\n法力  %d    回复 %.1f / 秒\n技能强度  %d%%    冷却缩减  %d%%    吸血  %d%%\n暴击  %s\n英雄强化  %s" % [
+		hd.stats_rt.text = "[b][color=#ffd76a]%s[/color][/b]   [color=#c3bbe8]英雄的面板和技能都是固定的，变强靠装备、符文和英雄强化[/color]\n\n攻击力  %d + [color=#6fe39a]%d[/color]%s\n攻击速度  %d%%（攻击间隔 %.2f 秒，英雄基础 %.2f 秒）\n攻击距离  %d%s    弹道速度  %d    视野  %d\n物理防御  %d（物理减伤 %d%%）\n法术防御  %d（法术减伤 %d%%）\n移动速度  %d\n生命  %d    回复 %.1f / 秒\n法力  %d    回复 %.1f / 秒\n技能强度  %d%%    冷却缩减  %d%%    吸血  %d%%\n暴击  %s\n英雄强化  %s" % [
 			p.def["name"],
 			int(p.atk_base_display()), int(p.atk_bonus_display()), ("  [color=#ffd76a](双倍伤害神符)[/color]" if p.dd_t > 0.0 else ""),
 			int(round(p.atk_rate() * 100.0)), p.atk_interval(), float(p.def["stats"]["interval"]), int(p.atk_range()), ("（近战）" if bool(p.def["melee"]) else ""),

@@ -190,7 +190,7 @@ func play(mseed: int) -> Dictionary:
 			trace.append(tl)
 	var heroes := []
 	for h in gm.heroes:
-		heroes.append({"id": str(h.hid), "name": str(h.def["short"]), "team": h.team, "lv": h.level,
+		heroes.append({"id": str(h.hid), "name": str(h.def["short"]), "team": h.team,
 			"k": h.kills, "d": h.deaths, "a": h.assists, "gold": int(h.gold), "heal": int(h.heal_done),
 			"items": h.inv.duplicate(), "stats": h.stats.duplicate()})
 	var w := -1

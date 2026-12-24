@@ -15,6 +15,9 @@ func _initialize() -> void:
 			opt[args[i].trim_prefix("--")] = args[i + 1]
 		i += 2
 	for kv in str(opt["set"]).split(",", false):          # --set rally=0.3,last=0.15,orb=0
+		if kv.get_slice("=", 0) == "cap":
+			load("res://game/objectives/core.gd").fill_time = float(kv.get_slice("=", 1))
+			continue
 		load("res://game/rounds.gd").TUNE[kv.get_slice("=", 0)] = float(kv.get_slice("=", 1))
 	gm = MatchT.new()
 	root.add_child(gm)
@@ -94,7 +97,7 @@ func play(seed: int) -> Dictionary:
 			if ld != 0:
 				cur["lead"] = ld
 			for tm in 2:
-				cur["cap_max"][tm] = maxf(float(cur["cap_max"][tm]), float(r.capture[tm]))
+				cur["cap_max"][tm] = maxf(float(cur["cap_max"][tm]), r.obj.progress(tm))
 			var inn := [0, 0]
 			var any_dmg := false
 			for hi in nh:
@@ -104,7 +107,7 @@ func play(seed: int) -> Dictionary:
 					s["dead"] += MatchT.DT
 					continue
 				s["live"] += MatchT.DT
-				if r.in_core(h):
+				if r.obj.inside(h):
 					inn[h.team] += 1
 				var dm: float = float(h.stats.get("dmg_hero", 0.0))
 				var tk: float = float(h.stats.get("dmg_taken", 0.0))

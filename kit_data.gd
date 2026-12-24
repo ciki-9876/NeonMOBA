@@ -1,15 +1,14 @@
 extends "res://kit_base.gd"
-const Tune = preload("res://game/tuning.gd")
 ## Data-driven kit — the "skill effect assembly" system.
 ## A hero using this kit has NO hero-specific code: every skill is a list of effect blocks in
 ## heroes_db.gd, assembled from a small vocabulary. The same data also drives:
 ##   * the AI   (ai_meta() infers roles / aim / radius / damage / healing from the effects)
 ##   * tooltips (tip() writes the description from the effects)
 ##
-## Effect block: {"do": <op>, "on": <selector>, ...params}. Any numeric param may be a per-level array, or a
-## scaling dictionary {"v": base (number or per-level array), "atk": k × attack damage,
+## Effect block: {"do": <op>, "on": <selector>, ...params}. Any numeric param is a number or a
+## scaling dictionary {"v": base number, "atk": k × attack damage,
 ## "hp": k × caster max hp, "charge": [x at no charge, x at full charge] multiplier} — the right-click skill (key "w",
-## never levelled) uses these so it grows with the hero. Charge skills: "charge": {time, min, move} on the skill.
+## the signature skill) uses these so it grows with the hero. Charge skills: "charge": {time, min, move} on the skill.
 ## Selectors (on):  target | self | enemies | allies | line | all_allies      (+ "at": pos|self|target, "r": radius)
 ## Ops:
 ##   damage {amt, amt_hp (fraction of caster max hp), dtype: magic|phys|pure}
@@ -47,12 +46,12 @@ func threats() -> Array:
 	return out
 
 # ------------------------------------------------------------ values
-func val(p, lv: int) -> float:
+func val(p) -> float:
 	if p == null:
 		return 0.0
 	if p is Dictionary:
 		var dct: Dictionary = p
-		var v: float = val(dct.get("v", 0.0), lv)
+		var v: float = val(dct.get("v", 0.0))
 		if dct.has("atk"):
 			v += float(dct["atk"]) * h.atk_dmg()
 		if dct.has("hp"):
@@ -61,11 +60,6 @@ func val(p, lv: int) -> float:
 			var cm: Array = dct["charge"]
 			v *= lerpf(float(cm[0]), float(cm[1]), _chg)
 		return v
-	if p is Array:
-		var a: Array = p
-		if a.is_empty():
-			return 0.0
-		return float(a[clampi(lv, 1, a.size()) - 1])
 	return float(p)
 
 func _col(e: Dictionary) -> Color:
@@ -74,7 +68,7 @@ func _col(e: Dictionary) -> Color:
 
 # ------------------------------------------------------------ hero hooks
 func cast_range(s: String, _tgt) -> float:
-	var r: float = val(h.sdef[s].get("range", 0.0), maxi(1, int(h.sk[s])))
+	var r: float = val(h.sdef[s].get("range", 0.0))
 	return r if r > 0.0 else 0.0
 
 func skill_radius(s: String) -> float:
@@ -84,15 +78,14 @@ func skill_radius(s: String) -> float:
 func stat_mods(n: Dictionary) -> void:
 	for s in ["q", "w", "e", "r"]:
 		var st: Dictionary = h.sdef[s]
-		if not st.has("passive") or int(h.sk[s]) <= 0:
+		if not st.has("passive"):
 			continue
 		var p: Dictionary = st["passive"]
-		var lv: int = int(h.sk[s])
-		if p.has("def"): n["def"] = float(n["def"]) + val(p["def"], lv)
-		if p.has("regen"): n["hpr"] = float(n["hpr"]) + val(p["regen"], lv)
-		if p.has("as"): n["as"] = float(n["as"]) + val(p["as"], lv)
-		if p.has("ms"): n["ms"] = float(n["ms"]) + val(p["ms"], lv)
-		if p.has("res"): n["res"] = float(n["res"]) + val(p["res"], lv)
+		if p.has("def"): n["def"] = float(n["def"]) + val(p["def"])
+		if p.has("regen"): n["hpr"] = float(n["hpr"]) + val(p["regen"])
+		if p.has("as"): n["as"] = float(n["as"]) + val(p["as"])
+		if p.has("ms"): n["ms"] = float(n["ms"]) + val(p["ms"])
+		if p.has("res"): n["res"] = float(n["res"]) + val(p["res"])
 
 func tick(d: float) -> void:
 	aura_t -= d
@@ -101,16 +94,15 @@ func tick(d: float) -> void:
 	aura_t = 0.4
 	for s in ["q", "w", "e", "r"]:
 		var st: Dictionary = h.sdef[s]
-		if not st.has("passive") or int(h.sk[s]) <= 0:
+		if not st.has("passive"):
 			continue
 		var p: Dictionary = st["passive"]
-		var lv: int = int(h.sk[s])
 		if p.has("dr"):
-			h.add_buff("dr", 0.6, val(p["dr"], lv))
+			h.add_buff("dr", 0.6, val(p["dr"]))
 		if p.has("aura"):
 			var a: Dictionary = p["aura"]
 			for u in g.allies_in(h.team, h.position, float(a.get("r", 700.0))):
-				u.add_buff(str(a["id"]), 0.6, val(a["v"], lv))
+				u.add_buff(str(a["id"]), 0.6, val(a["v"]))
 
 func cast(s: String, tgt, pos: Vector2, chg := 0.0) -> void:
 	var dir: Vector2 = (pos - h.position).normalized()
@@ -118,7 +110,7 @@ func cast(s: String, tgt, pos: Vector2, chg := 0.0) -> void:
 		dir = (tgt.position - h.position).normalized()
 	if dir == Vector2.ZERO:
 		dir = Vector2.from_angle(h.face)
-	var ctx := {"s": s, "lv": maxi(1, int(h.sk[s])), "target": tgt, "pos": pos, "dir": dir, "origin": h.position, "charge": chg}
+	var ctx := {"s": s, "target": tgt, "pos": pos, "dir": dir, "origin": h.position, "charge": chg}
 	run(h.sdef[s].get("effects", []), ctx)
 
 # ------------------------------------------------------------ effect interpreter
@@ -136,7 +128,6 @@ func _center(e: Dictionary, ctx: Dictionary) -> Vector2:
 	return ctx["pos"]
 
 func _units(e: Dictionary, ctx: Dictionary) -> Array:
-	var lv: int = ctx["lv"]
 	match str(e.get("on", "target")):
 		"self":
 			return [h] if not h.dead else []
@@ -146,17 +137,17 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 				return [t]
 			return []
 		"enemies":
-			return g.foes_in(h.team, _center(e, ctx), val(e.get("r", 200.0), lv))
+			return g.foes_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
 		"allies":
-			return g.allies_in(h.team, _center(e, ctx), val(e.get("r", 200.0), lv))
+			return g.allies_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
 		"all_allies":
-			return g.allies_in(h.team, h.position, val(e.get("r", 99999.0), lv))
+			return g.allies_in(h.team, h.position, val(e.get("r", 99999.0)))
 		"line":
 			var out := []
 			var a: Vector2 = ctx["origin"]
 			var dir: Vector2 = ctx["dir"]
-			var ln: float = val(e.get("len", 800.0), lv)
-			var w: float = val(e.get("w", 80.0), lv)
+			var ln: float = val(e.get("len", 800.0))
+			var w: float = val(e.get("w", 80.0))
 			for u in g.foes_all(h.team):
 				var rel: Vector2 = u.position - a
 				var tp: float = clampf(rel.dot(dir), 0.0, ln)
@@ -166,12 +157,11 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 	return []
 
 func _do(e: Dictionary, ctx: Dictionary) -> void:
-	var lv: int = ctx["lv"]
 	_chg = float(ctx.get("charge", 0.0))
 	var op: String = str(e["do"])
 	match op:
 		"damage":
-			var amt: float = val(e.get("amt", 0.0), lv) + val(e.get("amt_hp", 0.0), lv) * h.max_hp
+			var amt: float = val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					if bool(ctx.get("tele", false)) and u.is_hero:
@@ -181,34 +171,34 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 		"heal":
 			for u in _units(e, ctx):
 				if u.team == h.team:
-					g.heal(h, u, val(e.get("amt", 0.0), lv) + val(e.get("pct", 0.0), lv) * float(u.max_hp))
+					g.heal(h, u, val(e.get("amt", 0.0)) + val(e.get("pct", 0.0)) * float(u.max_hp))
 		"barrier":
 			for u in _units(e, ctx):
-				u.add_barrier((val(e.get("amt", 0.0), lv) + val(e.get("amt_hp", 0.0), lv) * h.max_hp) * h.support_mult(), val(e.get("dur", 4.0), lv))
+				u.add_barrier((val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * h.support_mult(), val(e.get("dur", 4.0)))
 		"stun":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.stun = maxf(float(u.stun), val(e["dur"], lv) * (0.3 if bool(u.boss) else 1.0))
+					u.stun = maxf(float(u.stun), val(e["dur"]) * (0.3 if bool(u.boss) else 1.0))
 		"root":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.add_buff("root", val(e["dur"], lv))
+					u.add_buff("root", val(e["dur"]))
 		"slow":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.slow = maxf(float(u.slow), val(e["dur"], lv))
-					u.slow_pct = val(e.get("pct", 0.3), lv)
+					u.slow = maxf(float(u.slow), val(e["dur"]))
+					u.slow_pct = val(e.get("pct", 0.3))
 		"silence":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.silence = maxf(float(u.silence), val(e["dur"], lv))
+					u.silence = maxf(float(u.silence), val(e["dur"]))
 		"taunt":
 			for u in _units(e, ctx):
 				if u.team != h.team and not bool(u.boss):
-					u.add_buff("taunt", val(e["dur"], lv), 0.0, h)
+					u.add_buff("taunt", val(e["dur"]), 0.0, h)
 		"banish":
 			for u in _units(e, ctx):
-				var bd: float = val(e["dur"], lv)
+				var bd: float = val(e["dur"])
 				u.add_buff("banish", bd)
 				u.invuln = maxf(float(u.invuln), bd)
 				u.stun = 0.0
@@ -218,22 +208,22 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 					u.cleanse(bool(e.get("strong", false)))
 		"buff":
 			for u in _units(e, ctx):
-				u.add_buff(str(e["id"]), val(e["dur"], lv), val(e.get("v", 0.0), lv))
+				u.add_buff(str(e["id"]), val(e["dur"]), val(e.get("v", 0.0)))
 		"status":
 			for u in _units(e, ctx):
-				u.set(str(e["id"]), val(e["dur"], lv))
+				u.set(str(e["id"]), val(e["dur"]))
 		"dash":
 			var dest: Vector2 = ctx["pos"]
 			var t = ctx["target"]
 			if str(e.get("to", "pos")) == "target" and t != null and is_instance_valid(t):
 				var dv: Vector2 = (t.position - h.position).normalized()
 				dest = t.position - dv * (float(t.radius) + h.radius + 6.0)
-			var mx: float = val(e.get("max", 0.0), lv)
+			var mx: float = val(e.get("max", 0.0))
 			if mx > 0.0:
 				dest = h.position + (dest - h.position).limit_length(mx)
 			var c2 := ctx.duplicate()
 			g.ghost(h, h.position, Color(h.def["col"]) * Color(1, 1, 1, 0.6))
-			h.start_dash(dest, val(e.get("speed", 1800.0), lv), _after_dash.bind(e.get("then", []), c2))
+			h.start_dash(dest, val(e.get("speed", 1800.0)), _after_dash.bind(e.get("then", []), c2))
 		"pull":
 			var to_caster: bool = str(e.get("to", "caster")) == "caster"
 			var cpos: Vector2 = h.position if to_caster else _center(e, ctx)
@@ -244,27 +234,27 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 				if away == Vector2.ZERO:
 					away = Vector2.RIGHT
 				var gap: float = (h.radius + float(u.radius) + 8.0) if to_caster else float(u.radius) * 0.6
-				g.displace(u, cpos + away * gap, val(e.get("speed", 1600.0), lv))
+				g.displace(u, cpos + away * gap, val(e.get("speed", 1600.0)))
 		"shot":
 			h.stat_add("shot_fired")
-			shots.append({"pos": ctx["origin"], "dir": ctx["dir"], "speed": val(e.get("speed", 1400.0), lv) * Tune.SHOT_SPEED_MULT,
-				"left": val(e.get("len", 900.0), lv), "w": val(e.get("w", 60.0), lv), "col": _col(e),
+			shots.append({"pos": ctx["origin"], "dir": ctx["dir"], "speed": val(e.get("speed", 1400.0)) * Tune.SHOT_SPEED_MULT,
+				"left": val(e.get("len", 900.0)), "w": val(e.get("w", 60.0)), "col": _col(e),
 				"pierce": bool(e.get("pierce", false)), "then": e.get("then", []), "ctx": ctx.duplicate(), "hit": {}, "trail": []})
 		"delay":
-			zones.append({"kind": "delay", "pos": _center(e, ctx), "r": val(e.get("r", 200.0), lv), "t": 0.0,
-				"dur": val(e.get("t", 0.6), lv), "col": _col(e), "team": h.team, "heal": _heals(e.get("then", [])), "then": e.get("then", []), "ctx": ctx.duplicate()})
+			zones.append({"kind": "delay", "pos": _center(e, ctx), "r": val(e.get("r", 200.0)), "t": 0.0,
+				"dur": val(e.get("t", 0.6)), "col": _col(e), "team": h.team, "heal": _heals(e.get("then", [])), "then": e.get("then", []), "ctx": ctx.duplicate()})
 		"zone":
 			var fol = h if bool(e.get("follow", false)) else null
-			zones.append({"kind": "zone", "pos": _center(e, ctx), "r": val(e.get("r", 200.0), lv), "t": 0.0,
-				"dur": val(e.get("dur", 3.0), lv), "tick": val(e.get("tick", 0.5), lv), "acc": 0.0, "follow": fol,
+			zones.append({"kind": "zone", "pos": _center(e, ctx), "r": val(e.get("r", 200.0)), "t": 0.0,
+				"dur": val(e.get("dur", 3.0)), "tick": val(e.get("tick", 0.5)), "acc": 0.0, "follow": fol,
 				"col": _col(e), "team": h.team, "heal": _heals(e.get("each", [])), "each": e.get("each", []), "ctx": ctx.duplicate()})
 		"fx":
 			var p := _center(e, ctx)
 			var col := _col(e)
 			if str(e.get("kind", "ring")) == "ring":
-				g._ring(p, 10.0, val(e.get("r", 200.0), lv), 0.45, col, 10.0)
+				g._ring(p, 10.0, val(e.get("r", 200.0)), 0.45, col, 10.0)
 			else:
-				g._burst(p, col, 24, val(e.get("r", 300.0), lv), 0.5, 3.0)
+				g._burst(p, col, 24, val(e.get("r", 300.0)), 0.5, 3.0)
 		"sfx":
 			g.sfx(str(e["name"]), float(e.get("pitch", 1.0)), float(e.get("vol", -2.0)))
 		"shake":
@@ -390,28 +380,28 @@ func draw(o: Node2D) -> void:
 		o.draw_circle(sh["pos"], float(sh["w"]) * 0.18, Tok.fx(Color(3, 3, 3), 1.0))
 
 # ------------------------------------------------------------ AI metadata inferred from the effects
-func _walk(effects: Array, acc: Dictionary, lv: int, mult: float) -> void:
+func _walk(effects: Array, acc: Dictionary, mult: float) -> void:
 	for e in effects:
 		var op: String = str(e["do"])
 		var on: String = str(e.get("on", "target"))
 		var foe_side: bool = on in ["target", "enemies", "line"] and not (op in ["heal", "barrier", "cleanse", "buff", "banish"])
 		var ally_side: bool = on in ["allies", "all_allies", "self"] or (on == "target" and op in ["heal", "barrier", "cleanse", "buff", "banish"])
 		if on in ["enemies", "allies", "all_allies"]:
-			acc["radius"] = maxf(float(acc["radius"]), val(e.get("r", 200.0), lv))
+			acc["radius"] = maxf(float(acc["radius"]), val(e.get("r", 200.0)))
 			acc["at"] = str(e.get("at", "pos"))
 		match op:
 			"damage":
 				if foe_side:
-					acc["dmg"] = float(acc["dmg"]) + (val(e.get("amt", 0.0), lv) + val(e.get("amt_hp", 0.0), lv) * h.max_hp) * mult
+					acc["dmg"] = float(acc["dmg"]) + (val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * mult
 					acc["roles"]["nuke"] = true
 			"heal":
-				acc["heal"] = float(acc["heal"]) + (val(e.get("amt", 0.0), lv) + val(e.get("pct", 0.0), lv) * h.max_hp) * mult
+				acc["heal"] = float(acc["heal"]) + (val(e.get("amt", 0.0)) + val(e.get("pct", 0.0)) * h.max_hp) * mult
 				acc["roles"]["heal"] = true
 			"barrier", "banish":
 				if ally_side or on == "target":
 					acc["roles"]["save"] = true
 				if op == "barrier":
-					acc["heal"] = float(acc["heal"]) + (val(e.get("amt", 0.0), lv) + val(e.get("amt_hp", 0.0), lv) * h.max_hp) * 0.8 * mult
+					acc["heal"] = float(acc["heal"]) + (val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * 0.8 * mult
 			"stun", "root", "taunt":
 				if foe_side:
 					acc["roles"]["disable"] = true
@@ -434,18 +424,17 @@ func _walk(effects: Array, acc: Dictionary, lv: int, mult: float) -> void:
 				acc["roles"]["interrupt"] = true
 			"shot":
 				acc["skillshot"] = true
-				acc["reach"] = maxf(float(acc["reach"]), val(e.get("len", 900.0), lv))
+				acc["reach"] = maxf(float(acc["reach"]), val(e.get("len", 900.0)))
 		for key in ["then"]:
 			if e.has(key):
-				_walk(e[key], acc, lv, mult)
+				_walk(e[key], acc, mult)
 		if e.has("each"):
-			var ticks: float = val(e.get("dur", 3.0), lv) / maxf(val(e.get("tick", 0.5), lv), 0.05)
-			_walk(e["each"], acc, lv, mult * ticks)
+			var ticks: float = val(e.get("dur", 3.0)) / maxf(val(e.get("tick", 0.5)), 0.05)
+			_walk(e["each"], acc, mult * ticks)
 
 func ai_meta(s: String) -> Dictionary:
 	var st: Dictionary = h.sdef[s]
-	var lv: int = maxi(1, int(h.sk[s]))
-	var key := "%s%d%d_%d_%d" % [s, lv, int(h.max_hp / 200.0), int(h.atk_dmg() / 10.0), int(float(h.ST.get("pow", 0.0)) * 20.0)]
+	var key := "%s%d_%d_%d" % [s, int(h.max_hp / 200.0), int(h.atk_dmg() / 10.0), int(float(h.ST.get("pow", 0.0)) * 20.0)]
 	if _meta_cache.has(key):
 		return _meta_cache[key]
 	var m := {}
@@ -455,7 +444,7 @@ func ai_meta(s: String) -> Dictionary:
 		return m
 	var acc := {"roles": {}, "dmg": 0.0, "heal": 0.0, "radius": 0.0, "at": "pos", "skillshot": false, "reach": 0.0}
 	_chg = 1.0   # estimates assume a full charge
-	_walk(st["effects"], acc, lv, 1.0)
+	_walk(st["effects"], acc, 1.0)
 	_chg = 0.0
 	var roles: Array = acc["roles"].keys()
 	if roles.has("nuke") and float(acc["radius"]) > 0.0 and not roles.has("heal"):
@@ -505,18 +494,17 @@ func _vals(p) -> String:
 		# scaling value: "30 + 0.7×攻击力（当前 96）"; charge range appended
 		var dct: Dictionary = p
 		var parts := []
-		if float(val(dct.get("v", 0.0), 1)) != 0.0 or dct.get("v", 0.0) is Array:
+		if float(val(dct.get("v", 0.0))) != 0.0:
 			parts.append(_vals(dct.get("v", 0.0)))
 		for k in ["atk", "hp"]:
 			if dct.has(k):
-				parts.append("%s×%s" % [_n(float(dct[k])), SCALE_NAMES[k]])
+				parts.append("%s×%s" % [String.num(float(dct[k]), 2), SCALE_NAMES[k]])
 		var txt := " + ".join(PackedStringArray(parts))
 		var old := _chg
-		var lv := maxi(1, int(h.sk.get("w", 1)))
 		_chg = 0.0
-		var now0 := val(p, lv)
+		var now0 := val(p)
 		_chg = 1.0
-		var now1 := val(p, lv)
+		var now1 := val(p)
 		_chg = old
 		if dct.has("charge"):
 			var cm: Array = dct["charge"]
@@ -524,27 +512,12 @@ func _vals(p) -> String:
 				return "（%s）×%s~%s 随蓄力（当前 %s~%s）" % [txt, _n(float(cm[0]) * 100.0) + "%", _n(float(cm[1]) * 100.0) + "%", _n(now0), _n(now1)]
 			return "%s~%s（随蓄力）" % [_n(now0), _n(now1)]
 		return "%s（当前 %s）" % [txt, _n(now0)] if txt.contains("×") else txt
-	if p is Array:
-		var parts := []
-		for x in p:
-			parts.append(_n(float(x)))
-		return "/".join(PackedStringArray(parts))
 	return _n(float(p))
 
 func _pct(p) -> String:
-	if p is Array:
-		var parts := []
-		for x in p:
-			parts.append(_n(float(x) * 100.0))
-		return "/".join(PackedStringArray(parts)) + "%"
 	return _n(float(p) * 100.0) + "%"
 
 func _as_vals(p) -> String:
-	if p is Array:
-		var parts := []
-		for x in p:
-			parts.append(_n(float(x) * Tune.ATTACK_SPEED_MULT))
-		return "/".join(PackedStringArray(parts)) + "%"
 	return _n(float(p) * Tune.ATTACK_SPEED_MULT) + "%"
 
 func _n(v: float) -> String:
@@ -572,7 +545,7 @@ func _desc(effects: Array) -> String:
 				var hp := _vals(e.get("amt", 0)) if e.has("amt") else ""
 				if e.has("pct"):
 					hp += ("+" if hp != "" else "") + "%s 最大生命" % _pct(e["pct"])
-				parts.append("为%s恢复 %s 生命" % [w, hp])
+				parts.append("为%s恢复 %s" % [w, hp if e.has("pct") else hp + " 生命"])
 			"barrier": parts.append("给%s %s 点护盾（%s 秒）" % [w, _vals(e.get("amt", 0)) + ((" + 施法者最大生命 %s" % _pct(e["amt_hp"])) if e.has("amt_hp") else ""), _vals(e.get("dur", 4))])
 			"stun": parts.append("晕眩%s %s 秒" % [w, _vals(e["dur"])])
 			"root": parts.append("缠绕%s %s 秒" % [w, _vals(e["dur"])])
@@ -596,11 +569,11 @@ func _desc(effects: Array) -> String:
 func tip(s: String) -> String:
 	var tips: Dictionary = h.def.get("tips", {})
 	if tips.has(s):
-		return str(tips[s])
+		return fill_tip(str(tips[s]))
 	var st: Dictionary = h.sdef[s]
 	var typ_name: String = {"passive": "被动", "no_target": "主动·无目标", "point": "主动·地点", "unit": "主动·对方单位",
 		"ally": "主动·友方英雄", "unit_or_point": "主动·单位或地点"}[st["type"]]
-	var head := "%s %s（%s%s）\n" % [("右键" if s == "w" and h.is_c3() else s.to_upper()), st["name"], typ_name, "，6/12/18 级可学" if s == "r" else ""]
+	var head := "%s %s（%s）\n" % [("右键" if s == "w" else s.to_upper()), st["name"], ("大招 · " if s == "r" else "") + typ_name]
 	if st.has("note"):
 		head += str(st["note"]) + "\n"
 	var body := ""
@@ -617,12 +590,12 @@ func tip(s: String) -> String:
 		if p.has("ms"): bits.append("移速 +%s" % _vals(p["ms"]))
 		if p.has("aura"):
 			var a: Dictionary = p["aura"]
-			var aura_value := _as_vals(a["v"]) if str(a["id"]) == "as" else _vals(a["v"])
+			var aura_value := _as_vals(a["v"]) if str(a["id"]) == "as" else (_pct(a["v"]) if str(a["id"]) in ["haste", "dr"] else _vals(a["v"]))
 			bits.append("光环：%s 范围内的友方%s +%s" % [_n(float(a.get("r", 700))), BUFF_NAMES.get(str(a["id"]), str(a["id"])), aura_value])
 		body += "，".join(PackedStringArray(bits)) + "。"
 	var tail := ""
 	if st.has("mana"):
 		tail = "\n魔法 %s  冷却 %s" % [_vals(st["mana"]), _vals(st["cd"])]
-	if float(val(st.get("range", 0.0), 1)) > 0.0:
+	if float(val(st.get("range", 0.0))) > 0.0:
 		tail += "  施法距离 %s" % _vals(st["range"])
 	return head + body + tail

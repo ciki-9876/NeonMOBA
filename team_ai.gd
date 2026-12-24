@@ -59,9 +59,9 @@ func _power(list: Array) -> float:
 	var dps := 0.0
 	for h in list:
 		hp += (float(h.hp) + float(h.barrier)) / maxf(0.25, h.armor_mult(h.armor_val()))
-		dps += h.atk_dmg() / maxf(h.atk_interval(), 0.2) + float(h.level) * 6.0
+		dps += h.atk_dmg() / maxf(h.atk_interval(), 0.2) + 72.0
 		for s in ["q", "w", "r"]:
-			if h.sdef[s]["type"] != "passive" and int(h.sk[s]) > 0 and float(h.cds[s]) <= 0.0:
+			if h.sdef[s]["type"] != "passive" and float(h.cds[s]) <= 0.0:
 				dps += float(h.kit.est_damage(s)) * 0.12 + float(h.kit.est_heal(s)) * 0.08
 	return hp * dps
 
@@ -217,7 +217,7 @@ func slot(h) -> Vector2:
 	if not obj.is_empty() and bool(obj["open"]) and intent != "retreat":
 		# round mode, core open: everybody stands inside the core (capture needs presence)
 		var core: Vector2 = obj["pos"]
-		var r: float = float(g.rounds.CORE_R) * 0.55
+		var r: float = g.rounds.obj.radius() * 0.55
 		match h.role():
 			"tank":
 				return core + enemy_dir * r * 0.5

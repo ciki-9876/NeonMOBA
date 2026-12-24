@@ -22,15 +22,24 @@ func _initialize() -> void:
 	var a = gm.heroes[0]   # aegis
 	var d = gm.heroes[2]   # drift
 	var e = gm.heroes[3]   # frost (foe)
-	# fixed panel: no attributes, levels don't change stats
+	# fixed panel: no attributes, no levels
 	check("defense curve", near(gm.def_mult(100.0), 0.5) and near(gm.def_mult(0.0), 1.0) and gm.def_mult(-50.0) > 1.0)
 	check("aegis panel def", near(a.armor_val(), 53.0), str(a.armor_val()))
 	check("drift interval (E passive +40%)", near(d.atk_interval(), 0.97 / (float(d.ST["as"]) / 100.0 * Tune.ATTACK_SPEED_MULT)), str(d.atk_interval()))
 	var as0: float = float(d.ST["as"])
 	var hp0: float = a.max_hp
-	a.level += 5
 	a.recalc()
-	check("levels give no stats", near(a.max_hp, hp0))
+	check("recalc is stable", near(a.max_hp, hp0))
+	# no levels (2026-12-23): every skill has one number per field and is castable from the first second
+	var arrays := []
+	for hid in load("res://heroes_db.gd").ORDER:
+		var sks: Dictionary = load("res://heroes_db.gd").HEROES[hid]["skills"]
+		for s in sks:
+			for f in ["mana", "cd", "range", "radius"]:
+				if (sks[s] as Dictionary).get(f, 0.0) is Array:
+					arrays.append("%s.%s.%s" % [hid, s, f])
+	check("no per-level numbers left in the hero data", arrays.is_empty(), str(arrays))
+	check("the ultimate works from the first round", a.sv("r", "cd") > 0.0 and a.cast_error("r", null) == "", a.cast_error("r", null))
 	# items: stats
 	d.inv = ["chip", "blade", "core"]
 	d.recalc()
@@ -92,14 +101,12 @@ func _initialize() -> void:
 	gm.buy_for(a, "chipx", false)
 	check("特化芯片 patches the right-click", near(a.sv("w", "cd"), cd0 - 3.0), "%.1f" % a.sv("w", "cd"))
 	check("特化芯片 takes no slot", a.inv.is_empty() or not a.inv.has("chipx"))
-	var rcd: float = a.sv("r", "cd") if int(a.sk["r"]) > 0 else -1.0
+	var rcd: float = a.sv("r", "cd")
 	gm.buy_for(a, "protocol", false)
 	check("终极协议 owned", a.has_scepter())
-	if rcd > 0.0:
-		check("终极协议 patches R", near(a.sv("r", "cd"), rcd - 10.0), "%.1f" % a.sv("r", "cd"))
+	check("终极协议 patches R", near(a.sv("r", "cd"), rcd - 10.0), "%.1f" % a.sv("r", "cd"))
 	gm.sell_for(a, a.inv.find("protocol"))
-	if rcd > 0.0:
-		check("selling 终极协议 restores R", near(a.sv("r", "cd"), rcd))
+	check("selling 终极协议 restores R", near(a.sv("r", "cd"), rcd))
 	check("shared HeroesDB untouched", near(float(a.def["skills"]["w"]["cd"]), cd0))
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

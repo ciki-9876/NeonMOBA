@@ -233,8 +233,8 @@ func _pad(tm: int) -> void:
 	arena_lights.append(St.omni(w3, p + Vector3(0, 1.6, 0), c, 1.6, 5.5))
 
 func _core() -> void:
-	core_node = K.pivot(arena, p3(gm.rounds.core_pos()))
-	var r: float = gm.rounds.CORE_R * U
+	core_node = K.pivot(arena, p3(gm.rounds.obj.pos()))
+	var r: float = gm.rounds.obj.radius() * U
 	var q := MeshInstance3D.new()
 	q.mesh = _quad(r * 2.0 * 1.06)
 	core_mat = _area_mat(2, ALLY, r)
@@ -250,7 +250,7 @@ func _core() -> void:
 	core_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in cr.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).layers = 2      # not lit by the lamp that sits inside it
-	core_light = St.omni(w3, p3(gm.rounds.core_pos()) + Vector3(0, 1.8, 0), Color("b9a8ff"), 1.3, 5.0)
+	core_light = St.omni(w3, p3(gm.rounds.obj.pos()) + Vector3(0, 1.8, 0), Color("b9a8ff"), 1.3, 5.0)
 	core_light.light_cull_mask = 1
 	arena_lights.append(core_light)
 
@@ -778,10 +778,10 @@ func _draw_bars() -> void:
 		for q in range(1, 5):
 			bars.draw_rect(Rect2(o + Vector2(w * q / 5.0 - 0.5, 0), Vector2(1, 7)), Color(INK, 0.7))
 		bars.draw_rect(Rect2(o + Vector2(0, 8.5), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.45, 0.62, 1.0))
-		# level badge on the left end
+		# role badge on the left end
 		bars.draw_circle(o + Vector2(-8, 5), 10.0, INK)
 		bars.draw_circle(o + Vector2(-8, 5), 8.0, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(h.role(), Tok.T2))
-		bars.draw_string(Tok.pixel, o + Vector2(-18, 9.5), str(h.level), HORIZONTAL_ALIGNMENT_CENTER, 20, 12, INK)
+		Art.draw_role(bars, o + Vector2(-8, 5), 5.0, h.role(), INK)
 		var nm: String = str(h.display_name())
 		_label(o + Vector2(-20, -8), nm, w + 40, 13, Color.WHITE if h.is_player else col.lightened(0.45))
 		# what the hero is casting or charging
@@ -996,11 +996,11 @@ func frame(delta: float) -> void:
 	_sync_shots()
 	_sync_marks()
 	var r = gm.rounds
-	core_mat.set_shader_parameter("t", tt if r.core_open() else 0.0)
-	core_mat.set_shader_parameter("k", r.capture[_viewer()])
-	core_mat.set_shader_parameter("k2", r.capture[1 - _viewer()])
-	core_mat.set_shader_parameter("boost", 1.6 if r.core_open() else 0.7)
-	core_beam.visible = r.core_open()
+	core_mat.set_shader_parameter("t", tt if r.obj.is_open() else 0.0)
+	core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))
+	core_mat.set_shader_parameter("k2", r.obj.progress(1 - _viewer()))
+	core_mat.set_shader_parameter("boost", 1.6 if r.obj.is_open() else 0.7)
+	core_beam.visible = r.obj.is_open()
 	(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
 	(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07
 	var keep := []

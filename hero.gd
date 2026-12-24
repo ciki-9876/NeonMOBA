@@ -22,10 +22,6 @@ var god := false
 var hp_mult := 1.0
 var regen_bonus := 0.0
 
-var level := 1
-var xp := 0.0
-var skill_points := 1
-var sk := {"q": 0, "w": 0, "e": 0, "r": 0}
 var cds := {"q": 0.0, "w": 0.0, "e": 0.0, "r": 0.0}
 var mana := 0.0
 var mana_max := 1.0
@@ -164,12 +160,6 @@ func display_name() -> String:
 	return str(def["short"])
 
 func reset_full() -> void:
-	level = 1
-	xp = 0.0
-	skill_points = 1
-	sk = {"q": 0, "w": 0, "e": 0, "r": 0}
-	if is_c3():
-		sk["w"] = 1   # the right-click skill is never levelled: it is there from the start and scales with attributes
 	cds = {"q": 0.0, "w": 0.0, "e": 0.0, "r": 0.0}
 	inv = []
 	gold = 600.0
@@ -291,14 +281,7 @@ func has_scepter() -> bool:
 	return false
 
 func sv(s: String, key: String) -> float:
-	var lv: int = int(sk.get(s, 0))
-	if lv <= 0 or not sdef.has(s):
-		return 0.0
-	var v = sdef[s].get(key, 0.0)
-	if v is Array:
-		var arr: Array = v
-		return float(arr[mini(lv, arr.size()) - 1])
-	return float(v)
+	return float(sdef[s].get(key, 0.0)) if sdef.has(s) else 0.0
 
 func skill_cd(s: String) -> float:
 	var c: float = sv(s, "cd") - float(kit.cd_reduction(s))
@@ -317,7 +300,8 @@ const STAT_KEYS := ["hp", "hpr", "mana", "mpr", "atk", "as", "def", "res", "ms",
 ## old rune keys still accepted
 const STAT_ALIAS := {"dmg": "atk", "armor": "def", "amp": "pow", "mr": "res"}
 
-## Fixed hero panel (def["stats"]) + items + runes + passives. Levels only give skill points.
+## Fixed hero panel (def["stats"]) + items + runes + passives. There are no levels: every skill has one set of numbers
+## (what used to be the maximum level) and works from the first second of the map (2026-12-23).
 func recalc() -> void:
 	_sync_skill_mods()
 	var hp_frac := 1.0
@@ -407,50 +391,11 @@ func support_mult() -> float:
 func pow_mult() -> float:
 	return 1.0 + float(ST.get("pow", 0.0))
 
-# ============================================================ levels & skills
-func xp_need() -> float:
-	return 60.0 + 30.0 * level + 2.0 * level * level
-
-func gain_xp(v: float) -> void:
-	if level >= 25 or dead:
-		return
-	xp += v
-	while xp >= xp_need() and level < 25:
-		xp -= xp_need()
-		level += 1
-		skill_points += 1
-		recalc()
-		g.on_level_up(self)
-
-## heroes rebuilt for the 3C scheme (right-click signature skill in slot "w")
-func is_c3() -> bool:
-	return bool(def.get("c3", false))
-
-func can_learn(s: String) -> bool:
-	if skill_points <= 0:
-		return false
-	if s == "w" and is_c3():
-		return false
-	var lv: int = int(sk[s])
-	var mx: int = int(sdef[s]["max"])
-	if s == "r":
-		return lv < mx and level >= [6, 12, 18][lv]
-	return lv < mx and lv < int((level + 1) / 2)
-
-func learn(s: String) -> bool:
-	if not can_learn(s):
-		return false
-	skill_points -= 1
-	sk[s] = int(sk[s]) + 1
-	recalc()
-	return true
-
+# ============================================================ skills
 func cast_error(s: String, tgt) -> String:
 	var st: Dictionary = sdef[s]
 	if st["type"] == "passive":
 		return "%s是被动技能" % st["name"]
-	if int(sk[s]) <= 0:
-		return "技能尚未学习"
 	if silence > 0.0:
 		return "你被沉默了！"
 	if has_buff("taunt"):
@@ -728,7 +673,7 @@ func steer_point(p: Vector2) -> Vector2:
 		_path = PackedVector2Array()
 		return p
 	if _path.is_empty() or _path_goal.distance_to(p) > 48.0 or g.t - _path_t > 0.8:
-		_path = g.terrain.path(position, p, radius + 2.0)
+		_path = g.terrain.path(position, p, radius + 2.0, team == 1)
 		_path_goal = p
 		_path_t = g.t
 	while _path.size() > 1 and (position.distance_to(_path[0]) < 14.0 or not g.terrain.seg_blocked(position, _path[1], radius)):
