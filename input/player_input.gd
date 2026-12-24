@@ -1,6 +1,8 @@
 extends Node2D
 ## Player control (3C): WASD move, mouse aim, left button = basic attack (hold to keep firing),
-## right button = the hero's signature skill (hold to charge when it charges), Q / E / R = skills toward the cursor.
+## right button = the hero's signature skill, Q / E / R = skills toward the cursor.
+## Every skill is hold-to-preview: key down shows what it would cover (game/preview.gd), key up casts it; the right button or
+## Esc drops a Q / E / R preview. A skill that charges starts charging on key down and fires on key up, as before.
 ## Writes the hero's virtual controller (hero.gd ctl_*) every frame; the AI writes the same controller.
 ## (split out of the old monolithic main.gd — see docs/架构说明.md)
 
@@ -13,6 +15,7 @@ const HeroesDB = preload("res://heroes_db.gd")
 const ItemsDB = preload("res://items_db.gd")
 const Grid = preload("res://view/grid.gd")
 const Ring = preload("res://view/ring.gd")
+const Preview = preload("res://game/preview.gd")
 
 const MatchT = preload("res://game/match.gd")
 var gm: MatchT
@@ -29,7 +32,8 @@ var mnu: MenusT
 var app: Node = null
 
 # player control
-var targeting := ""
+const SKILL_KEYS := {KEY_Q: "q", KEY_E: "e", KEY_R: "r"}
+var targeting := ""        # the skill whose key is held (its preview is on screen)
 var selected: Node2D = null
 var right_held := false
 var right_t := 0.0
@@ -48,6 +52,9 @@ func _pause_hint() -> void:
 		+ "\n[ S 屏幕震动：%s    H 命中顿帧：%s ]" % [FxPrefs.on_off(FxPrefs.shake), FxPrefs.on_off(FxPrefs.hitstop)]
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and not ev.pressed and SKILL_KEYS.has(ev.physical_keycode):
+		_release(str(SKILL_KEYS[ev.physical_keycode]))
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		var k: int = ev.physical_keycode
 		if gm.state == C.S.MENU:
@@ -132,9 +139,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if k == KEY_X:
 				gm.rounds.decline_revive(gm.player)
 				return
-		var key_map := {KEY_Q: "q", KEY_E: "e", KEY_R: "r"}
-		if key_map.has(k):
-			_press(str(key_map[k]))
+		if SKILL_KEYS.has(k):
+			_begin(str(SKILL_KEYS[k]))
 		elif k == KEY_F6 and bool(gm.last_cfg.get("setup", {}).get("league_watch", false)):
 			hd.toast("观战中：比赛由 AI 进行", Color(0.6, 1.0, 1.0), 2.0)
 		elif k == KEY_F6:
@@ -151,8 +157,50 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		if ev.button_index == MOUSE_BUTTON_RIGHT:
 			right_held = ev.pressed
-			if ev.pressed:
+			if not ev.pressed:
+				_release("w")
+			elif targeting != "" and targeting != "w":
+				targeting = ""                       # drops the preview; the right-click skill stays unused
+				vw.sfx("select", 0.7, -10.0, 0.1)
+			elif gm.player.sdef["w"].has("charge"):
 				_press("w")
+			else:
+				_begin("w")
+
+## key down: check what can be checked without an aim, then show the preview until the key comes up
+func _begin(s: String) -> void:
+	var p = gm.player
+	if p == null or p.dead or gm.autopilot or gm.state != C.S.PLAY:
+		return
+	var err: String = "正在蓄力" if p.charging != "" else p.ready_error(s)
+	if err != "":
+		_deny(err)
+		return
+	targeting = s
+
+## key up: cast what was being previewed (nothing when the preview was dropped or another key took over)
+func _release(s: String) -> void:
+	if targeting != s:
+		return
+	targeting = ""
+	if gm.state == C.S.PLAY and not gm.paused and not shp.shop_open:
+		_press(s)
+
+## the picture of the held skill; {} when nothing is held. A charging skill shows its shape at the current charge
+func preview() -> Dictionary:
+	var p = gm.player
+	if p == null or p.dead or gm.autopilot or gm.state != C.S.PLAY:
+		return {}
+	if targeting != "":
+		return Preview.of(p, targeting, p.ctl_aim)
+	if p.charging != "":
+		return Preview.of(p, p.charging, p.ctl_aim, p.charge)
+	return {}
+
+## a key let go while the window is in the background never arrives: drop the preview instead of casting later
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		targeting = ""
 
 func _press(s: String) -> void:
 	if gm.player == null or gm.player.dead or gm.autopilot:
@@ -241,5 +289,5 @@ func _inp_match_ended(_win: bool) -> void:
 func _inp_tick() -> void:
 	if selected != null and (not is_instance_valid(selected) or (not selected.is_hero and selected.dead)):
 		selected = gm.player
-	if gm.player != null and targeting != "" and (gm.player.dead or (gm.player.silence > 0.0 and targeting != "attack")):
+	if targeting != "" and (gm.player == null or gm.player.dead or gm.player.silence > 0.0 or gm.autopilot or gm.paused or shp.shop_open):
 		targeting = ""

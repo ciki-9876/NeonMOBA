@@ -184,6 +184,10 @@ func _draw_bolts(o: Node2D) -> void:
 ## the player's aim: crosshair line toward the cursor up to the basic attack's reach; charge line for charge skills
 func _draw_aim(o: Node2D, h) -> void:
 	var dir := Vector2.from_angle(h.face)
+	var pv: Dictionary = inp.preview() if not hd.bc_watch else {}
+	if not pv.is_empty():
+		_draw_preview(o, h, pv)
+		return
 	if h.charging != "":
 		var cfg: Dictionary = h.charge_cfg()
 		var lc := Color(3.0, 2.4, 0.6, 0.9) if h.charge >= 1.0 else Color(2.6, 0.6, 0.5, 0.3 + 0.5 * h.charge)
@@ -196,6 +200,30 @@ func _draw_aim(o: Node2D, h) -> void:
 		var r: float = h.bolt_reach()
 		o.draw_line(h.position + dir * (h.radius + 10.0), h.position + dir * r, Color(0.6, 2.0, 2.4, 0.18), 1.5)
 		o.draw_arc(h.position, h.atk_range(), h.face - 0.25, h.face + 0.25, 8, Color(0.6, 2.0, 2.4, 0.35), 2.0)
+
+## what the held skill would cover (game/preview.gd), and a mark around everybody it would touch
+func _draw_preview(o: Node2D, h, pv: Dictionary) -> void:
+	var col: Color = Color(0.45, 0.9, 0.6) if bool(pv["friend"]) else Color(0.4, 0.85, 1.0)
+	if h.charging != "" and h.charge >= 1.0:
+		col = Color(1.0, 0.84, 0.42)
+	var a: Vector2 = pv["a"]
+	var b: Vector2 = pv["b"]
+	if float(pv["range"]) > 0.0 and float(pv["range"]) < 2000.0:
+		o.draw_arc(a, float(pv["range"]), 0, TAU, 72, Color(1, 1, 1, 0.35), 2.0)
+	var kind: String = str(pv["kind"])
+	if (kind == "line" or kind == "dash") and a.distance_to(b) > 4.0:
+		var n: Vector2 = (b - a).normalized()
+		var s: Vector2 = n.orthogonal() * float(pv["w"]) * 0.5
+		var from: Vector2 = a + n * minf(60.0, a.distance_to(b) * 0.5)
+		o.draw_colored_polygon(PackedVector2Array([from + s, b + s, b - s, from - s]), Color(col, 0.18))
+		o.draw_polyline(PackedVector2Array([from + s, b + s, b - s, from - s]), Color(col, 0.9), 2.5)
+	elif kind == "ally" and pv["unit"] != null and pv["unit"] != h:
+		o.draw_line(a, b, Color(col, 0.6), 3.0)
+	if float(pv["r"]) > 0.0:
+		o.draw_circle(pv["c"], float(pv["r"]), Color(col, 0.14))
+		o.draw_arc(pv["c"], float(pv["r"]), 0, TAU, 64, Color(col, 0.9), 2.5)
+	for u in pv["hit"]:
+		o.draw_arc(u.position, u.hit_r + 14.0, 0, TAU, 32, Color(0.45, 0.9, 0.6) if u.team == h.team else Color(1.0, 0.55, 0.36), 3.5)
 
 ## where the mouse points in the arena (the 3D view projects it onto its floor)
 func aim_point() -> Vector2:

@@ -5,6 +5,8 @@ extends RefCounted
 const PATH := "user://gm_checks.cfg"
 
 const LIST := [
+	{"id": "hold", "new": true, "title": "按住预览、松开释放", "go": "charge", "how": "对着木桩按住 Q、R，看范围画得准不准、够不够清楚；松开才放出去。按住时点右键或 Esc 取消。看手感会不会觉得慢。"},
+	{"id": "hitbox", "new": true, "title": "受击判定变大", "go": "charge", "how": "让瞄准线从木桩脚底圈的边上擦过去。圈内和圈边稍外一点都该打中。"},
 	{"id": "cart", "new": true, "title": "推车 · 长街", "go": "cart", "how": "亲手推一张图。看车速合不合适、站到车边的感觉、小车挡不挡视线、快输时能不能追回来。"},
 	{"id": "nolevel", "new": true, "title": "去掉等级以后", "go": "nolevel", "how": "开局就有全部技能，大招是原来的满级。看大招会不会太强，血条左边的职业标志认不认得出。"},
 	{"id": "charge", "title": "右键蓄力", "go": "charge", "how": "对着木桩按住右键再松开。看蓄力条、镜头拉高和松手时机。"},

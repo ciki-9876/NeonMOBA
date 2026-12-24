@@ -95,6 +95,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	is_player = player
 	is_hero = true
 	radius = float(def["radius"]) * Tune.HERO_RADIUS_MULT
+	hit_r = Tune.hit_radius(radius)
 	base_col = def["col"]
 	var ks: Script = load(str(def["kit"]))
 	kit = ks.new()
@@ -394,8 +395,22 @@ func pow_mult() -> float:
 # ============================================================ skills
 func cast_error(s: String, tgt) -> String:
 	var st: Dictionary = sdef[s]
+	var err := ready_error(s)
+	if err != "":
+		return err
+	if st["type"] == "unit" and not is_foe(tgt):
+		return "需要选择一个对方单位"
+	if st["type"] == "unit" and not g.has_los(position, tgt.position):
+		return "被地形挡住了"
+	if st["type"] == "ally" and not is_ally(tgt):
+		return "需要选择一个友方英雄"
+	return str(kit.check(s, tgt))
+
+## the part of cast_error that does not depend on where the hero aims (asked when the key goes down)
+func ready_error(s: String) -> String:
+	var st: Dictionary = sdef[s]
 	if st["type"] == "passive":
-		return "%s是被动技能" % st["name"]
+		return "「%s」是被动技能，一直生效" % st["name"]
 	if silence > 0.0:
 		return "你被沉默了！"
 	if has_buff("taunt"):
@@ -404,13 +419,7 @@ func cast_error(s: String, tgt) -> String:
 		return "技能冷却中"
 	if mana < sv(s, "mana"):
 		return "魔法不足"
-	if st["type"] == "unit" and not is_foe(tgt):
-		return "需要选择一个对方单位"
-	if st["type"] == "unit" and not g.has_los(position, tgt.position):
-		return "被地形挡住了"
-	if st["type"] == "ally" and not is_ally(tgt):
-		return "需要选择一个友方英雄"
-	return str(kit.check(s, tgt))
+	return ""
 
 func is_foe(u) -> bool:
 	return u != null and is_instance_valid(u) and u.team != team and u.targetable() and g.visible_to(u, team)

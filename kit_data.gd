@@ -151,7 +151,7 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 			for u in g.foes_all(h.team):
 				var rel: Vector2 = u.position - a
 				var tp: float = clampf(rel.dot(dir), 0.0, ln)
-				if (rel - dir * tp).length() < w / 2.0 + float(u.radius):
+				if g.touches(u, a + dir * tp, w / 2.0):
 					out.append(u)
 			return out
 	return []
@@ -281,7 +281,7 @@ func tick_world(d: float) -> void:
 					done = true
 					break
 				for u in g.foes_in(h.team, p, float(sh["w"]) / 2.0):
-					if sh["hit"].has(u):
+					if sh["hit"].has(u) or not g.touches(u, p, float(sh["w"]) / 2.0):
 						continue
 					sh["hit"][u] = true
 					if u.is_hero:
@@ -574,6 +574,8 @@ func tip(s: String) -> String:
 	var typ_name: String = {"passive": "被动", "no_target": "主动·无目标", "point": "主动·地点", "unit": "主动·对方单位",
 		"ally": "主动·友方英雄", "unit_or_point": "主动·单位或地点"}[st["type"]]
 	var head := "%s %s（%s）\n" % [("右键" if s == "w" else s.to_upper()), st["name"], ("大招 · " if s == "r" else "") + typ_name]
+	if st["type"] == "passive":
+		head = "被动 %s%s\n" % [st["name"], "（大招）" if s == "r" else ""]      # no key: there is nothing to press
 	if st.has("note"):
 		head += str(st["note"]) + "\n"
 	var body := ""

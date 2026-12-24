@@ -36,6 +36,7 @@ var orb_ringq: MeshInstance3D
 var spawn_q: Array = []
 var aim_strip: MeshInstance3D
 var aim_m: StandardMaterial3D
+var pv_pool: Array = []    # quads of the skill preview (see _sync_preview)
 var line_pool: Array = []
 var hole_pool: Array = []
 var sticks: MultiMeshInstance3D
@@ -526,7 +527,7 @@ func _sync_heroes(d: float) -> void:
 			(mi as MeshInstance3D).set_instance_shader_parameter("flash", float(s["flash"]) * 0.5)
 		var b: MeshInstance3D = s["base"]
 		b.position = p3(h.position, 0.03)
-		b.scale = Vector3.ONE * (1.05 + h.radius * 0.012)
+		b.scale = Vector3.ONE * (h.hit_r * U / 0.40)      # the ring (0.80 of the half quad) is exactly the hit radius
 		(s["bm"] as ShaderMaterial).set_shader_parameter("k", h.face)
 
 # ============================================================ projectiles and ground areas
@@ -1000,6 +1001,62 @@ func _match_nodes() -> void:
 	aim_m = K.add_glow(Color(0.6, 0.95, 1.0, 0.16), 1.0)
 	aim_strip = K.part(cur3, K.rbox(Vector3(1.0, 0.005, 0.05), 0.002, 1), aim_m)
 	aim_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pv_pool = []
+
+const AIM := preload("res://toy/aim.gdshader")
+const PV_HARM := Color("5fd8ff")
+const PV_FRIEND := Color("6fe39a")
+
+## one flat quad of the preview, taken from the pool: centre and size in world units of the 2D plane, yaw = direction
+func _pv_quad(i: int, kind: int, c: Vector2, sz: Vector2, ang: float, col: Color, y: float, full := 1.0) -> int:
+	if i >= pv_pool.size():
+		var q := MeshInstance3D.new()
+		q.mesh = _quad(1.0)
+		var m := ShaderMaterial.new()
+		m.shader = AIM
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cur3.add_child(q)
+		pv_pool.append(q)
+	var n: MeshInstance3D = pv_pool[i]
+	n.visible = true
+	n.position = p3(c, y)
+	n.rotation.y = -ang
+	n.scale = Vector3(sz.x * U, 1.0, sz.y * U)
+	var mm: ShaderMaterial = n.material_override
+	mm.set_shader_parameter("kind", kind)
+	mm.set_shader_parameter("col", col)
+	mm.set_shader_parameter("size", sz * U if kind == 0 else Vector2(sz.x * U * 0.5, 0.0))
+	mm.set_shader_parameter("t", tt)
+	mm.set_shader_parameter("full", full)
+	return i + 1
+
+## what the held skill would cover (game/preview.gd), and a turning mark around everybody it would touch
+func _sync_preview(o: Dictionary) -> void:
+	var i := 0
+	if not o.is_empty():
+		var col: Color = PV_FRIEND if bool(o["friend"]) else PV_HARM
+		var a: Vector2 = o["a"]
+		var b: Vector2 = o["b"]
+		var h = gm.player
+		if float(o["range"]) > 0.0 and float(o["range"]) < 2000.0:
+			i = _pv_quad(i, 2, a, Vector2.ONE * float(o["range"]) * 2.0, 0.0, Color(1, 1, 1, 0.9), 0.028)
+		var kind: String = str(o["kind"])
+		if kind == "line" or kind == "dash":
+			var ln: float = a.distance_to(b)
+			if ln > 4.0:
+				var c := col
+				if h.charging != "" and h.charge >= 1.0:
+					c = Color("ffd76a")
+				i = _pv_quad(i, 0, a.lerp(b, 0.5), Vector2(ln, float(o["w"])), (b - a).angle(), c, 0.044)
+		elif kind == "ally" and o["unit"] != null and o["unit"] != h:
+			i = _pv_quad(i, 0, a.lerp(b, 0.5), Vector2(a.distance_to(b), 16.0), (b - a).angle(), Color(col, 0.7), 0.044)
+		if float(o["r"]) > 0.0:
+			i = _pv_quad(i, 1, o["c"], Vector2.ONE * float(o["r"]) * 2.0, 0.0, col, 0.040)
+		for u in o["hit"]:
+			i = _pv_quad(i, 3, u.position, Vector2.ONE * u.hit_r * 2.7, 0.0, PV_FRIEND if u.team == h.team else Color("ff8a5c"), 0.052)
+	for j in range(i, pv_pool.size()):
+		(pv_pool[j] as Node3D).visible = false
 
 func _sync_marks() -> void:
 	var r = gm.rounds
@@ -1020,7 +1077,9 @@ func _sync_marks() -> void:
 		for i in 3:
 			(orb_node.get_node("ring%d" % i) as Node3D).rotation += Vector3(0.03, 0.02 + i * 0.01, 0.0)
 	var h = gm.player
-	aim_strip.visible = h != null and not h.dead and not hd.bc_watch and r.phase != "post"
+	var pv: Dictionary = inp.preview() if h != null and not hd.bc_watch else {}
+	_sync_preview(pv)
+	aim_strip.visible = h != null and not h.dead and not hd.bc_watch and r.phase != "post" and pv.is_empty()
 	if aim_strip.visible:
 		var reach: float = h.melee_reach() if bool(h.def["melee"]) else h.bolt_reach()
 		var col := Color(0.6, 0.95, 1.0, 0.15)

@@ -19,6 +19,7 @@ const Hands = preload("res://game/hands.gd")
 const Terrain = preload("res://game/terrain.gd")
 const Maps = preload("res://game/maps.gd")
 const Commentary = preload("res://game/league/commentary.gd")
+const Tune = preload("res://game/tuning.gd")
 
 signal world_cleared
 signal match_started
@@ -431,14 +432,14 @@ func foes_in_arc(tm: int, p: Vector2, dir: Vector2, reach: float, arc: float) ->
 			out.append(u)
 			continue
 		# angular half-size of the body widens the cone slightly
-		var slack: float = asin(clampf(float(u.radius) / dl, 0.0, 1.0))
+		var slack: float = asin(clampf(float(u.hit_r) / dl, 0.0, 1.0))
 		if absf(dir.angle_to(rel)) <= arc * 0.5 + slack and has_los(p, u.position):
 			out.append(u)
 	return out
 
 func spawn_bolt(h, p: Vector2, dir: Vector2, dmg: float, info: Dictionary) -> void:
 	bolts.append({"owner": h, "team": h.team, "pos": p, "dir": dir, "speed": h.proj_speed(), "left": h.bolt_reach(),
-		"dmg": dmg, "info": info, "r": 8.0, "trail": p, "start": p, "range": h.atk_range(),
+		"dmg": dmg, "info": info, "r": Tune.BOLT_R, "trail": p, "start": p, "range": h.atk_range(),
 		"pierce": int(h.sp().get("pierce", 0)), "hit": []})
 	sfx("attack", rng.randf_range(1.1, 1.3), -10.0)
 
@@ -462,7 +463,7 @@ func _update_bolts(d: float) -> void:
 			if (b["hit"] as Array).has(u):
 				continue
 			var cp: Vector2 = Geometry2D.get_closest_point_to_segment(u.position, p0, p1)
-			if cp.distance_to(u.position) <= float(u.radius) + float(b["r"]):
+			if touches(u, cp, float(b["r"])):
 				var along: float = p0.distance_to(cp)
 				if along < best:
 					best = along
@@ -520,9 +521,14 @@ func arena_center() -> Vector2:
 func foes_in(tm: int, p: Vector2, r: float) -> Array:
 	var out := []
 	for h in heroes:
-		if h.team != tm and h.targetable() and p.distance_to(h.position) < r + h.radius:
+		if h.team != tm and h.targetable() and p.distance_to(h.position) < r + h.hit_r:
 			out.append(h)
 	return out
+
+## does something half wide (a bolt, a skill shot, a beam) passing through p hit u? The ring counts, but not through a wall
+func touches(u, p: Vector2, half: float) -> bool:
+	var dd: float = p.distance_to(u.position)
+	return dd <= half + float(u.radius) or (dd <= half + float(u.hit_r) and has_los(p, u.position))
 
 func foes_all(tm: int) -> Array:
 	var out := []
