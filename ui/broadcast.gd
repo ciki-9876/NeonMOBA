@@ -1101,8 +1101,8 @@ func _fill_detail() -> void:
 			tr.size = Vector2(32, 32)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			detail.add_child(tr)
-		_lbl(detail, str(SKILL_KEYS[i][1]), Tok.TX_12, Tok.T3, sx, 16, 26, HORIZONTAL_ALIGNMENT_RIGHT)
 		var sk: Dictionary = def.get("skills", {}).get(k, {})
+		_lbl(detail, "被动" if str(sk.get("type", "")) == "passive" else str(SKILL_KEYS[i][1]), Tok.TX_12, Tok.T3, sx, 16, 26, HORIZONTAL_ALIGNMENT_RIGHT)
 		_lbl(detail, str(sk.get("name", "")), Tok.TX_12, Tok.T1, sx + 4, 52, 92, HORIZONTAL_ALIGNMENT_CENTER)
 	if hid == suggest and hover == "" and sel == "":
 		_box(detail, 250, 10, 40, 20, Tok.a(Tok.AMBER, 0.15), Tok.AMBER)

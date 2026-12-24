@@ -88,8 +88,7 @@ func _beam(dir: Vector2, hit: Dictionary, chg: float) -> void:
 	for e in g.foes_all(h.team):
 		var rel: Vector2 = e.position - a
 		var tp: float = clampf(rel.dot(dir), 0.0, qlen)
-		var perp: float = (rel - dir * tp).length()
-		if perp < w / 2.0 + float(e.radius) and not hit.has(e):
+		if not hit.has(e) and g.touches(e, a + dir * tp, w / 2.0):
 			hit[e] = true
 			e.charged = 5.0
 			g.damage(h, e, dmg, "skill", "magic", dir * 0.5)
@@ -156,7 +155,7 @@ func tick_world(d: float) -> void:
 			if bool(e.boss): k = 0.08
 			elif bool(e.is_hero): k = 0.3
 			e.pull = to.normalized() * minf(480.0, dist * 5.0) * k
-			if dist < r + float(e.radius):
+			if dist < r + float(e.hit_r):
 				g.damage(h, e, dps * d, "dot", "magic")
 		if Engine.get_process_frames() % 3 == 0:
 			var a: float = randf() * TAU          # cosmetic: never from the match rng (it would depend on the frame rate)

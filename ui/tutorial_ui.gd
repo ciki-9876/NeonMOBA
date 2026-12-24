@@ -338,10 +338,14 @@ func _sample(delta: float) -> void:
 			elif p.charging != "w":
 				_charge_max = 0.0
 		"cast":
+			var need := 0                       # a passive never goes on cooldown: only what can be cast counts
 			for s in ["q", "e", "r"]:
+				if p.sdef[s]["type"] == "passive":
+					continue
+				need += 1
 				if float(p.cds[s]) > 0.0:
 					_cd_seen[s] = true
-			if _cd_seen.size() >= 3:
+			if _cd_seen.size() >= need:
 				_tick("cast")
 		"ops_done":
 			_done_t += delta

@@ -102,7 +102,7 @@ func _q_land() -> void:
 	for e in g.foes_all(h.team):
 		var rel: Vector2 = e.position - a
 		var tp: float = clampf(rel.dot(dir), 0.0, slen)
-		if (rel - dir * tp).length() < w / 2.0 + float(e.radius):
+		if g.touches(e, a + dir * tp, w / 2.0):
 			g.damage(h, e, dmg, "skill", "phys", dir * 0.6)
 			if not e.dead:
 				e.mark = float(h.sdef["w"]["mark"])

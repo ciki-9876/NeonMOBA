@@ -10,6 +10,7 @@ extends RefCounted
 
 const Profiles = preload("res://game/profiles.gd")
 const ItemsDB = preload("res://items_db.gd")
+const Tune = preload("res://game/tuning.gd")
 
 var h
 var g
@@ -330,9 +331,9 @@ func _try_dodge() -> bool:
 		var away := Vector2.ZERO
 		if th["kind"] == "area":
 			var dist: float = h.position.distance_to(p)
-			if dist > float(th["r"]) + h.radius or float(th["t"]) > 1.0:
+			if dist > float(th["r"]) + h.hit_r or float(th["t"]) > 1.0:
 				continue
-			away = (h.position - p).normalized() * (float(th["r"]) - dist + h.radius + 50.0)
+			away = (h.position - p).normalized() * (float(th["r"]) - dist + h.hit_r + 30.0)
 		else:
 			var dir: Vector2 = th["dir"]
 			var rel: Vector2 = h.position - p
@@ -340,9 +341,9 @@ func _try_dodge() -> bool:
 			if along < 0.0 or along > minf(float(th["left"]), float(th["speed"]) * 0.7):
 				continue
 			var side: float = rel.dot(dir.orthogonal())
-			if absf(side) > float(th["w"]) * 0.5 + h.radius + 10.0:
+			if absf(side) > float(th["w"]) * 0.5 + h.hit_r + 6.0:
 				continue
-			away = dir.orthogonal() * (signf(side) if side != 0.0 else 1.0) * (float(th["w"]) * 0.5 + h.radius + 60.0)
+			away = dir.orthogonal() * (signf(side) if side != 0.0 else 1.0) * (float(th["w"]) * 0.5 + h.hit_r + 40.0)
 		if away == Vector2.ZERO:
 			continue
 		var is_bolt: bool = bool(th.get("bolt", false))
@@ -354,6 +355,13 @@ func _try_dodge() -> bool:
 			return true
 		return false
 	return false
+
+## how much the aim error is stretched so that the bigger hit radius does not make the AI land more (Tune.aim_scale).
+## extra: a bigger target also forgives strafing and a late lead; measured, bolts 72% -> 71%, skill shots 76% -> 74–80%
+const AIM_BOLT := 1.3
+const AIM_SKILL := 1.12
+func _aim_k(half: float, extra: float) -> float:
+	return Tune.aim_scale(20.8, half) * extra
 
 func _roles(s: String) -> Array:
 	return meta(s).get("roles", [])
@@ -381,7 +389,7 @@ func _count_in(units: Array, p: Vector2, r: float) -> Vector2:
 	var hc := 0.0
 	var oc := 0.0
 	for u in units:
-		if p.distance_to(u.position) < r + float(u.radius) * 0.5:
+		if p.distance_to(u.position) < r + float(u.hit_r) * 0.5:
 			if bool(u.is_hero):
 				hc += 1.0
 			else:
@@ -523,7 +531,8 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 					cast_lock = 0.5
 					return
 	# terrain: break line of sight behind a pillar / wall instead of running in the open
-	if g.terrain != null and chaser != null and cd < 480.0 and (_cover_end < 0.0 or g.t < _cover_end) and _roll("cover", 2.0) < _aware01():
+	# (not when the captain called everybody back: then straight to the spot)
+	if dest == Vector2.INF and g.terrain != null and chaser != null and cd < 480.0 and (_cover_end < 0.0 or g.t < _cover_end) and _roll("cover", 2.0) < _aware01():
 		var threats := []
 		for u in foe_heroes:
 			if h.position.distance_to(u.position) < 900.0:
@@ -733,7 +742,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 		var rad: float = float(h.kit.skill_radius(s))
 		var est: float = float(h.kit.est_damage(s))
 		var lead: Vector2 = t.vel * 0.3 if t_hero else Vector2.ZERO
-		var err: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf() * aim_err * g.turn(h.team)
+		var err: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf() * aim_err * _aim_k(rad if rad > 0.0 else 0.5 * float(h.sdef[s].get("width", 60.0)), AIM_SKILL) * g.turn(h.team)
 		var pos: Vector2 = t.position + lead + err
 		var tgt = t if as_unit else null
 		var cnt := Vector2(1.0 if t_hero else 0.0, 0.0 if t_hero else 1.0)
@@ -1221,7 +1230,7 @@ func _drive(d: float) -> void:
 	h.ctl_fire = false
 	# a new swing / shot starts: sample this shot's aim error
 	if h.atk_phase == 1 and _last_phase != 1:
-		_aim_off = Vector2.from_angle(g.rng.randf() * TAU) * sqrt(g.rng.randf()) * aim_err * 0.6 * g.turn(h.team)
+		_aim_off = Vector2.from_angle(g.rng.randf() * TAU) * sqrt(g.rng.randf()) * aim_err * 0.6 * _aim_k(Tune.BOLT_R, AIM_BOLT) * g.turn(h.team)
 	_last_phase = h.atk_phase
 	if h.casting():
 		_aim_at(_cast_unit.position if _cast_unit != null and is_instance_valid(_cast_unit) else _cast_aim, d)
@@ -1281,7 +1290,7 @@ func _shoot(u, d: float) -> void:
 	var dist: float = h.position.distance_to(u.position)
 	if melee:
 		_aim_at(u.position, d)
-		h.ctl_fire = dist <= h.melee_reach() + float(u.radius) - 4.0
+		h.ctl_fire = dist <= h.melee_reach() + float(u.hit_r) - 4.0
 	else:
 		_aim_at(_lead(u, h.proj_speed()), d)
 		h.ctl_fire = dist <= h.bolt_reach() * 0.85 and g.has_los(h.position, u.position)

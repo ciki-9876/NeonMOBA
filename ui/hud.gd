@@ -43,6 +43,7 @@ var deny_lbl: Label
 var toast_box: VBoxContainer
 var feed_box: VBoxContainer
 var hero_name_lbl: Label
+var hold_lbl: Label
 var hp_fill: ColorRect
 var hp_txt: Label
 var mp_fill: ColorRect
@@ -276,6 +277,15 @@ func _build_ui() -> void:
 	_order_bg = _block(Tok.a(Tok.BG1, 0.95), Tok.LINE, 18, 8)
 	hud.add_child(order_strip)
 
+	# what letting go of the held key does
+	hold_lbl = _label(14, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
+	hold_lbl.position = Vector2(126, -40)
+	hold_lbl.size = Vector2(350, 26)
+	hold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hold_lbl.add_theme_stylebox_override("normal", _dsb(Tok.a(Tok.BG0, 0.82), 13))
+	hold_lbl.visible = false
+	root.add_child(hold_lbl)
+
 	# ---- selected unit panel
 	sel_panel = PanelContainer.new()
 	_place(sel_panel, Control.PRESET_BOTTOM_LEFT, 16, -300, 300, 150)
@@ -389,7 +399,7 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	ml.position = Vector2(size + 5, 35)
 	ml.size = Vector2(36, 16)
 	box.add_child(ml)
-	slots[key] = {"box": box, "icon": icon, "cd": cdr, "cdl": cdl, "mana": ml, "size": size}
+	slots[key] = {"box": box, "icon": icon, "cd": cdr, "cdl": cdl, "mana": ml, "size": size, "cap": cap, "key": kl}
 
 ## re-skin the skill bar for the player's hero
 func _setup_hud() -> void:
@@ -401,6 +411,14 @@ func _setup_hud() -> void:
 		if key != "attr":
 			(sl["icon"] as TextureRect).texture = gm.TEX[icons[key]]
 			(sl["box"] as Control).tooltip_text = str(gm.player.kit.tip(key))
+			# a passive has nothing to press: the cap says so instead of naming a key
+			var pas: bool = gm.player.sdef[key]["type"] == "passive"
+			var cap: Panel = sl["cap"]
+			cap.size = Vector2(34 if pas or key == "w" else 24, 24)
+			cap.add_theme_stylebox_override("panel", _block(Color("8f86c9") if pas else Tok.T1, Color("5d5499") if pas else Tok.T3, 7, 0))
+			var kl: Label = sl["key"]
+			kl.text = "被动" if pas else "右键" if key == "w" else key.to_upper()
+			kl.size = cap.size - Vector2(0, 3)
 
 func _load_best() -> void:
 	if FileAccess.file_exists("user://neondrift2.save"):
@@ -648,6 +666,9 @@ func _update_fx_ui(delta: float) -> void:
 	mp_fill.size.x = 406.0 * clampf(p.mana / p.mana_max, 0.0, 1.0)
 	mp_txt.text = "%d / %d   +%.1f" % [int(p.mana), int(p.mana_max), p.mp_regen()]
 	silence_icon.visible = p.silence > 0.0
+	hold_lbl.visible = inp.targeting != ""
+	if hold_lbl.visible:
+		hold_lbl.text = "松开 %s 释放「%s」    %s取消" % ["右键" if inp.targeting == "w" else inp.targeting.to_upper(), p.sdef[inp.targeting]["name"], "Esc " if inp.targeting == "w" else "右键 "]
 	for s in slots:
 		var sl: Dictionary = slots[s]
 		var size: float = sl["size"]
