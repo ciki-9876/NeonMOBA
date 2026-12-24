@@ -1,9 +1,11 @@
 extends SceneTree
 ## 对战画面取图：同一场对局（同种子）快进到指定时刻，截图或录一段。
 ##   -- --view 3d --seed 11 --times 31.5,40.2 --out /tmp/m3 [--scan 1] [--clip 30,38,30] [--watch 1]
+## 队长指挥：--orders core,focus [--order_lead 0.6] 在每个截图时刻之前 0.6 秒（对局时间）发出这些指令。指令：gather fight back core
+## focus（离主角最近的可见对手） protect（第一个活着的队友） protect:self。发指令时自动关掉 AI 托管（托管时不能指挥），主角从那一刻起站着不动。
 const C = preload("res://game/consts.gd")
 const Profiles = preload("res://game/profiles.gd")
-var opt := {"view": "3d", "seed": "11", "a": "ember,anchor,seer", "b": "blade,frost,lumen", "times": "", "out": "", "scan": "0", "clip": "", "map": "core_pillars", "watch": "0", "pitch": "52", "fov": "27", "wide": "1.0", "auto": "1", "shop": "0", "hands": "0"}
+var opt := {"view": "3d", "seed": "11", "a": "ember,anchor,seer", "b": "blade,frost,lumen", "times": "", "out": "", "scan": "0", "clip": "", "map": "core_pillars", "watch": "0", "pitch": "52", "fov": "27", "wide": "1.0", "auto": "1", "shop": "0", "hands": "0", "orders": "", "order_lead": "0.6"}
 var main: Node
 var f := 0
 var started := false
@@ -13,6 +15,7 @@ var clip: Array = []
 var clip_i := 0
 var last_scan := -1.0
 var best: Array = []
+var ordered := false     # the orders for the coming shot are out
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -107,9 +110,14 @@ func _process(_d: float) -> bool:
 	var tg: float = _next_target()
 	if tg > 1e8:
 		return true
-	if gm.t < tg - lead - 0.1:
-		_ff(gm, tg - lead)
+	var order_lead := float(opt["order_lead"])
+	var ff_lead := maxf(lead, order_lead + 0.2) if str(opt["orders"]) != "" else lead
+	if gm.t < tg - ff_lead - 0.1:
+		_ff(gm, tg - ff_lead)
 		return false
+	if str(opt["orders"]) != "" and not ordered and gm.t >= tg - order_lead:
+		ordered = true
+		_order(gm)
 	Engine.time_scale = 3.0 if gm.t < tg - 0.25 else 1.0
 	if gm.t < tg:
 		return false
@@ -128,8 +136,34 @@ func _process(_d: float) -> bool:
 		print("note shot %.1f at %.2f" % [tg, gm.t])
 		times.pop_front()
 		cap = 0
+		ordered = false
 		Engine.time_scale = 1.0
 	return false
+
+## give the captain's orders of --orders, as the keys would (game/orders.gd)
+func _order(gm) -> void:
+	gm.set_autopilot(false)
+	for spec in str(opt["orders"]).split(",", false):
+		var parts: PackedStringArray = spec.split(":")
+		var id := parts[0]
+		var unit = null
+		if id == "focus":
+			var bd := 1e9
+			for h in gm.heroes:
+				var d: float = h.position.distance_to(gm.player.position)
+				if h.team != gm.player.team and not h.dead and gm.visible_to(h, gm.player.team) and d < bd:
+					bd = d
+					unit = h
+		elif id == "protect":
+			if parts.size() > 1 and parts[1] == "self":
+				unit = gm.player
+			else:
+				for h in gm.orders.mates():
+					if not h.dead:
+						unit = h
+						break
+		var why: String = gm.orders.give(id, unit)
+		print("note order %s at %.2f %s" % [spec, gm.t, "ok" if why == "" else why])
 
 func _clip(gm) -> bool:
 	# one rendered frame = 1 / fps of match time

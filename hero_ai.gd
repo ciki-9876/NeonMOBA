@@ -4,6 +4,8 @@ extends RefCounted
 ##    (data kits infer this from their effects; hand-written kits declare it in heroes_db.gd)
 ##  * team play comes from the team brain (team_ai.gd): intent, focus target, peel requests,
 ##    formation slot by role (tank front, carry behind, support at the back)
+##  * the player's team mates also follow the captain's orders (game/orders.gd); dodging, crowd control and staying
+##    alive below 12% health always come first
 ## The same AI plays any hero, as an ally or as an enemy.
 
 const Profiles = preload("res://game/profiles.gd")
@@ -45,6 +47,21 @@ var obj_discipline := 0.7   # awareness: chance to stay on the objective instead
 ## means reacting sooner, never flip-flopping more: key -> [value, expires_at]
 var _rolls := {}
 var _pressure := false
+var team01 := 0.5           # teamwork 0..1 on the D41 curve: how fast a captain's order is followed (game/orders.gd)
+var lead_mult := 1.0        # the captain's 决断 (game/hands.gd follow): × how long team mates take to follow
+## the captain's orders this think (game/orders.gd); "" / {} = none
+var _stance := ""
+var _mark := {}
+## how far from the captain / beyond the core circle the fight may go under 集合 / 守核心
+const GATHER_ZONE := 420.0
+const CORE_ZONE := 260.0
+var _hold_ground := false   # holding a spot: fight what is in reach, never chase
+var _no_wait := false       # ordered in: the backline does not wait for the frontline
+
+## stored apart from engage_delay, which apply_profile() computes again whenever the pressure changes
+func set_lead(m: float) -> void:
+	engage_delay *= m / lead_mult
+	lead_mult = m
 
 func setup(hero, game, difficulty: int) -> void:
 	h = hero
@@ -91,8 +108,9 @@ func apply_profile(p: Dictionary, swing := {}) -> void:
 	decide_err = lerpf(0.6, 0.04, _steep(float(e["decision"])))
 	greed = 1.0
 	var tw: float = _steep(float(e["teamwork"]))
+	team01 = tw
 	follow = lerpf(FOLLOW_LO, 1.0, tw)
-	engage_delay = lerpf(ENGAGE_HI, 0.0, tw)
+	engage_delay = lerpf(ENGAGE_HI, 0.0, tw) * lead_mult
 	lone = lerpf(LONE_HI, 0.0, tw)
 	# tuning hook: profile["ai_over"] = {"dodge": 0.0, ...} overrides any parameter above (sim --ai_a)
 	var over: Dictionary = p.get("ai_over", {})
@@ -163,6 +181,13 @@ func update(d: float) -> void:
 		return
 	if (h.casting() or h.charging != "") and cast_lock > 0.0:
 		return
+	_stance = ""
+	_mark = {}
+	_hold_ground = false
+	_no_wait = false
+	if g.orders != null:
+		_stance = str(g.orders.stance_for(h).get("id", ""))
+		_mark = g.orders.mark_for(h)
 	var brain = g.brain(h.team)
 	if brain != null and brain.engage_ok:
 		_eng_t += react
@@ -178,18 +203,27 @@ func update(d: float) -> void:
 	_update_retreat(hpf, foe_heroes, brain)
 	if retreating and not was_retreating:
 		_cover_end = -1.0
-	if _try_orb():
+	if not _stance in ["gather", "back", "core"] and _try_orb():
 		return
 	if retreating:
 		if _try_support(foe_heroes, brain):
 			return
-		_do_retreat(foe_heroes)
+		if _stance == "back":
+			_fall_back(foe_heroes, brain.order_slot(h, "back"))
+		else:
+			_do_retreat(foe_heroes)
 		return
 	# supports look after the team first
 	if _try_support(foe_heroes, brain):
 		return
 	target = _pick_target(foes, brain)
-	if _objective_leash(brain):
+	if _stance != "":
+		_follow_stance(foes, foe_heroes, brain)
+		return
+	if _mark.get("id", "") == "protect" and _threatened(_mark["unit"], foe_heroes):
+		_follow_protect(foes, foe_heroes, brain)
+		return
+	if not (_mark.get("id", "") == "focus" and target == _mark["unit"]) and _objective_leash(brain):
 		return
 	if target == null:
 		_roam(brain)
@@ -391,11 +425,40 @@ func _burst_potential() -> float:
 			total += float(h.kit.est_damage(s))
 	return total
 
+## the health share below which this hero disengages on his own judgement
+func _retreat_limit(near: int) -> float:
+	var limit := 0.18 / greed
+	if h.role() == "tank":
+		limit = 0.15
+	limit *= maxf(0.2, 1.0 + _roll_n("retreat", decide_err, 3.0))
+	if near >= 2:
+		limit += 0.08
+	return limit
+
+func _killable() -> bool:
+	return target != null and h.valid(target) and bool(target.is_hero) and float(target.hp) < _burst_potential() * 0.6
+
 func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
+	if _stance == "back":
+		retreating = true
+		return
 	var near := 0
 	for u in foe_heroes:
 		if h.position.distance_to(u.position) < 900.0:
 			near += 1
+	if _stance != "":
+		# an order replaces the team's read of the fight: only his own health still sends him back.
+		# 开打: half the usual line; below 12% he still runs
+		var line := _retreat_limit(near)
+		if _stance == "fight":
+			line *= 0.5
+		if retreating:
+			retreating = hpf < 0.12 or (hpf < line and near > 0)
+		else:
+			retreating = hpf < 0.12 or (hpf < line and near > 0 and not _killable())
+		if retreating and _stance == "fight":
+			g.orders.note_low(h)
+		return
 	if retreating:
 		var team_ok: bool = brain == null or brain.intent != "retreat"
 		if g.rounds != null:
@@ -409,13 +472,8 @@ func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
 		if (hpf > 0.85 or (near == 0 and hpf > 0.55)) and team_ok:
 			retreating = false
 		return
-	var limit := 0.18 / greed
-	if h.role() == "tank":
-		limit = 0.15
-	limit *= maxf(0.2, 1.0 + _roll_n("retreat", decide_err, 3.0))
-	if near >= 2:
-		limit += 0.08
-	var killable: bool = target != null and h.valid(target) and bool(target.is_hero) and float(target.hp) < _burst_potential() * 0.6
+	var limit := _retreat_limit(near)
+	var killable := _killable()
 	if brain != null and brain.intent == "retreat" and not killable and near > 0:
 		retreating = true
 	elif hpf < limit and near > 0 and not killable:
@@ -423,9 +481,19 @@ func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
 	elif hpf < 0.12:
 		retreating = true
 
-func _do_retreat(foe_heroes: Array) -> void:
+## "撤": skills to get away while someone is on him, otherwise straight to the spot; no attacking
+func _fall_back(foe_heroes: Array, dest: Vector2) -> void:
+	for u in foe_heroes:
+		if h.position.distance_to(u.position) < 550.0:
+			_do_retreat(foe_heroes, dest)
+			return
+	_move(dest)
+
+func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 	var home: Vector2 = g.home_pos(h.team)
-	if g.rounds != null:
+	if dest != Vector2.INF:
+		home = dest
+	elif g.rounds != null:
 		# disengage toward the team (or just away from the nearest foe), not all the way home
 		var brain = g.brain(h.team)
 		var pull: Vector2 = home
@@ -543,6 +611,8 @@ func _try_support(foe_heroes: Array, brain) -> bool:
 					u = maxf(u, 46.0 + (15.0 if a.role() == "carry" else 0.0))
 			if a == h:
 				u *= 0.9
+			if _mark.get("id", "") == "protect" and a == _mark["unit"]:
+				u *= 1.35
 			if u > best_u:
 				best_u = u
 				best_s = s
@@ -575,6 +645,13 @@ func _can_interrupt(dist: float) -> bool:
 	return false
 
 func _pick_target(foes: Array, brain):
+	var ward = null
+	if not _mark.is_empty():
+		var mu = _mark["unit"]
+		if _mark["id"] == "protect":
+			ward = mu
+		elif h.valid(mu) and mu.targetable() and g.visible_to(mu, h.team) and h.position.distance_to(mu.position) <= 1300.0:
+			return mu       # 集火: no second thoughts
 	var best = null
 	var bs := -1e9
 	var peel_t = null
@@ -602,6 +679,8 @@ func _pick_target(foes: Array, brain):
 				s += 140.0
 			if u == peel_t:
 				s += 140.0
+			if ward != null and u.position.distance_to(ward.position) < 600.0:
+				s += 90.0 if h.role() == "carry" else 200.0
 			if u.disabled():
 				s += 30.0
 			# D36/D41: an enemy charging a shot / a charge can be interrupted by hard crowd control. Seeing it in time
@@ -632,7 +711,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 	var t_hero: bool = bool(t.is_hero)
 	var t_disabled: float = t.disable_left() if t_hero else 0.0
 	var los: bool = g.has_los(h.position, t.position)
-	var committed: bool = brain == null or (brain.engage_ok and _eng_t >= engage_delay) or h.role() == "tank" or dist < h.atk_range() + 60.0
+	var committed: bool = _stance == "fight" or brain == null or (brain.engage_ok and _eng_t >= engage_delay) or h.role() == "tank" or dist < h.atk_range() + 60.0
 	if not committed and _roll("commit", 3.0) < decide_err * COMMIT_K:
 		committed = true   # poor decision making: commits before the frontline is in
 	for s in ["r", "q", "w", "e"]:
@@ -648,6 +727,8 @@ func _try_skills(t, foes: Array, brain) -> bool:
 		var roles: Array = m.get("roles", [])
 		if "team_heal" in roles:
 			continue
+		if _hold_ground and "gap_close" in roles and dist > h.atk_range() + float(t.radius) + 20.0:
+			continue    # holding a spot: no dashing out after someone
 		var aim: String = str(m.get("aim", "target"))
 		var as_unit: bool = typ == "unit" or (typ == "unit_or_point" and aim == "unit")
 		if not _ready_skill(s, t if as_unit else null):
@@ -750,7 +831,7 @@ func _attack(t, foe_heroes: Array, brain) -> void:
 				return
 	# backline waits for the frontline before walking into the fight
 	var lone_wolf: bool = _roll("lone", 3.0) < lone
-	if brain != null and bool(t.is_hero) and not lone_wolf and (h.role() != "tank" or brain.intent == "setup"):
+	if brain != null and not _no_wait and bool(t.is_hero) and not lone_wolf and (h.role() != "tank" or brain.intent == "setup"):
 		var in_range: bool = dist <= h.atk_range() + float(t.radius) + 40.0
 		if not in_range and (not brain.engage_ok or brain.intent == "group" or brain.intent == "hold" or brain.intent == "setup"):
 			var slot: Vector2 = brain.slot(h)
@@ -758,6 +839,103 @@ func _attack(t, foe_heroes: Array, brain) -> void:
 				_move(slot)
 			return
 	_engage(t)
+
+# ------------------------------------------------------------ the captain's orders (game/orders.gd)
+## a stance replaces the objective leash, the roaming and the brush checks ("撤" is the retreat branch in update())
+func _follow_stance(foes: Array, foe_heroes: Array, brain) -> void:
+	match _stance:
+		"fight":
+			_no_wait = true
+			if target == null:
+				_amove(_hunt_point(brain))
+			elif not _try_skills(target, foes, brain):
+				_attack(target, foe_heroes, brain)
+		"gather":
+			var p: Vector2 = brain.order_slot(h, "gather")
+			_hold_area(g.player.position, p, GATHER_ZONE, foes, foe_heroes, brain)
+		"core":
+			var obj: Dictionary = g.objective(h.team)
+			var center: Vector2 = obj["pos"] if bool(obj["open"]) else obj["stage"]
+			_hold_area(center, brain.order_slot(h, "core"), float(g.rounds.CORE_R) + CORE_ZONE, foes, foe_heroes, brain)
+
+## "开打" with nobody in sight: to where someone was last seen, otherwise the core
+func _hunt_point(brain) -> Vector2:
+	var best: Vector2 = g.rounds.core_pos()
+	var bd := 1e9
+	for gh in brain.ghosts:
+		var p: Vector2 = gh[1]
+		var d: float = h.position.distance_to(p)
+		if d < bd and d > 100.0:
+			bd = d
+			best = p
+	return best
+
+## the fight belongs around `center`: whoever comes into the zone is fought as usual (skills, dashes, kiting; the focus
+## target first), nobody is chased out of it, and with nobody there everyone stands on his slot. (First version: stand
+## still and only hit what is in reach. It lost 25 points of win rate: a team that does not move gets kited.)
+func _hold_area(center: Vector2, slot: Vector2, zone: float, foes: Array, foe_heroes: Array, brain) -> void:
+	if h.position.distance_to(center) > zone:
+		_guard(slot, target)
+		return
+	var t = target
+	if t == null or t.position.distance_to(center) > zone:
+		t = null
+		var bd := 1e9
+		for u in foes:
+			var d: float = h.position.distance_to(u.position)
+			if d < bd and u.targetable() and u.position.distance_to(center) <= zone:
+				bd = d
+				t = u
+	if t != null:
+		_no_wait = true
+		if not _try_skills(t, foes, brain):
+			_attack(t, foe_heroes, brain)
+		return
+	_hold_ground = true
+	if target != null and _reachable(target) and _try_skills(target, foes, brain):
+		return
+	_guard(slot, target)
+
+## within reach of the basic attack or of a ready offensive skill, without dashing to him
+func _reachable(u) -> bool:
+	var d: float = h.position.distance_to(u.position) - float(u.radius)
+	if d <= h.atk_range() + 20.0:
+		return true
+	for s in ["q", "w", "e", "r"]:
+		var typ: String = h.sdef[s]["type"]
+		if typ == "passive" or typ == "ally" or int(h.sk[s]) <= 0 or float(h.cds[s]) > 0.0:
+			continue
+		var roles: Array = _roles(s)
+		if "gap_close" in roles or not ("nuke" in roles or "disable" in roles or "aoe" in roles or "soft" in roles):
+			continue
+		if d <= _reach(s):
+			return true
+	return false
+
+## is an opponent close to the one being protected? If not, nobody has to stand guard: the team plays on as usual
+func _threatened(ward, foe_heroes: Array) -> bool:
+	for u in foe_heroes:
+		if u.position.distance_to(ward.position) < 600.0:
+			return true
+	return false
+
+## "保护" without a stance: stand near the protected one, fight who comes close to him. Tanks and supports do not
+## chase anyone further than 500 from him; a carry keeps picking his own fights
+func _follow_protect(foes: Array, foe_heroes: Array, brain) -> void:
+	var ward = _mark["unit"]
+	var t = target
+	var free: bool = h.role() == "carry"
+	var near_ward: bool = t != null and t.position.distance_to(ward.position) <= 500.0
+	if t != null and (free or near_ward or (h.position.distance_to(ward.position) <= 500.0 and _reachable(t))):
+		_no_wait = near_ward or not free
+		_hold_ground = not (near_ward or free)
+		if not _try_skills(t, foes, brain):
+			if near_ward or free:
+				_attack(t, foe_heroes, brain)
+			else:
+				_engage(t)
+		return
+	_guard(brain.order_slot(h, "protect"), t)
 
 func _roam(brain) -> void:
 	if brain != null and _roll("lone", 3.0) < lone:
@@ -976,7 +1154,7 @@ func _shop_rounds() -> void:
 ## the hero's controller input exactly like a player would: a move direction, an aim point, fire, held keys.
 ##   mechanics -> aim error of every basic attack (sampled per shot) and how well it strafes
 ##   reaction  -> how quickly the aim follows the target (aim lag) and dodging (bolts included, see _try_dodge)
-var mode := "idle"          # idle | move | amove | attack
+var mode := "idle"          # idle | move | amove | attack | guard
 var goal := Vector2.ZERO
 var goal_unit = null
 var _cast_aim := Vector2.ZERO
@@ -1001,6 +1179,12 @@ func _amove(p: Vector2) -> void:
 
 func _engage(u) -> void:
 	mode = "attack"
+	goal_unit = u
+
+## walk to p, shooting whatever is in range (u first) without stepping after it
+func _guard(p: Vector2, u) -> void:
+	mode = "guard"
+	goal = p
 	goal_unit = u
 
 ## cast toward a unit or a point; charge skills are held until the wanted charge is reached
@@ -1063,6 +1247,8 @@ func _drive(d: float) -> void:
 		h.ctl_hold = h.charge < _charge_goal and not leaving
 		if mode == "attack":
 			_kite(goal_unit, d)
+		elif mode == "guard":
+			_steer(goal)
 		return
 	h.ctl_hold = false
 	match mode:
@@ -1076,6 +1262,15 @@ func _drive(d: float) -> void:
 				_kite(f, d)
 			else:
 				_steer(goal)
+				_aim_at(goal, d)
+		"guard":
+			_steer(goal)
+			var gu = goal_unit
+			if gu == null or not h.is_foe(gu) or h.position.distance_to(gu.position) > h.atk_range() + float(gu.radius):
+				gu = g.nearest_foe(h.team, h.position, h.atk_range() + 40.0)
+			if gu != null:
+				_shoot(gu, d)
+			else:
 				_aim_at(goal, d)
 		"attack":
 			var u = goal_unit

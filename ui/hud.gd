@@ -10,6 +10,7 @@ const TeamAI = preload("res://team_ai.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const ItemsDB = preload("res://items_db.gd")
 const Commentary = preload("res://game/league/commentary.gd")
+const Orders = preload("res://game/orders.gd")
 const Grid = preload("res://view/grid.gd")
 const Ring = preload("res://view/ring.gd")
 
@@ -71,6 +72,10 @@ var hero_bar: PanelContainer
 var hero_pic: TextureRect
 var end_dim: ColorRect
 var top_bar: Control
+## captain's orders (game/orders.gd): the bar in the lower left corner
+var order_strip: Control
+var _order_bg: StyleBoxFlat
+var _order_hinted := false       # the first-time hint counts once per map
 var attr_panel: PanelContainer
 var inv_panel: PanelContainer
 ## spectator layer (A4/A5/A6): player cards, icon kill feed, banners, camera strip
@@ -277,6 +282,15 @@ func _build_ui() -> void:
 	silence_icon.position = Vector2(470, -40)
 	silence_icon.visible = false
 	root.add_child(silence_icon)
+
+	# ---- the captain's orders, left of the hero panel and as tall
+	order_strip = Control.new()
+	_place(order_strip, Control.PRESET_BOTTOM_LEFT, 12, -138, 354, 128)
+	order_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	order_strip.visible = false
+	order_strip.draw.connect(_draw_orders)
+	_order_bg = _block(Tok.a(Tok.BG1, 0.95), Tok.LINE, 18, 8)
+	hud.add_child(order_strip)
 
 	# ---- selected unit panel
 	sel_panel = PanelContainer.new()
@@ -762,6 +776,8 @@ func _update_board() -> void:
 
 func _hud_world_cleared() -> void:
 	end_dim.visible = false
+	order_strip.visible = false
+	_order_hinted = false
 	kf_entries.clear()
 	for c in banner_box.get_children():
 		c.queue_free()
@@ -839,6 +855,10 @@ func _draw_capture(o: Control, cx: float, y: float) -> void:
 func _update_rounds_hud(p) -> void:
 	var r = gm.rounds
 	top_bar.queue_redraw()
+	order_strip.visible = gm.orders != null and gm.state == C.S.PLAY and r.phase == "live" and not shp.shop_open and not bc_watch \
+		and gm.orders.locked() == ""
+	if order_strip.visible:
+		order_strip.queue_redraw()
 	if attr_panel != null:
 		attr_panel.visible = shp.shop_open and not bc_watch
 	score_rt.text = "[center][color=#62d2ff]%s  %d[/color]   [color=#c3bbe8]第 %d 回合 · %s[/color]   [color=#ff6f7e]%d  %s[/color][/center]" % [
@@ -920,6 +940,7 @@ func _hud_round_live(_n: int) -> void:
 	_announce("开战！", Color(1.0, 0.85, 0.35), 0.9)
 	if shp.shop_open:
 		shp._close_shop()
+	_order_hint()
 
 func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 	var r = gm.rounds
@@ -932,6 +953,62 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 		var streak: int = r.loss_streak[gm.player.team]
 		var pay: float = r.WIN_PAY if w == gm.player.team else r.loss_pay(streak)
 		toast("回合收入 +%d 金%s" % [int(pay), "（连败 %d，补偿递增；下回合可原价卖出一件装备）" % streak if w != gm.player.team else ""], Color(1.0, 0.85, 0.3), 4.0)
+
+# ============================================================ captain's orders
+## told once at the start of the fight, on at most 3 maps, until the player has given an order (kept in the settings)
+func _order_hint() -> void:
+	if _order_hinted or gm.orders == null or gm.orders.locked() != "" or bc_watch or GameSettings.orders_used or GameSettings.orders_hints >= 3:
+		return
+	_order_hinted = true
+	GameSettings.orders_hints += 1
+	GameSettings.save_all()
+	toast("你是队长：按 1–4 指挥全队，指着对手或队友按 F", Tok.WARN, 6.0)
+
+## one order block: lit while the order is out, with the time left along its lower edge
+func _order_block(r: Rect2, key: String, active: Dictionary) -> Color:
+	var lit: bool = not active.is_empty()
+	order_strip.draw_style_box(_dsb(Tok.CYAN if lit else Tok.BG2, 10), r)
+	var cap := Rect2(r.position + Vector2(5, 5), Vector2(18, 18))
+	order_strip.draw_style_box(_dsb(Tok.T1, 5), cap)
+	order_strip.draw_string(Tok.pixel if Tok.pixel != null else ThemeDB.fallback_font, cap.position + Vector2(0, 14), key, HORIZONTAL_ALIGNMENT_CENTER, 18, 14, Tok.BG0)
+	if lit:
+		var k: float = clampf((float(active["until"]) - gm.t) / float(Orders.DEFS[active["id"]]["dur"]), 0.0, 1.0)
+		var bar := Rect2(r.position + Vector2(6, r.size.y - 9), Vector2(r.size.x - 12, 5))
+		order_strip.draw_style_box(_dsb(Tok.a(Tok.BG0, 0.45), 2), bar)
+		order_strip.draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), Tok.BG0)
+	return Tok.BG0 if lit else Tok.T1
+
+func _draw_orders() -> void:
+	var od = gm.orders
+	if od == null or gm.player == null:
+		return
+	var f: Font = Tok.sans if Tok.sans != null else ThemeDB.fallback_font
+	var o := order_strip
+	o.draw_style_box(_order_bg, Rect2(Vector2.ZERO, o.size))
+	var ids := ["gather", "fight", "back", "core"]
+	for i in 4:
+		var r := Rect2(8 + i * 73, 8, 69, 54)
+		var col := _order_block(r, str(i + 1), od.stance if od.stance.get("id", "") == ids[i] else {})
+		o.draw_string(f, r.position + Vector2(0, 40), str(Orders.DEFS[ids[i]]["name"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, col)
+	var fr := Rect2(8, 66, 288, 52)
+	var fcol := _order_block(fr, "F", od.mark)
+	var title: String = str(Orders.DEFS[od.mark["id"]]["name"]) if not od.mark.is_empty() else "集火 / 保护"
+	o.draw_string(f, fr.position + Vector2(32, 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, fcol)
+	o.draw_string(f, fr.position + Vector2(32, 39), "指着对手或队友", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, fcol if not od.mark.is_empty() else Tok.T3)
+	# the two team mates: a grey ring until he has reacted, then a mint tick
+	var mates: Array = od.mates()
+	for i in mini(2, mates.size()):
+		var h = mates[i]
+		var box := Rect2(306, 15 + i * 58, 40, 40)
+		_draw_icon(o, h, box, Tok.side(h.team, gm.viewer_team()), 0.35 if h.dead else 1.0)
+		var state: String = od.state_of(h)
+		if state == "wait":
+			o.draw_arc(box.get_center(), 24.0, 0, TAU, 40, Tok.T3, 3.0)
+		elif state == "go":
+			o.draw_arc(box.get_center(), 24.0, 0, TAU, 40, Tok.SUPPORT, 3.0)
+			var c := box.end - Vector2(3, 3)
+			o.draw_circle(c, 9.0, Tok.SUPPORT)
+			o.draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 3), c + Vector2(5, -4)]), Tok.BG0, 2.5)
 
 # ============================================================ M4-5 转播 HUD
 const BC_CYAN := Tok.CYAN
