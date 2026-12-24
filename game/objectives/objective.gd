@@ -61,6 +61,10 @@ func ahead() -> int:
 func orb_from() -> Vector2:
 	return pos()
 
+## GM 测试台: put team tm at k (0..1) of the way, the other side at nothing; tm = -1: back to the start
+func gm_set(_tm: int, _k: float) -> void:
+	pass
+
 # ------------------------------------------------------------ the team AI's view
 ## {} outside the live phase, else {"pos", "open", "urgency": 0..1 (1 = contest it now), "stage": where to wait before it opens}
 func brief(tm: int) -> Dictionary:
@@ -89,6 +93,10 @@ func hud_line(_na: String, _nb: String, _air: bool) -> String:
 
 ## the toast at the start of a map
 func start_line() -> String:
+	return ""
+
+## how a round is won, in a few words (free battle)
+func short_line() -> String:
 	return ""
 
 ## the rule on the scoreboard (Tab)

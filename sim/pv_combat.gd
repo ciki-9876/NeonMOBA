@@ -18,6 +18,9 @@ func _initialize() -> void:
 		if kv.get_slice("=", 0) == "cap":
 			load("res://game/objectives/core.gd").fill_time = float(kv.get_slice("=", 1))
 			continue
+		if kv.get_slice("=", 0) == "cart":
+			load("res://game/objectives/cart.gd").speed_k = float(kv.get_slice("=", 1))
+			continue
 		load("res://game/rounds.gd").TUNE[kv.get_slice("=", 0)] = float(kv.get_slice("=", 1))
 	gm = MatchT.new()
 	root.add_child(gm)

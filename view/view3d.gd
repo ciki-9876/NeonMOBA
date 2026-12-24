@@ -4,6 +4,7 @@ extends "res://view/presenter.gd"
 const K := preload("res://toy/kit.gd")
 const Hs := preload("res://toy/heroes.gd")
 const St := preload("res://toy/stage.gd")
+const CartModel := preload("res://toy/cart_model.gd")
 const AREA := preload("res://toy/area.gdshader")
 const FLOOR := preload("res://toy/floor.gdshader")
 const U := 0.01
@@ -165,7 +166,10 @@ func _build_arena() -> void:
 			_brush(p3(t.brush[i][0]), float(t.brush[i][1]) * U, i)
 	for tm in 2:
 		_pad(tm)
-	_core()
+	if gm.rounds.obj.id == "cart":
+		_cart()
+	else:
+		_core()
 
 func _pillar(p: Vector3, r: float) -> void:
 	var n := K.pivot(arena, p)
@@ -253,6 +257,101 @@ func _core() -> void:
 	core_light = St.omni(w3, p3(gm.rounds.obj.pos()) + Vector3(0, 1.8, 0), Color("b9a8ff"), 1.3, 5.0)
 	core_light.light_cull_mask = 1
 	arena_lights.append(core_light)
+
+## 推车: the cart in its circle, the lamps along the track, a gate at each end
+var cart_n: Node3D
+var cart_flag: ShaderMaterial
+var cart_lamps: MultiMesh
+var cart_way := 0.0          # wheels: how far it has rolled
+var cart_s := 0.0
+const LAMPS := 41
+
+func _cart() -> void:
+	var o = gm.rounds.obj
+	core_node = K.pivot(arena, p3(o.pos()))
+	var r: float = o.radius() * U
+	var q := MeshInstance3D.new()
+	q.mesh = _quad(r * 2.0)
+	core_mat = _area_mat(4, Color(1, 1, 1), r)
+	q.material_override = core_mat
+	q.position.y = 0.024
+	core_node.add_child(q)
+	cart_n = CartModel.cart()
+	core_node.add_child(cart_n)
+	cart_flag = K.mat(Color.WHITE, {"emit": 0.35}).duplicate()
+	for mi in cart_n.get_node("flag").get_children():
+		(mi as MeshInstance3D).material_override = cart_flag
+	core_light = St.omni(w3, p3(o.pos()) + Vector3(0, 2.0, 0), Color("ffe2b8"), 0.9, 4.5)
+	core_light.light_cull_mask = 1
+	for mi in cart_n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 2      # not lit by its own lamp
+	arena_lights.append(core_light)
+	cart_s = 0.0
+	# the bed of the track, then its lamps: they take the colour of the side that is ahead, up to the cart
+	var bed := K.mat(Color("4a4390"), {"rim": 0.0, "line": 0.0})
+	for i in range(1, o.pts.size()):
+		var a: Vector2 = o.pts[i - 1]
+		var b: Vector2 = o.pts[i]
+		var seg := K.part(arena, K.rbox(Vector3(a.distance_to(b) * U + 0.05, 0.02, 0.62), 0.008), bed, p3((a + b) * 0.5, 0.008))
+		seg.rotation.y = -(b - a).angle()
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cart_lamps = MultiMesh.new()
+	cart_lamps.transform_format = MultiMesh.TRANSFORM_3D
+	cart_lamps.use_colors = true
+	cart_lamps.mesh = K.rbox(Vector3(0.07, 0.035, 0.50), 0.015)
+	cart_lamps.instance_count = LAMPS
+	for i in LAMPS:
+		var v: float = lerpf(-o.length, o.length, float(i) / float(LAMPS - 1))
+		var dv: Vector2 = o.point(v + 4.0) - o.point(v - 4.0)
+		cart_lamps.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -dv.angle()), p3(o.point(v), 0.03)))
+		cart_lamps.set_instance_color(i, Color(0.55, 0.50, 0.85))
+	var li := MultiMeshInstance3D.new()
+	li.multimesh = cart_lamps
+	li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.vertex_color_use_as_albedo = true
+	li.material_override = lm
+	arena.add_child(li)
+	for tm in 2:
+		var e: float = -o.length if tm == 0 else o.length
+		var gt := CartModel.gate(side_col(tm))
+		gt.position = p3(o.point(e))
+		gt.rotation.y = -(o.point(0.99 * e) - o.point(e)).angle()
+		arena.add_child(gt)
+
+func _sync_cart(d: float) -> void:
+	var o = gm.rounds.obj
+	var ps := p3(o.pos())
+	core_node.position = ps
+	core_light.position = ps + Vector3(0, 2.0, 0)
+	cart_way += (o.s - cart_s) * U / 0.24
+	cart_s = o.s
+	cart_n.rotation.y = lerp_angle(cart_n.rotation.y, -o.heading().angle(), 1.0 - exp(-6.0 * d))
+	for i in 4:
+		(cart_n.get_node("wheel%d" % i) as Node3D).rotation.z = -cart_way
+	var cr := cart_n.get_node("crystal") as Node3D
+	cr.rotation.y = tt * 0.9
+	cr.position.y = 1.12 + sin(tt * 1.7) * 0.05
+	(cart_n.get_node("flag") as Node3D).rotation.y = sin(tt * 3.4) * 0.22
+	var who: int = o.pushing
+	var c := Color(0.80, 0.78, 1.0)
+	if who == 2:
+		c = Tok.WARN
+	elif who >= 0:
+		c = side_col(who)
+	core_mat.set_shader_parameter("col", Color(c, 1.0 if o.is_open() else 0.45))
+	core_mat.set_shader_parameter("t", tt if o.is_open() else 0.0)
+	core_mat.set_shader_parameter("k", (o.heading() * (1.0 if who == 0 else -1.0)).angle())
+	core_mat.set_shader_parameter("k2", 1.0 if who == 0 or who == 1 else 0.0)
+	core_mat.set_shader_parameter("boost", 1.5)
+	cart_flag.set_shader_parameter("base", c)
+	cart_flag.set_shader_parameter("emit_col", c)
+	var lead: int = o.ahead()
+	for i in LAMPS:
+		var v: float = lerpf(-o.length, o.length, float(i) / float(LAMPS - 1))
+		var on: bool = lead >= 0 and v * o.s >= 0.0 and absf(v) <= absf(o.s)
+		cart_lamps.set_instance_color(i, side_col(lead).lightened(0.1) if on else Color(0.55, 0.50, 0.85))
 
 ## the venue around the platform: stands with a crowd and light sticks, big screens, light cones
 func _stands(R: float) -> void:
@@ -996,13 +1095,16 @@ func frame(delta: float) -> void:
 	_sync_shots()
 	_sync_marks()
 	var r = gm.rounds
-	core_mat.set_shader_parameter("t", tt if r.obj.is_open() else 0.0)
-	core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))
-	core_mat.set_shader_parameter("k2", r.obj.progress(1 - _viewer()))
-	core_mat.set_shader_parameter("boost", 1.6 if r.obj.is_open() else 0.7)
-	core_beam.visible = r.obj.is_open()
-	(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
-	(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07
+	if r.obj.id == "cart":
+		_sync_cart(maxf(delta, 0.0001))
+	else:
+		core_mat.set_shader_parameter("t", tt if r.obj.is_open() else 0.0)
+		core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))
+		core_mat.set_shader_parameter("k2", r.obj.progress(1 - _viewer()))
+		core_mat.set_shader_parameter("boost", 1.6 if r.obj.is_open() else 0.7)
+		core_beam.visible = r.obj.is_open()
+		(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
+		(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07
 	var keep := []
 	for q in pop:
 		q["t"] = float(q["t"]) + delta

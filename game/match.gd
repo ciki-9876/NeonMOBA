@@ -261,7 +261,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		set_autopilot(true)
 	if bool(setup.get("league", false)):
 		return   # league matches: the rules are known, keep the screen clean
-	toast("回合制 3V3：先赢 %d 个回合获胜，%s。按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, rounds.obj.start_line()], Tok.T2, 5.0)
+	toast("先赢 %d 个回合。%s。\n按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, rounds.obj.start_line()], Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
 var tut_recommend: Array = []     # item ids the shop highlights (the tutorial matches: the hero's first build items)
@@ -341,6 +341,9 @@ func threats_for(tm: int) -> Array:
 			out.append_array(h.kit.threats())
 	out.append_array(bolt_threats(tm))
 	return out
+
+func map_def() -> Dictionary:
+	return Maps.MAPS[map_id]
 
 ## the team objective for the AI brain (round mode); {} when there is none
 func objective(tm: int) -> Dictionary:

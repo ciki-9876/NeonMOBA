@@ -40,6 +40,11 @@ func update(d: float) -> void:
 func progress(tm: int) -> float:
 	return bar[tm]
 
+func gm_set(tm: int, k: float) -> void:
+	bar = [0.0, 0.0]
+	if tm >= 0:
+		bar[tm] = k
+
 func eta(tm: int) -> float:
 	return (1.0 - float(bar[tm])) / _rate()
 
@@ -57,6 +62,9 @@ func hud_line(na: String, nb: String, air: bool) -> String:
 
 func start_line() -> String:
 	return "第 %d 秒起占领中央核心" % int(UNLOCK)
+
+func short_line() -> String:
+	return "占满中央核心或全歼对手赢下回合"
 
 func rule_line() -> String:
 	return "第 %d 秒起中央核心开放，站在核心里且没有对手争夺就推进占领，占满或全歼对手赢下回合" % int(UNLOCK)

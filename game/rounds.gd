@@ -18,7 +18,7 @@ extends RefCounted
 ## The map mechanic (占领核心, ...) is a replaceable object: game/objectives/objective.gd says how to add one.
 
 const C = preload("res://game/consts.gd")
-const MECHANICS := {"core": preload("res://game/objectives/core.gd")}
+const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]

@@ -768,6 +768,9 @@ func _draw_capture(o: Control, cx: float, y: float) -> void:
 	var r = gm.rounds
 	if r.phase != "live" or not r.obj.is_open():
 		return
+	if r.obj.id == "cart":
+		_draw_cart_bar(o, cx, y)
+		return
 	for tm in 2:
 		var c: Color = Tok.side(tm, gm.viewer_team())
 		var k: float = clampf(r.obj.progress(tm), 0.0, 1.0)
@@ -776,6 +779,22 @@ func _draw_capture(o: Control, cx: float, y: float) -> void:
 		if k > 0.02:
 			var w: float = maxf(10.0, 146.0 * k)
 			o.draw_style_box(_dsb(c, 5), Rect2(x + 148.0 - w if tm == 0 else x + 2.0, y + 2, w, 8))
+
+## 推车: one track from gate to gate, filled from the middle to where the cart is
+func _draw_cart_bar(o: Control, cx: float, y: float) -> void:
+	var ob = gm.rounds.obj
+	var half := 150.0
+	o.draw_style_box(_dsb(Tok.a(Tok.BG0, 0.9), 6), Rect2(cx - half - 6, y, half * 2 + 12, 12))
+	var k: float = clampf(ob.s / ob.length, -1.0, 1.0)
+	if absf(k) > 0.02:
+		var c: Color = Tok.side(0 if k > 0.0 else 1, gm.viewer_team())
+		o.draw_style_box(_dsb(c, 4), Rect2(cx + minf(0.0, k) * half, y + 2, absf(k) * half, 8))
+	for tm in 2:
+		o.draw_style_box(_dsb(Tok.side(tm, gm.viewer_team()), 4), Rect2(cx - half - 12 if tm == 0 else cx + half + 4, y - 3, 8, 18))
+	o.draw_rect(Rect2(cx - 1, y + 1, 2, 10), Tok.T3)
+	var p := Vector2(cx + k * half, y + 6)
+	o.draw_circle(p, 10.0, Tok.BG0)
+	o.draw_circle(p, 8.0, Tok.WARN if ob.pushing in [-1, 2] else Tok.side(ob.pushing, gm.viewer_team()))
 
 func _update_rounds_hud(p) -> void:
 	var r = gm.rounds

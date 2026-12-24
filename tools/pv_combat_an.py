@@ -13,7 +13,8 @@ live=[r['live'] for r in R]; fight=[r['fight'] for r in R]; con=[r['contact'] fo
 print('live median %.1f  contact median %.1f  first kill median %.1f  fight secs median %.1f'%(st.median(live),st.median(con),st.median([r['kill1'] for r in R if r['kill1']>=0]),st.median(fight)))
 tot=sum(m['time'] for m in rows); buy=10*len(R); post=4*len(R)
 print('time share: buy %.0f%%  post %.0f%%  live %.0f%%  of which fight %.0f%% (share of whole map %.0f%%)'%(pct(buy,tot),pct(post,tot),pct(sum(live),tot),pct(sum(fight),sum(live)),pct(sum(fight),tot)))
-print('capture %.0f%% wipe %.0f%% time %.0f%%'%(pct(sum(r['reason']=='占领核心' for r in R),len(R)),pct(sum(r['reason']=='全歼' for r in R),len(R)),pct(sum(r['reason']=='时间到' for r in R),len(R))))
+GOAL=('占领核心','推到终点')
+print('objective %.0f%% wipe %.0f%% time %.0f%%'%(pct(sum(r['reason'] in GOAL for r in R),len(R)),pct(sum(r['reason']=='全歼' for r in R),len(R)),pct(sum(r['reason']=='时间到' for r in R),len(R))))
 k=[len(r['kills']) for r in R]; print('kills/round mean %.2f  zero-kill rounds %.0f%%'%(st.mean(k),pct(sum(x==0 for x in k),len(k))))
 u=[r['ults'] for r in R]; print('ults per round %.2f  casts per round %.1f'%(st.mean(u),st.mean(r['casts'] for r in R)))
 wn=[r for r in R if r['winner']>=0]
@@ -23,6 +24,8 @@ print('lead swings in a round: %s'%{i:round(pct(sum(r['swing']==i for r in R),le
 print('first blood side wins the round %.0f%%'%pct(sum(1 for r in wn if r['kills'] and r['kills'][0][1]==r['winner']),sum(1 for r in wn if r['kills'])))
 print('winner alive at end: %s'%{i:round(pct(sum(r['alive'][r['winner']]==i for r in wn),len(wn))) for i in range(4)})
 print('loser capture >=50%%: %.0f%%'%pct(sum(1 for r in wn if r['cap_max'][1-r['winner']]>=0.5),len(wn)))
+print('both sides >=20%% of the way: %.0f%%'%pct(sum(1 for r in R if min(r['cap_max'])>=0.2),len(R)))
+lw=sum(m['score'][0]>m['score'][1] for m in rows); print('left wins %.1f%% of maps, %.1f%% of rounds'%(pct(lw,len(rows)),pct(sum(r['winner']==0 for r in wn),len(wn))))
 # map level
 seq=[]
 def winner(m): return 0 if m['score'][0]>m['score'][1] else 1
@@ -49,6 +52,6 @@ for role in ['tank','carry','support']:
     hs=[h for h in H if h['role']==role]
     L=sum(h['live']+h['dead'] for h in hs)
     print(role,'alive share %.0f%%  dead %.0f%%  acting(1s window) %.0f%% of live phase; enemy within 600: %.0f%%; casts/map %.1f; k/d %.2f'%(pct(sum(h['live'] for h in hs),L),pct(sum(h['dead'] for h in hs),L),pct(sum(h['act'] for h in hs),L),pct(sum(h['near'] for h in hs),L),st.mean(h['casts'] for h in hs),sum(h['k'] for h in hs)/max(1,sum(h['d'] for h in hs))))
-for mp in ['core_pillars','core_ring','core_gate','core_open']:
+for mp in ['core_pillars','core_ring','core_gate','core_open','cart_street']:
     rr=[r for m in rows if m['map']==mp for r in m['rounds']]
-    if rr: print(mp,'n',len([1 for m in rows if m['map']==mp]),'contact %.1f live %.1f fight %.1f capture %.0f%% kills %.2f'%(st.median([r['contact'] for r in rr if r['contact']>=0]),st.median(r['live'] for r in rr),st.median(r['fight'] for r in rr),pct(sum(r['reason']=='占领核心' for r in rr),len(rr)),st.mean(len(r['kills']) for r in rr)))
+    if rr: print(mp,'n',len([1 for m in rows if m['map']==mp]),'contact %.1f live %.1f fight %.1f capture %.0f%% kills %.2f'%(st.median([r['contact'] for r in rr if r['contact']>=0]),st.median(r['live'] for r in rr),st.median(r['fight'] for r in rr),pct(sum(r['reason'] in GOAL for r in rr),len(rr)),st.mean(len(r['kills']) for r in rr)))

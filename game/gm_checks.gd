@@ -1,0 +1,49 @@
+extends RefCounted
+## GM 测试台的「待测」清单：每一项都要真人在画面上看过或打过才算数（自动测试和 AI 对打测不出来）。
+## 做完一个需要亲手试的功能，就在 LIST 里加一行；用户标过「通过」的项目，关闭对应决策时从这里删掉。
+##   id: 结果按它存在 user://gm_checks.cfg；go: ui/gm_panel.gd 的 _go() 里的动作；how: 看什么、怎么判断
+const PATH := "user://gm_checks.cfg"
+
+const LIST := [
+	{"id": "cart", "new": true, "title": "推车 · 长街", "go": "cart", "how": "亲手推一张图。看车速合不合适、站到车边的感觉、小车挡不挡视线、快输时能不能追回来。"},
+	{"id": "nolevel", "new": true, "title": "去掉等级以后", "go": "nolevel", "how": "开局就有全部技能，大招是原来的满级。看大招会不会太强，血条左边的职业标志认不认得出。"},
+	{"id": "charge", "title": "右键蓄力", "go": "charge", "how": "对着木桩按住右键再松开。看蓄力条、镜头拉高和松手时机。"},
+	{"id": "revive", "title": "读秒复活和能量球", "go": "revive", "how": "开打后回到「局内」页，点「我倒下」「队友倒下」。看 R 复活的提示、能量球认不认得出、捡了有没有感觉。"},
+	{"id": "hands", "title": "亲自上场的手感", "go": "hands_low", "how": "用能力 6 的选手打几回合，再去「对战」页把我方能力换成 18 打同一个英雄。看准头和转身的差别明不明显、烦不烦人。"},
+	{"id": "watch", "title": "观战联赛", "go": "watch", "how": "看一张图。看导演镜头跟得上吗、选手卡和解说读得过来吗、V 换镜头和 X 加速。"},
+	{"id": "bp", "title": "地图和英雄禁选", "go": "veto", "how": "走完禁图、首发、禁选英雄、对阵。看倒计时、自动锁定、AI 建议有没有用。"},
+	{"id": "result", "title": "单图和系列赛结算", "go": "series_result", "how": "看数据和「这场的关键」说得对不对、好不好懂。"},
+	{"id": "newbie", "title": "新手流程", "go": "tut_0", "how": "从头玩一遍，约 25 分钟。看哪里无聊、哪里看不懂；想跳着看，去「剧情」页选某一幕。"},
+	{"id": "s1", "title": "S1 前四周", "go": "career_city", "how": "从城市赛玩到第 4 周左右。看目标清不清楚、训练和成长看不看得懂、节奏拖不拖。"},
+	{"id": "reward", "title": "三选一奖励", "go": "reward", "how": "看三个选项好不好选、拿到以后有没有感觉。"},
+	{"id": "weekend", "title": "周末事件", "go": "weekend", "how": "选一张周末卡玩完。看选项的后果说得清不清楚。"},
+	{"id": "transfer", "title": "转会周", "go": "career_window", "how": "看合同到期、业内传闻、抢签和「结束转会周」这几步顺不顺。"},
+	{"id": "promo", "title": "夺冠升级", "go": "career_champion", "how": "看庆祝够不够、升级以后要做什么清不清楚。"},
+	{"id": "worlds", "title": "世界赛", "go": "career_worlds", "how": "打小组赛。看外赛区宿敌的台词、小组形势页。"},
+	{"id": "ending", "title": "生涯结算和记忆空间", "go": "career_end", "how": "看结局、人物志、前世记忆点数和解锁树。"},
+	{"id": "hard", "title": "难度", "go": "career_s1w1", "how": "亲自打前两个赛季。记下哪一段太难或太简单。"},
+]
+
+static func load_marks() -> Dictionary:
+	var cf := ConfigFile.new()
+	var out := {}
+	if cf.load(PATH) == OK:
+		for id in cf.get_section_keys("mark") if cf.has_section("mark") else []:
+			out[id] = {"mark": str(cf.get_value("mark", id, "")), "note": str(cf.get_value("note", id, ""))}
+	return out
+
+static func save_marks(m: Dictionary) -> void:
+	var cf := ConfigFile.new()
+	for id in m:
+		cf.set_value("mark", id, str(m[id].get("mark", "")))
+		cf.set_value("note", id, str(m[id].get("note", "")))
+	cf.save(PATH)
+
+## the results as text, to paste into the chat
+static func report(m: Dictionary) -> String:
+	var out := ["GM 待测结果（%s）" % str(ProjectSettings.get_setting("application/config/version", "dev"))]
+	for it in LIST:
+		var r: Dictionary = m.get(it["id"], {})
+		var note: String = str(r.get("note", ""))
+		out.append("- %s：%s%s" % [it["title"], {"ok": "通过", "bad": "有问题"}.get(str(r.get("mark", "")), "没测"), ("。" + note) if note != "" else ""])
+	return "\n".join(PackedStringArray(out))

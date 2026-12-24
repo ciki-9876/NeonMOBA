@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-// ground marking: kind 0 = telegraph that fills up, 1 = lingering area (dashes turn), 2 = core ring, 3 = hero base ring
+// ground marking: kind 0 = telegraph that fills up, 1 = lingering area (dashes turn), 2 = core ring, 3 = hero base ring, 4 = the circle around the cart (k = the way it rolls, k2 = 1 while it rolls)
 uniform vec4 col : source_color = vec4(1.0, 0.3, 0.4, 1.0);
 uniform vec4 col2 : source_color = vec4(0.0);
 uniform float k = 0.0;
@@ -46,6 +46,16 @@ void fragment() {
 		float spin = step(0.72, fract((a - t * 0.35) / 6.2831853 * 6.0)) * smoothstep(0.62 + px, 0.62, r) * smoothstep(0.585 - px, 0.585, r);
 		al = max(al, spin * 0.55);
 		c = cc;
+	} else if (kind == 4) {
+		float n = max(10.0, floor(rad * 6.0));
+		float dash = step(0.36, fract((a + t * 0.25) / 6.2831853 * n));
+		float band = smoothstep(1.0, 1.0 - px, r) * smoothstep(0.945 - px, 0.945, r);
+		al = band * mix(dash, 1.0, k2) * 0.95 + inside * (0.07 + 0.13 * smoothstep(0.45, 1.0, r));
+		// arrows on the ground, running the way the cart rolls
+		vec2 q = vec2(p.x * cos(k) + p.y * sin(k), -p.x * sin(k) + p.y * cos(k));
+		float run = fract((q.x - abs(q.y) * -0.7) * 3.2 - t * 1.3);
+		float arrow = smoothstep(0.62, 0.66, run) * smoothstep(0.90, 0.86, run) * step(abs(q.y), 0.17) * step(0.40, q.x) * step(q.x + abs(q.y), 0.90);
+		al = max(al, arrow * k2 * 0.85);
 	} else {
 		float da = abs(atan(sin(a - k), cos(a - k)));
 		float arrow = smoothstep(0.42, 0.36, da + (r - 0.80) * 1.9) * step(0.80, r) * inside;

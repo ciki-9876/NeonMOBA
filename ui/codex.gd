@@ -293,7 +293,7 @@ func _maps() -> void:
 	var legend := HBoxContainer.new()
 	legend.add_theme_constant_override("separation", Tok.SP_16)
 	info.add_child(legend)
-	for lg in [["核心", Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
+	for lg in [["小车" if str(def.get("mechanic", "core")) == "cart" else "核心", Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
 		var c := Kit.label("■ " + str(lg[0]), "LabelHint")
 		c.add_theme_color_override("font_color", lg[1])
 		legend.add_child(c)
