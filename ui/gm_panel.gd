@@ -1,0 +1,997 @@
+extends CanvasLayer
+## GM 测试台: the small「GM」button in the top right corner, everywhere in the game (or the ` key). It opens a drawer with
+## everything that has to be tried by hand, reachable in one or two clicks:
+##   待测     the list of things waiting for a human check (game/gm_checks.gd), each with 去测 and 通过 / 有问题
+##   对战     any map, hero, ability, difficulty, score and gear
+##   局内     what a running match can be pushed into (win the round, knock somebody out, no cooldowns, speed ...)
+##   剧情     every act of the tutorial story and every story scene
+##   生涯     careers fast-forwarded to a point in time, and money / abilities / growth for them
+##   赛事     the screens of a series, one by one
+##   画面     view, sound, frame rate
+##
+## The player's own saves are never touched: everything that needs a career runs in the sandbox (Save.sandbox: other files
+## for the career and for the memory archive). It ends when the main menu comes back. In a career of the player's own
+## the buttons that change something are off until 「复制到测试环境」 is pressed.
+##
+## Only in the editor and in debug builds; a released build needs the start option --gm.
+
+const C = preload("res://game/consts.gd")
+const HeroesDB = preload("res://heroes_db.gd")
+const Maps = preload("res://game/maps.gd")
+const Profiles = preload("res://game/profiles.gd")
+const Save = preload("res://game/save.gd")
+const Meta = preload("res://game/league/meta.gd")
+const Season = preload("res://game/league/season.gd")
+const Series = preload("res://game/league/series.gd")
+const Draft = preload("res://game/league/draft.gd")
+const World = preload("res://game/league/world.gd")
+const Calendar = preload("res://game/league/calendar.gd")
+const Training = preload("res://game/league/training.gd")
+const Growth = preload("res://game/league/growth.gd")
+const Finance = preload("res://game/league/finance.gd")
+const RunesDB = preload("res://game/runes_db.gd")
+const Story = preload("res://game/story/story.gd")
+const ScenesDB = preload("res://game/story/scenes_db.gd")
+const WeekendDB = preload("res://game/story/weekend_db.gd")
+const Weekend = preload("res://game/story/weekend.gd")
+const TutDB = preload("res://game/story/tutorial_db.gd")
+const TutT = preload("res://game/story/tutorial.gd")
+const Checks = preload("res://game/gm_checks.gd")
+
+const TABS := [["check", "待测"], ["match", "对战"], ["live", "局内"], ["story", "剧情"], ["career", "生涯"], ["series", "赛事"], ["view", "画面"]]
+const W := 540.0
+
+## the acts of the tutorial story: [label, index into TutDB.FLOW, prelife answers set before]
+const ACTS := [["第 1 幕 · 网咖和木桩", 0, {}], ["三人热手局", 2, {}], ["第 2 幕 · 电竞社和选拔赛", 4, {}], ["第 3 幕 · 战队群和论坛", 7, {}],
+	["第 4 幕 · 赛前夜", 9, {}], ["第 5 幕 · 校际赛（简化禁选）", 10, {}], ["校际赛输了之后", 13, {"x5": "lose"}], ["校际赛赢了之后", 13, {"x5": "win"}],
+	["第 7 幕 · 立誓", 14, {}], ["前世的后来", 15, {}], ["重生和选第四人", 19, {}]]
+
+## careers fast-forwarded to a moment (see _career): [id, label, tip]
+const CAREERS := [["city", "城市赛第一天", "选完第四人，生涯刚开始"], ["s1w1", "S1 第 1 周", "城市赛已经打完"], ["s1w4", "S1 第 4 周", ""],
+	["playoffs", "S1 季后赛", "半决赛之前，我方一定在四强里"], ["champion", "夺冠升级", "S1 次级联赛冠军，赛季刚结束"], ["window", "转会周", "S1 结束后的休赛期"],
+	["s2", "S2 第 1 周", "已经升入职业联赛"], ["worlds", "世界赛开幕", "S1 直接安排进世界赛，全队能力调到 17"], ["end", "生涯结算", "第 6 季结束，要生成一会儿"], ["broke", "破产", "资金清零并宣告破产"]]
+
+static func enabled() -> bool:
+	return OS.is_debug_build() or OS.get_cmdline_args().has("--gm") or OS.get_cmdline_user_args().has("--gm")
+
+var app
+var btn: Button
+var drawer: PanelContainer
+var tabs_box: HBoxContainer
+var scroll: ScrollContainer
+var body: VBoxContainer
+var state_lbl: Label
+var tab := "check"
+var marks := {}
+var opts := {}                   # match set-up: option id -> value
+var no_cd := false               # 局内: no cooldowns, full mana
+var frozen := {}                 # hero -> its ai while 「对手停手」 is on
+var _held := false               # the match was paused by opening the drawer
+var _meta_real := ""
+var _busy: Control
+var _scene_group := 0
+
+func setup(a) -> void:
+	app = a
+	layer = 100
+	name = "GmPanel"
+
+func _ready() -> void:
+	marks = Checks.load_marks()
+	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0}
+	btn = Kit.button("GM", "", toggle)
+	btn.tooltip_text = "GM 测试台（快捷键 `）"
+	btn.custom_minimum_size = Vector2(46, 26)
+	btn.add_theme_font_size_override("font_size", 13)
+	add_child(btn)
+	btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	btn.offset_left = -52
+	btn.offset_right = -6
+	btn.offset_top = 5
+	btn.offset_bottom = 31
+	drawer = Kit.panel("PanelFloat")
+	add_child(drawer)
+	drawer.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	drawer.offset_left = -W
+	drawer.offset_right = 0
+	drawer.visible = false
+	drawer.mouse_filter = Control.MOUSE_FILTER_STOP
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", Tok.SP_8)
+	drawer.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", Tok.SP_12)
+	col.add_child(head)
+	head.add_child(Kit.label("GM 测试台", "LabelH"))
+	state_lbl = Kit.label("", "LabelHint")
+	state_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	state_lbl.clip_text = true
+	head.add_child(state_lbl)
+	head.add_child(Kit.button("关闭  Esc", "", close))
+	tabs_box = HBoxContainer.new()
+	tabs_box.add_theme_constant_override("separation", Tok.SP_4)
+	col.add_child(tabs_box)
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", Tok.SP_12)
+	scroll.add_child(body)
+
+func _input(ev: InputEvent) -> void:
+	if not (ev is InputEventKey and ev.pressed and not ev.echo):
+		return
+	var typing: bool = get_viewport().gui_get_focus_owner() is LineEdit
+	if ev.physical_keycode == KEY_QUOTELEFT and not typing:
+		toggle()
+		get_viewport().set_input_as_handled()
+	elif drawer.visible and ev.keycode == KEY_ESCAPE:
+		close()
+		get_viewport().set_input_as_handled()
+
+func _process(_d: float) -> void:
+	if Save.sandbox and app.gm.state == C.S.MENU:
+		_leave_sandbox()
+	btn.modulate = Tok.WARN if Save.sandbox else Color(1, 1, 1, 0.72)
+	if no_cd and _playing() and app.gm.player != null:
+		var p = app.gm.player
+		for s in p.cds:
+			p.cds[s] = 0.0
+		p.mana = p.mana_max
+
+# ============================================================ the drawer
+func toggle() -> void:
+	if drawer.visible:
+		close()
+	else:
+		open()
+
+func open(t := "") -> void:
+	if t != "":
+		tab = t
+	elif _playing():
+		tab = "live"
+	elif tab == "live":
+		tab = "check"
+	if _playing() and not app.gm.paused:
+		app.gm.paused = true
+		_held = true
+	drawer.visible = true
+	btn.visible = false
+	refresh()
+
+func close() -> void:
+	drawer.visible = false
+	btn.visible = true
+	if _held:
+		app.gm.paused = false
+		_held = false
+
+func refresh() -> void:
+	for c in tabs_box.get_children():
+		c.queue_free()
+	for c in body.get_children():
+		body.remove_child(c)
+		c.queue_free()
+	for t in TABS:
+		tabs_box.add_child(Kit.button(str(t[1]), "ButtonTabOn" if str(t[0]) == tab else "ButtonTab", _set_tab.bind(str(t[0]))))
+	state_lbl.text = "测试环境，不影响你的存档" if Save.sandbox else ("你自己的生涯" if _own_career() else "")
+	match tab:
+		"check": _tab_check()
+		"match": _tab_match()
+		"live": _tab_live()
+		"story": _tab_story()
+		"career": _tab_career()
+		"series": _tab_series()
+		"view": _tab_view()
+
+func _set_tab(t: String) -> void:
+	tab = t
+	scroll.scroll_vertical = 0
+	refresh()
+
+func _section(title: String, hint := "") -> HFlowContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", Tok.SP_8)
+	body.add_child(v)
+	v.add_child(Kit.label(title, "LabelBody"))
+	if hint != "":
+		v.add_child(_text(hint, "LabelHint"))
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", Tok.SP_8)
+	f.add_theme_constant_override("v_separation", Tok.SP_8)
+	v.add_child(f)
+	return f
+
+func _text(s: String, variant := "LabelBody") -> Label:
+	var l := Kit.label(s, variant)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(W - 60, 0)
+	return l
+
+func _add(f: Control, text: String, cb: Callable, tip := "", on := true, variant := "") -> Button:
+	var b := Kit.button(text, variant, cb)
+	b.tooltip_text = tip
+	b.disabled = not on
+	f.add_child(b)
+	return b
+
+func say(s: String) -> void:
+	app.hd.toast(s, Tok.WARN, 2.5)
+
+# ============================================================ state of the game
+func _playing() -> bool:
+	return app.gm.state == C.S.PLAY and app.gm.rounds != null
+
+## a career of the player's own is in memory: nothing here may change it
+func _own_career() -> bool:
+	return not Save.sandbox and not app.lg.season.is_empty() and app.gm.state != C.S.MENU
+
+func _enter_sandbox() -> void:
+	if Save.sandbox:
+		return
+	var lg = app.lg
+	if not lg.season.is_empty() and lg.view == "hub" and lg.prologue_stage == 0 and not lg.in_match:
+		lg._autosave()          # the player's own career: keep its last minutes before the test one takes the screen
+	_meta_real = Meta.path
+	Meta.path = "user://gm_meta.sav"
+	Save.sandbox = true
+
+func _leave_sandbox() -> void:
+	Save.sandbox = false
+	if _meta_real != "":
+		Meta.path = _meta_real
+	app.lg.season = {}          # 「继续游戏」 reads the player's own save again
+	app.mnu.main_menu.refresh()
+
+## the player's running career goes on as a copy; the save on disk stays as it was
+func _copy_career() -> void:
+	var s: Dictionary = app.lg.season.duplicate(true)
+	_enter_sandbox()
+	Meta.save_archive(Meta.empty())
+	if app.lg.in_match:                     # the running series is part of the season: keep pointing at the same one
+		var i := _series_index(app.lg.season, app.lg.cur)
+		app.lg.season = s
+		if i[0] >= 0:
+			app.lg.cur = Season.current_series(s)[i[0]]
+	else:
+		app.lg.season = s
+		app.lg.view = "hub"
+		app.lg.refresh()
+	Save.save_season(s)
+	say("已经转到测试环境。回到主菜单就结束，你的存档停在刚才的样子。")
+	refresh()
+
+func _series_index(s: Dictionary, cur: Dictionary) -> Array:
+	var l := Season.current_series(s)
+	for i in l.size():
+		if str(l[i].get("id", i)) == str(cur.get("id", "")):
+			return [i]
+	return [-1]
+
+func _own_note() -> bool:
+	if not _own_career():
+		return false
+	var f := _section("这是你自己的生涯", "为了不弄乱存档，会改动进度的功能先关掉。可以复制一份到测试环境里随便试，你的存档停在现在的样子。")
+	_add(f, "复制到测试环境", _copy_career, "", true, "ButtonPrimary")
+	return true
+
+## whatever is on screen goes away: match, series, scene, tutorial, windows
+func _reset_stage() -> void:
+	var lg = app.lg
+	var gm = app.gm
+	_held = false
+	no_cd = false
+	frozen = {}
+	Engine.time_scale = 1.0
+	gm.paused = false
+	gm.god = false
+	lg.in_match = false
+	lg._step_timer.stop()
+	lg.tut.running = false
+	lg.tut.queue = []
+	lg.tut._match_id = ""
+	lg.tut._bar.visible = false
+	lg.tut.draft.hide_all()
+	lg.prologue_stage = 0
+	lg.shell._on_close = Callable()
+	lg.shell._on_choice = Callable()
+	if lg.shell.playing():
+		lg.shell._close()
+	lg.shell.close_popups()
+	if lg._reward != null and is_instance_valid(lg._reward):
+		lg._reward.queue_free()
+	lg._reward = null
+	lg._close_save_popup()
+	lg.bc.hide_all()
+	lg.hide()
+	app.shp._close_shop()
+	app.hd.board.visible = false
+	app.hd.stats_panel.visible = false
+	app.hd.end_dim.visible = false
+	app.mnu.menu_root.visible = false
+	gm.state = C.S.SELECT
+
+# ============================================================ 待测
+func _tab_check() -> void:
+	var done := 0
+	for it in Checks.LIST:
+		if str(marks.get(it["id"], {}).get("mark", "")) != "":
+			done += 1
+	var f := _section("等你亲手试的项目  %d / %d" % [done, Checks.LIST.size()], "点「去测」直接跳到那里，试完回来标一下。做完点「复制结果」，粘贴到对话里发给我。")
+	_add(f, "复制结果", func() -> void:
+		DisplayServer.clipboard_set(Checks.report(marks))
+		say("已复制，粘贴到对话里就行。"), "", true, "ButtonPrimary")
+	for it in Checks.LIST:
+		var id: String = it["id"]
+		var pn := Kit.panel("PanelL2")
+		body.add_child(pn)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", Tok.SP_4)
+		pn.add_child(v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", Tok.SP_8)
+		v.add_child(h)
+		var t := Kit.label(("新 · " if bool(it.get("new", false)) else "") + str(it["title"]), "LabelBody")
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(t)
+		var m: String = str(marks.get(id, {}).get("mark", ""))
+		_add(h, "去测", _go.bind(str(it["go"])), "", true, "ButtonPrimary")
+		_add(h, "通过", _mark.bind(id, "ok"), "", true, "ButtonTabOn" if m == "ok" else "ButtonTab")
+		_add(h, "有问题", _mark.bind(id, "bad"), "", true, "ButtonTabOn" if m == "bad" else "ButtonTab")
+		var how := _text(str(it["how"]), "LabelHint")
+		how.custom_minimum_size.x = W - 90
+		v.add_child(how)
+		if m == "bad":
+			var le := LineEdit.new()
+			le.placeholder_text = "哪里不对？写一句就行"
+			le.text = str(marks[id].get("note", ""))
+			le.text_changed.connect(func(s: String) -> void:
+				marks[id]["note"] = s
+				Checks.save_marks(marks))
+			v.add_child(le)
+
+func _mark(id: String, m: String) -> void:
+	var cur: Dictionary = marks.get(id, {"mark": "", "note": ""})
+	cur["mark"] = "" if str(cur["mark"]) == m else m
+	marks[id] = cur
+	Checks.save_marks(marks)
+	var y := scroll.scroll_vertical
+	refresh()
+	(func() -> void: scroll.scroll_vertical = y).call_deferred()
+
+## one jump target (Checks.LIST "go")
+func _go(what: String) -> void:
+	if what.begins_with("tut_"):
+		_tutorial(int(what.substr(4)))
+	elif what.begins_with("career_"):
+		_career(what.substr(7))
+	else:
+		match what:
+			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
+			"nolevel": _start_match({"map": 0})
+			"orders": _start_match({"map": 0, "mode": 0})
+			"revive": _start_match({"map": 0})
+			"charge": _practice()
+			"hands_low": _start_match({"map": 0, "me": 0, "hands": 1})
+			"watch": _series_at("watch")
+			"veto", "series_result": _series_at(what)
+			"reward": _reward()
+			"weekend": _weekend("")
+
+# ============================================================ 对战
+const SKILL := [6, 11, 15, 18]
+const OPTS := [
+	["map", "地图", []], ["hero", "我的英雄", []],
+	["mode", "怎么打", ["亲手打", "AI 托管（随时按 F6 接手）", "观战画面"]],
+	["me", "我方能力", ["6 · 新手", "11 · 普通", "15 · 强队", "18 · 顶尖"]],
+	["them", "对手能力", ["6 · 新手", "11 · 普通", "15 · 强队", "18 · 顶尖"]],
+	["hands", "能力影响手感", ["不影响（自由对战）", "影响（和生涯里一样）"]],
+	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
+	["gear", "装备", ["正常起步", "全身成装"]],
+]
+
+func _tab_match() -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", Tok.SP_8)
+	body.add_child(v)
+	for o in OPTS:
+		var id: String = o[0]
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var l := Kit.label(str(o[1]), "LabelBody")
+		l.custom_minimum_size = Vector2(120, 0)
+		row.add_child(l)
+		var ob := OptionButton.new()
+		ob.focus_mode = Control.FOCUS_NONE
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var names: Array = o[2]
+		if id == "map":
+			names = Maps.ORDER.map(func(m): return str(Maps.MAPS[m]["name"]))
+		elif id == "hero":
+			names = HeroesDB.ORDER.map(func(h): return "%s · %s" % [HeroesDB.HEROES[h]["short"], HeroesDB.ROLE_NAMES[HeroesDB.HEROES[h]["role"]]])
+		for n in names:
+			ob.add_item(str(n))
+		ob.select(int(opts[id]))
+		ob.item_selected.connect(func(i: int) -> void: opts[id] = i)
+		row.add_child(ob)
+	_add(v, "开打", _start_match, "", true, "ButtonPrimary")
+	var f := _section("常用")
+	for m in Maps.ORDER:
+		_add(f, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
+	_add(f, "木桩练习", _practice, "站着不动、不会倒的对手")
+	_add(f, "3C 实验场", func() -> void:
+		_reset_stage()
+		if Save.sandbox:
+			_leave_sandbox()
+		get_tree().change_scene_to_file("res://exp3c/exp3c.tscn"), "独立场景，按 Esc 回来")
+
+func _team(first: String) -> Array:
+	var ids := [first, "", ""]
+	app.gm._fill_random(ids)
+	return ids
+
+func _start_match(over := {}) -> void:
+	var o := opts.duplicate()
+	o.merge(over, true)
+	var gm = app.gm
+	var hid: String = str(HeroesDB.ORDER[int(o["hero"])])
+	gm.reseed(-1)
+	var a := _team(hid)
+	var b := ["", "", ""]
+	gm._fill_random(b)
+	var prof := []
+	for side in 2:
+		var l := []
+		for i in 3:
+			l.append(Profiles.make(["我", "队友甲", "队友乙"][i] if side == 0 else "对手%s" % ["甲", "乙", "丙"][i], SKILL[int(o["me" if side == 0 else "them"])], {str((a if side == 0 else b)[i]): 70.0}, {}))
+		prof.append(l)
+	var mid: String = str(Maps.ORDER[int(o["map"])])
+	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
+	if int(o["mode"]) == 2:
+		setup["league_watch"] = true
+		setup["broadcast"] = {"watch": true, "label": "测试", "series_score": [0, 0], "map_no": 1, "map_name": str(Maps.MAPS[mid]["name"])}
+	_launch(a, b, setup)
+	if int(o["mode"]) > 0:
+		gm.set_autopilot(true)
+	var sc: Array = [[0, 0], [3, 3], [0, 2], [2, 0]][int(o["score"])]
+	gm.rounds.score = sc.duplicate()
+	if int(o["gear"]) == 1:
+		_full_gear()
+	close()
+
+func _practice() -> void:
+	var a := _team("ember")
+	_launch(a, ["aegis", "frost", "rail"], {"map": "core_open", "practice": true})
+	close()
+
+func _launch(a: Array, b: Array, setup: Dictionary) -> void:
+	_reset_stage()
+	app.gm._start_rounds(a, b, 1, -1, setup)
+
+func _full_gear() -> void:
+	for h in app.gm.heroes:
+		h.gold += 60000.0
+		for id in h.def["build"]:
+			if h.inv.size() < 6 or app.gm.is_consumed_item(str(id)):
+				app.gm.buy_for(h, str(id), false)
+		h.gold = 3000.0
+		h.hp = h.max_hp
+		h.mana = h.mana_max
+
+# ============================================================ 局内
+func _tab_live() -> void:
+	if not _playing():
+		_section("现在没有对局", "先开一局，再回到这一页。")
+		var f0 := _section("快速开一局")
+		for m in Maps.ORDER:
+			_add(f0, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
+		return
+	if app.lg.in_match and not Save.sandbox:
+		_own_note()
+		return
+	var gm = app.gm
+	var r = gm.rounds
+	body.add_child(_text("打开这个面板时比赛是暂停的，关掉就继续。改动立刻生效。", "LabelHint"))
+	var f := _section("我")
+	_add(f, "无敌：%s" % _on(gm.god), func() -> void:
+		gm.god = not gm.god
+		refresh())
+	_add(f, "技能无冷却：%s" % _on(no_cd), func() -> void:
+		no_cd = not no_cd
+		refresh(), "同时法力一直是满的")
+	_add(f, "+3000 金", func() -> void:
+		gm.player.gold += 3000.0
+		say("+3000 金"), "商店只在购买阶段开")
+	_add(f, "全员成装", func() -> void:
+		var ph: String = r.phase
+		r.phase = "buy"
+		_full_gear()
+		r.phase = ph
+		say("双方都换上了成装"))
+	_add(f, "AI 托管：%s" % _on(gm.autopilot), func() -> void:
+		gm.set_autopilot(not gm.autopilot)
+		refresh())
+	var live: bool = r.phase == "live" and not r.practice
+	f = _section("回合", "现在是%s，第 %d 回合，比分 %d : %d。" % [{"buy": "购买阶段", "live": "交战阶段", "post": "回合结算"}.get(r.phase, ""), r.round_n, r.score[0], r.score[1]])
+	_add(f, "马上开战", func() -> void:
+		r.phase_t = maxf(r.phase_t, 2.0)
+		r.ready_now = true
+		close(), "", r.phase == "buy")
+	_add(f, "本回合我方赢", _end_round.bind(0), "", live)
+	_add(f, "本回合对手赢", _end_round.bind(1), "", live)
+	_add(f, "跳到决战时间", func() -> void:
+		r.phase_t = r.OVERTIME_AT - 2.0
+		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0)
+	for s in [[0, 0], [3, 3], [0, 2], [2, 0]]:
+		_add(f, "比分 %d : %d" % s, func() -> void:
+			r.score = s.duplicate()
+			refresh(), "", not r.practice)
+	f = _section("倒下和复活", "用来看读秒复活、能量球、人数劣势补偿。要在交战阶段。")
+	var me = gm.player
+	_add(f, "我倒下", _down.bind([me]), "", live and not me.dead)
+	_add(f, "一名队友倒下", func() -> void: _down(_up(me.team, me).slice(0, 1)), "", live and _up(me.team, me).size() > 0)
+	_add(f, "一名对手倒下", func() -> void: _down(_up(1 - me.team, null).slice(0, 1)), "", live and _up(1 - me.team, null).size() > 1)
+	_add(f, "对手只剩一人", func() -> void: _down(_up(1 - me.team, null).slice(1)), "", live and _up(1 - me.team, null).size() > 1)
+	_add(f, "全部复活", func() -> void:
+		for h in gm.heroes:
+			if h.dead:
+				r._revive(h)
+		close(), "", live)
+	_add(f, "复活次数补满", func() -> void:
+		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
+		say("双方复活次数都是 %d" % r.REVIVES_PER_MAP))
+	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。")
+	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
+		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)
+	f = _section("对手和速度")
+	_add(f, "对手停手：%s" % _on(not frozen.is_empty()), _freeze, "对手站着不动，方便看技能")
+	for v in [0.25, 0.5, 1.0, 2.0, 4.0]:
+		_add(f, "%s 倍速" % String.num(v, 2), func() -> void:
+			Engine.time_scale = v
+			refresh(), "", true, "ButtonTabOn" if is_equal_approx(Engine.time_scale, v) else "")
+	f = _section("这一局")
+	_add(f, "本图我方赢", _end_map.bind(0), "", not r.practice)
+	_add(f, "本图对手赢", _end_map.bind(1), "", not r.practice)
+	if not app.lg.in_match:
+		_add(f, "换一批人重开", _start_match)
+		_add(f, "回主菜单", func() -> void:
+			close()
+			_reset_stage()
+			app.mnu._show_menu())
+
+func _on(b: bool) -> String:
+	return "开" if b else "关"
+
+func _up(tm: int, except) -> Array:
+	return app.gm.heroes.filter(func(h): return h.team == tm and not h.dead and h != except)
+
+func _down(list: Array) -> void:
+	for h in list:
+		var by = _up(1 - h.team, null)
+		app.gm._hero_died(h, by[0] if not by.is_empty() else null)
+	close()
+
+func _end_round(w: int) -> void:
+	app.gm.rounds.end_round(w, "GM")
+	close()
+
+func _end_map(w: int) -> void:
+	var r = app.gm.rounds
+	r.score[w] = r.to_win - 1
+	r.score[1 - w] = mini(int(r.score[1 - w]), r.to_win - 1)
+	if r.phase != "post":
+		r.phase = "live"
+	r.end_round(w, "GM")
+	close()
+
+func _set_goal(tm: int, k: float) -> void:
+	var r = app.gm.rounds
+	r.phase_t = maxf(r.phase_t, r.obj.unlock_time())
+	r.obj.gm_set(tm, k)
+	close()
+
+func _freeze() -> void:
+	if frozen.is_empty():
+		for h in app.gm.heroes:
+			if h.team != app.gm.player.team and h.ai != null:
+				frozen[h] = h.ai
+				h.ai = null
+				h.ctl_move = Vector2.ZERO
+				h.ctl_fire = false
+				h.ctl_hold = false
+	else:
+		for h in frozen:
+			if is_instance_valid(h):
+				h.ai = frozen[h]
+		frozen = {}
+	refresh()
+
+# ============================================================ 剧情
+func _tab_story() -> void:
+	var f := _section("新手流程", "从选中的一幕开始往下走，每场对战都能跳过。")
+	for i in ACTS.size():
+		_add(f, str(ACTS[i][0]), _tutorial.bind(i))
+	_add(f, "第二世的「前世 · 回顾」", _tutorial.bind(-1))
+	var groups := _scene_groups()
+	f = _section("剧情场景", "在一条测试生涯里直接播放，不看触发条件。有些场景会提到还没发生的事。")
+	for i in groups.size():
+		_add(f, str(groups[i][0]), func() -> void:
+			_scene_group = i
+			var y := scroll.scroll_vertical
+			refresh()
+			(func() -> void: scroll.scroll_vertical = y).call_deferred(), "", true, "ButtonTabOn" if i == _scene_group else "ButtonTab")
+	f = _section("%s · %d 个" % [groups[_scene_group][0], (groups[_scene_group][1] as Array).size()])
+	for id in groups[_scene_group][1]:
+		var wk: bool = WeekendDB.EVENTS.has(id)
+		var sc: Dictionary = WeekendDB.EVENTS[id] if wk else ScenesDB.SCENES[id]
+		_add(f, str(sc.get("title", id)), _weekend.bind(str(id)) if wk else _scene.bind(str(id)), str(id))
+
+func _scene_groups() -> Array:
+	var by := {}
+	for id in ScenesDB.SCENES:
+		var sv = ScenesDB.SCENES[id].get("s", 0)
+		var s := int(sv[0]) if sv is Array else int(sv)       # [from, to]: listed under the first season
+		var k: String = "S%d" % s if s > 0 else "不限赛季"
+		if not by.has(k):
+			by[k] = []
+		by[k].append(id)
+	var out := []
+	var keys: Array = by.keys()
+	keys.sort()
+	for k in keys:
+		out.append([k, by[k]])
+	out.append(["周末事件", WeekendDB.EVENTS.keys()])
+	return out
+
+func _tutorial(i: int) -> void:
+	_reset_stage()
+	_enter_sandbox()
+	var arch := Meta.empty()
+	if i < 0:
+		TutT.block(arch)["done"] = true
+		TutT.block(arch)["seen"] = true
+	Meta.save_archive(arch)
+	var lg = app.lg
+	lg.season = {}
+	lg._enter()
+	lg._begin_pick()
+	lg.tut.begin(Meta.load_archive(), Callable(lg, "_after_intro"))
+	if i >= 0:
+		lg.shell._on_close = Callable()
+		lg.shell._close()
+		var pl: Dictionary = ACTS[i][2]
+		for k in pl:
+			lg.tut.pl[k] = pl[k]
+		lg.tut._run(TutDB.FLOW.slice(int(ACTS[i][1])))
+	close()
+
+## a test career on screen, without anything waiting in it (kept when one is already running)
+func _need_career() -> Dictionary:
+	var lg = app.lg
+	if not Save.sandbox or lg.season.is_empty() or str(lg.season["phase"]) == "done":
+		_build("s1w1")
+	else:
+		_show_career(lg.season)
+	Story.auto_resolve(lg.season)
+	return lg.season
+
+func _scene(id: String) -> void:
+	var s := _need_career()
+	app.lg.shell.set_device("room")
+	Story.offer(s, id)
+	app.lg._play_scene(Story.pending(s).back())
+	close()
+
+func _weekend(id: String) -> void:
+	var s := _need_career()
+	var st := Weekend.state(s)
+	st["state"] = "none"
+	if id == "":
+		Weekend.offer(s)
+		app.lg.refresh()
+	else:
+		var rng := RandomNumberGenerator.new()
+		var mates := Weekend._mates(s, rng)
+		st["state"] = "offered"
+		Story.offer(s, id, {"$a": mates[0], "$b": mates[1]})
+		app.lg._play_scene(Story.pending(s).back())
+	close()
+
+# ============================================================ 生涯
+func _tab_career() -> void:
+	var own := _own_note()
+	var f := _section("跳到某个时刻", "新建一条测试生涯，快进到那里。你的存档不受影响，回主菜单就结束。")
+	for c in CAREERS:
+		_add(f, str(c[1]), _career.bind(str(c[0])), str(c[2]))
+	if own:
+		return
+	var has: bool = Save.sandbox and not app.lg.season.is_empty()
+	var s: Dictionary = app.lg.season
+	f = _section("时间", "" if has else "先跳到某个时刻，下面的功能才能用。")
+	_add(f, "过一天", _step_time.bind("day"), "", has)
+	_add(f, "到比赛日", _step_time.bind("match"), "", has)
+	_add(f, "过一周", _step_time.bind("week"), "比赛直接出结果", has)
+	_add(f, "到赛季末", _step_time.bind("end"), "比赛直接出结果", has)
+	_add(f, "进入下一赛季", _step_time.bind("next"), "", has)
+	f = _section("俱乐部")
+	for m in [10000, 100000, -5000]:
+		_add(f, "资金 %+d" % m, func() -> void:
+			Finance.book(s, m, "GM")
+			_after("资金 %d" % Finance.money(s["world"])), "", has)
+	_add(f, "基地全部满级", func() -> void:
+		for k in Growth.BASE:
+			Growth.club(s["world"])["base"][k] = Growth.BASE_MAX
+		_after("四个房间都满级了"), "", has)
+	_add(f, "每种符文各一枚", func() -> void:
+		for rid in RunesDB.POOL:
+			Growth.add_rune(s["world"], str(rid))
+		_after("背包里多了 %d 枚符文" % RunesDB.POOL.size()), "", has)
+	_add(f, "三选一奖励", _reward, "", has)
+	f = _section("我方选手")
+	for v in [8, 12, 16, 20]:
+		_add(f, "能力全部设为 %d" % v, func() -> void:
+			_boost(s, v)
+			_after("全队能力 %d" % v), "", has)
+	_add(f, "英雄熟练度全满", func() -> void:
+		for p in _mine(s):
+			for h in p["prof"]:
+				p["prof"][h] = 100.0
+		_after("所有会的英雄都是大师"), "", has)
+	_add(f, "成长方向全部点亮", func() -> void:
+		for p in _mine(s):
+			Growth.add_points(p, 200.0)
+		_after("每人的成长方向都走完了"), "", has)
+	_add(f, "疲劳清零、状态全满", func() -> void:
+		for p in _mine(s):
+			p["fatigue"] = 0.0
+			p["sat"] = 100.0
+		_after("疲劳 0，满意度 100"), "", has)
+	f = _section("记忆空间")
+	_add(f, "前世记忆 +300 点", func() -> void:
+		_enter_sandbox()
+		var arch := Meta.load_archive()
+		arch["memory"] = int(arch["memory"]) + 300
+		Meta.save_archive(arch)
+		say("测试环境里的前世记忆：%d 点" % int(arch["memory"])), "只加在测试环境里", not _own_career())
+	_add(f, "打开记忆空间", func() -> void:
+		_reset_stage()
+		_enter_sandbox()
+		app.lg.season = {}
+		app.lg.open_memory()
+		close(), "", not _own_career())
+
+func _mine(s: Dictionary) -> Array:
+	return (World.team(s["world"], str(s["human"]))["players"] as Array).map(func(pid): return s["world"]["players"][str(pid)])
+
+func _boost(s: Dictionary, v: int) -> void:
+	for p in _mine(s):
+		for k in p["attrs"]:
+			p["attrs"][k] = v
+
+## the season was changed by hand: save the test file and redraw
+func _after(msg: String) -> void:
+	Save.save_season(app.lg.season)
+	if app.lg.root.visible and app.lg.view == "hub":
+		app.lg.refresh()
+	say(msg)
+	var y := scroll.scroll_vertical
+	refresh()
+	(func() -> void: scroll.scroll_vertical = y).call_deferred()
+
+func _step_time(what: String) -> void:
+	var s: Dictionary = app.lg.season
+	if app.lg.view != "hub":
+		app.lg.view = "hub"
+	if app.lg.shell.playing():
+		app.lg.shell._on_close = Callable()
+		app.lg.shell._close()
+	Story.auto_resolve(s)
+	match what:
+		"day":
+			if str(s["phase"]) != "done":
+				Calendar.step(s)
+		"match":
+			var g := 0
+			while str(s["phase"]) != "done" and Calendar.day(s) < Calendar.MATCH_DAY and g < 10:
+				g += 1
+				Calendar.run_day(s)
+		"week": _week(s)
+		"end":
+			while str(s["phase"]) != "done":
+				_week(s)
+		"next":
+			while str(s["phase"]) != "done":
+				_week(s)
+			s = Season.next_season(s)
+			app.lg.season = s
+	Growth.settle(s)
+	_after("现在是 %s" % Story.when_tag(s))
+
+func _week(s: Dictionary) -> void:
+	if str(s["phase"]) == "done":
+		return
+	Story.auto_resolve(s)
+	Season.quick_rest(s, false)
+	Season.advance(s)
+
+func _career(kind: String) -> void:
+	_wait("正在生成测试生涯……")
+	if DisplayServer.get_name() != "headless":
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_build(kind)
+	_wait("")
+	close()
+
+## a line over the screen while a career is being played through
+func _wait(t: String) -> void:
+	if _busy != null and is_instance_valid(_busy):
+		_busy.queue_free()
+		_busy = null
+	if t == "":
+		return
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var pn := Kit.panel("PanelFloat")
+	pn.add_child(Kit.label("  %s  " % t, "LabelH"))
+	cc.add_child(pn)
+	add_child(cc)
+	_busy = cc
+
+func _build(kind: String) -> void:
+	_reset_stage()
+	_enter_sandbox()
+	Meta.save_archive(Meta.empty())
+	app.gm.reseed(-1)
+	var s: Dictionary = Season.create(randi() % 1000000, {"pick": "", "prologue": kind == "city", "career_id": "gm-%d" % Time.get_ticks_msec()})
+	if kind != "city":
+		Story.auto_resolve(s)
+	match kind:
+		"s1w4":
+			while int(s["week"]) < 3 or str(s["phase"]) != "regular":
+				_week(s)
+		"playoffs", "champion", "window", "s2":
+			_boost(s, 18)
+			var want: String = "playoffs" if kind == "playoffs" else "done"
+			while str(s["phase"]) != want and str(s["phase"]) != "done":
+				_week(s)
+			if kind == "s2":
+				s = Season.next_season(s)
+			elif kind == "window":
+				Story.auto_resolve(s)
+				Season.open_window(s)
+		"worlds":
+			_boost(s, 17)
+			while str(s["phase"]) != "promo":
+				_week(s)
+			s["leagues"]["pro"]["champion"] = str(s["human"])      # straight into the draw
+			_week(s)
+		"end":
+			_boost(s, 15)
+			for i in Season.LAST_SEASON:
+				while str(s["phase"]) != "done":
+					_week(s)
+				if int(s["no"]) < Season.LAST_SEASON:
+					s = Season.next_season(s)
+			Story.auto_resolve(s)
+		"broke":
+			var c := Finance.club(s["world"])
+			c["money"] = -9000
+			c["crisis"] = Finance.CRISIS_WEEKS
+			c["bankrupt"] = true
+	if kind not in ["city", "champion", "window"]:
+		Story.auto_resolve(s)
+	Growth.settle(s)
+	Save.save_season(s)
+	_show_career(s)
+	if kind == "window":
+		app.lg._open_app("market")
+
+func _show_career(s: Dictionary) -> void:
+	_reset_stage()
+	var lg = app.lg
+	lg.season = s
+	Training.ensure(s)
+	lg._enter()
+	lg.view = "hub"
+	lg.cur = {}
+	lg.my_lineup = {}
+	lg.shell.set_device("room")
+	lg.refresh()
+
+func _reward() -> void:
+	var s := _need_career()
+	Growth.offer(s, "gm%d" % Time.get_ticks_msec(), "GM 测试 · 赢下一场系列赛")
+	close()
+	app.lg._maybe_reward()
+
+# ============================================================ 赛事
+const STEPS := [["veto", "地图禁选"], ["lineup", "选首发"], ["draft", "英雄禁选"], ["versus", "对阵"], ["play", "亲手打第 1 图"], ["watch", "观战第 1 图"],
+	["map_result", "单图结算"], ["series_result", "系列赛结算"]]
+
+func _tab_series() -> void:
+	if _own_note():
+		return
+	var f := _section("系列赛的每一屏", "用测试生涯里的下一场比赛，前面的步骤由 AI 走完。")
+	for st in STEPS:
+		_add(f, str(st[1]), _series_at.bind(str(st[0])))
+	f = _section("别的赛事", "先生成到那个时刻，再从联赛页进入比赛。")
+	for k in ["city", "playoffs", "worlds"]:
+		for c in CAREERS:
+			if str(c[0]) == k:
+				_add(f, str(c[1]), _career.bind(k))
+
+func _series_at(step: String) -> void:
+	_build("s1w1")
+	var lg = app.lg
+	var s: Dictionary = lg.season
+	var g := 0
+	while Season.human_series(s).is_empty() and g < 6:       # a week without a match of ours
+		g += 1
+		_week(s)
+		Story.auto_resolve(s)
+	while Calendar.day(s) < Calendar.MATCH_DAY:
+		Calendar.run_day(s)
+	Story.auto_resolve(s)
+	if lg.shell.playing():
+		lg.shell._on_close = Callable()
+		lg.shell._close()
+	lg.shell.set_device("pc")
+	lg._open_series(Season.human_series(s))
+	var at: int = STEPS.map(func(x): return x[0]).find(step)
+	if at >= 1:
+		while Draft.veto_action(lg.cur["veto"]) != "done":
+			Draft.veto_apply(lg.cur["veto"], str(Draft.veto_left(lg.cur["veto"])[0]))
+		lg.refresh()
+	if at >= 2:
+		lg._start_map_draft()
+	if at >= 3:
+		var rng := Season.rng_of(s)
+		Series.ai_draft(lg.cur, s["world"], rng)
+		Season.save_rng(s, rng)
+		lg.refresh()
+	match step:
+		"play": lg._play_map(true)
+		"watch": lg._play_map(false)
+		"map_result": lg._quick_map()
+		"series_result":
+			lg._quick_map()
+			if not Series.done(lg.cur):
+				lg._skip_series()
+	close()
+
+# ============================================================ 画面和声音
+func _tab_view() -> void:
+	var f := _section("画面")
+	_add(f, "对战画面：%s" % ("经典像素" if GameSettings.classic_view else "3D 玩具风"), func() -> void:
+		GameSettings.classic_view = not GameSettings.classic_view
+		GameSettings.save_all()
+		if app.vw.has_method("apply_style"):
+			app.vw.apply_style()
+		refresh())
+	_add(f, "显示帧率（F3）", app._toggle_fps)
+	_add(f, "全屏 / 窗口（F11）", GameSettings.toggle_fullscreen)
+	_add(f, "屏幕震动：%s" % _on(FxPrefs.shake), func() -> void:
+		FxPrefs.shake = not FxPrefs.shake
+		FxPrefs.save_prefs()
+		refresh())
+	_add(f, "命中顿帧：%s" % _on(FxPrefs.hitstop), func() -> void:
+		FxPrefs.hitstop = not FxPrefs.hitstop
+		FxPrefs.save_prefs()
+		refresh())
+	f = _section("声音", "点一下就播。")
+	for n in app.vw.SND:
+		if str(n) != "music":
+			_add(f, str(n), func() -> void:
+				app.gm.sfx_origin = Vector2.INF
+				app.vw.sfx(str(n), 1.0, 0.0, 0.0), "sfx/%s.wav" % n)
+	f = _section("别的页面")
+	for p in [["codex", "图鉴"], ["settings", "设置"], ["help", "操作说明"]]:
+		_add(f, str(p[1]), func() -> void:
+			_reset_stage()
+			app.mnu._show_menu()
+			app.mnu.open_page(str(p[0]))
+			close(), "", not _own_career())

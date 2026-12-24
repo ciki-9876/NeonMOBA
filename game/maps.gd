@@ -1,5 +1,7 @@
 extends RefCounted
 ## Map definitions for the round mode. A map = a win condition (mechanic) + terrain.
+## "mechanic" = the script in game/objectives/ (rounds.gd MECHANICS). Every map must look the same turned by 180°
+## (sim/test_sides.gd checks it); "track" (推车) = points from the middle to the right gate.
 ## Terrain pieces (all in world units, arena radius C.ARENA_R = 1250, spawns at (±1000, 0)):
 ##   pillars : [[center, radius], ...]        block movement, skillshots and line of sight
 ##   walls   : [Rect2, ...]                     same, axis aligned boxes
@@ -41,8 +43,19 @@ const MAPS := {
 		"desc": "没有任何遮挡的圆形竞技场，正面对拼。",
 		"pillars": [], "walls": [], "brush": [], "stages": [],
 	},
+	"cart_street": {
+		"name": "推车 · 长街", "mechanic": "cart",
+		"desc": "小车沿着 S 形的街道走，弯道内侧有立柱，街道外侧是两条藏着草丛的小路，可以绕到车的后面。",
+		# in the inside of each bend; the walls close the street off from the side paths, with a gap in the middle of each side
+		"pillars": [[Vector2(205, -95), 52.0], [Vector2(-205, 95), 52.0], [Vector2(520, 215), 50.0], [Vector2(-520, -215), 50.0]],
+		"walls": [Rect2(-470, -470, 330, 56), Rect2(140, 414, 330, 56), Rect2(120, -402, 300, 56), Rect2(-420, 346, 300, 56)],
+		"brush": [[Vector2(0, -740), 165.0], [Vector2(0, 740), 165.0],
+			[Vector2(-640, -500), 115.0], [Vector2(640, 500), 115.0], [Vector2(-620, 420), 115.0], [Vector2(620, -420), 115.0]],
+		"stages": [Vector2(-380, -20), Vector2(-640, -500), Vector2(-620, 420)],
+		"track": [Vector2(0.0, 0.0), Vector2(33.3, 24.6), Vector2(66.5, 47.5), Vector2(99.8, 67.2), Vector2(133.0, 82.3), Vector2(166.3, 91.8), Vector2(199.5, 95.0), Vector2(232.8, 91.8), Vector2(266.0, 82.3), Vector2(299.3, 67.2), Vector2(332.5, 47.5), Vector2(365.8, 24.6), Vector2(399.0, 0.0)],
+	},
 }
-const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open"]
+const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street"]
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"

@@ -20,6 +20,7 @@ const ShopUI = preload("res://ui/shop_ui.gd")
 const Menus = preload("res://ui/menus.gd")
 const PlayerInput = preload("res://input/player_input.gd")
 const LeagueUI = preload("res://ui/league_ui.gd")
+const GmPanel = preload("res://ui/gm_panel.gd")
 
 ## at most this many simulation steps per rendered frame (prevents a spiral after a hitch)
 const MAX_STEPS := 6
@@ -32,6 +33,7 @@ var shp: ShopUI
 var mnu: Menus
 var inp: PlayerInput
 var lg: LeagueUI
+var gmp                        # ui/gm_panel.gd (GM 测试台), null in a released build
 var acc := 0.0
 
 func _ready() -> void:
@@ -107,6 +109,10 @@ func _ready() -> void:
 	lg.build()
 	vw._build_audio()
 	hd._load_best()
+	if GmPanel.enabled():
+		gmp = GmPanel.new()
+		gmp.setup(self)
+		add_child(gmp)
 	mnu._show_menu()
 
 ## F11 toggles full screen anywhere (the setting is saved)

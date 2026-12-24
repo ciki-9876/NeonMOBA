@@ -30,6 +30,15 @@ func setup(game, ai_gives := false) -> void:
 	g = game
 	by_ai = ai_gives
 
+## the name on the order bar; "core" is called what the map is about (守核心 / 推车)
+func title(id: String) -> String:
+	return str(g.rounds.obj.order_words()[0]) if id == "core" and g.rounds != null else str(DEFS[id]["name"])
+
+func _shout(id: String, unit) -> String:
+	if id == "protect" and unit == g.player:
+		return "保护我！"
+	return str(g.rounds.obj.order_words()[1]) if id == "core" else str(DEFS[id]["shout"])
+
 func clear() -> void:
 	stance = {}
 	mark = {}
@@ -93,7 +102,7 @@ func give(id: String, unit = null) -> String:
 		else:
 			stance = o
 	if not g.player.dead:
-		g.order_say(g.player, "保护我！" if id == "protect" and unit == g.player else str(d["shout"]))
+		g.order_say(g.player, _shout(id, unit))
 	return ""
 
 ## seconds from the order until this team mate follows it

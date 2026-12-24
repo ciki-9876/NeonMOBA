@@ -265,7 +265,7 @@ const MATCHES := {
 	"m2_trial": {"kind": "rounds", "to_win": 2, "pick": ["ember", "blade"], "ours": ["hero_pc:?", "chen:seer", "member:aegis"],
 		"theirs": "gu_team", "handicap": -2.0, "foe_hp": 0.86, "title": "电竞社 · 校队选拔", "steps": "rounds", "result": "x2"},
 	"m5_final": {"kind": "rounds", "to_win": 3, "ours": "draft", "theirs": "draft", "handicap": 1.0,
-		"foe_hp": {"ban_falcon": 0.84, "no_ban": 0.98},   # 校准值（D47 后 2026-12-22 重校）：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
+		"foe_hp": {"ban_falcon": 0.90, "no_ban": 1.04},   # 校准值（去掉等级后 2026-12-24 重校）：目标 禁鹰隼约 52% / 不禁约 38%（sim/calib_tutorial.gd）；鹰隼队模拟里反而比刃队弱，所以不禁时对面血量要加
 		"title": "校际赛 · 临江理工 vs 金桥学院", "steps": "", "result": "x5"},
 }
 

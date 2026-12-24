@@ -119,7 +119,7 @@ func _smart(gm: MatchT) -> void:
 		_keep(gm, "fight")
 	elif alive[1] - alive[0] >= 2:
 		_keep(gm, "back")
-	elif gm.rounds.core_open() and alive[0] >= alive[1]:
+	elif gm.rounds.obj.is_open() and alive[0] >= alive[1]:
 		_keep(gm, "core")
 
 ## 集合 as a call for help: someone is on the captain and a team mate is far away

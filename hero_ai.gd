@@ -169,7 +169,6 @@ func update(d: float) -> void:
 	if think > 0.0:
 		return
 	think = react * g.rng.randf_range(0.8, 1.25)
-	_learn()
 	shop_t -= react
 	if shop_t <= 0.0:
 		shop_t = 1.5
@@ -263,8 +262,8 @@ func _objective_leash(brain) -> bool:
 	# awareness 19 lose 60% of maps: most rounds end in a wipe, and walking back mid-fight gave up kills and fed 1v3.
 	#   the bar is about to decide the round, or no foe near (a free capture): the aware player goes (chance = discipline)
 	#   mid-fight with the bar not urgent: only the unaware one drops the fight and walks back (bad habit)
-	var cap: Array = g.rounds.capture
-	var urgent: bool = float(cap[1 - h.team]) >= 0.6 or float(cap[h.team]) >= 0.75
+	var goal_obj = g.rounds.obj
+	var urgent: bool = goal_obj.critical(h.team)
 	var near_foe = g.nearest_foe_hero(h.team, h.position)
 	var calm: bool = near_foe == null or h.position.distance_to(near_foe.position) > 900.0
 	if urgent or calm:
@@ -273,7 +272,7 @@ func _objective_leash(brain) -> bool:
 	elif _roll("objective") > (1.0 - obj_discipline) * 0.6:
 		return false
 	var core: Vector2 = obj["pos"]
-	var r: float = float(g.rounds.CORE_R)
+	var r: float = goal_obj.radius()
 	if target != null and h.valid(target) and target.position.distance_to(core) > r + h.atk_range() + 60.0:
 		target = null
 	var dist_core: float = h.position.distance_to(core)
@@ -285,13 +284,13 @@ func _objective_leash(brain) -> bool:
 		for u in g.heroes:
 			if u.dead:
 				continue
-			if g.rounds.in_core(u):
+			if goal_obj.inside(u):
 				if u.team == h.team: mine += 1
 				else: theirs += 1
 			elif u.team == h.team and u != h and u.position.distance_to(core) < dist_core:
 				closest = false
 		# ... but not alone into a crowd unless the bar is about to decide the round
-		if mine == 0 and closest and (theirs > 0 or g.rounds.capture[h.team] < 1.0) and (theirs <= 1 or urgent):
+		if mine == 0 and closest and (theirs > 0 or goal_obj.progress(h.team) < 1.0) and (theirs <= 1 or urgent):
 			_move(core + (h.position - core).normalized() * r * 0.35)
 			return true
 		if target == null or h.position.distance_to(target.position) > h.atk_range() + float(target.radius) + 20.0:
@@ -367,10 +366,7 @@ func _reach(s: String) -> float:
 		return float(m["reach"])
 	if st.has("dist"):
 		return h.sv(s, "dist") + cast_bonus
-	var r = st.get("range", 0.0)
-	if r is Array:
-		return h.sv(s, "range") + cast_bonus
-	return float(r) + cast_bonus
+	return h.sv(s, "range") + cast_bonus
 
 func _ready_skill(s: String, tgt) -> bool:
 	return h.sdef[s]["type"] != "passive" and not meta(s).is_empty() and h.cast_error(s, tgt) == ""
@@ -419,7 +415,7 @@ func _best_cluster(foes: Array, r: float, max_d: float) -> Array:
 func _burst_potential() -> float:
 	var total: float = h.atk_dmg() * 3.0
 	for s in ["q", "w", "e", "r"]:
-		if h.sdef[s]["type"] == "passive" or int(h.sk[s]) <= 0:
+		if h.sdef[s]["type"] == "passive":
 			continue
 		if float(h.cds[s]) <= 0.0 and h.mana >= h.sv(s, "mana"):
 			total += float(h.kit.est_damage(s))
@@ -553,7 +549,7 @@ func _try_support(foe_heroes: Array, brain) -> bool:
 	for s in ["r", "q", "w", "e"]:
 		var st: Dictionary = h.sdef[s]
 		var typ: String = st["type"]
-		if typ == "passive" or int(h.sk[s]) <= 0:
+		if typ == "passive":
 			continue
 		var m := meta(s)
 		var roles: Array = m.get("roles", [])
@@ -737,7 +733,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 		var rad: float = float(h.kit.skill_radius(s))
 		var est: float = float(h.kit.est_damage(s))
 		var lead: Vector2 = t.vel * 0.3 if t_hero else Vector2.ZERO
-		var err: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf() * aim_err
+		var err: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf() * aim_err * g.turn(h.team)
 		var pos: Vector2 = t.position + lead + err
 		var tgt = t if as_unit else null
 		var cnt := Vector2(1.0 if t_hero else 0.0, 0.0 if t_hero else 1.0)
@@ -801,7 +797,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 		var setup_st: String = str(m.get("setup_status", ""))
 		if setup_st != "" and _status(t, setup_st) <= 0.0:
 			u += 8.0
-		if s != "r" and int(h.sk["r"]) > 0 and float(h.cds["r"]) < 3.0 and h.mana - h.sv(s, "mana") < h.sv("r", "mana"):
+		if s != "r" and float(h.cds["r"]) < 3.0 and h.mana - h.sv(s, "mana") < h.sv("r", "mana"):
 			u -= 25.0
 		if u > best_u:
 			best_u = u
@@ -852,15 +848,15 @@ func _follow_stance(foes: Array, foe_heroes: Array, brain) -> void:
 				_attack(target, foe_heroes, brain)
 		"gather":
 			var p: Vector2 = brain.order_slot(h, "gather")
-			_hold_area(g.player.position, p, GATHER_ZONE, foes, foe_heroes, brain)
+			_hold_area(g.player.position, p, GATHER_ZONE, GATHER_ZONE, foes, foe_heroes, brain)
 		"core":
 			var obj: Dictionary = g.objective(h.team)
 			var center: Vector2 = obj["pos"] if bool(obj["open"]) else obj["stage"]
-			_hold_area(center, brain.order_slot(h, "core"), float(g.rounds.CORE_R) + CORE_ZONE, foes, foe_heroes, brain)
+			_hold_area(center, brain.order_slot(h, "core"), g.rounds.obj.radius() + 40.0, g.rounds.obj.radius() + CORE_ZONE, foes, foe_heroes, brain)
 
 ## "开打" with nobody in sight: to where someone was last seen, otherwise the core
 func _hunt_point(brain) -> Vector2:
-	var best: Vector2 = g.rounds.core_pos()
+	var best: Vector2 = g.rounds.obj.pos()
 	var bd := 1e9
 	for gh in brain.ghosts:
 		var p: Vector2 = gh[1]
@@ -873,7 +869,7 @@ func _hunt_point(brain) -> Vector2:
 ## the fight belongs around `center`: whoever comes into the zone is fought as usual (skills, dashes, kiting; the focus
 ## target first), nobody is chased out of it, and with nobody there everyone stands on his slot. (First version: stand
 ## still and only hit what is in reach. It lost 25 points of win rate: a team that does not move gets kited.)
-func _hold_area(center: Vector2, slot: Vector2, zone: float, foes: Array, foe_heroes: Array, brain) -> void:
+func _hold_area(center: Vector2, slot: Vector2, inner: float, zone: float, foes: Array, foe_heroes: Array, brain) -> void:
 	if h.position.distance_to(center) > zone:
 		_guard(slot, target)
 		return
@@ -888,8 +884,17 @@ func _hold_area(center: Vector2, slot: Vector2, zone: float, foes: Array, foe_he
 				t = u
 	if t != null:
 		_no_wait = true
-		if not _try_skills(t, foes, brain):
+		if _try_skills(t, foes, brain):
+			return
+		# on the spot: fight as usual (kiting may lead a step out of it). Pushed or drawn out of it: walk back in, shooting;
+		# only a melee hero steps up to someone, and only when that one is at the spot himself
+		var here: bool = h.position.distance_to(center) <= inner - 40.0
+		var at_spot: bool = t.position.distance_to(center) <= inner
+		var in_reach: bool = h.position.distance_to(t.position) <= h.atk_range() + float(t.radius) + 20.0
+		if (here and (at_spot or in_reach)) or (at_spot and bool(h.def["melee"])):
 			_attack(t, foe_heroes, brain)
+		else:
+			_guard(slot, t)
 		return
 	_hold_ground = true
 	if target != null and _reachable(target) and _try_skills(target, foes, brain):
@@ -903,7 +908,7 @@ func _reachable(u) -> bool:
 		return true
 	for s in ["q", "w", "e", "r"]:
 		var typ: String = h.sdef[s]["type"]
-		if typ == "passive" or typ == "ally" or int(h.sk[s]) <= 0 or float(h.cds[s]) > 0.0:
+		if typ == "passive" or typ == "ally" or float(h.cds[s]) > 0.0:
 			continue
 		var roles: Array = _roles(s)
 		if "gap_close" in roles or not ("nuke" in roles or "disable" in roles or "aoe" in roles or "soft" in roles):
@@ -962,21 +967,7 @@ func _roam(brain) -> void:
 	else:
 		_amove(tgt.position)
 
-# ------------------------------------------------------------ growth
-func _learn() -> void:
-	var guard := 0
-	while h.skill_points > 0 and guard < 5:
-		guard += 1
-		if h.learn("r"):
-			continue
-		var done := false
-		for s in h.def["ai_learn"]:
-			if h.learn(str(s)):
-				done = true
-				break
-		if not done:
-			break
-
+# ------------------------------------------------------------ growth (items only)
 ## items that answer what hurts us (round mode counter-building); per role: [tank, others]
 const COUNTERS := {"phys": ["reactive", "plate"], "magic": ["barrier", "coat"], "heal": ["drill", "wound"], "tanky": ["drill", "drill"]}
 const ARMOR_ITEMS := ["plate", "reactive", "tboots", "drill", "permafrost"]
@@ -1230,7 +1221,7 @@ func _drive(d: float) -> void:
 	h.ctl_fire = false
 	# a new swing / shot starts: sample this shot's aim error
 	if h.atk_phase == 1 and _last_phase != 1:
-		_aim_off = Vector2.from_angle(g.rng.randf() * TAU) * sqrt(g.rng.randf()) * aim_err * 0.6
+		_aim_off = Vector2.from_angle(g.rng.randf() * TAU) * sqrt(g.rng.randf()) * aim_err * 0.6 * g.turn(h.team)
 	_last_phase = h.atk_phase
 	if h.casting():
 		_aim_at(_cast_unit.position if _cast_unit != null and is_instance_valid(_cast_unit) else _cast_aim, d)

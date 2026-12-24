@@ -30,6 +30,17 @@ static func patch(TEX: Dictionary, heroes: Dictionary, items: Array) -> void:
 		if t2 != null:
 			TEX["it_" + str(id)] = t2
 
+## role sign on the small round badge of a health bar: tank = shield, carry = blade, support = cross
+static func draw_role(ci: CanvasItem, c: Vector2, r: float, role: String, col: Color) -> void:
+	match role:
+		"tank":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, -r * 0.8), c + Vector2(r, -r * 0.8), c + Vector2(r, r * 0.15), c + Vector2(0, r * 1.05), c + Vector2(-r, r * 0.15)]), col)
+		"support":
+			ci.draw_rect(Rect2(c - Vector2(r * 0.33, r), Vector2(r * 0.66, r * 2.0)), col)
+			ci.draw_rect(Rect2(c - Vector2(r, r * 0.33), Vector2(r * 2.0, r * 0.66)), col)
+		_:
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 1.15), c + Vector2(r * 0.62, 0), c + Vector2(0, r * 1.15), c + Vector2(-r * 0.62, 0)]), col)
+
 ## a picture box; the texture keeps its shape
 static func rect(t: Texture2D, size: Vector2) -> TextureRect:
 	var r := TextureRect.new()

@@ -9,7 +9,7 @@ const Orders = preload("res://game/orders.gd")
 const Profiles = preload("res://game/profiles.gd")
 const Hands = preload("res://game/hands.gd")
 const HeroAI = preload("res://hero_ai.gd")
-const Rounds = preload("res://game/rounds.gd")
+const Core = preload("res://game/objectives/core.gd")
 const Tutorial = preload("res://game/story/tutorial.gd")
 const TDB = preload("res://game/story/tutorial_db.gd")
 const DT := 1.0 / 60.0
@@ -197,7 +197,7 @@ func _core() -> void:
 	var inside := [0, 0]
 	var near := [0, 0]
 	var total := [0, 0]
-	var zone: float = Rounds.CORE_R + HeroAI.CORE_ZONE
+	var zone: float = Core.R + HeroAI.CORE_ZONE
 	for sd in SEEDS:
 		var window := []      # per team mate: [first step counted]; from the ordered run, reused by the control run
 		for on in [true, false]:
@@ -211,7 +211,7 @@ func _core() -> void:
 			if on:
 				for h in _mates():
 					# his reaction time plus the walk to the circle
-					var walk: float = maxf(0.0, h.position.distance_to(gm.rounds.core_pos()) - gm.rounds.CORE_R * 0.85) / h.move_speed()
+					var walk: float = maxf(0.0, h.position.distance_to(gm.rounds.obj.pos()) - Core.R * 0.85) / h.move_speed()
 					window.append(gm.orders.delay_of(h) + walk)
 			for i in int(8.0 / DT):
 				gm.step(DT)
@@ -221,9 +221,9 @@ func _core() -> void:
 				for j in 2:
 					if not ms[j].dead and gm.t - t0 > float(window[j]):
 						total[k] += 1
-						if ms[j].position.distance_to(gm.rounds.core_pos()) <= zone:
+						if ms[j].position.distance_to(gm.rounds.obj.pos()) <= zone:
 							near[k] += 1
-						if gm.rounds.in_core(ms[j]):
+						if gm.rounds.obj.inside(ms[j]):
 							inside[k] += 1
 	var r_on: float = float(inside[0]) / maxf(1.0, float(total[0]))
 	var r_off: float = float(inside[1]) / maxf(1.0, float(total[1]))
@@ -247,7 +247,7 @@ func _core() -> void:
 	for i in 120:
 		gm.step(DT)
 		for h in _mates():
-			free[0] += int(gm.rounds.in_core(h))
+			free[0] += int(gm.rounds.obj.inside(h))
 			free[1] += 1
 	check("守核心: with no opponent near, in the circle", free[1] > 0 and free[0] == free[1], "%d of %d steps" % free)
 
@@ -366,8 +366,11 @@ func _focus() -> void:
 				for h in [gm.heroes[1], gm.heroes[2]]:
 					# from one think after his reaction
 					var wait: float = Orders.REACT * (1.0 - h.ai.team01) + 0.5
-					if h.dead or gm.t - t0 < wait or h.position.distance_to(target.position) > 1300.0 or not gm.visible_to(target, 0):
+					if h.dead or gm.t - t0 < wait or h.position.distance_to(target.position) > 1300.0 or not gm.visible_to(target, 0) \
+							or not target.targetable():      # nobody can select an untouchable one
 						continue
+					if h.ai.retreating:
+						continue         # staying alive comes before orders (design, part 3); he picks no target then
 					total[k] += 1
 					if h.ai.target == target:
 						hit[k] += 1

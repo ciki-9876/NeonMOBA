@@ -120,6 +120,8 @@ func _clear_world() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	heroes.clear()
+	_order_a = []
+	_order_b = []
 	for c in layer_trails.get_children():
 		c.queue_free()
 	bolts.clear()
@@ -187,6 +189,7 @@ func _fill_random(lst: Array) -> void:
 ##   "profiles": [[p, p, p], [p, p, p]]  players per team (game/profiles.gd); default = from difficulty
 ##   "runes":    [{hero_id: {rune_id: stacks}}, {...}]   team rune pages (game/runes_db.gd)
 ##   "human":    false to let the AI play every hero (headless simulation)
+##   "first": which team is built first (0; sim/test_sides.gd builds the same match turned by 180° with 1)
 ##   "player_slot": index of the human-controlled hero in team 0 (default 0)
 ##   "bench":    [[p...], [p...]] substitutes of each team (league 4 选 3); "captain": pid of the human's captain
 func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {}) -> void:
@@ -210,7 +213,8 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	sub_records = {}
 	captain = str(setup.get("captain", ""))
 	var pslot: int = int(setup.get("player_slot", 0))
-	for tm in 2:
+	var first: int = int(setup.get("first", 0))
+	for tm in [first, 1 - first]:
 		var ids: Array = a if tm == 0 else b
 		for i in ids.size():
 			var hid := str(ids[i])
@@ -232,12 +236,16 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		hands = Hands.new()
 		hands.setup(setup.get("hands_profile", player.profile), str(player.hid), match_seed if hands_ai else -1)
 		_lead_team()
-	brains = {0: TeamAI.new(), 1: TeamAI.new()}
-	brains[0].setup(self, 0)
-	brains[1].setup(self, 1)
+	brains = {}
+	for tm in [first, 1 - first]:
+		brains[tm] = TeamAI.new()
+		brains[tm].setup(self, tm)
+	_order_a = team_heroes(first) + team_heroes(1 - first)
+	_order_b = team_heroes(1 - first) + team_heroes(first)
+	_tick = 0
 	team_kills = [0, 0]
 	rounds = Rounds.new()
-	rounds.setup(self)
+	rounds.setup(self, str(Maps.MAPS[map_id].get("mechanic", "core")))
 	rounds.to_win = int(setup.get("to_win", Rounds.ROUNDS_TO_WIN))
 	rounds.practice = bool(setup.get("practice", false))
 	rounds.foe_hp = float(setup.get("foe_hp", 1.0))
@@ -257,7 +265,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		set_autopilot(true)
 	if bool(setup.get("league", false)):
 		return   # league matches: the rules are known, keep the screen clean
-	toast("回合制 3V3：先赢 %d 个回合获胜，第 %d 秒起占领中央核心。按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, int(Rounds.CORE_UNLOCK)], Tok.T2, 5.0)
+	toast("先赢 %d 个回合。%s。\n按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, rounds.obj.start_line()], Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
 var tut_recommend: Array = []     # item ids the shop highlights (the tutorial matches: the hero's first build items)
@@ -346,21 +354,12 @@ func threats_for(tm: int) -> Array:
 	out.append_array(bolt_threats(tm))
 	return out
 
+func map_def() -> Dictionary:
+	return Maps.MAPS[map_id]
+
 ## the team objective for the AI brain (round mode); {} when there is none
 func objective(tm: int) -> Dictionary:
-	if rounds == null or rounds.phase != "live":
-		return {}
-	var core: Vector2 = rounds.core_pos()
-	var home := home_pos(tm)
-	var mine: float = rounds.capture[tm]
-	var theirs: float = rounds.capture[1 - tm]
-	var urgency := 0.0
-	if rounds.core_open():
-		urgency = 0.5
-		if theirs >= 0.35 or (rounds.time_left() < 20.0 and mine <= theirs) or rounds.phase_t >= Rounds.OVERTIME_AT:
-			urgency = 1.0
-	return {"pos": core, "open": rounds.core_open(), "urgency": urgency,
-		"stage": core + (home - core).normalized() * (Rounds.CORE_R + 140.0)}
+	return rounds.obj.brief(tm) if rounds != null else {}
 
 func _restart() -> void:
 	_start_rounds(last_cfg["a"], last_cfg["b"], int(last_cfg["diff"]), -1, last_cfg.get("setup", {}))
@@ -523,6 +522,10 @@ func seen_foes(tm: int, p: Vector2, r: float) -> Array:
 func home_pos(tm: int) -> Vector2:
 	return Vector2(-1000.0 if tm == 0 else 1000.0, 0.0)
 
+## the two sides are the same map turned by 180°: +1 for team 0, -1 for team 1 (spawn order, random offsets)
+func turn(tm: int) -> float:
+	return 1.0 if tm == 0 else -1.0
+
 func arena_center() -> Vector2:
 	return Vector2.ZERO
 
@@ -584,14 +587,6 @@ func _team_heroes(tm: int) -> Array:
 		if h.team == tm and h.targetable():
 			out.append(h)
 	return out
-
-func on_level_up(h) -> void:
-	if h.is_player and mode != C.M.ROUNDS:   # round mode sets the level at map start: no fanfare
-		sfx("levelup", 1.0, -3.0)
-		_ring(h.position, 10, 180, 0.5, Color(1.8, 1.6, 0.4), 8)
-		_popup(h.position + Vector2(-40, -60), "LEVEL %d" % h.level, "big")
-		if h.level in [6, 12, 18]:
-			toast("等级 %d：大招「%s」可以升级了！" % [h.level, h.sdef["r"]["name"]], Color(1.0, 0.6, 1.0), 5.0)
 
 func on_hero_cast(_h, _s: String) -> void:
 	pass
@@ -1001,6 +996,11 @@ func set_autopilot(on: bool) -> void:
 	if on and orders != null:
 		orders.clear()
 
+## heroes act one after another inside a step; which team goes first alternates, so neither side has the first word (D52)
+var _order_a: Array = []
+var _order_b: Array = []
+var _tick := 0
+
 func step(d: float) -> void:
 	if state == C.S.PLAY:
 		t += d
@@ -1010,6 +1010,8 @@ func step(d: float) -> void:
 		d *= 0.3
 	else:
 		return
+	_tick += 1
+	var order: Array = _order_a if _tick % 2 == 0 else _order_b
 	team0 = _team_heroes(0)
 	_update_vis()
 	_apply_auras()
@@ -1018,7 +1020,7 @@ func step(d: float) -> void:
 			orders.tick()
 		for tm in brains:
 			brains[tm].update(d)
-		for h in heroes:
+		for h in order:
 			if h.ai != null and (not h.is_player or autopilot):
 				h.ai.update(d)
 	if hands != null and not player.dead and (hands_ai or (player.is_player and not autopilot)):
@@ -1026,7 +1028,7 @@ func step(d: float) -> void:
 			hands.raw = player.ctl_aim      # experiment: the AI plays through the player's hands
 		player.ctl_aim = hands.step(player, d)
 	_note_seen()
-	for h in heroes:
+	for h in order:
 		sfx_origin = h.position if not h.is_player else Vector2.INF
 		h.update(d)
 		h.kit.tick_world(d)

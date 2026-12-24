@@ -135,7 +135,7 @@ func on_attack_fire(_tgt, info: Dictionary) -> void:
 
 # ------------------------------------------------------------ E 处决
 func on_attack_hit(tgt, _info: Dictionary) -> void:
-	if int(h.sk["e"]) > 0 and h.valid(tgt) and float(tgt.mark) > 0.0:
+	if h.valid(tgt) and float(tgt.mark) > 0.0:
 		_execute(tgt)
 
 func _execute(u) -> void:
@@ -201,7 +201,7 @@ func tick(d: float) -> void:
 		_end_r()
 		return
 	var old: Vector2 = h.position
-	var off: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * (float(u.radius) + 34.0)
+	var off: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * (float(u.radius) + 34.0) * g.turn(h.team)
 	g.ghost(h, old, Color(2.6, 0.4, 0.5, 0.6))
 	h.position = g.clamp_pos(u.position + off, h.radius)
 	h.face = (u.position - h.position).angle()
@@ -213,7 +213,7 @@ func tick(d: float) -> void:
 	if ls > 0.0 and dealt > 0.0:
 		h.hp = minf(h.max_hp, h.hp + dealt * ls)
 	if not u.dead:
-		if int(h.sk["e"]) > 0 and float(u.mark) > 0.0:
+		if float(u.mark) > 0.0:
 			_execute(u)
 		else:
 			u.mark = float(h.sdef["w"]["mark"])

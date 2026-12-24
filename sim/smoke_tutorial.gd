@@ -114,7 +114,7 @@ func _match(lg) -> void:
 		matches_seen.append(id)
 		check("match %s starts as a tutorial match" % id, gm.rounds != null and gm.rounds.to_win == int(load("res://game/story/tutorial_db.gd").MATCHES[id].get("to_win", 1)), str(gm.rounds.to_win))
 		if id == "m1_dummy":
-			check("the dummy practice has no buy phase and no core", gm.rounds.practice and not gm.rounds.core_open())
+			check("the dummy practice has no buy phase and no core", gm.rounds.practice and not gm.rounds.obj.is_open())
 			dummy_frames = 0
 	if id == "m1_dummy":
 		_dummy(lg)

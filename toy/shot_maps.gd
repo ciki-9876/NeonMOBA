@@ -35,9 +35,12 @@ func _process(_d: float) -> bool:
 				(vw.hs[h][n] as Node3D).visible = false
 		vw.sv.size = Vector2i(560, 560)
 		vw.cur3.visible = false
-		vw.core_beam.visible = false
-		vw.core_mat.set_shader_parameter("boost", 1.6)
-		vw.core_node.get_node("crystal").scale = Vector3.ONE * 1.4
+		if main.gm.rounds.obj.id == "cart":
+			vw.cart_n.scale = Vector3.ONE * 1.15
+		else:
+			vw.core_beam.visible = false
+			vw.core_mat.set_shader_parameter("boost", 1.6)
+			vw.core_node.get_node("crystal").scale = Vector3.ONE * 1.4
 		vw.cam3.projection = Camera3D.PROJECTION_ORTHOGONAL
 		vw.cam3.size = 28.0
 		vw.cam3.position = Vector3(0, 40, 4.0)

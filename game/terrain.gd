@@ -13,6 +13,7 @@ var stages: Array = []
 var arena_r := 1250.0
 var astar: AStarGrid2D
 var _half := 0
+var symmetric := true         # the map looks the same turned by 180° (every map should: both teams then get the same game)
 
 func setup(def: Dictionary, arena_radius: float) -> void:
 	arena_r = arena_radius
@@ -23,11 +24,12 @@ func setup(def: Dictionary, arena_radius: float) -> void:
 	_make_covers()
 	_build_grid()
 
-## staging spots for a team (team 0 spawns at x < 0, the definitions are written for that side)
+## staging spots for a team (the definitions are written for team 0 at x < 0; the other side gets them turned by 180°,
+## like the spawns and the formation slots: a map must play the same from both sides, sim/test_sides.gd)
 func stages_for(tm: int) -> Array:
 	var out := []
 	for p in stages:
-		out.append(p if tm == 0 else Vector2(-p.x, p.y))
+		out.append(p if tm == 0 else -p)
 	return out
 
 func is_empty() -> bool:
@@ -158,6 +160,11 @@ func _build_grid() -> void:
 			var p := Vector2(x, y) * CELL
 			if p.length() > arena_r - AGENT_R or blocked(p, AGENT_R):
 				astar.set_point_solid(Vector2i(x, y), true)
+	symmetric = true
+	for y in range(-_half, _half + 1):
+		for x in range(-_half, _half + 1):
+			if astar.is_point_solid(Vector2i(x, y)) != astar.is_point_solid(Vector2i(-x, -y)):
+				symmetric = false
 
 func _cell(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(round(p.x / CELL)), -_half, _half), clampi(int(round(p.y / CELL)), -_half, _half))
@@ -166,17 +173,32 @@ func _free_cell(p: Vector2) -> Vector2i:
 	var c := _cell(p)
 	if not astar.is_point_solid(c):
 		return c
+	# the closest free cell to p itself. (Taking the first one found scanned from the top left, which sent the left team
+	# backwards and the right team forwards around the same pillar: D52.)
 	for ring in range(1, 6):
+		var best := c
+		var bd := 1e9
 		for dy in range(-ring, ring + 1):
 			for dx in range(-ring, ring + 1):
 				var n := c + Vector2i(dx, dy)
 				if astar.region.has_point(n) and not astar.is_point_solid(n):
-					return n
+					var dd := (Vector2(n) * CELL).distance_squared_to(p)
+					if dd < bd:
+						bd = dd
+						best = n
+		if bd < 1e9:
+			return best
 	return c
 
 ## path from a to b for a unit of radius r, string-pulled (only the corners that matter)
-func path(a: Vector2, b: Vector2, r: float) -> PackedVector2Array:
+## flip = compute it on the map turned by 180° (the right team): the grid search breaks ties in a fixed direction, so without
+## this the two teams would take different ways around the same obstacle (D52). Only on maps that are point symmetric.
+func path(a: Vector2, b: Vector2, r: float, flip := false) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	if flip and symmetric:
+		for q in path(-a, -b, r):
+			out.append(-q)
+		return out
 	if not seg_blocked(a, b, r):
 		out.append(b)
 		return out

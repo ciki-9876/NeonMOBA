@@ -1,4 +1,5 @@
 extends RefCounted
+const Tune = preload("res://game/tuning.gd")
 ## Base class for a hero's skill kit. hero.gd owns orders, attacks, stats and items;
 ## a kit only implements what is unique to the hero. Every method has a safe default,
 ## so a new hero overrides just the hooks it needs.
@@ -36,15 +37,15 @@ func cast_range(s: String, _tgt) -> float:
 	var r: float = float(h.sdef[s].get("range", 0.0))
 	return r if r > 0.0 else 0.0
 
-## a skill value: a number, a per-level array, or a scaling dict {"v", "atk"/"hp": k,
+## a skill value: a number or a scaling dict {"v", "atk"/"hp": k,
 ## "charge": [x at no charge, x at full charge]} (same format as kit_data.gd); chg = charge 0..1
 func sval(s: String, key: String, chg := 0.0) -> float:
-	return scaled(h.sdef[s].get(key, 0.0), maxi(1, int(h.sk.get(s, 1))), chg)
+	return scaled(h.sdef[s].get(key, 0.0), chg)
 
-func scaled(p, lv: int, chg := 0.0) -> float:
+func scaled(p, chg := 0.0) -> float:
 	if p is Dictionary:
 		var dct: Dictionary = p
-		var v: float = scaled(dct.get("v", 0.0), lv)
+		var v: float = scaled(dct.get("v", 0.0))
 		if dct.has("atk"):
 			v += float(dct["atk"]) * h.atk_dmg()
 		if dct.has("hp"):
@@ -53,9 +54,6 @@ func scaled(p, lv: int, chg := 0.0) -> float:
 			var cm: Array = dct["charge"]
 			v *= lerpf(float(cm[0]), float(cm[1]), chg)
 		return v
-	if p is Array:
-		var arr: Array = p
-		return float(arr[clampi(lv, 1, arr.size()) - 1]) if not arr.is_empty() else 0.0
 	return float(p)
 
 ## extra validation; return an error text or ""
@@ -112,7 +110,25 @@ func est_heal(_s: String) -> float:
 
 ## tooltip text for the HUD
 func tip(s: String) -> String:
-	return str(h.def.get("tips", {}).get(s, ""))
+	return fill_tip(str(h.def.get("tips", {}).get(s, "")))
+
+## {q.nova} / {w.dmg.v} in a written tip = the number in the hero data (item and rune changes included), so texts never go stale
+func fill_tip(t: String) -> String:
+	var i := t.find("{")
+	while i >= 0:
+		var j := t.find("}", i)
+		if j < 0:
+			break
+		var v = h.sdef
+		for k in t.substr(i + 1, j - i - 1).split("."):
+			v = v.get(k) if v is Dictionary else null
+		var f := float(v) if v != null and not (v is Dictionary) else 0.0
+		if t.substr(i + 1, j - i - 1).ends_with(".as"):
+			f *= Tune.ATTACK_SPEED_MULT        # shown like every other attack speed bonus
+		var num := str(int(round(f))) if absf(f - roundf(f)) < 0.001 else String.num(f, 2)
+		t = t.substr(0, i) + num + t.substr(j + 1)
+		i = t.find("{", i)
+	return t
 
 ## the radius used by indicators / AI for a skill
 func skill_radius(s: String) -> float:

@@ -341,8 +341,8 @@ func _director_shot(rdelta: float) -> Array:
 	var box := Rect2(group[0].position, Vector2.ZERO)
 	for h in group:
 		box = box.expand(h.position)
-	if r != null and r.core_open() and hot == null:
-		box = box.expand(r.core_pos())
+	if r != null and r.obj.is_open() and hot == null:
+		box = box.expand(r.obj.pos())
 	return [box.get_center(), _fit_tier(box.size + Vector2(420, 360))]
 
 func slash_fx(h, tgt, strong: bool) -> void:
@@ -539,7 +539,15 @@ func _draw_minimap() -> void:
 	for tm in 2:
 		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(Tok.side(tm, _viewer()), 0.35))
 	if gm.rounds != null:
-		m.draw_arc(c + gm.rounds.core_pos() * k, gm.rounds.CORE_R * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.core_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
+		if gm.rounds.obj.id == "cart":
+			var tp := PackedVector2Array()
+			for q in gm.rounds.obj.pts:
+				tp.append(c + q * k)
+			m.draw_polyline(tp, Color(Tok.WARN, 0.8), 2.0)
+			for tm in 2:
+				m.draw_circle(tp[0] if tm == 0 else tp[tp.size() - 1], 3.5, Tok.side(tm, _viewer()))
+			m.draw_circle(c + gm.rounds.obj.pos() * k, 4.0, Tok.WARN)
+		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
 			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(BRUSH_FILL, 0.5))
@@ -717,7 +725,7 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	if h.barrier > 0.0:
 		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), Tok.T1)
 	o.draw_rect(Rect2(top + Vector2(0, 7), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.3, 0.5, 1.2))
-	o.draw_string(ui_font, top + Vector2(-20, 8), str(h.level), HORIZONTAL_ALIGNMENT_RIGHT, 16, 12, Color(1.0, 0.9, 0.4))
+	Art.draw_role(o, top + Vector2(-9, 5), 5.0, h.role(), Tok.role_color(h.role()))
 	if hd.bc_watch or h.team != _viewer():
 		o.draw_string(ui_font, top + Vector2(0, -4), h.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(hc.r, hc.g, hc.b, 0.9))
 	_draw_status(o, h, top, w, tick)
@@ -936,6 +944,20 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 		o.draw_rect((rc as Rect2).grow(-10.0), Tok.BG2)
 		o.draw_rect(rc, Tok.T3, false, 3.0)
 
+## 推车: the track, the gates and the cart (classic view)
+func _draw_cart2(o: Node2D, ob) -> void:
+	o.draw_polyline(PackedVector2Array(ob.pts), Color(Tok.T3, 0.7), 10.0)
+	for tm in 2:
+		var e: float = -ob.length if tm == 0 else ob.length
+		var n: Vector2 = (ob.point(e) - ob.point(e * 0.98)).normalized().orthogonal()
+		o.draw_line(ob.point(e) - n * 90.0, ob.point(e) + n * 90.0, Tok.side(tm, _viewer()), 8.0)
+	var c: Color = Tok.WARN if ob.pushing in [-1, 2] else Tok.side(ob.pushing, _viewer())
+	o.draw_set_transform(ob.pos(), ob.heading().angle())
+	o.draw_rect(Rect2(-70, -42, 140, 84), Tok.BG1)
+	o.draw_rect(Rect2(-60, -34, 120, 68), c)
+	o.draw_rect(Rect2(-70, -42, 140, 84), Tok.T1, false, 3.0)
+	o.draw_set_transform(Vector2.ZERO)
+
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
 	if not r.orb.is_empty():
@@ -944,9 +966,11 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		o.draw_circle(r.orb["pos"], r.ORB_R, Color(oc, 0.15))
 		o.draw_arc(r.orb["pos"], r.ORB_R, -PI / 2, -PI / 2 + TAU * ok, 40, oc, 4.0)
 		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), Tok.WARN)
-	var p: Vector2 = r.core_pos()
-	var rad: float = r.CORE_R
-	if r.core_open():
+	var p: Vector2 = r.obj.pos()
+	var rad: float = r.obj.radius()
+	if r.obj.id == "cart":
+		_draw_cart2(o, r.obj)
+	if r.obj.is_open():
 		var pulse := 0.5 + 0.5 * sin(tick * 4.0)
 		o.draw_circle(p, rad, Color(Tok.T1, 0.06 + 0.04 * pulse))
 		o.draw_arc(p, rad, 0, TAU, 96, Color(Tok.T1, 0.7 + 0.3 * pulse), 3.0)
@@ -956,10 +980,10 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 			var a0 := TAU * i / 24.0
 			o.draw_arc(p, rad, a0, a0 + TAU / 48.0, 4, Color(0.6, 0.6, 0.9, 0.6), 2.0)
 		if r.phase == "live":
-			var k: float = clampf(r.phase_t / r.CORE_UNLOCK, 0.0, 1.0)
+			var k: float = clampf(r.phase_t / r.obj.unlock_time(), 0.0, 1.0)
 			o.draw_arc(p, rad * 0.35, -PI / 2, -PI / 2 + TAU * k, 48, Color(1.6, 1.6, 2.2, 0.8), 4.0)
 	for tm in 2:
-		var cap: float = r.capture[tm]
+		var cap: float = r.obj.progress(tm)
 		if cap > 0.0:
 			var col: Color = Tok.side(tm, _viewer())
 			o.draw_arc(p, rad + 10.0 + tm * 9.0, -PI / 2, -PI / 2 + TAU * cap, 96, col, 6.0)

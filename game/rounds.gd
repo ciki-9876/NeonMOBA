@@ -3,9 +3,8 @@ extends RefCounted
 ##
 ## A map is won by the first team to win ROUNDS_TO_WIN rounds. Every round:
 ##   buy   (BUY_TIME s)  heroes are held inside their spawn, the shop is open, everyone is reset
-##   live  (<= LIVE_MAX) the core in the middle unlocks after CORE_UNLOCK s; standing in it
-##                       uncontested fills your capture bar. Full bar or wiping the enemy wins.
-##                       From OVERTIME_AT capture is twice as fast; at LIVE_MAX the larger bar wins.
+##   live  (<= LIVE_MAX) the teams fight over the map's objective (game/objectives/, `obj`): winning it or wiping
+##                       the enemy wins the round. From OVERTIME_AT it goes faster; at LIVE_MAX the side ahead wins.
 ##   post  (POST_TIME s) result banner, payouts, then the next round
 ## Revives (2026-11-26): a hero killed in the live phase may start a REVIVE_TIME countdown and come back at its
 ## spawn with full hp / mana (cooldowns keep running, they are not refreshed). Each team has REVIVES_PER_MAP
@@ -16,10 +15,10 @@ extends RefCounted
 ## and the outnumbered heroes hit harder and take less; and an energy orb appears (one when a side is one down, one more at two down) on the outnumbered side of
 ## the core — picking it up brings a fallen teammate back on the spot, the leading side can take it away (orb below).
 ## No levels, no creeps, no passive income: growth comes only from items.
-## Map mechanics are meant to be swappable later (escort, crystals, ...): everything specific to the
-## core lives in _update_core / core_* below.
+## The map mechanic (占领核心, ...) is a replaceable object: game/objectives/objective.gd says how to add one.
 
 const C = preload("res://game/consts.gd")
+const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]
@@ -30,14 +29,9 @@ var foe_hp := 1.0          # tutorial matches: the health multiplier of team 1 (
 const BUY_TIME := 10.0
 const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
-const CORE_UNLOCK := 5.0          # D47: 10 -> 5
 const OVERTIME_AT := 60.0
 const POST_TIME := 3.0
-const CORE_R := 230.0
-const CAPTURE_TIME := 6.5        # seconds of uncontested presence to fill the bar. D31 (2026-12-18): 8 -> 4.5; D47 (2026-12-21): 4.5 -> 6.5, because the
-                                 # core opens at 5 s now and the fight should go on after the first knock-out
 const SPAWN_R := 170.0           # heroes are held inside this radius during the buy phase
-const HERO_LEVEL := 12           # fixed hero level (no in-match levelling)
 const HP_MULT := 0.55            # hero max hp multiplier in round mode (fight length knob). 2026-11-26: 0.8 -> 0.55 with the hit-rate pass and revives (TTK ~6.4 s -> ~5 s)
 const START_GOLD := 3000.0
 const WIN_PAY := 2000.0
@@ -51,10 +45,10 @@ const REVIVE_TIME := 10.0
 const REVIVES_PER_MAP := 5
 const ASSIST_PAY := 50.0
 ## --- comeback rules; TUNE is a static var so sim/pv_combat.gd --set can sweep it
-static var TUNE := {"rally": 0.35, "rally_cd": 0.5, "last": 0.22, "orb": 1.0, "orb_hp": 0.6, "behind_pay": 400.0, "cap": CAPTURE_TIME}
+static var TUNE := {"rally": 0.35, "rally_cd": 0.5, "last": 0.22, "orb": 1.0, "orb_hp": 0.6, "behind_pay": 400.0}
 const ORB_WARN := 1.2            # seconds from the first loss until the orb can be picked up
 const ORB_LIFE := 14.0
-const ORB_DIST := 430.0          # from the core towards the outnumbered side's home
+const ORB_DIST := 430.0          # from the objective towards the outnumbered side's home
 const ORB_R := 75.0
 var ready_now := false           # the player pressed 准备: the buy phase ends at once (every AI has already shopped)
 var orb := {}                    # {"pos", "team": the side it appeared for, "t": age}; {} = none
@@ -66,21 +60,17 @@ var phase_t := 0.0
 var round_n := 0
 var score := [0, 0]
 var loss_streak := [0, 0]
-var capture := [0.0, 0.0]
+var obj                          # game/objectives/objective.gd: what this map is about
 var last_winner := -1
 var last_reason := ""
 var lanes := [-1, -1]               # staging lane each team picked this round (team AI)
 var history: Array = []          # [{round, winner, reason, time}]
 var revives_left := [REVIVES_PER_MAP, REVIVES_PER_MAP]
 
-func setup(game) -> void:
+func setup(game, mechanic := "core") -> void:
 	g = game
-
-func core_pos() -> Vector2:
-	return Vector2.ZERO
-
-func core_open() -> bool:
-	return not practice and phase == "live" and phase_t >= CORE_UNLOCK
+	obj = MECHANICS[mechanic if MECHANICS.has(mechanic) else "core"].new()
+	obj.setup(self)
 
 func time_left() -> float:
 	if practice and phase == "live":
@@ -94,7 +84,7 @@ func spawn_pos(tm: int, i: int) -> Vector2:
 	if practice and tm == 1:           # the dummies stand in front of the player from the first second
 		return g.home_pos(0) + Vector2(430.0, (i - 1) * 170.0)
 	var home: Vector2 = g.home_pos(tm)
-	return home + Vector2(0, (i - 1) * 70.0)
+	return home + Vector2(0, (i - 1) * 70.0) * g.turn(tm)
 
 ## called once when the map starts (after the heroes exist)
 func start_map() -> void:
@@ -106,31 +96,8 @@ func start_map() -> void:
 	for h in g.heroes:
 		h.hp_mult = HP_MULT * (foe_hp if h.team == 1 else 1.0)
 		h.gold = START_GOLD
-		while h.level < HERO_LEVEL:
-			h.gain_xp(h.xp_need())
-		auto_learn(h)
 		h.refund_tokens = 0
 	start_round()
-
-## spend all skill points: ultimate whenever possible, then the hero's ai_learn order
-func auto_learn(h) -> void:
-	var guard := 0
-	while h.skill_points > 0 and guard < 40:
-		guard += 1
-		if h.learn("r"):
-			continue
-		var done := false
-		for s in h.def["ai_learn"]:
-			if h.learn(str(s)):
-				done = true
-				break
-		if not done:
-			for s in ["q", "w", "e"]:
-				if h.learn(s):
-					done = true
-					break
-		if not done:
-			break
 
 var _kills_at_start := [0, 0]
 
@@ -144,7 +111,7 @@ func start_round() -> void:
 	phase = "buy"
 	phase_t = 0.0
 	ready_now = false
-	capture = [0.0, 0.0]
+	obj.round_start()
 	orb = {}
 	orb_lv = [0, 0]
 	var idx := [0, 0]
@@ -162,7 +129,7 @@ func start_round() -> void:
 		for s in h.cds:
 			if fresh or s != "r":
 				h.cds[s] = 0.0
-		h.face = (core_pos() - p).angle()
+		h.face = (obj.pos() - p).angle()
 		h.respawn_t = 0.0
 		h.revive_t = -1.0
 		h.revive_wait = false
@@ -189,7 +156,7 @@ func update(d: float) -> void:
 		"live":
 			_update_revives(d)
 			_update_orb(d)
-			_update_core(d)
+			obj.update(d)
 			_check_round_end()
 		"post":
 			if phase_t >= POST_TIME:
@@ -206,22 +173,6 @@ func _alive(tm: int) -> int:
 			n += 1
 	return n
 
-func in_core(h) -> bool:
-	return not h.dead and h.position.distance_to(core_pos()) <= CORE_R
-
-func _update_core(d: float) -> void:
-	if not core_open():
-		return
-	var n := [0, 0]
-	for h in g.heroes:
-		if in_core(h):
-			n[h.team] += 1
-			h.stat_add("core_time", d)
-	var rate: float = d / float(TUNE["cap"]) * (2.0 if phase_t >= OVERTIME_AT else 1.0)
-	for tm in 2:
-		if n[tm] > 0 and n[1 - tm] == 0:
-			capture[tm] = minf(1.0, capture[tm] + rate)
-
 func _check_round_end() -> void:
 	if practice:
 		return
@@ -233,14 +184,12 @@ func _check_round_end() -> void:
 		end_round(0, "全歼")
 	elif a0 == 0:
 		end_round(1, "全歼")
-	elif capture[0] >= 1.0:
-		end_round(0, "占领核心")
-	elif capture[1] >= 1.0:
-		end_round(1, "占领核心")
+	elif obj.winner() >= 0:
+		end_round(obj.winner(), obj.win_reason())
 	elif phase_t >= LIVE_MAX:
-		var w := -1
-		if capture[0] != capture[1]:
-			w = 0 if capture[0] > capture[1] else 1
+		var w: int = obj.ahead()
+		if w >= 0:
+			pass
 		elif a0 != a1:
 			w = 0 if a0 > a1 else 1
 		else:
@@ -257,20 +206,18 @@ func end_round(w: int, reason: String) -> void:
 	var kills_now: Array = g.team_kills.duplicate()
 	history.append({"round": round_n, "winner": w, "reason": reason, "time": snappedf(g.t, 0.1), "live": snappedf(phase_t, 0.1),
 		"kills": [kills_now[0] - _kills_at_start[0], kills_now[1] - _kills_at_start[1]], "alive": [_alive(0), _alive(1)],
-		"capture": [snappedf(capture[0], 0.01), snappedf(capture[1], 0.01)], "lanes": lanes.duplicate()})
+		"capture": [snappedf(obj.progress(0), 0.01), snappedf(obj.progress(1), 0.01)], "lanes": lanes.duplicate()})
 	phase = "post"
 	phase_t = 0.0
 	last_winner = w
 	last_reason = reason
-	for tm in 2:
+	if w >= 0:
+		score[w] += 1
+	for tm in 2:                 # the score is final before anybody is paid: both sides are measured the same way (D52)
 		var won := tm == w
-		if won:
-			score[tm] += 1
-			loss_streak[tm] = 0
-		else:
-			loss_streak[tm] += 1
+		loss_streak[tm] = 0 if won else int(loss_streak[tm]) + 1
 		var pay: float = WIN_PAY if won else loss_pay(loss_streak[tm])
-		if int(score[1 - tm]) + (1 if 1 - tm == w and not won else 0) - int(score[tm]) >= 2:
+		if int(score[1 - tm]) - int(score[tm]) >= 2:
 			pay += float(TUNE["behind_pay"])      # two rounds behind: a little more to buy back into the map
 		for h in g.heroes:
 			if h.team == tm:
@@ -306,7 +253,7 @@ func on_hero_killed(v, k, helpers: Array) -> void:
 
 # ------------------------------------------------------------ the energy orb
 func _spawn_orb(tm: int) -> void:
-	var p: Vector2 = core_pos() + (g.home_pos(tm) - core_pos()).normalized() * ORB_DIST
+	var p: Vector2 = obj.orb_from() + (g.home_pos(tm) - obj.orb_from()).normalized() * ORB_DIST
 	if g.terrain != null:
 		p = g.terrain.push_out(p, 60.0)
 	orb = {"pos": p, "team": tm, "t": 0.0}
@@ -405,7 +352,7 @@ func _revive(h, at := Vector2.INF, frac := 1.0) -> void:
 	h.respawn(p)                 # full hp / mana, statuses cleared; cooldowns are kept
 	h.hp = h.max_hp * frac
 	h.revive_wait = false
-	h.face = (core_pos() - p).angle()
+	h.face = (obj.pos() - p).angle()
 	h.dmg_log = {}
 	g._ring(p, 24, 220, 0.6, Tok.hdr(h.team_color()), 8)
 
@@ -420,13 +367,12 @@ func ai_wants_revive(h) -> bool:
 	var t_left := LIVE_MAX - phase_t
 	if t_left < REVIVE_TIME + 6.0:
 		return false
-	var cap_rate: float = (2.0 if phase_t >= OVERTIME_AT else 1.0) / float(TUNE["cap"])
-	var foe_cap_eta: float = (1.0 - float(capture[1 - tm])) / cap_rate
-	var foe_on_core := false
+	var foe_eta: float = obj.eta(1 - tm)
+	var foe_there := false
 	for o in g.heroes:
-		if o.team != tm and in_core(o):
-			foe_on_core = true
-	if foe_on_core and foe_cap_eta < REVIVE_TIME + 4.0:
+		if o.team != tm and obj.inside(o):
+			foe_there = true
+	if foe_there and foe_eta < REVIVE_TIME + 4.0:
 		return false   # the round is decided before we are back
 	var rounds_max: int = (to_win - int(score[tm])) + (to_win - int(score[1 - tm])) - 1
 	# about 70% of the possible remaining rounds are actually played

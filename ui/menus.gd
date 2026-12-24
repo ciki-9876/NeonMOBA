@@ -158,6 +158,7 @@ func _build_menu() -> void:
 	for mid in Maps.ORDER:
 		map_opt.add_item(str(Maps.MAPS[mid]["name"]))
 	map_opt.select(0)
+	map_opt.item_selected.connect(func(_i: int): _show_rule())
 	bottom.add_child(map_opt)
 	var go := _menu_btn("开始对战", 200, 48, 22)
 	go.pressed.connect(_start_from_menu)
@@ -217,9 +218,14 @@ func _open_select(m: int) -> void:
 	menu_main.visible = false
 	menu_arena.visible = true
 	hd.center_lbl.text = ""
-	arena_rule.text = "先赢 %d 个回合获胜 · 每回合开局购买装备 · 中央核心开放后占满或全歼对手赢下回合 · 回合内不复活、没有升级" % Rounds.ROUNDS_TO_WIN
+	_show_rule()
 	hd.sub_lbl.text = ""
 	vw.sfx("select", 1.2, -6.0)
+
+## the line under the title: how the chosen map is won
+func _show_rule() -> void:
+	var mech: String = str(Maps.MAPS[Maps.ORDER[map_opt.selected]].get("mechanic", "core"))
+	arena_rule.text = "先赢 %d 个回合获胜 · 每回合开局购买装备 · %s · 每队每张图能读秒复活 %d 次" % [Rounds.ROUNDS_TO_WIN, Rounds.MECHANICS[mech].new().short_line(), Rounds.REVIVES_PER_MAP]
 
 func _start_from_menu() -> void:
 	var a := []

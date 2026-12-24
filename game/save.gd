@@ -11,7 +11,12 @@ const SLOTS := ["1", "2", "3"]
 const MAGIC := "NEONDRIFT-SAVE"
 const SaveSchema = preload("res://game/league/save_schema.gd")
 
+## GM 测试台 (ui/gm_panel.gd): while a test career runs, every slot is a separate file, so the player's saves are never touched
+static var sandbox := false
+
 static func path(slot: String) -> String:
+	if sandbox:
+		return "user://gm_%s.sav" % slot
 	return AUTO if slot == "auto" else "user://league_%s.sav" % slot
 
 static func exists(slot := "auto") -> bool:

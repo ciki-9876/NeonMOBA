@@ -142,11 +142,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 		var key_map := {KEY_Q: "q", KEY_E: "e", KEY_R: "r"}
 		if key_map.has(k):
-			var s: String = key_map[k]
-			if ev.ctrl_pressed or ev.meta_pressed:
-				_learn(s)
-			else:
-				_press(s)
+			_press(str(key_map[k]))
 		elif k == KEY_F6 and bool(gm.last_cfg.get("setup", {}).get("league_watch", false)):
 			hd.toast("观战中：比赛由 AI 进行", Color(0.6, 1.0, 1.0), 2.0)
 		elif k == KEY_F6:
@@ -255,16 +251,6 @@ func _deny(msg: String) -> void:
 	tw.tween_interval(0.8)
 	tw.tween_property(hd.deny_lbl, "modulate:a", 0.0, 0.4)
 	vw.sfx("deny", 1.0, -6.0, 0.15)
-
-func _learn(s: String) -> void:
-	if gm.state != C.S.PLAY or gm.player == null: return
-	if not gm.player.learn(s):
-		if gm.player.skill_points <= 0: _deny("没有技能点")
-		elif s == "r": _deny("大招需要等级 6 / 12 / 18")
-		else: _deny("需要更高的英雄等级")
-		return
-	vw.sfx("learn")
-	vw._ring(gm.player.position, 10, 90, 0.35, Color(1.6, 1.4, 0.4), 4)
 
 ## the mouse in the arena, through the captain's hands when they count (game/hands.gd, D35)
 func _aim(_press_now: bool) -> Vector2:

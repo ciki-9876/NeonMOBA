@@ -1,6 +1,6 @@
 extends "res://kit_base.gd"
 ## 霓虹漂移者 (3C) — 右键 脉冲射线（蓄力）/ Q 相位闪烁 / E 超载 / R 奇点
-## Slot keys: "w" = right-click beam (never levelled, scales with agility and charge), "q" = blink.
+## Slot keys: "w" = right-click beam (scales with attack damage and charge), "q" = blink.
 
 var attack_count := 0
 var empowered := false
@@ -15,8 +15,7 @@ func round_reset() -> void:
 	sings.clear()
 
 func stat_mods(n: Dictionary) -> void:
-	if int(h.sk["e"]) > 0:
-		n["as"] = float(n["as"]) + h.sv("e", "as")
+	n["as"] = float(n["as"]) + h.sv("e", "as")
 
 func cd_reduction(s: String) -> float:
 	return 20.0 if s == "r" and h.has_scepter() else 0.0
@@ -51,17 +50,16 @@ func cast(s: String, _tgt, pos: Vector2, chg := 0.0) -> void:
 		"r": _cast_r(pos)
 
 func on_cast(_s: String) -> void:
-	if int(h.sk["e"]) > 0:
-		empowered = true
+	empowered = true
 
 func on_attack_fire(_tgt, info: Dictionary) -> void:
 	attack_count += 1
-	if int(h.sk["e"]) > 0 and (empowered or attack_count % 4 == 0):
+	if empowered or attack_count % 4 == 0:
 		info["proc"] = true
 		empowered = false
 
 func on_attack_hit(tgt, info: Dictionary) -> void:
-	if bool(info.get("proc", false)) and int(h.sk["e"]) > 0:
+	if bool(info.get("proc", false)):
 		_chain(tgt)
 
 # ------------------------------------------------------------ right-click: 脉冲射线 (charge)
@@ -135,7 +133,7 @@ func _cast_blink(p: Vector2) -> void:
 # ------------------------------------------------------------ R
 func _cast_r(p: Vector2) -> void:
 	var r := r_radius()
-	sings.append({"pos": p, "t": 0.0, "dur": 3.0, "lvl": int(h.sk["r"]), "r": r, "scepter": h.has_scepter()})
+	sings.append({"pos": p, "t": 0.0, "dur": 3.0, "r": r, "scepter": h.has_scepter()})
 	for e in g.foes_in(h.team, p, r):
 		e.charged = 5.0
 	g.sfx("singularity")
@@ -149,9 +147,8 @@ func tick_world(d: float) -> void:
 	for s in sings:
 		s["t"] = float(s["t"]) + d
 		var p: Vector2 = s["pos"]
-		var lvl: int = int(s["lvl"])
 		var r: float = float(s["r"])
-		var dps: float = float(rsk["dps"][lvl - 1])
+		var dps: float = float(rsk["dps"])
 		for e in g.foes_in(h.team, p, r * 1.3):
 			var to: Vector2 = p - e.position
 			var dist: float = to.length()
@@ -170,7 +167,7 @@ func tick_world(d: float) -> void:
 			for e in inside:
 				if float(e.charged) > 0.0:
 					charged_n += 1
-			var burst: float = (float(rsk["burst"][lvl - 1]) + (150.0 if bool(s["scepter"]) else 0.0)) * (1.0 + minf(1.0, charged_n * 0.12))
+			var burst: float = (float(rsk["burst"]) + (150.0 if bool(s["scepter"]) else 0.0)) * (1.0 + minf(1.0, charged_n * 0.12))
 			for e in inside:
 				e.stun = maxf(float(e.stun), 0.2 if bool(e.boss) else 0.6)
 				g.damage(h, e, burst, "skill", "magic", (e.position - p).normalized() * 2.0)

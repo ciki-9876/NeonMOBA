@@ -125,7 +125,6 @@ func _pick_hero(hid: String) -> void:
 		cp.add_child(text("连招  " + combo, "LabelT2"))
 		_detail.add_child(cp)
 	var icons: Dictionary = def.get("icons", {})
-	var tips: Dictionary = def.get("tips", {})
 	for sk in SKILL_KEYS:
 		var key: String = sk[0]
 		var skill: Dictionary = def.get("skills", {}).get(key, {})
@@ -142,9 +141,7 @@ func _pick_hero(hid: String) -> void:
 		ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(ico)
-		var t: String = str(tips.get(key, ""))
-		if t == "":
-			t = _kit_tip(hid, key, str(skill.get("name", "")))
+		var t: String = _kit_tip(hid, key, str(skill.get("name", "")))
 		line.add_child(text(t, "LabelT2"))
 	var build_ids: Array = def.get("build", [])
 	if not build_ids.is_empty():
@@ -153,7 +150,7 @@ func _pick_hero(hid: String) -> void:
 			names.append(str(ItemsDB.DB[id]["name"]) if ItemsDB.DB.has(id) else str(id))
 		_detail.add_child(text("AI 的出装思路：" + " → ".join(PackedStringArray(names)), "LabelHint"))
 
-## data-driven heroes have no written tips: the kit builds the text from the skill's effects, so a throwaway hero asks for it
+## the kit writes the text from the skill data, so a throwaway hero asks for it
 var _tip_cache := {}
 
 func _kit_tip(hid: String, key: String, fallback: String) -> String:
@@ -291,12 +288,12 @@ func _maps() -> void:
 	info.add_child(Kit.label(str(def["name"]), "LabelTitle"))
 	info.add_child(text(str(def["desc"]), "LabelBody"))
 	info.add_child(Kit.spacer(Tok.SP_8))
-	info.add_child(text("胜利条件：每回合开局 10 秒后中央核心开放，占满核心或全歼对手赢下回合；先赢够 %d 个回合的一方赢下这张图。" % Rounds.ROUNDS_TO_WIN, "LabelT2"))
+	info.add_child(text("胜利条件：%s；先赢够 %d 个回合的一方赢下这张图。" % [Rounds.MECHANICS[str(def.get("mechanic", "core"))].new().rule_line(), Rounds.ROUNDS_TO_WIN], "LabelT2"))
 	info.add_child(Kit.spacer(Tok.SP_8))
 	var legend := HBoxContainer.new()
 	legend.add_theme_constant_override("separation", Tok.SP_16)
 	info.add_child(legend)
-	for lg in [["核心", Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
+	for lg in [["小车" if str(def.get("mechanic", "core")) == "cart" else "核心", Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
 		var c := Kit.label("■ " + str(lg[0]), "LabelHint")
 		c.add_theme_color_override("font_color", lg[1])
 		legend.add_child(c)

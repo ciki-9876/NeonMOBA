@@ -39,13 +39,6 @@ static func round_end(w: String, reason: String, score: Array, to_win: int, n: i
 		line = ["%s 赢下本回合（%s）。", "这一回合属于 %s（%s）。"][n % 2] % [w, why]
 	return line
 
-## the core opens / a team is close to capturing it
-static func core_open() -> String:
-	return "核心开放，双方都在朝中心集结。"
-
-static func capture_close(team: String, pct: int) -> String:
-	return "%s 的占领进度已经到了 %d%%，对手必须出手了！" % [team, pct]
-
 static func revive(team: String, hero: String, left: int) -> String:
 	return "%s 的 %s 开始读秒复活，本局还剩 %d 次复活。" % [team, hero, left]
 
