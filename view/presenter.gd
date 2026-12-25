@@ -584,6 +584,14 @@ func _draw_minimap() -> void:
 			for tm in 2:
 				m.draw_circle(tp[0] if tm == 0 else tp[tp.size() - 1], 3.5, Tok.side(tm, _viewer()))
 			m.draw_circle(c + gm.rounds.obj.pos() * k, 4.0, Tok.WARN)
+		if gm.rounds.obj.id == "throne":
+			m.draw_circle(c, 5.0, Tok.WARN)
+			var dp: Dictionary = gm.rounds.obj.drop
+			if not dp.is_empty():
+				var at: Vector2 = c + dp["pos"] * k
+				var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+				m.draw_arc(at, 9.0 + 3.0 * beat, 0, TAU, 20, Color(Tok.WARN, 1.0 - 0.5 * beat), 2.0)
+				m.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), Tok.WARN)
 		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
@@ -995,6 +1003,24 @@ func _draw_cart2(o: Node2D, ob) -> void:
 	o.draw_rect(Rect2(-70, -42, 140, 84), Tok.T1, false, 3.0)
 	o.draw_set_transform(Vector2.ZERO)
 
+## 乱战: the throne, the crown and the crate (classic view)
+func _draw_throne2(o: Node2D, ob, tick: float) -> void:
+	o.draw_rect(Rect2(-46, -46, 92, 92), Tok.BG1)
+	o.draw_rect(Rect2(-30, -40, 60, 50), Tok.CARRY)
+	o.draw_rect(Rect2(-40, -6, 80, 40), Tok.WARN)
+	o.draw_rect(Rect2(-46, -46, 92, 92), Tok.WARN, false, 4.0)
+	if ob.crown != null and not ob.crown.dead and _seen(ob.crown):
+		var q: Vector2 = ob.crown.position + Vector2(0, -78 + sin(tick * 3.0) * 3.0)
+		o.draw_colored_polygon(PackedVector2Array([q + Vector2(-22, 10), q + Vector2(-24, -12), q + Vector2(-10, -2), q + Vector2(0, -18), q + Vector2(10, -2), q + Vector2(24, -12), q + Vector2(22, 10)]), Tok.WARN)
+	if not ob.drop.is_empty():
+		var p: Vector2 = ob.drop["pos"]
+		var k: float = clampf(float(ob.drop["t"]) / ob.DROP_FALL, 0.0, 1.0)
+		o.draw_circle(p, ob.DROP_R, Color(Tok.WARN, 0.12))
+		o.draw_arc(p, ob.DROP_R, -PI / 2, -PI / 2 + TAU * k, 48, Tok.WARN, 4.0)
+		if ob.drop_landed():
+			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Tok.WARN)
+			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Tok.BG0, false, 4.0)
+
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
 	if not r.orb.is_empty():
@@ -1007,6 +1033,8 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var rad: float = r.obj.radius()
 	if r.obj.id == "cart":
 		_draw_cart2(o, r.obj)
+	if r.obj.id == "throne":
+		_draw_throne2(o, r.obj, tick)
 	if r.obj.is_open():
 		var pulse := 0.5 + 0.5 * sin(tick * 4.0)
 		o.draw_circle(p, rad, Color(Tok.T1, 0.06 + 0.04 * pulse))

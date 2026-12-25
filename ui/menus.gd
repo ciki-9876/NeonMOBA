@@ -225,7 +225,8 @@ func _open_select(m: int) -> void:
 ## the line under the title: how the chosen map is won
 func _show_rule() -> void:
 	var mech: String = str(Maps.MAPS[Maps.ORDER[map_opt.selected]].get("mechanic", "core"))
-	arena_rule.text = "先赢 %d 个回合获胜 · 每回合开局购买装备 · %s · 每队每张图能读秒复活 %d 次" % [Rounds.ROUNDS_TO_WIN, Rounds.MECHANICS[mech].new().short_line(), Rounds.REVIVES_PER_MAP]
+	var own: String = Rounds.MECHANICS[mech].new().menu_line()
+	arena_rule.text = own if own != "" else "先赢 %d 个回合获胜 · 每回合开局购买装备 · %s · 每队每张图能读秒复活 %d 次" % [Rounds.ROUNDS_TO_WIN, Rounds.MECHANICS[mech].new().short_line(), Rounds.REVIVES_PER_MAP]
 
 func _start_from_menu() -> void:
 	var a := []

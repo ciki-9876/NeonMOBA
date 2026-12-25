@@ -31,12 +31,15 @@ func _process(_d: float) -> bool:
 	elif k == 4:
 		main.set_process(false)
 		for h in vw.hs:
-			for n in ["n", "base", "bubble"]:
+			for n in ["n", "base"]:
 				(vw.hs[h][n] as Node3D).visible = false
 		vw.sv.size = Vector2i(560, 560)
 		vw.cur3.visible = false
 		if main.gm.rounds.obj.id == "cart":
 			vw.cart_n.scale = Vector3.ONE * 1.15
+		elif main.gm.rounds.obj.id == "throne":
+			vw.core_mat.set_shader_parameter("boost", 1.6)
+			vw.throne_n.scale = Vector3.ONE * 1.25
 		else:
 			vw.core_beam.visible = false
 			vw.core_mat.set_shader_parameter("boost", 1.6)

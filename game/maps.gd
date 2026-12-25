@@ -54,8 +54,17 @@ const MAPS := {
 		"stages": [Vector2(-380, -20), Vector2(-640, -500), Vector2(-620, 420)],
 		"track": [Vector2(0.0, 0.0), Vector2(33.3, 24.6), Vector2(66.5, 47.5), Vector2(99.8, 67.2), Vector2(133.0, 82.3), Vector2(166.3, 91.8), Vector2(199.5, 95.0), Vector2(232.8, 91.8), Vector2(266.0, 82.3), Vector2(299.3, 67.2), Vector2(332.5, 47.5), Vector2(365.8, 24.6), Vector2(399.0, 0.0)],
 	},
+	"throne_court": {
+		"name": "乱战 · 王座", "mechanic": "throne",
+		"desc": "王座在正中间，四周的立柱和矮墙能挡住射手；上下两条通道离战场远一点，空投会落在那里。",
+		"pillars": [[Vector2(-330, -210), 54.0], [Vector2(330, 210), 54.0], [Vector2(-330, 210), 54.0], [Vector2(330, -210), 54.0]],
+		"walls": [Rect2(-190, -430, 380, 56), Rect2(-190, 374, 380, 56)],
+		"brush": [[Vector2(-430, -640), 130.0], [Vector2(430, 640), 130.0], [Vector2(-430, 640), 130.0], [Vector2(430, -640), 130.0]],
+		"stages": [Vector2(-470, 0), Vector2(-430, -640), Vector2(-430, 640)],
+		"drops": [Vector2(0, -680)],       # or the same point below (throne.gd)
+	},
 }
-const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street"]
+const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street", "throne_court"]
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"

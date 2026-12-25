@@ -373,6 +373,7 @@ func _go(what: String) -> void:
 	else:
 		match what:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
+			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
 			"orders": _start_match({"map": 0, "mode": 0})
 			"revive": _start_match({"map": 0})
@@ -528,17 +529,26 @@ func _tab_live() -> void:
 		gm.set_autopilot(not gm.autopilot)
 		refresh())
 	var live: bool = r.phase == "live" and not r.practice
-	f = _section("回合", "现在是%s，第 %d 回合，比分 %d : %d。" % [{"buy": "购买阶段", "live": "交战阶段", "post": "回合结算"}.get(r.phase, ""), r.round_n, r.score[0], r.score[1]])
+	f = _section("回合", "现在是%s，第 %d %s，比分 %d : %d。" % [{"buy": "购买阶段", "live": "交战阶段", "post": "回合结算"}.get(r.phase, ""), r.round_n, r.obj.unit_word(), r.score[0], r.score[1]])
 	_add(f, "马上开战", func() -> void:
 		r.phase_t = maxf(r.phase_t, 2.0)
 		r.ready_now = true
 		close(), "", r.phase == "buy")
-	_add(f, "本回合我方赢", _end_round.bind(0), "", live)
-	_add(f, "本回合对手赢", _end_round.bind(1), "", live)
+	_add(f, "本%s我方赢" % r.obj.unit_word(), _end_round.bind(0), "", live)
+	_add(f, "本%s对手赢" % r.obj.unit_word(), _end_round.bind(1), "", live)
 	_add(f, "跳到决战时间", func() -> void:
 		r.phase_t = r.OVERTIME_AT - 2.0
-		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0)
-	for s in [[0, 0], [3, 3], [0, 2], [2, 0]]:
+		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0 and not r.obj.scored)
+	if r.obj.scored:
+		_add(f, "空投马上来", func() -> void:
+			r.phase_t = r.obj.DROP_WARN
+			r.obj.drop = {}
+			r.obj._dropped = false
+			close(), "", live and r.phase_t < 60.0)
+		_add(f, "这一节只剩 5 秒", func() -> void:
+			r.phase_t = r.obj.live_max() - 5.0
+			close(), "", live)
+	for s in ([[0, 0], [12, 12], [8, 15], [15, 8]] if r.obj.scored else [[0, 0], [3, 3], [0, 2], [2, 0]]):
 		_add(f, "比分 %d : %d" % s, func() -> void:
 			r.score = s.duplicate()
 			refresh(), "", not r.practice)
@@ -556,7 +566,7 @@ func _tab_live() -> void:
 	_add(f, "复活次数补满", func() -> void:
 		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
 		say("双方复活次数都是 %d" % r.REVIVES_PER_MAP))
-	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。")
+	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战：改总分。")
 	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
 		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)
 	f = _section("对手和速度")
@@ -588,11 +598,21 @@ func _down(list: Array) -> void:
 	close()
 
 func _end_round(w: int) -> void:
-	app.gm.rounds.end_round(w, "GM")
+	var r = app.gm.rounds
+	if r.obj.scored:             # 乱战: this quarter ends with that side one point ahead of the other in it
+		r.score[w] = maxi(int(r.score[w]), int(r.obj.q_from[w]) + r.obj.quarter_points(1 - w) + 1)
+		r._end_quarter("GM")
+	else:
+		r.end_round(w, "GM")
 	close()
 
 func _end_map(w: int) -> void:
 	var r = app.gm.rounds
+	if r.obj.scored:
+		r.score[w] = maxi(r.obj.GOAL, int(r.score[1 - w]) + 1)
+		r._end_quarter("GM")
+		close()
+		return
 	r.score[w] = r.to_win - 1
 	r.score[1 - w] = mini(int(r.score[1 - w]), r.to_win - 1)
 	if r.phase != "post":

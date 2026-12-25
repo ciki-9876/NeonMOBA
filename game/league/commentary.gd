@@ -45,8 +45,8 @@ static func revive(team: String, hero: String, left: int) -> String:
 static func swap(team: String, in_name: String, out_name: String) -> String:
 	return "%s 换人：%s 上场，替下 %s。" % [team, in_name, out_name]
 
-static func map_end(w: String, a: int, b: int) -> String:
-	return "%s 拿下本图，回合比分 %d : %d。" % [w, a, b]
+static func map_end(w: String, a: int, b: int, what := "回合比分") -> String:
+	return "%s 拿下本图，%s %d : %d。" % [w, what, a, b]
 
 ## the gold lead as a phrase: lead = team 0 gold − team 1 gold
 static func economy(team0: String, team1: String, lead: int) -> String:

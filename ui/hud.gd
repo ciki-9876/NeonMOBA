@@ -452,8 +452,8 @@ func _hud_match_ended(win: bool) -> void:
 		center_lbl.text = "惜 败"
 	if gm.rounds != null:
 		var league: bool = bool(gm.last_cfg.get("setup", {}).get("league", false))
-		sub_lbl.text = "回合  %s  %d  :  %d  %s     用时 %s\n\n%s：%s   %d / %d / %d\n\n%s" % [
-			gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
+		sub_lbl.text = "%s  %s  %d  :  %d  %s     用时 %s\n\n%s：%s   %d / %d / %d\n\n%s" % [
+			"总分" if gm.rounds.obj.scored else "回合", gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
 			("你" if not gm.autopilot else str(gm.player.profile.get("name", "你"))), gm.player.display_name(), gm.player.kills, gm.player.deaths, gm.player.assists,
 			"[ 回车 查看本图结算 ]" if league else "[ R 再来一局    Esc 返回菜单 ]"]
 
@@ -715,7 +715,14 @@ func _update_fx_ui(delta: float) -> void:
 
 func _update_board() -> void:
 	var txt := ""
-	if gm.rounds != null:
+	if gm.rounds != null and gm.rounds.obj.scored:
+		var qs := []
+		for e in gm.rounds.history:
+			qs.append("%d : %d" % [int(e["points"][0]), int(e["points"][1])])
+		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 小节 · 总分 %d : %d%s[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1],
+			(" · 前面几节 " + "，".join(PackedStringArray(qs))) if not qs.is_empty() else ""]
+		txt += "[center][font_size=12][color=#c3bbe8]%s。每节结束双方各 +%d 金，落后的一方多 %d。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.QUARTER_PAY), int(gm.rounds.QUARTER_HELP)]
+	elif gm.rounds != null:
 		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
 		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；%s。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
@@ -786,7 +793,12 @@ func _draw_top() -> void:
 		o.draw_style_box(_dsb(c, 14), Rect2(x, 6, 236, 41))
 		var nx: float = x + 14.0
 		o.draw_string(f, Vector2(nx, 34), _short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_LEFT if tm == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 208, 20, Tok.BG0)
-		for i in int(r.to_win):
+		if r.obj.scored:            # 乱战: the points of the quarters so far
+			for i in r.history.size():
+				var bx: float = x + 236.0 - 46.0 - (r.history.size() - 1 - i) * 30.0 if tm == 0 else x + 14.0 + i * 30.0
+				o.draw_style_box(_dsb(Tok.a(Tok.BG0, 0.32), 7), Rect2(bx, 16, 26, 21))
+				o.draw_string(f, Vector2(bx, 33), str(int(r.history[i]["points"][tm])), HORIZONTAL_ALIGNMENT_CENTER, 26, 16, Tok.T1)
+		for i in (0 if r.obj.scored else int(r.to_win)):
 			var px: float = x + 236.0 - 22.0 - i * 17.0 - (12.0 if tm == 0 else 0.0) if tm == 0 else x + 34.0 + i * 17.0
 			o.draw_circle(Vector2(px, 27), 6.0, Tok.a(Tok.BG0, 0.35))
 			if i < int(r.score[tm]):
@@ -797,7 +809,7 @@ func _draw_top() -> void:
 	o.draw_string(f, Vector2(W / 2 - 100, 34), str(int(r.score[0])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(0, gm.viewer_team()))
 	o.draw_string(f, Vector2(W / 2 + 48, 34), str(int(r.score[1])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(1, gm.viewer_team()))
 	o.draw_string(f, Vector2(W / 2 - 52, 28), clock, HORIZONTAL_ALIGNMENT_CENTER, 104, 24, Tok.T1)
-	o.draw_string(Tok.sans, Vector2(W / 2 - 60, 46), "第 %d 回合" % int(r.round_n), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Tok.T2)
+	o.draw_string(Tok.sans, Vector2(W / 2 - 60, 46), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Tok.T2)
 	_draw_capture(o, W / 2, 62.0)
 
 ## both sides' share of the core, growing from the middle outwards
@@ -842,8 +854,8 @@ func _update_rounds_hud(p) -> void:
 		order_strip.queue_redraw()
 	if attr_panel != null:
 		attr_panel.visible = shp.shop_open and not bc_watch
-	score_rt.text = "[center][color=#62d2ff]%s  %d[/color]   [color=#c3bbe8]第 %d 回合 · %s[/color]   [color=#ff6f7e]%d  %s[/color][/center]" % [
-		_short(gm.team_names[0]), r.score[0], r.round_n, _fmt(maxf(0.0, r.time_left())), r.score[1], _short(gm.team_names[1])]
+	score_rt.text = "[center][color=#62d2ff]%s  %d[/color]   [color=#c3bbe8]第 %d %s · %s[/color]   [color=#ff6f7e]%d  %s[/color][/center]" % [
+		_short(gm.team_names[0]), r.score[0], r.round_n, r.obj.unit_word(), _fmt(maxf(0.0, r.time_left())), r.score[1], _short(gm.team_names[1])]
 	var txt := ""
 	match r.phase:
 		"buy":
@@ -856,7 +868,7 @@ func _update_rounds_hud(p) -> void:
 			else:
 				txt = r.obj.hud_line(_short(gm.team_names[0]), _short(gm.team_names[1]), bc_on)
 		"post":
-			txt = "回合结束 · 下一回合即将开始"
+			txt = "本节结束" + ("" if r.map_over() else " · 下一节即将开始") if r.obj.scored else "回合结束 · 下一回合即将开始"
 	event_lbl.text = txt
 	_update_broadcast(r)
 	var rv := ""
@@ -906,12 +918,12 @@ func _update_subs() -> void:
 			sub_box.add_child(b)
 
 func _hud_round_started(n: int) -> void:
-	_announce("第 %d 回合" % n, Color(0.6, 1.4, 2.0), 1.2)
+	_announce("第 %d %s" % [n, gm.rounds.obj.unit_word()], Color(0.6, 1.4, 2.0), 1.2)
 	shp._refresh_inv()
 	bc_cap_said = [false, false]
 	bc_core_said = false
 	if bc_watch:
-		comment("第 %d 回合，双方进入购买阶段。%s" % [n, Commentary.economy(_short(gm.team_names[0]), _short(gm.team_names[1]), _gold_lead())])
+		comment("第 %d %s，双方进入购买阶段。%s" % [n, gm.rounds.obj.unit_word(), Commentary.economy(_short(gm.team_names[0]), _short(gm.team_names[1]), _gold_lead())])
 
 func _hud_round_live(_n: int) -> void:
 	_announce("开战！", Color(1.0, 0.85, 0.35), 0.9)
@@ -923,6 +935,15 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 	var r = gm.rounds
 	var col := Color(0.4, 1.6, 2.0) if w == 0 else (Color(2.0, 0.5, 0.5) if w == 1 else Color(1.4, 1.4, 1.4))
 	var who: String = str(gm.team_names[w]) if w in [0, 1] else "双方"
+	if r.obj.scored:
+		var e: Dictionary = r.history.back()
+		_announce("第 %d 节  %d : %d   总分 %d : %d" % [r.round_n, int(e["points"][0]), int(e["points"][1]), int(r.score[0]), int(r.score[1])], col, 2.4)
+		if bc_watch:
+			comment("第 %d 节打完，%s总分 %d 比 %d。" % [r.round_n, (_short(who) + " 拿下这一节，") if w >= 0 else "", int(r.score[0]), int(r.score[1])])
+		elif gm.player != null and not r.map_over():
+			var trail: bool = r.obj.ahead() == 1 - gm.player.team
+			toast("小节收入 +%d 金%s" % [int(r.QUARTER_PAY + (r.QUARTER_HELP if trail else 0.0)), "（落后方多 %d）" % int(r.QUARTER_HELP) if trail else ""], Color(1.0, 0.85, 0.3), 4.0)
+		return
 	_announce("%s 赢下本回合（%s）" % [who, reason] if w >= 0 else "平局（%s）" % reason, col, 2.0)
 	if bc_watch:
 		comment(Commentary.round_end(_short(gm.team_names[w]) if w in [0, 1] else "", reason, r.score, r.to_win, _cn()))
@@ -1119,9 +1140,10 @@ func _update_broadcast(r) -> void:
 		return
 	var to_win: int = r.to_win
 	var ss: Array = bc_info.get("series_score", [0, 0])
-	bc_bug.text = "[center][color=#62d2ff]%s[/color]  %s  [b][color=#ffd76a]%d : %d[/color][/b]  %s  [color=#ff6f7e]%s[/color][/center]\n[center][font_size=14][color=#c3bbe8]第 %d 图 · %s · 第 %d 回合 %s · %s %d : %d[/color][/font_size][/center]" % [
-		_short(gm.team_names[0]), _pips(r.score[0], to_win, "#62d2ff"), r.score[0], r.score[1], _pips(r.score[1], to_win, "#ff6f7e"), _short(gm.team_names[1]),
-		int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", "")), r.round_n, _fmt(maxf(0.0, r.time_left())), str(bc_info.get("label", "")), int(ss[0]), int(ss[1])]
+	var sc: bool = r.obj.scored
+	bc_bug.text = "[center][color=#62d2ff]%s[/color]  %s  [b][color=#ffd76a]%d : %d[/color][/b]  %s  [color=#ff6f7e]%s[/color][/center]\n[center][font_size=14][color=#c3bbe8]第 %d 图 · %s · 第 %d %s %s · %s %d : %d[/color][/font_size][/center]" % [
+		_short(gm.team_names[0]), "" if sc else _pips(r.score[0], to_win, "#62d2ff"), r.score[0], r.score[1], "" if sc else _pips(r.score[1], to_win, "#ff6f7e"), _short(gm.team_names[1]),
+		int(bc_info.get("map_no", 1)), str(bc_info.get("map_name", "")), r.round_n, r.obj.unit_word(), _fmt(maxf(0.0, r.time_left())), str(bc_info.get("label", "")), int(ss[0]), int(ss[1])]
 	if not bc_watch:
 		return
 	var lines := ""
@@ -1157,7 +1179,7 @@ func _broadcast_map_end() -> void:
 	center_lbl.label_settings.font_size = 60
 	center_lbl.label_settings.font_color = BC_CYAN if w == 0 else BC_RED
 	center_lbl.text = "%s 拿下第 %d 图" % [wn, int(bc_info.get("map_no", 1))]
-	sub_lbl.text = "回合比分  %s  %d : %d  %s     用时 %s\n\n%s\n\n[ 回车 继续 ]" % [gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
-		Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1]))]
-	comment(Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1])))
+	sub_lbl.text = ("总分" if gm.rounds.obj.scored else "回合比分") + "  %s  %d : %d  %s     用时 %s\n\n%s\n\n[ 回车 继续 ]" % [gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
+		Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1]), "总分" if gm.rounds.obj.scored else "回合比分")]
+	comment(Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1]), "总分" if gm.rounds.obj.scored else "回合比分"))
 	_flash(Color(1, 1, 1, 0.25))

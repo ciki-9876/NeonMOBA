@@ -288,12 +288,14 @@ func _maps() -> void:
 	info.add_child(Kit.label(str(def["name"]), "LabelTitle"))
 	info.add_child(text(str(def["desc"]), "LabelBody"))
 	info.add_child(Kit.spacer(Tok.SP_8))
-	info.add_child(text("胜利条件：%s；先赢够 %d 个回合的一方赢下这张图。" % [Rounds.MECHANICS[str(def.get("mechanic", "core"))].new().rule_line(), Rounds.ROUNDS_TO_WIN], "LabelT2"))
+	var ob = Rounds.MECHANICS[str(def.get("mechanic", "core"))].new()
+	info.add_child(text("胜利条件：" + ("分三小节，每节 %d 秒，总分高的一方赢下这张图，先到 %d 分直接获胜。%s。" % [int(ob.QUARTER), ob.GOAL, ob.rule_line()] if ob.scored
+		else "%s；先赢够 %d 个回合的一方赢下这张图。" % [ob.rule_line(), Rounds.ROUNDS_TO_WIN]), "LabelT2"))
 	info.add_child(Kit.spacer(Tok.SP_8))
 	var legend := HBoxContainer.new()
 	legend.add_theme_constant_override("separation", Tok.SP_16)
 	info.add_child(legend)
-	for lg in [["小车" if str(def.get("mechanic", "core")) == "cart" else "核心", Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
+	for lg in [[{"cart": "小车", "throne": "王座"}.get(str(def.get("mechanic", "core")), "核心"), Tok.AMBER], ["立柱 / 墙", Tok.T2], ["草丛（可以躲进去）", Tok.SUPPORT], ["出生点", Tok.T3]]:
 		var c := Kit.label("■ " + str(lg[0]), "LabelHint")
 		c.add_theme_color_override("font_color", lg[1])
 		legend.add_child(c)

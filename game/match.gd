@@ -68,6 +68,7 @@ var shake := 0.0
 var hitstop := 0.0
 var dead_timer := 0.0
 var team_kills := [0, 0]
+var first_side := 0               # the team that was built first (setup["first"])
 var first_blood := false
 var winner := -1
 var difficulty := 1
@@ -215,6 +216,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	captain = str(setup.get("captain", ""))
 	var pslot: int = int(setup.get("player_slot", 0))
 	var first: int = int(setup.get("first", 0))
+	first_side = first
 	for tm in [first, 1 - first]:
 		var ids: Array = a if tm == 0 else b
 		for i in ids.size():
@@ -266,7 +268,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		set_autopilot(true)
 	if bool(setup.get("league", false)):
 		return   # league matches: the rules are known, keep the screen clean
-	toast("先赢 %d 个回合。%s。\n按 Tab 看完整规则。" % [Rounds.ROUNDS_TO_WIN, rounds.obj.start_line()], Tok.T2, 5.0)
+	toast(rounds.obj.intro(), Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
 var tut_recommend: Array = []     # item ids the shop highlights (the tutorial matches: the hero's first build items)
@@ -810,6 +812,45 @@ func _announce_orb(what: String, tm: int, p: Vector2) -> void:
 			sfx("rune", 0.8)
 			_feed("%s 抢走了能量球" % str(team_names[tm]).trim_suffix("队"), col)
 
+## 乱战 (game/objectives/throne.gd). what = "point" | "crown_down" | "crown" | "drop" | "opened" | "overtime"; tm = the side it is about
+func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> void:
+	var gold: Color = Tok.hdr(Tok.WARN)
+	var side: String = str(team_names[tm]).trim_suffix("队") if tm >= 0 else ""
+	match what:
+		"point", "crown_down":
+			_popup(h.position + Vector2(0, -60), "+%d 分" % (2 if what == "crown_down" else 1), "big", true)
+			if what == "crown_down":
+				sfx("levelup", 0.9, -2.0)
+				_feed("%s 击倒了戴王冠的 %s，得 2 分" % [side, h.display_name()], gold)
+				if hd != null:
+					hd.comment("王冠掉了！%s 一口气拿下 2 分。" % side)
+		"crown":
+			sfx("rune", 0.9)
+			_ring(h.position, 30, 240, 0.6, gold, 8)
+			var me: bool = h.is_player and not autopilot
+			toast("你戴上了王冠，对手击倒你得 2 分" if me else "%s 的 %s 戴上了王冠，击倒他得 2 分" % [side, h.display_name()], Tok.WARN, 3.0)
+			if hd != null:
+				hd.comment("%s 领先不少，%s 戴上了王冠。" % [side, hd.cname(h)])
+		"drop":
+			sfx("warning", 1.1, -4.0)
+			toast("空投 %d 秒后落在%s通道" % [int(rounds.obj.DROP_FALL), "上方" if p.y < 0.0 else "下方"], Tok.WARN, 3.0)
+			if hd != null:
+				hd.comment("空投来了，落点在%s通道。" % ("上方" if p.y < 0.0 else "下方"))
+		"opened":
+			sfx("levelup", 1.15)
+			_burst(p, gold, 26, 280.0)
+			_feed("%s 的 %s 打开空投：%s" % [side, h.display_name(), text], gold)
+			if h.is_player and not autopilot:
+				toast("空投：%s" % text, Tok.WARN, 3.5)
+		"overtime":
+			sfx("warning", 0.9)
+			_announce("加时！下一分决胜", Color(1.0, 0.85, 0.3), 2.0)
+
+## a hero stands at the throne: his gold of this second
+func throne_tick(h, gold: float) -> void:
+	if h.is_player or (hd != null and hd.bc_watch):
+		_popup(h.position + Vector2(0, -34), "+%d" % int(gold), "gold", true)
+
 func _kill_feed(v, k, kt: int) -> void:
 	var kname: String = k.display_name() if k != null else "环境"
 	var who_k: String = ("你" if k != null and k.is_player else kname)
@@ -894,6 +935,10 @@ func shop_price_for(h, id: String) -> int:
 		return int(ItemsDB.DB[id]["cost"])
 	return _plan_cost(id, h.inv.duplicate())
 
+## what an item in the bag has cost altogether
+func item_worth(id: String) -> float:
+	return float(ItemsDB.DB[id]["cost"])
+
 func inv_after(h, id: String) -> int:
 	var avail: Array = h.inv.duplicate()
 	_plan_cost(id, avail)
@@ -912,9 +957,9 @@ func sell_cheapest(h) -> void:
 
 ## returns "" on success, otherwise the reason
 ## returns "" on success, otherwise the reason
-func buy_for(h, id: String, verbose: bool) -> String:
+func buy_for(h, id: String, verbose: bool, free := false) -> String:
 	var it: Dictionary = ItemsDB.DB[id]
-	if rounds != null:
+	if rounds != null and not free:
 		var why: String = rounds.shop_block_reason()
 		if why != "":
 			return why
@@ -948,6 +993,22 @@ func buy_for(h, id: String, verbose: bool) -> String:
 		sfx("rune", 1.1, -6.0)
 		toast(("合成 %s" if used > 0 else "购买 %s") % it["name"], Color(1.0, 0.85, 0.3), 3.0)
 	return ""
+
+## something worth `value` gold for free, in the middle of a fight: the next thing of his build that fits, the rest in gold.
+## Returns what it was, in words
+func gift(h, value: float) -> String:
+	var got := ""
+	var had: float = h.gold
+	h.gold = value
+	for id in h.def["build"]:
+		if not h.inv.has(id) and shop_price_for(h, str(id)) <= int(value) and buy_for(h, str(id), false, true) == "":
+			got = str(ItemsDB.DB[str(id)]["name"])
+			break
+	var rest: float = h.gold
+	h.gold = had + rest
+	if got == "":
+		return "%d 金" % int(rest)
+	return got + (" 和 %d 金" % int(rest) if rest >= 50.0 else "")
 
 func sell_for(h, i: int) -> float:
 	if i >= h.inv.size(): return 0.0

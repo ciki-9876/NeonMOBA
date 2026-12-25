@@ -5,6 +5,7 @@ const K := preload("res://toy/kit.gd")
 const Hs := preload("res://toy/heroes.gd")
 const St := preload("res://toy/stage.gd")
 const CartModel := preload("res://toy/cart_model.gd")
+const ThroneModel := preload("res://toy/throne_model.gd")
 const AREA := preload("res://toy/area.gdshader")
 const FLOOR := preload("res://toy/floor.gdshader")
 const U := 0.01
@@ -184,10 +185,10 @@ func _build_arena() -> void:
 			_brush(p3(t.brush[i][0]), float(t.brush[i][1]) * U, i)
 	for tm in 2:
 		_pad(tm)
-	if gm.rounds.obj.id == "cart":
-		_cart()
-	else:
-		_core()
+	match str(gm.rounds.obj.id):
+		"cart": _cart()
+		"throne": _throne()
+		_: _core()
 
 func _pillar(p: Vector3, r: float) -> void:
 	var n := K.pivot(arena, p)
@@ -370,6 +371,93 @@ func _sync_cart(d: float) -> void:
 		var v: float = lerpf(-o.length, o.length, float(i) / float(LAMPS - 1))
 		var on: bool = lead >= 0 and v * o.s >= 0.0 and absf(v) <= absf(o.s)
 		cart_lamps.set_instance_color(i, side_col(lead).lightened(0.1) if on else Color(0.55, 0.50, 0.85))
+
+## 乱战: the throne in its circle (the two arcs around it are the points, full at 30), the crown over the one who wears it,
+## the supply crate with its parachute and the ring where it lands
+var throne_n: Node3D
+var crown_n: Node3D
+var crate_n: Node3D
+var chute_n: Node3D
+var drop_ringq: MeshInstance3D
+var drop_ring: ShaderMaterial
+var drop_beam: MeshInstance3D
+var _crown_pop := 0.0
+var _crown_of = null
+
+func _throne() -> void:
+	core_node = K.pivot(arena, Vector3.ZERO)
+	var r: float = gm.rounds.obj.radius() * U
+	var q := MeshInstance3D.new()
+	q.mesh = _quad(r * 2.0 * 1.06)
+	core_mat = _area_mat(2, ALLY, r)
+	core_mat.set_shader_parameter("col2", FOE)
+	core_mat.set_shader_parameter("boost", 1.5)
+	q.material_override = core_mat
+	q.position.y = 0.022
+	core_node.add_child(q)
+	throne_n = ThroneModel.throne()
+	core_node.add_child(throne_n)
+	core_light = St.omni(w3, Vector3(0, 2.3, 0.9), Color("ffd98a"), 1.3, 5.0)
+	core_light.light_cull_mask = 1
+	arena_lights.append(core_light)
+	crown_n = ThroneModel.crown()
+	arena.add_child(crown_n)
+	crate_n = ThroneModel.crate()
+	arena.add_child(crate_n)
+	chute_n = ThroneModel.chute()
+	crate_n.add_child(chute_n)
+	drop_ringq = MeshInstance3D.new()
+	drop_ringq.mesh = _quad(2.0)
+	var dr: float = gm.rounds.obj.DROP_R * U
+	drop_ring = _area_mat(0, Color("ffe08a"), dr)
+	drop_ring.set_shader_parameter("boost", 1.4)
+	drop_ringq.material_override = drop_ring
+	drop_ringq.scale = Vector3(dr, 1, dr)
+	arena.add_child(drop_ringq)
+	drop_beam = K.part(arena, K.lathe([Vector2(0.30, 7.0), Vector2(0.42, 0.0)], 20), K.add_glow(Color(1.0, 0.8, 0.35, 0.10), 1.0))
+	drop_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [crown_n, crate_n, drop_ringq, drop_beam]:
+		(x as Node3D).visible = false
+
+func _sync_throne(d: float) -> void:
+	var o = gm.rounds.obj
+	core_mat.set_shader_parameter("t", tt if o.is_open() else 0.0)
+	core_mat.set_shader_parameter("k", o.progress(_viewer()))
+	core_mat.set_shader_parameter("k2", o.progress(1 - _viewer()))
+	core_mat.set_shader_parameter("boost", 1.6 if o.is_open() else 0.9)
+	(throne_n.get_node("star") as Node3D).rotation.z = sin(tt * 1.3) * 0.25
+	# the crown
+	var c = o.crown
+	if c != _crown_of:
+		_crown_of = c
+		_crown_pop = 0.0
+	_crown_pop = minf(1.0, _crown_pop + d * 2.6)
+	crown_n.visible = c != null and not c.dead and _seen(c)
+	if crown_n.visible:
+		var e: float = 1.0 - pow(1.0 - _crown_pop, 3.0)
+		crown_n.position = p3(c.position, float(TALL.get(str(c.hid), 1.85)) + 0.12 + (1.0 - e) * 1.4 + sin(tt * 2.4) * 0.03)
+		crown_n.rotation.y = tt * 1.1
+		crown_n.scale = Vector3.ONE * (0.6 + 0.55 * e)
+	# the crate
+	var on: bool = not o.drop.is_empty()
+	crate_n.visible = on
+	drop_ringq.visible = on
+	drop_beam.visible = on
+	if not on:
+		return
+	var p: Vector2 = o.drop["pos"]
+	var k: float = clampf(float(o.drop["t"]) / o.DROP_FALL, 0.0, 1.0)
+	var down: bool = o.drop_landed()
+	var since: float = float(o.drop["t"]) - o.DROP_FALL
+	crate_n.position = p3(p, 11.0 * (1.0 - k) + (absf(sin(minf(since, 0.5) * TAU)) * 0.22 * (1.0 - since * 2.0) if down and since < 0.5 else 0.0))
+	crate_n.rotation = Vector3(sin(tt * 1.9) * 0.06, 0.35 + (0.0 if down else sin(tt * 1.1) * 0.3), cos(tt * 1.6) * 0.06) if not down else Vector3(0, 0.35, 0)
+	chute_n.scale = Vector3.ONE * (1.0 if not down else maxf(0.001, 1.0 - since * 3.0))
+	drop_ringq.position = p3(p, 0.045)
+	drop_beam.position = p3(p)
+	var by: int = int(o.drop["by"])
+	drop_ring.set_shader_parameter("t", tt)
+	drop_ring.set_shader_parameter("k", k if not down else clampf(maxf(float(o.drop["hold"][0]), float(o.drop["hold"][1])) / o.DROP_HOLD, 0.0, 1.0))
+	drop_ring.set_shader_parameter("col", Color("ffe08a") if by in [-1, 2] else side_col(by))
 
 ## the venue around the platform: stands with a crowd and light sticks, big screens, light cones
 func _stands(R: float) -> void:
@@ -868,6 +956,10 @@ func _draw_bars() -> void:
 	if not gm.rounds.orb.is_empty():
 		var od: Vector2 = cam3.unproject_position(p3(gm.rounds.orb["pos"], 1.75)) / _s2()
 		_label(od + Vector2(-60, 0), (hd._short(gm.team_names[int(gm.rounds.orb["team"])]) + "的能量球") if hd.bc_watch else "救援能量球" if int(gm.rounds.orb["team"]) == _viewer() else "对手的能量球", 120, 13, Color("ffe08a"))
+	if gm.rounds.obj.id == "throne" and not gm.rounds.obj.drop.is_empty():
+		var o2 = gm.rounds.obj
+		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
+		_label(dd + Vector2(-60, 0), "空投" if o2.drop_landed() else "空投 %d" % int(ceil(o2.DROP_FALL - float(o2.drop["t"]))), 120, 15, Color("ffe08a"))
 	for q in pop:
 		var pp: Vector2 = cam3.unproject_position(q["p"]) / _s2() + Vector2(0, -44.0 * (1.0 - pow(1.0 - minf(float(q["t"]) / 0.6, 1.0), 3.0)))
 		var al: float = clampf((0.75 - float(q["t"])) / 0.35, 0.0, 1.0)
@@ -1106,6 +1198,8 @@ func frame(delta: float) -> void:
 	var r = gm.rounds
 	if r.obj.id == "cart":
 		_sync_cart(maxf(delta, 0.0001))
+	elif r.obj.id == "throne":
+		_sync_throne(maxf(delta, 0.0001))
 	else:
 		core_mat.set_shader_parameter("t", tt if r.obj.is_open() else 0.0)
 		core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))

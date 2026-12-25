@@ -71,16 +71,7 @@ func _dir(tm: int) -> float:
 
 func update(d: float) -> void:
 	_roll(d)
-	# the cart is solid for whoever walks (it does not stop shots): heroes slide around it
-	var c := pos()
-	for h in r.g.heroes:
-		if h.dead or not h.dash.is_empty():
-			continue
-		var v: Vector2 = h.position - c
-		if v.length() < BODY + 4.0:
-			if v.length() < 1.0:
-				v = heading().orthogonal() * r.g.turn(h.team)
-			h.position = r.g.clamp_pos(c + v.normalized() * (BODY + 4.0), h.radius)
+	solid(BODY)
 
 func _roll(d: float) -> void:
 	pushing = -1

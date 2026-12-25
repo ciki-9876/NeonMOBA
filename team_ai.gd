@@ -1,7 +1,8 @@
 extends RefCounted
 ## Team brain: one per team. Reads the whole fight and publishes a shared plan that every
 ## hero AI on the team follows (the player is counted as an ally but never commanded):
-##   intent  : group (form up) / fight / hold (wait for respawns) / retreat / setup (hold the line until the objective opens)
+##   intent  : group (form up) / fight / hold (wait for respawns) / retreat / setup (hold the line until the objective opens) /
+##             regroup (乱战: fall back a little and wait for the ones who are coming back)
 ##   focus   : the enemy hero the whole team should burst
 ##   peel    : ally -> the diver that is on top of it (tanks & supports react)
 ##   engage_ok : whether the backline may commit (the frontline is in, or we are being dived)
@@ -126,7 +127,9 @@ func update(d: float) -> void:
 		intent = "hold"
 	else:
 		intent = "group" if dist > 900.0 else "fight"
-	if not obj.is_empty():
+	if bool(obj.get("respawn", false)):
+		intent = _brawl_intent(obj, allies, foes)
+	elif not obj.is_empty():
 		# round mode: nobody respawns, so never "hold"; when the objective is urgent, contest it
 		if intent == "hold":
 			intent = "group"
@@ -158,6 +161,10 @@ func update(d: float) -> void:
 				front = obj["pos"]
 		"hold":
 			front = home.lerp(Vector2.ZERO, 0.35)
+		"regroup":
+			front = obj["stage"]
+			if g.terrain != null:
+				front = g.terrain.push_out(front, 30.0)
 		"retreat":
 			front = home
 			if not obj.is_empty():
@@ -165,6 +172,7 @@ func update(d: float) -> void:
 				if g.terrain != null:
 					front = g.terrain.push_out(front, 30.0)
 	# ---- focus target: low effective hp, disabled, squishy, close to our front
+	var crowned = g.rounds.obj.crown if g.rounds != null and g.rounds.obj.scored else null
 	var best = null
 	var bs := -1e9
 	for f in foes:
@@ -177,6 +185,8 @@ func update(d: float) -> void:
 		s -= f.position.distance_to(front) * 0.12
 		if f == focus:
 			s += 40.0
+		if crowned == f:
+			s += 70.0
 		if s > bs:
 			bs = s
 			best = f
@@ -203,6 +213,36 @@ func update(d: float) -> void:
 				engage_ok = true
 				break
 
+## 乱战: everybody comes back after a few seconds, so what counts is not to walk in one by one. The strength of a side is
+## that of the heroes who are together (around the one closest to the throne); too weak = wait at the staging point
+func _brawl_intent(obj: Dictionary, allies: Array, foes: Array) -> String:
+	var first = null
+	for a in allies:
+		if first == null or a.position.distance_to(obj["pos"]) < first.position.distance_to(obj["pos"]):
+			first = a
+	var van := []
+	for a in allies:
+		if a.position.distance_to(first.position) < 800.0:
+			van.append(a)
+	var there := []            # who would fight them: seen or remembered, close to our heroes in front or to the throne
+	for f in foes:
+		if f.position.distance_to(first.position) < 1000.0:
+			there.append(f)
+	for gh in ghosts:
+		if (gh[1] as Vector2).distance_to(first.position) < 1000.0:
+			there.append(gh[0])
+	my_power = _power(van) * _judge
+	their_power = _power(there)
+	if float(obj["urgency"]) >= 1.0:
+		return "fight" if not there.is_empty() else "group"
+	var k: float = 0.55 if intent != "regroup" else 0.8        # once back, wait until it is really worth it
+	if there.is_empty():
+		# nobody in sight: a side that has just lost two waits for them instead of sending the last one in
+		return "regroup" if allies.size() + 1 < _alive(1 - team).size() else "group"
+	if my_power >= their_power * k:
+		return "fight"
+	return "regroup"
+
 ## where a hero of this role should stand right now
 func slot(h) -> Vector2:
 	var back := -enemy_dir
@@ -217,7 +257,7 @@ func slot(h) -> Vector2:
 			"tank": return bc + enemy_dir * br * 0.6
 			"carry": return bc - enemy_dir * br * 0.3 + side * br * 0.8
 		return bc - enemy_dir * br * 0.5 - side * br * 0.8
-	if not obj.is_empty() and bool(obj["open"]) and intent != "retreat":
+	if not obj.is_empty() and bool(obj["open"]) and not intent in ["retreat", "regroup"]:
 		# round mode, core open: everybody stands inside the core (capture needs presence)
 		return _core_slot(h, obj["pos"])
 	match h.role():

@@ -10,6 +10,9 @@ extends RefCounted
 
 var r                       # game/rounds.gd
 var id := ""
+## the map is won by points over a few quarters instead of rounds, the fallen come back on their own (throne.gd):
+## rounds.gd then leaves out wipes, revives, the energy orb and the last stand, and asks decided() / last_quarter()
+var scored := false
 
 func setup(rounds) -> void:
 	r = rounds
@@ -32,6 +35,10 @@ func radius() -> float:
 
 func unlock_time() -> float:
 	return 5.0
+
+## the longest a live phase lasts
+func live_max() -> float:
+	return r.LIVE_MAX
 
 func is_open() -> bool:
 	return not r.practice and r.phase == "live" and r.phase_t >= unlock_time()
@@ -60,6 +67,29 @@ func ahead() -> int:
 ## where the outnumbered side's energy orb appears: this far from here towards its home
 func orb_from() -> Vector2:
 	return pos()
+
+## one more point / round and the map is over (the AI players feel the pressure)
+func match_point() -> bool:
+	return maxi(int(r.score[0]), int(r.score[1])) >= r.to_win - 1
+
+## so far behind that the side gets a little help
+func far_behind(tm: int) -> bool:
+	return int(r.score[1 - tm]) - int(r.score[tm]) >= 2
+
+## the thing in the middle is solid for whoever walks (it does not stop shots): heroes slide around it
+func solid(body: float) -> void:
+	var c := pos()
+	for h in r.g.heroes:
+		if h.dead or not h.dash.is_empty():
+			continue
+		var v: Vector2 = h.position - c
+		if v.length() < body + 4.0:
+			if v.length() < 1.0:
+				v = heading().orthogonal() * r.g.turn(h.team)
+			h.position = r.g.clamp_pos(c + v.normalized() * (body + 4.0), h.radius)
+
+func heading() -> Vector2:
+	return Vector2.RIGHT
 
 ## GM 测试台: put team tm at k (0..1) of the way, the other side at nothing; tm = -1: back to the start
 func gm_set(_tm: int, _k: float) -> void:
@@ -90,6 +120,18 @@ func order_words() -> Array:
 
 func win_reason() -> String:
 	return "目标"
+
+## what one part of the map is called
+func unit_word() -> String:
+	return "回合"
+
+## the toast at the start of a free match
+func intro() -> String:
+	return "先赢 %d 个回合。%s。\n按 Tab 看完整规则。" % [r.to_win, start_line()]
+
+## the rules in the free-battle menu (no match running: r may be null)
+func menu_line() -> String:
+	return ""
 
 ## one line under the clock; na / nb = team names, air = a broadcast match (shows the numbers)
 func hud_line(_na: String, _nb: String, _air: bool) -> String:

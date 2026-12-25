@@ -15,10 +15,12 @@ extends RefCounted
 ## and the outnumbered heroes hit harder and take less; and an energy orb appears (one when a side is one down, one more at two down) on the outnumbered side of
 ## the core — picking it up brings a fallen teammate back on the spot, the leading side can take it away (orb below).
 ## No levels, no creeps, no passive income: growth comes only from items.
+## 乱战 (obj.scored) keeps the buy phase and the shop, but is played for points over three quarters: game/objectives/throne.gd.
 ## The map mechanic (占领核心, ...) is a replaceable object: game/objectives/objective.gd says how to add one.
 
 const C = preload("res://game/consts.gd")
-const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd")}
+const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd"),
+	"throne": preload("res://game/objectives/throne.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]
@@ -37,6 +39,8 @@ const START_GOLD := 3000.0
 const WIN_PAY := 2000.0
 const LOSS_PAY_BASE := 1500.0     # loss payout: 1500 / 2000 / 2500 / ... (+500 per consecutive loss)
 const LOSS_PAY_STEP := 500.0
+const QUARTER_PAY := 3500.0       # 乱战: both sides after every quarter; the side that trails gets QUARTER_HELP more
+const QUARTER_HELP := 500.0
 
 static func loss_pay(streak: int) -> float:
 	return LOSS_PAY_BASE + LOSS_PAY_STEP * float(maxi(streak, 1) - 1)
@@ -77,7 +81,7 @@ func time_left() -> float:
 		return LIVE_MAX
 	match phase:
 		"buy": return (FIRST_BUY_TIME if round_n == 1 else BUY_TIME) - phase_t
-		"live": return LIVE_MAX - phase_t
+		"live": return obj.live_max() + (obj.OT_MAX if obj.scored and obj.overtime else 0.0) - phase_t
 	return POST_TIME - phase_t
 
 func spawn_pos(tm: int, i: int) -> Vector2:
@@ -125,7 +129,7 @@ func start_round() -> void:
 		h.hp = h.max_hp
 		h.mana = h.mana_max
 		# ultimates carry their cooldown over; the side two rounds behind starts with everything ready
-		var fresh: bool = round_n == 1 or int(score[1 - h.team]) - int(score[h.team]) >= 2
+		var fresh: bool = round_n == 1 or obj.far_behind(h.team)
 		for s in h.cds:
 			if fresh or s != "r":
 				h.cds[s] = 0.0
@@ -154,17 +158,26 @@ func update(d: float) -> void:
 					h.refund_tokens = 0
 				g.round_live.emit(round_n)
 		"live":
-			_update_revives(d)
-			_update_orb(d)
-			obj.update(d)
-			_check_round_end()
+			if obj.scored:
+				obj.update(d)
+				_check_quarter_end()
+			else:
+				_update_revives(d)
+				_update_orb(d)
+				obj.update(d)
+				_check_round_end()
 		"post":
 			if phase_t >= POST_TIME:
-				if score[0] >= to_win or score[1] >= to_win:
+				if map_over():
 					g.winner = 0 if score[0] > score[1] else 1
 					g._end(g.winner == 0)
 				else:
 					start_round()
+
+func map_over() -> bool:
+	if obj.scored:
+		return obj.decided() >= 0 or (obj.last_quarter() and int(score[0]) != int(score[1]))
+	return score[0] >= to_win or score[1] >= to_win
 
 func _alive(tm: int) -> int:
 	var n := 0
@@ -186,31 +199,67 @@ func _check_round_end() -> void:
 		end_round(1, "全歼")
 	elif obj.winner() >= 0:
 		end_round(obj.winner(), obj.win_reason())
-	elif phase_t >= LIVE_MAX:
+	elif phase_t >= obj.live_max():
 		var w: int = obj.ahead()
-		if w >= 0:
-			pass
-		elif a0 != a1:
-			w = 0 if a0 > a1 else 1
-		else:
-			var hp := [0.0, 0.0]
-			for h in g.heroes:
-				if not h.dead:
-					hp[h.team] += h.hp / h.max_hp
-			if hp[0] != hp[1]:
-				w = 0 if hp[0] > hp[1] else 1
-		end_round(w, "时间到")
+		end_round(w if w >= 0 else _stronger(), "时间到")
 
-## a draw (w == -1) gives both teams the loss payout and no point
-func end_round(w: int, reason: String) -> void:
+## who has more heroes standing, then more health; -1 = level
+func _stronger() -> int:
+	var a0 := _alive(0)
+	var a1 := _alive(1)
+	if a0 != a1:
+		return 0 if a0 > a1 else 1
+	var hp := [0.0, 0.0]
+	for h in g.heroes:
+		if not h.dead:
+			hp[h.team] += h.hp / h.max_hp
+	if hp[0] != hp[1]:
+		return 0 if hp[0] > hp[1] else 1
+	return -1
+
+## 乱战 (obj.scored): a quarter ends on the clock, the map at once when it is decided; level after the last quarter = overtime
+func _check_quarter_end() -> void:
+	if practice:
+		return
+	if obj.decided() >= 0:
+		_end_quarter("加时决胜" if obj.overtime else "先到 %d 分" % obj.GOAL)
+	elif phase_t >= obj.live_max():
+		if obj.last_quarter() and int(score[0]) == int(score[1]):
+			if not obj.overtime:
+				obj.overtime = true
+				g.announce_brawl("overtime", -1, null)
+			elif phase_t >= obj.live_max() + obj.OT_MAX:
+				score[maxi(0, _stronger())] += 1
+				_end_quarter("加时决胜")
+		else:
+			_end_quarter("时间到")
+
+func _end_quarter(reason: String) -> void:
+	var pts := [obj.quarter_points(0), obj.quarter_points(1)]
+	var w: int = -1 if pts[0] == pts[1] else (0 if pts[0] > pts[1] else 1)
+	_record(w, reason, {"points": pts, "total": score.duplicate()})
+	var over: bool = map_over()
+	for h in g.heroes:
+		h.refund_tokens = 0
+		if not over:
+			h.gold += QUARTER_PAY + (QUARTER_HELP if obj.ahead() == 1 - h.team else 0.0)
+	g.round_ended.emit(round_n, w, reason)
+
+func _record(w: int, reason: String, more := {}) -> void:
 	var kills_now: Array = g.team_kills.duplicate()
-	history.append({"round": round_n, "winner": w, "reason": reason, "time": snappedf(g.t, 0.1), "live": snappedf(phase_t, 0.1),
+	var e := {"round": round_n, "winner": w, "reason": reason, "time": snappedf(g.t, 0.1), "live": snappedf(phase_t, 0.1),
 		"kills": [kills_now[0] - _kills_at_start[0], kills_now[1] - _kills_at_start[1]], "alive": [_alive(0), _alive(1)],
-		"capture": [snappedf(obj.progress(0), 0.01), snappedf(obj.progress(1), 0.01)], "lanes": lanes.duplicate()})
+		"capture": [snappedf(obj.progress(0), 0.01), snappedf(obj.progress(1), 0.01)], "lanes": lanes.duplicate()}
+	e.merge(more)
+	history.append(e)
 	phase = "post"
 	phase_t = 0.0
 	last_winner = w
 	last_reason = reason
+
+## a draw (w == -1) gives both teams the loss payout and no point
+func end_round(w: int, reason: String) -> void:
+	_record(w, reason)
 	if w >= 0:
 		score[w] += 1
 	for tm in 2:                 # the score is final before anybody is paid: both sides are measured the same way (D52)
@@ -236,6 +285,10 @@ func on_hero_killed(v, k, helpers: Array) -> void:
 	for hh in helpers:
 		hh.gold += ASSIST_PAY
 	if phase != "live" or practice:
+		return
+	if obj.scored:
+		v.revive_wait = false
+		obj.on_kill(v, k)
 		return
 	# the teammates still standing rally
 	var up := [0, 0]
@@ -300,14 +353,14 @@ func _update_orb(d: float) -> void:
 
 ## damage factor of the side with fewer heroes standing (match.gd damage())
 func last_stand(src_team: int) -> float:
-	if phase != "live" or practice:
+	if phase != "live" or practice or obj.scored:
 		return 1.0
 	var df: int = _alive(1 - src_team) - _alive(src_team)
 	return clampf(1.0 + float(TUNE["last"]) * float(df), 0.6, 1.4)
 
 ## the dead hero spends one of its team's revives and starts the countdown. Returns false if not possible.
 func request_revive(h) -> bool:
-	if phase != "live" or not h.dead or not h.revive_wait or int(revives_left[h.team]) <= 0:
+	if obj.scored or phase != "live" or not h.dead or not h.revive_wait or int(revives_left[h.team]) <= 0:
 		return false
 	revives_left[h.team] -= 1
 	h.revive_wait = false
@@ -337,6 +390,10 @@ func _update_revives(d: float) -> void:
 				if ai_wants_revive(h):
 					request_revive(h)
 
+## 乱战: back at home
+func come_back(h) -> void:
+	_revive(h)
+
 func _revive(h, at := Vector2.INF, frac := 1.0) -> void:
 	var i := 0
 	for o in g.heroes:
@@ -364,7 +421,7 @@ func ai_wants_revive(h) -> bool:
 	var left: int = int(revives_left[tm])
 	if left <= 0 or _alive(tm) == 0:
 		return false
-	var t_left := LIVE_MAX - phase_t
+	var t_left := time_left()
 	if t_left < REVIVE_TIME + 6.0:
 		return false
 	var foe_eta: float = obj.eta(1 - tm)

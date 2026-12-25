@@ -136,18 +136,18 @@ func _check_pressure() -> void:
 	var p := false
 	var r = g.rounds
 	if r != null:
-		p = maxi(r.score[0], r.score[1]) >= r.to_win - 1
+		p = r.obj.match_point()
 		var alive := 0
 		for a in g.heroes:
 			if a.team == h.team and not a.dead:
 				alive += 1
-		p = p or alive == 1
+		p = p or (alive == 1 and not r.obj.scored)
 		# D41: also trailing by 2+ rounds, or a man down in the fight (alive allies < alive foes)
 		var foes_alive := 0
 		for a in g.heroes:
 			if a.team != h.team and not a.dead:
 				foes_alive += 1
-		p = p or int(r.score[1 - h.team]) - int(r.score[h.team]) >= 2 or alive < foes_alive
+		p = p or r.obj.far_behind(h.team) or (alive < foes_alive and not r.obj.scored)
 	if p == _pressure or profile.is_empty():
 		return
 	_pressure = p
@@ -163,6 +163,7 @@ func _check_pressure() -> void:
 func update(d: float) -> void:
 	if h.dead:
 		retreating = false
+		_go_home = false
 		return
 	cast_lock -= d
 	think -= d
@@ -203,7 +204,7 @@ func update(d: float) -> void:
 	_update_retreat(hpf, foe_heroes, brain)
 	if retreating and not was_retreating:
 		_cover_end = -1.0
-	if not _stance in ["gather", "back", "core"] and _try_orb():
+	if not _stance in ["gather", "back", "core"] and (_try_orb() or _try_drop()):
 		return
 	if retreating:
 		if _try_support(foe_heroes, brain):
@@ -223,6 +224,9 @@ func update(d: float) -> void:
 	if _mark.get("id", "") == "protect" and _threatened(_mark["unit"], foe_heroes):
 		_follow_protect(foes, foe_heroes, brain)
 		return
+	if g.rounds != null and g.rounds.obj.scored and target != null and not (_mark.get("id", "") == "focus" and target == _mark["unit"]) \
+			and target.position.distance_to(g.home_pos(1 - h.team)) < 420.0 and float(target.hp) > float(target.max_hp) * 0.25:
+		target = null            # 乱战: nobody is chased onto his fountain, the gold is in the middle
 	if not (_mark.get("id", "") == "focus" and target == _mark["unit"]) and _objective_leash(brain):
 		return
 	if target == null:
@@ -257,7 +261,7 @@ func meta(s: String) -> Dictionary:
 ## walk back in when outside it. Returns true when it issued the order.
 func _objective_leash(brain) -> bool:
 	var obj: Dictionary = g.objective(h.team)
-	if obj.is_empty() or not bool(obj["open"]) or brain == null or brain.intent == "retreat":
+	if obj.is_empty() or not bool(obj["open"]) or brain == null or brain.intent in ["retreat", "regroup"]:
 		return false
 	# D32 (2026-12-04): awareness = playing the point at the right moment. A blind leash (chance = awareness) made
 	# awareness 19 lose 60% of maps: most rounds end in a wipe, and walking back mid-fight gave up kills and fed 1v3.
@@ -317,6 +321,36 @@ func _try_orb() -> bool:
 			return false
 	target = null
 	_move(p)
+	return true
+
+## 乱战 (game/objectives/throne.gd): the supply crate. The closest one goes, in time for the landing; the side that is behind
+## wants it more (what it finds inside is worth more), a side with nobody around the throne keeps everybody there
+func _try_drop() -> bool:
+	if g.rounds == null or not g.rounds.obj.scored or (g.rounds.obj.drop as Dictionary).is_empty() or h.casting():
+		return false
+	var ob = g.rounds.obj
+	var p: Vector2 = ob.drop["pos"]
+	var d: float = h.position.distance_to(p)
+	if d / maxf(h.move_speed(), 60.0) + 0.5 < ob.DROP_FALL - float(ob.drop["t"]):
+		return false                  # too early to leave
+	if h.hp / h.max_hp < 0.35 or _roll("drop", 6.0) > 0.45 + 0.35 * _aware01() + (0.2 if ob.ahead() == 1 - h.team else 0.0):
+		return false
+	var near := 0
+	for u in g.heroes:
+		if u.team == h.team and u != h and not u.dead and u.position.distance_to(p) < d:
+			near += 1
+	if near > (1 if int(ob.drop["by"]) in [2, 1 - h.team] else 0):
+		return false
+	# somebody is there already: fight him, do not just stand next to him
+	var foe = g.nearest_foe(h.team, h.position, h.atk_range() + 60.0)
+	if d < ob.DROP_R * 0.7 and foe != null:
+		target = foe
+		if _try_skills(foe, [foe], null):
+			return true
+		_guard(p, foe)
+		return true
+	target = null
+	_guard(p, null)
 	return true
 
 func _aware01() -> float:
@@ -437,6 +471,8 @@ func _retreat_limit(near: int) -> float:
 	limit *= maxf(0.2, 1.0 + _roll_n("retreat", decide_err, 3.0))
 	if near >= 2:
 		limit += 0.08
+	if g.rounds != null and g.rounds.obj.scored:
+		limit += 0.10 if g.rounds.obj.crown == h else 0.04       # home heals here, and going down is a point for them
 	return limit
 
 func _killable() -> bool:
@@ -463,6 +499,9 @@ func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
 		if retreating and _stance == "fight":
 			g.orders.note_low(h)
 		return
+	if g.rounds != null and g.rounds.obj.scored:
+		_update_retreat_brawl(hpf, near, brain)
+		return
 	if retreating:
 		var team_ok: bool = brain == null or brain.intent != "retreat"
 		if g.rounds != null:
@@ -485,6 +524,23 @@ func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
 	elif hpf < 0.12:
 		retreating = true
 
+## 乱战: hurt = home to the fountain and back when healed; the team falling back = to the staging point, with the others
+var _go_home := false
+func _update_retreat_brawl(hpf: float, near: int, brain) -> void:
+	if _go_home:
+		var home_d: float = h.position.distance_to(g.home_pos(h.team))
+		if hpf > 0.85 or (hpf > 0.6 and near == 0 and home_d > 500.0) or g.rounds.obj.overtime and hpf > 0.5:
+			_go_home = false
+		retreating = _go_home
+		if _go_home:
+			return
+	if (hpf < _retreat_limit(near) and near > 0 and not _killable()) or hpf < 0.12 or (hpf < 0.42 and near == 0):
+		_go_home = true
+		retreating = true
+		return
+	retreating = brain != null and brain.intent == "regroup" and near > 0 and not _killable() \
+		and h.position.distance_to(brain.front) > 160.0
+
 ## "撤": skills to get away while someone is on him, otherwise straight to the spot; no attacking
 func _fall_back(foe_heroes: Array, dest: Vector2) -> void:
 	for u in foe_heroes:
@@ -501,7 +557,9 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 		# disengage toward the team (or just away from the nearest foe), not all the way home
 		var brain = g.brain(h.team)
 		var pull: Vector2 = home
-		if brain != null:
+		if g.rounds.obj.scored:
+			pull = home if _go_home or brain == null else brain.front
+		elif brain != null:
 			pull = brain.front + (home - brain.front).normalized() * 260.0
 		home = pull
 	var away: Vector2 = (home - h.position).normalized()
@@ -688,6 +746,8 @@ func _pick_target(foes: Array, brain):
 				s += 90.0 if h.role() == "carry" else 200.0
 			if u.disabled():
 				s += 30.0
+			if g.rounds != null and g.rounds.obj.scored and g.rounds.obj.crown == u:
+				s += 60.0 * _aware01()
 			# D36/D41: an enemy charging a shot / a charge can be interrupted by hard crowd control. Seeing it in time
 			# and switching to him is a read: chance 0 .. 1 with the decision attribute
 			if str(u.charging) != "" and _roll("interrupt", 0.6) < _interrupt_read() and _can_interrupt(dist):
@@ -838,7 +898,7 @@ func _attack(t, foe_heroes: Array, brain) -> void:
 	var lone_wolf: bool = _roll("lone", 3.0) < lone
 	if brain != null and not _no_wait and bool(t.is_hero) and not lone_wolf and (h.role() != "tank" or brain.intent == "setup"):
 		var in_range: bool = dist <= h.atk_range() + float(t.radius) + 40.0
-		if not in_range and (not brain.engage_ok or brain.intent == "group" or brain.intent == "hold" or brain.intent == "setup"):
+		if not in_range and (not brain.engage_ok or brain.intent in ["group", "hold", "setup", "regroup"]):
 			var slot: Vector2 = brain.slot(h)
 			if h.position.distance_to(slot) > 60.0:
 				_move(slot)
@@ -965,7 +1025,7 @@ func _roam(brain) -> void:
 		return
 	if brain != null:
 		var slot: Vector2 = brain.slot(h)
-		if brain.intent == "fight" or brain.intent == "group":
+		if brain.intent in ["fight", "group", "regroup"]:
 			_amove(slot)
 		else:
 			_move(slot)
