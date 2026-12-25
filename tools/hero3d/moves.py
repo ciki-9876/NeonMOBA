@@ -186,6 +186,51 @@ def add(arm):
     a1 = cp(start); R.turn(a1, "head", x=2); a2 = cp(a1); R.shift(a2, z=-0.014); R.turn(a2, "spine", x=2); R.turn(a2, "head", z=5)
     write(R, "aegis_pose", [(0, a1), (1.1, a2), (2.2, a1)])
 
+    # ================================================= 圣光
+    def st(P, up, fore, tip):                                  # the right arm; the sun on the staff always looks forward
+        R.arm_to(P, "r", up, fore, tip); M = R.mats(P); q = M["handslot.r"].to_quaternion() @ arm.data.bones["handslot.r"].matrix_local.to_quaternion().inverted()
+        t = (q @ Vector((0, -1, 0))).normalized(); x = q @ Vector((1, 0, 0)); w = Vector((1, -0.25, 0)); w = (w - t * w.dot(t)).normalized(); x = (x - t * x.dot(t)).normalized()
+        d = Quaternion(t, math.atan2(x.cross(w).dot(t), x.dot(w))); cur = M["wrist.r"].to_quaternion(); base = (M[R.par["wrist.r"]] @ R.rest["wrist.r"]).to_quaternion()
+        P["wrist.r"] = (P["wrist.r"][0], base.inverted() @ d @ cur); return P
+    stand = cp(idle[0]); st(stand, (-.72, -.12, -.68), (-.42, -.78, .10), (-.10, -.06, 1.0)); R.arm_to(stand, "l", (.42, .02, -.90), (-.10, -.72, .28))
+    def li(P, u):                                              # upright and calm, the staff beside him, the free hand open before the chest
+        b = S(u * TAU); R.shift(P, z=0.004 + 0.010 * b, x=0.012 * S(u * TAU)); R.turn(P, "spine", x=-1 + 1.2 * b, y=1.4 * b, z=6); R.turn(P, "head", x=2 - 1.6 * b, y=-3 - 2 * b, z=-4)
+        R.turn(P, "upperarm.l", x=-3 * S(u * TAU + 0.7))
+    def lib(u): P = cp(idle[int(round(u * 12)) % 13]); return mix(P, stand, 1.0, LA + RA)
+    layer(R, "lumen_idle", at(idle), lib, 24, li, 2.3)
+    def lr(P, u):                                              # light steps, the staff held out of the way
+        s_ = S(u * TAU); R.turn(P, "spine", x=11, z=3 * s_); R.turn(P, "head", x=-9, z=-3 * s_); R.shift(P, z=0.030 * abs(s_))
+        st(P, (-.52, -.05, -.85), (-.25, -.80, -.05 + .10 * s_), (-.30, -.42 - .05 * s_, .85)); R.arm_to(P, "l", (.55, .30 + .25 * s_, -.75), (.35, -.45, -.55 + .3 * s_))
+    layer(R, "lumen_run", at(run), at(run), 19, lr, 0.80)
+    ls = cp(stand); li(ls, 0.0)
+    # basic attack: the staff dips back and flicks a spark forward (release at 0.30)
+    a0 = cp(ls); R.shift(a0, y=0.05, z=-0.02); R.turn(a0, "spine", x=-7, z=-24); R.turn(a0, "head", x=4, z=22); st(a0, (-.70, .35, -.45), (-.45, -.10, .88), (-.30, .45, .85))
+    a1_ = cp(ls); R.shift(a1_, y=-0.07, z=-0.05); R.turn(a1_, "spine", x=12, z=26); R.turn(a1_, "head", x=-8, z=-24); st(a1_, (-.20, -.92, -.10), (.02, -1.0, .06), (.05, -.72, .70)); R.arm_to(a1_, "l", (.60, .55, -.55), (.55, .35, -.45))
+    a2_ = cp(a1_); R.turn(a2_, "wrist.r", x=14); R.turn(a2_, "spine", x=2)
+    write(R, "lumen_atk", [(0, ls), (0.18, a0), (0.30, a1_), (0.44, a2_), (0.78, ls)], {1: "out", 2: "snap", 3: "lin"})
+    # heal: the free hand gathers the light and gives it away
+    h0 = cp(ls); R.turn(h0, "spine", x=8, z=18); R.turn(h0, "head", x=10, z=-6); R.arm_to(h0, "l", (.25, -.55, -.70), (-.65, -.50, .45)); R.shift(h0, z=-0.04)
+    h1 = cp(ls); R.turn(h1, "spine", x=-6, z=-16); R.turn(h1, "head", x=-8, z=12); R.arm_to(h1, "l", (.45, -.80, .28), (.22, -.92, .32)); R.shift(h1, z=0.03, y=-0.05); st(h1, (-.60, .25, -.70), (-.35, -.45, .30), (-.20, .05, 1.0))
+    h2 = cp(h1); R.turn(h2, "lowerarm.l", x=-7); R.shift(h2, z=0.01)
+    write(R, "lumen_w", [(0, ls), (0.10, h0), (0.20, h1), (0.50, h2), (0.82, ls)], {1: "out", 2: "snap", 3: "lin"})
+    # judgement: the staff goes up with both hands and comes down on the ground
+    q0 = cp(ls); R.turn(q0, "spine", x=-14); R.turn(q0, "head", x=-14); st(q0, (-.35, -.50, .80), (.10, -.25, .96), (.0, -.05, 1.0)); R.arm_to(q0, "l", (.45, -.45, .77), (-.20, -.30, .93)); R.shift(q0, z=0.06)
+    q1 = cp(ls); R.turn(q1, "spine", x=20); R.turn(q1, "head", x=-8); st(q1, (-.50, -.70, -.50), (-.22, -.92, -.25), (-.06, -.24, .97)); R.arm_to(q1, "l", (.60, .35, -.70), (.70, .05, -.30)); R.shift(q1, z=-0.14, y=-0.04)
+    write(R, "lumen_q", [(0, ls), (0.14, q0), (0.26, q0), (0.33, q1), (0.62, q1), (0.95, ls)], {1: "out", 2: "lin", 3: "snap", 4: "lin"})
+    # rebirth: he rises on his toes, arms wide, face to the light
+    r0 = cp(ls); R.shift(r0, z=-0.12); R.turn(r0, "spine", x=22); R.turn(r0, "head", x=18); R.arm_to(r0, "l", (.20, -.70, -.68), (-.60, -.60, .40)); st(r0, (-.30, -.60, -.70), (.25, -.75, .25), (.0, -.1, 1.0))
+    def rise(k):
+        P = cp(ls); R.shift(P, z=0.16 + 0.03 * k); R.turn(P, "spine", x=-14 - 2 * k); R.turn(P, "head", x=-20 - 2 * k); R.arm_to(P, "l", (.88, -.05, .38 + .05 * k), (.72, -.15, .68)); st(P, (-.80, -.10, .50 + .05 * k), (-.35, -.10, .93), (-.10, .0, 1.0))
+        for s_ in "lr": R.turn(P, "foot." + s_, x=34)
+        return P
+    write(R, "lumen_r", [(0, ls), (0.20, r0), (0.36, rise(0)), (0.62, rise(1)), (0.88, rise(0)), (1.10, rise(1)), (1.45, ls)], {1: "out", 2: "snap"})
+    # win: staff to the sky, a small hop, then a wave
+    v0 = cp(q0); R.arm_to(v0, "l", (.80, -.25, .50), (.45, -.35, .82)); R.shift(v0, z=0.10); v1 = cp(v0); R.shift(v1, z=-0.10); R.turn(v1, "spine", x=8)
+    v2 = cp(ls); R.arm_to(v2, "l", (.75, -.25, .30), (.35, -.30, .88)); R.turn(v2, "head", y=-10, z=-6); v3 = cp(v2); R.arm_to(v3, "l", (.75, -.25, .30), (.75, -.25, .62)); R.turn(v3, "spine", y=2)
+    write(R, "lumen_win", [(0, ls), (0.16, r0), (0.32, v0), (0.52, v1), (0.70, v0), (0.90, v1), (1.20, v2), (1.42, v3), (1.64, v2), (1.86, v3), (2.08, v2), (2.5, ls)], {1: "out", 2: "snap"})
+    p1 = cp(ls); R.turn(p1, "head", y=-7, x=-3); p2 = cp(p1); R.shift(p2, z=0.012); R.turn(p2, "head", y=3, x=2); R.turn(p2, "upperarm.l", x=-5)
+    write(R, "lumen_pose", [(0, p1), (1.2, p2), (2.4, p1)])
+
     # ================================================= everybody
     def dz(P, u):                                              # stunned: the head rolls round, the arms hang
         a = u * TAU; R.shift(P, z=-0.06, x=0.02 * S(a)); R.turn(P, "spine", x=10 + 5 * math.cos(a), y=7 * S(a)); R.turn(P, "head", x=8 + 14 * math.cos(a + 0.6), y=16 * S(a + 0.6))

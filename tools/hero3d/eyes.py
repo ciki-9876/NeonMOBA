@@ -76,3 +76,4 @@ def anime(iris, iris2, lash, white="fbf7ff"):
 if __name__ == "__main__":
     cells(visor(rgb("6fe6ff"), rgb("f2feff")), "aegis")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
+    cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")

@@ -8,10 +8,11 @@ const TRAIL := preload("res://toy/fx/trail.gdshader")
 const UP := ["spine", "chest", "head", "upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l", "upperarm.r", "lowerarm.r", "wrist.r", "hand.r", "handslot.r"]
 const LEGS := ["root", "hips", "upperleg.l", "lowerleg.l", "foot.l", "toes.l", "upperleg.r", "lowerleg.r", "foot.r", "toes.r"]
 ## second of the clip in which the weapon arrives (tools/hero3d/moves.py impacts)
-const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73}
+const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73, "lumen_atk": 0.30}
 const MOVES := {
 	"aegis": {"idle": "aegis_idle", "run": "aegis_run", "atk": ["slash", "chop"], "stride": 2.5, "tip": 1.08, "base": 0.20, "trail": [Color("ffffff"), Color("8fc4ff")]},
 	"blade": {"idle": "blade_idle", "run": "blade_run", "atk": ["big_slash", "slash2", "slash"], "stride": 3.5, "tip": 1.62, "base": 0.45, "trail": [Color("ffe2e2"), Color("ff2f55")]},
+	"lumen": {"idle": "lumen_idle", "run": "lumen_run", "atk": ["lumen_atk"], "stride": 2.7, "tip": 1.5, "base": 1.0, "trail": []},
 }
 const OPEN := 0.0
 const HALF := 1.0
@@ -90,8 +91,9 @@ func setup(hero, view, parent: Node3D) -> void:
 	trail.mesh = ImmediateMesh.new()
 	var tm := ShaderMaterial.new()
 	tm.shader = TRAIL
-	tm.set_shader_parameter("c0", def["trail"][0])
-	tm.set_shader_parameter("c1", def["trail"][1])
+	if not (def["trail"] as Array).is_empty():
+		tm.set_shader_parameter("c0", def["trail"][0])
+		tm.set_shader_parameter("c1", def["trail"][1])
 	trail.material_override = tm
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	trail.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 20, 80))
@@ -276,7 +278,7 @@ func sync(d: float, vis: bool) -> void:
 func _actions(d: float, moving: bool) -> void:
 	if act != "":
 		act_t -= d
-		if legs_in and moving and not act.begins_with(id):
+		if legs_in and moving and (not act.begins_with(id) or act == id + "_atk"):
 			_p("leg/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 			legs_in = false
 		if act_t <= 0.05:
@@ -321,7 +323,7 @@ func _actions(d: float, moving: bool) -> void:
 		feel(ANGRY, 0.5)
 	elif h.atk_phase == 2 and phase == 1:
 		speed(1.25)
-	elif h.atk_phase == 0 and phase == 1 and act != "" and not act.begins_with(id):
+	elif h.atk_phase == 0 and phase == 1 and act != "" and (not act.begins_with(id) or act == id + "_atk"):
 		stop()                       # broken off before it landed
 	phase = h.atk_phase
 	if mood == "lose" and act == "" and not moving:
@@ -373,7 +375,7 @@ func _trail(d: float) -> void:
 	for q in tr:
 		q[2] = float(q[2]) + d
 	tr = tr.filter(func(q): return float(q[2]) < LIFE)
-	var cutting: bool = HIT.has(act) or act == id + "_w"
+	var cutting: bool = not (def["trail"] as Array).is_empty() and (HIT.has(act) or act == id + "_w")
 	if cutting:
 		var g: Transform3D = sk.global_transform * sk.get_bone_global_pose(slot)
 		tr.append([g * tip_l, g * base_l, 0.0])
