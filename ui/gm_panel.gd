@@ -17,6 +17,7 @@ extends CanvasLayer
 
 const C = preload("res://game/consts.gd")
 const HeroesDB = preload("res://heroes_db.gd")
+const Builds = preload("res://game/builds.gd")
 const Maps = preload("res://game/maps.gd")
 const Profiles = preload("res://game/profiles.gd")
 const Save = preload("res://game/save.gd")
@@ -375,6 +376,8 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
+			"shop": _start_match({"map": 0, "gear": 2})
+			"icons": _start_match({"map": 0, "gear": 1})
 			"orders": _start_match({"map": 0, "mode": 0})
 			"revive": _start_match({"map": 0})
 			"charge": _practice()
@@ -394,7 +397,7 @@ const OPTS := [
 	["them", "对手能力", ["6 · 新手", "11 · 普通", "15 · 强队", "18 · 顶尖"]],
 	["hands", "能力影响手感", ["不影响（自由对战）", "影响（和生涯里一样）"]],
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
-	["gear", "装备", ["正常起步", "全身成装"]],
+	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 ]
 
 func _tab_match() -> void:
@@ -466,7 +469,12 @@ func _start_match(over := {}) -> void:
 	gm.rounds.score = sc.duplicate()
 	if int(o["gear"]) == 1:
 		_full_gear()
+	elif int(o["gear"]) == 2:
+		for h in gm.heroes:
+			h.gold = 20000.0
 	close()
+	if int(o["gear"]) == 2 and int(o["mode"]) == 0:
+		app.shp._open_shop()
 
 func _practice() -> void:
 	var a := _team("ember")
@@ -488,9 +496,14 @@ func _launch(a: Array, b: Array, setup: Dictionary) -> void:
 func _full_gear() -> void:
 	for h in app.gm.heroes:
 		h.gold += 60000.0
-		for id in h.def["build"]:
-			if h.inv.size() < 6 or app.gm.is_consumed_item(str(id)):
-				app.gm.buy_for(h, str(id), false)
+		for i in 24:                     # every step of his plan, then the rest of each item up to level 4
+			var id: String = Builds.next(app.gm, h)
+			for x in h.inv:
+				if id == "" and int(Builds.ItemsDB.DB[x]["lv"]) == 3:
+					id = str(Builds.ItemsDB.DB[x]["to"][0])
+			if id == "" or app.gm.buy_for(h, id, false) != "":
+				break
+		h.undo = []
 		h.gold = 3000.0
 		h.hp = h.max_hp
 		h.mana = h.mana_max

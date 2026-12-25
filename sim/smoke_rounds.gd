@@ -28,17 +28,21 @@ func _process(_d: float) -> bool:
 		10: main.mnu._start_from_menu()
 		12: key(KEY_F6)
 		20: key(KEY_B)
-		25: main.shp._buy("boots")
+		25: main.shp._buy("boots1")
 		26:
-			for tab in ["basic", "advanced", "ultimate", "upgrade"]:
-				main.shp._set_shop_tab(tab)
+			for fam in main.gm.ItemsDB.FAM_ORDER:
+				main.shp._show_family(str(fam))
+			main.shp._set_plan(1)
+			main.shp._set_plan(0)
 			for id in main.gm.ItemsDB.ORDER:
 				main.shp._shop_hover_set(str(id))
 		27:
 			gm.player.gold += 9000.0
-			main.shp._buy("chipx")
-			main.shp._buy("protocol")
-			main.shp._buy("chipx")   # second fitting must be refused
+			main.shp._buy("hero3c")
+			main.shp._buy("hero2a")   # the other branch must be refused
+			main.shp._buy_plan()
+			main.shp._buy_plan()
+			main.shp._undo()
 			print("upgrades shard=%s scepter=%s inv=%s" % [gm.player.shard_owned, gm.player.has_scepter(), gm.player.inv])
 		28: key(KEY_C)
 		29: key(KEY_C)

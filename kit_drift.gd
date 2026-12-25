@@ -119,7 +119,8 @@ func _cast_blink(p: Vector2) -> void:
 		if float(e.charged) > 0.0:
 			dmg += det
 			e.charged = 0.0
-			e.stun = maxf(float(e.stun), stun * (0.3 if bool(e.boss) else 1.0))
+			e.stun = maxf(float(e.stun), stun * h.cc_mult())
+			h.note_cc(e)
 			detonated += 1
 			g._popup(e.position + Vector2(0, -float(e.radius) - 16.0), "引爆!", "big")
 		g.damage(h, e, dmg, "skill", "magic", (e.position - dest).normalized() * 1.5)
@@ -145,6 +146,7 @@ func tick_world(d: float) -> void:
 	if sings.is_empty():
 		return
 	var keep := []
+	h.skill_now = "r"
 	var rsk: Dictionary = h.sdef["r"]
 	for s in sings:
 		s["t"] = float(s["t"]) + d
@@ -172,7 +174,8 @@ func tick_world(d: float) -> void:
 					charged_n += 1
 			var burst: float = (float(rsk["burst"]) + (150.0 if bool(s["scepter"]) else 0.0)) * (1.0 + minf(1.0, charged_n * 0.12))
 			for e in inside:
-				e.stun = maxf(float(e.stun), 0.2 if bool(e.boss) else 0.6)
+				e.stun = maxf(float(e.stun), 0.6 * h.cc_mult())
+				h.note_cc(e)
 				g.damage(h, e, burst, "skill", "magic", (e.position - p).normalized() * 2.0)
 			if not g.skill_fx(h, "r", "collapse", p, r):
 				g._ring(p, 10, r * 1.5, 0.7, Color(2.6, 0.7, 2.6), 16)
@@ -187,6 +190,7 @@ func tick_world(d: float) -> void:
 				g._popup(p + Vector2(0, -60), "奇点坍缩 ×%d" % charged_n, "big")
 		else:
 			keep.append(s)
+	h.skill_now = ""
 	sings = keep
 
 func draw(o: Node2D) -> void:

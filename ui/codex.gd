@@ -5,19 +5,20 @@ extends "res://ui/menu_page.gd"
 
 const HeroesDB = preload("res://heroes_db.gd")
 const ItemsDB = preload("res://items_db.gd")
+const ItemUI = preload("res://ui/item_ui.gd")
+const Builds = preload("res://game/builds.gd")
 const Maps = preload("res://game/maps.gd")
 const Career = preload("res://game/league/career.gd")
 const Meta = preload("res://game/league/meta.gd")
 const ShopUIT = preload("res://ui/shop_ui.gd")
 const Rounds = preload("res://game/rounds.gd")
-const Tune = preload("res://game/tuning.gd")
 
 const ARENA_R := 1250.0
 const CORE_R := 230.0
 const SKILL_KEYS := [["w", "右键"], ["q", "Q"], ["e", "E"], ["r", "R"]]
 
 var hero_sel := ""
-var item_cat := "all"
+var item_fam := "blade"
 var map_sel := ""
 var person_sel := ""
 var _person_btns := {}
@@ -143,12 +144,11 @@ func _pick_hero(hid: String) -> void:
 		line.add_child(ico)
 		var t: String = _kit_tip(hid, key, str(skill.get("name", "")))
 		line.add_child(text(t, "LabelT2"))
-	var build_ids: Array = def.get("build", [])
-	if not build_ids.is_empty():
+	for p in Builds.plans(hid):
 		var names := []
-		for id in build_ids:
-			names.append(str(ItemsDB.DB[id]["name"]) if ItemsDB.DB.has(id) else str(id))
-		_detail.add_child(text("AI 的出装思路：" + " → ".join(PackedStringArray(names)), "LabelHint"))
+		for id in p["list"]:
+			names.append(str(ItemsDB.DB[id]["name"]))
+		_detail.add_child(text("打法 · %s：%s\n%s" % [p["name"], p["why"], " → ".join(PackedStringArray(names))], "LabelHint"))
 
 ## the kit writes the text from the skill data, so a throwaway hero asks for it
 var _tip_cache := {}
@@ -167,6 +167,9 @@ func _kit_tip(hid: String, key: String, fallback: String) -> String:
 	return out
 
 # ============================================================ 装备
+var _item_tree: ItemUI.FamilyTree
+var _item_info: RichTextLabel
+
 func _items() -> void:
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -175,88 +178,43 @@ func _items() -> void:
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", Tok.SP_4)
 	col.add_child(chips)
-	for c in [["all", "全部"], ["basic", "基础"], ["advanced", "进阶"], ["ultimate", "终极"], ["upgrade", "英雄强化"]]:
-		chips.add_child(Kit.button(str(c[1]), "ButtonTabOn" if item_cat == str(c[0]) else "ButtonTab", _set_item_cat.bind(str(c[0]))))
-	chips.add_child(Kit.label("  回合开局的购买阶段按 B 打开商店；进阶和终极装备由低一级的装备合成", "LabelHint"))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", Tok.SP_12)
-	grid.add_theme_constant_override("v_separation", Tok.SP_12)
-	scroll.add_child(grid)
-	for id in ItemsDB.ORDER:
+	for f in ItemsDB.FAM_ORDER:
+		var b := Kit.button(str(ItemsDB.FAMS[f]["name"]), "ButtonTabOn" if item_fam == str(f) else "ButtonTab", _set_item_fam.bind(str(f)))
+		b.add_theme_font_size_override("font_size", 14)
+		chips.add_child(b)
+	var fam: Dictionary = ItemsDB.FAMS[item_fam]
+	col.add_child(Kit.label("%s（%s）· 适合：%s" % [fam["name"], ItemsDB.KINDS[fam["kind"]], fam["who"]], "LabelBody"))
+	_item_tree = ItemUI.FamilyTree.new()
+	_item_tree.setup(mnu.gm.TEX, Vector2(236, 68), Vector2(34, 10), func(id: String) -> Dictionary:
 		var it: Dictionary = ItemsDB.DB[id]
-		if item_cat != "all" and str(it["cat"]) != item_cat:
-			continue
-		grid.add_child(_item_card(str(id), it))
-
-func _set_item_cat(c: String) -> void:
-	item_cat = c
-	on_tab("item")
-
-func _item_card(id: String, it: Dictionary) -> Control:
+		return {"text": "%s · %d 金" % [ItemUI.LV_NAMES[int(it["lv"])], int(it["step"])], "col": ItemUI.LV_COL[int(it["lv"])], "bg": Tok.BG1})
+	_item_tree.hovered.connect(_item_show)
+	_item_tree.picked.connect(_item_show)
+	col.add_child(_item_tree)
+	_item_tree.show_family(item_fam)
 	var pn := Kit.panel()
-	pn.custom_minimum_size = Vector2(360, 0)
 	pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", Tok.SP_12)
-	pn.add_child(h)
-	var ico := TextureRect.new()
-	if mnu.gm.TEX.has("it_" + id):
-		ico.texture = mnu.gm.TEX["it_" + id]
-	ico.custom_minimum_size = Vector2(48, 48)
-	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ico.stretch_mode = TextureRect.STRETCH_SCALE
-	ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	h.add_child(ico)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 2)
-	h.add_child(v)
-	var top := HBoxContainer.new()
-	v.add_child(top)
-	var nm := Kit.label(str(it["name"]), "LabelBody")
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(nm)
-	var cost := Kit.label("%d 金" % int(it["cost"]), "LabelBody", HORIZONTAL_ALIGNMENT_RIGHT)
-	cost.add_theme_color_override("font_color", Tok.WARN)
-	top.add_child(cost)
-	v.add_child(Kit.label("%s · %s" % [ShopUIT.CAT_NAMES.get(it["cat"], ""), ItemsDB.KINDS.get(it["kind"], "")], "LabelHint"))
-	var st := _stat_text(it)
-	if st != "":
-		v.add_child(text(st, "LabelT2"))
-	if str(it["note"]) != "":
-		var nl := text("被动：" + str(it["note"]), "LabelT2")
-		nl.add_theme_color_override("font_color", Tok.SUPPORT)
-		v.add_child(nl)
-	var comps: Array = it["comps"]
-	if not comps.is_empty():
-		var names := []
-		for c in comps:
-			names.append(str(ItemsDB.DB[c]["name"]))
-		v.add_child(text("合成：%s（另付 %d 金）" % [" + ".join(PackedStringArray(names)), int(it["recipe"])], "LabelHint"))
-	return pn
+	col.add_child(pn)
+	_item_info = RichTextLabel.new()
+	_item_info.bbcode_enabled = true
+	_item_info.fit_content = true
+	_item_info.scroll_active = false
+	_item_info.custom_minimum_size = Vector2(0, 112)
+	pn.add_child(_item_info)
+	_item_show(item_fam + "1")
+	col.add_child(Kit.label("每种装备从 1 级开始，升 2 级和 3 级时各二选一，3 级升满级是固定的；一个人每种只能带一件，最多带六种。", "LabelHint"))
 
-static func _num(v: float) -> String:
-	return str(int(v)) if absf(v - roundf(v)) < 0.01 else ("%.2f" % v).rstrip("0")
+func _item_show(id: String) -> void:
+	var who := []
+	for hid in Builds.PLANS:
+		for p in Builds.PLANS[hid]:
+			if (p["list"] as Array).has(id):
+				who.append("%s·%s" % [HeroesDB.HEROES[hid]["name"], p["name"]])
+	_item_info.text = ItemUI.full(id) + ("\n[color=#958cc4]推荐打法里用到它的：%s[/color]" % "、".join(PackedStringArray(who)) if not who.is_empty() else "")
 
-static func _stat_text(it: Dictionary) -> String:
-	var parts := []
-	var stv: Dictionary = it["stats"]
-	for k in stv:
-		var nm: String = ShopUIT.STAT_NAMES.get(k, k)
-		var amount := float(stv[k])
-		if k == "atk":
-			amount *= Tune.ATTACK_DAMAGE_MULT
-		elif k == "as":
-			amount *= Tune.ATTACK_SPEED_MULT
-		parts.append(("+%s%s" if nm.begins_with("%") else "+%s %s") % [_num(amount), nm])
-	return "   ".join(PackedStringArray(parts))
+func _set_item_fam(f: String) -> void:
+	item_fam = f
+	on_tab("item")
 
 # ============================================================ 地图
 func _maps() -> void:

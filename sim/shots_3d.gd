@@ -127,7 +127,7 @@ func _process(_d: float) -> bool:
 	# still: hold the moment, let two frames render
 	if cap == 0 and int(opt["shop"]) > 0:
 		main.shp._open_shop()
-		main.shp._shop_hover_set("storm")
+		main.shp._shop_hover_set("chip3a")
 	if cap == 0:
 		Engine.time_scale = 0.001
 	cap += 1

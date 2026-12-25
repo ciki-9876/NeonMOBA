@@ -43,6 +43,8 @@ func _initialize() -> void:
 				h.position = Vector2(0, 0)
 				for u in gm.heroes:
 					u.ai = null
+					u.inv = []              # the heat of a 灼热器 hits people the skill does not
+					u.recalc()
 					u.ctl_move = Vector2.ZERO
 					u.ctl_fire = false
 					u.max_hp = 1.0e6

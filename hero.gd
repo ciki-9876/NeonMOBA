@@ -28,9 +28,31 @@ var mana_max := 1.0
 var ST := {}
 var inv: Array = []
 var gold := 600.0
-var shard_owned := false
+var shard_owned := false     # 英雄芯片 on the right-click branch (recalc)
 var arc_n := 0               # attacks counted toward the next item chain arc
-var spell_shield_used := false   # 屏障发生器: once per round
+var spell_shield_used := false   # 相位涂层: used up until spell_shield_cd runs out (without a clock: once per round)
+var spell_shield_cd := 0.0
+# item effects that keep a state (docs/design/装备分叉升级.md)
+var giant_n := 0             # attacks counted toward 猎巨芯片
+var frenzy_n := 0            # stacks of 狂热芯片, gone after 5 s without a hit
+var frenzy_t := 0.0
+var adapt_n := 0             # stacks of 适应涂层
+var adapt_t := 0.0
+var lifeline_used := false   # 急救电池: once per life
+var blade_ready := false     # 共鸣回路: the next attack carries the extra damage
+var blade_cd := 0.0
+var rush_t := 0.0            # 大招连携: seconds left
+var chase_on := false
+var burn := {}               # {"dps", "t", "src"}: 灼烧核心 on this hero
+var _pulse := 0.0            # burn, 灼热器 and the chase check work twice a second
+var skill_now := ""          # the skill whose effects are being worked out (right-click / ultimate bonuses)
+# what the auras of others give this hero in this step (match.gd _apply_auras)
+var aur := {"as": 0.0, "ms": 0.0, "def": 0.0, "res": 0.0}
+var mire := 0.0
+var guard_by = null          # 守护电池 of a team mate: he takes guard_v of the damage
+var guard_v := 0.0
+var undo: Array = []         # what the bag and the purse were before each step of this buy phase (match.gd undo_for)
+var plan := 0                # which of the hero's build plans he follows (game/builds.gd)
 var regen_buffs: Array = []
 var haste_t := 0.0
 var dd_t := 0.0
@@ -164,7 +186,6 @@ func reset_full() -> void:
 	cds = {"q": 0.0, "w": 0.0, "e": 0.0, "r": 0.0}
 	inv = []
 	gold = 600.0
-	shard_owned = false
 	regen_buffs = []
 	kills = 0
 	heal_done = 0.0
@@ -205,7 +226,16 @@ func _reset_state() -> void:
 	barrier_t = 0.0
 	recoil = 0.0
 	arc_n = 0
+	giant_n = 0
+	frenzy_n = 0
+	adapt_n = 0
+	lifeline_used = false
+	blade_ready = false
+	rush_t = 0.0
+	burn = {}
+	regen_buffs = []
 	spell_shield_used = false
+	spell_shield_cd = 0.0
 	if trail:
 		trail.clear_points()
 
@@ -236,7 +266,12 @@ func atk_bonus_display() -> float:
 	return float(ST.get("dmg_bonus", 0.0)) * Tune.ATTACK_DAMAGE_MULT
 
 func atk_rate() -> float:
-	return clampf(float(ST.get("as", 100.0)) + buff_v("as"), 20.0, 700.0) / 100.0 * Tune.ATTACK_SPEED_MULT
+	var v: float = float(ST.get("as", 100.0)) + buff_v("as") + float(aur["as"])
+	if frenzy_n > 0:
+		v += float(frenzy_n) * float(sp()["frenzy"][0])
+	if rush_t > 0.0:
+		v += float(sp()["r_rush"][1]) * 100.0
+	return clampf(v, 20.0, 700.0) / 100.0 * Tune.ATTACK_SPEED_MULT
 
 func as_bonus() -> float:
 	return atk_rate() - 1.0
@@ -251,42 +286,75 @@ func move_speed() -> float:
 	var ms: float = float(ST.get("ms", 300.0)) * Tune.MS_MULT
 	if ms_buff_t > 0.0:
 		ms *= 1.0 + ms_buff_pct
-	ms *= 1.0 + buff_v("haste")
+	ms *= 1.0 + buff_v("haste") + float(aur["ms"]) + (float(sp().get("chase", 0.0)) if chase_on else 0.0)
 	var hh: Array = sp().get("hurt_haste", [])
 	if not hh.is_empty() and g != null and g.t - last_hurt < float(hh[1]):
 		ms *= 1.0 + float(hh[0])
 	if haste_t > 0.0:
 		ms = 550.0
+	var sr: float = 1.0 - float(sp().get("slow_res", 0.0))
 	if slow > 0.0:
-		ms *= 1.0 - slow_pct
+		ms *= 1.0 - slow_pct * sr
+	if mire > 0.0:
+		ms *= 1.0 - mire * sr
 	return minf(ms, 550.0)
 
 ## physical defense right now (buffs, 破甲 debuff)
 func armor_val() -> float:
-	var a: float = float(ST.get("def", 0.0)) + buff_v("def")
+	var a: float = float(ST.get("def", 0.0)) + buff_v("def") + float(aur["def"])
 	if deso_t > 0.0:
 		a -= deso_v
 	return a - ac_v
 
 ## magic resist points right now
 func mr_val() -> float:
-	return float(ST.get("res", 0.0)) + buff_v("res")
+	var v: float = float(ST.get("res", 0.0)) + buff_v("res") + float(aur["res"])
+	if adapt_n > 0:
+		v += float(adapt_n) * float(sp()["adapt"][0])
+	return v
+
+func dmg_taken_mult() -> float:
+	var k: float = super()
+	var s := sp()
+	var ld: Array = s.get("last_dr", [])
+	if not ld.is_empty() and hp < max_hp * float(ld[0]):
+		k *= 1.0 - float(ld[1])
+	if float(s.get("charge_dr", 0.0)) > 0.0 and (charging != "" or cast_t >= 0.0):
+		k *= 1.0 - float(s["charge_dr"])
+	return k
 
 func sp() -> Dictionary:
 	return ST.get("sp", {})
 
 func has_scepter() -> bool:
+	return _worn("scepter")
+
+## 英雄芯片: the branch the hero has taken
+func _worn(key: String) -> bool:
 	for id in inv:
-		if (ItemsDB.DB[id]["special"] as Dictionary).has("scepter"):
+		if (ItemsDB.DB[id]["special"] as Dictionary).has(key):
 			return true
 	return false
+
+## the item of this family the hero carries, "" = none
+func item_of(fam: String) -> String:
+	for id in inv:
+		if str(ItemsDB.DB[id]["fam"]) == fam:
+			return str(id)
+	return ""
 
 func sv(s: String, key: String) -> float:
 	return float(sdef[s].get(key, 0.0)) if sdef.has(s) else 0.0
 
 func skill_cd(s: String) -> float:
 	var c: float = sv(s, "cd") - float(kit.cd_reduction(s))
+	if s == "w" or s == "r":
+		c *= 1.0 - float(sp().get(s + "_cd", 0.0))
 	return maxf(0.5, c * (1.0 - float(ST.get("cdr", 0.0))))
+
+## 英雄芯片: damage, heals and shields of the right-click / the ultimate
+func skill_amp() -> float:
+	return 1.0 + float(sp().get(skill_now + "_amp", 0.0)) if skill_now == "w" or skill_now == "r" else 1.0
 
 ## fraction of damage that gets through x points of def / res: 100 / (100 + x); negative values amplify
 func def_mult(x: float) -> float:
@@ -301,9 +369,20 @@ const STAT_KEYS := ["hp", "hpr", "mana", "mpr", "atk", "as", "def", "res", "ms",
 ## old rune keys still accepted
 const STAT_ALIAS := {"dmg": "atk", "armor": "def", "amp": "pow", "mr": "res"}
 
+## item-like specials: nothing worn. Scalars take the highest value, lists the strongest one (recalc)
+const SP0 := {"crit": [0.0, 1.0], "arc": [], "pierce": 0, "arc_deg": 0.0, "armor_break": [], "expose_hit": [], "execute": [],
+	"giant": [], "frenzy": [], "chill": [], "low_ls": 0.0, "overheal": 0.0, "spell_vamp": 0.0, "reap": 0.0, "far_bonus": 0.0, "atk_grievous": [],
+	"charge_fast": 0.0, "charge_move": 1.0, "charge_dr": 0.0, "opener": [], "magic_pen": 0.0, "burn": 0.0, "grievous": [],
+	"spellblade": 0.0, "mana_pow": 0.0, "refund": 0.0, "heal_amp": 0.0, "heal_splash": 0.0, "heal_guard": [], "aura": {},
+	"thorns": 0.0, "as_aura": [], "tenacity": 0.0, "last_dr": [], "spell_shield": 0.0, "shield_cd": 9999.0, "adapt": [], "absorb": 0.0,
+	"regen_ooc": 1.0, "heart": 0.0, "lifeline": [], "hp_pct": 0.0, "guard_ally": 0.0, "hurt_haste": [], "slow_res": 0.0, "chase": 0.0,
+	"cast_haste": [], "cc_long": 0.0, "cc_expose": [], "immolate": [], "slow_aura": [], "scepter": false,
+	"w_cd": 0.0, "w_amp": 0.0, "r_cd": 0.0, "r_amp": 0.0, "r_rush": [], "r_refresh": false}
+
 ## Fixed hero panel (def["stats"]) + items + runes + passives. There are no levels: every skill has one set of numbers
 ## (what used to be the maximum level) and works from the first second of the map (2026-12-23).
 func recalc() -> void:
+	shard_owned = _worn("shard")
 	_sync_skill_mods()
 	var hp_frac := 1.0
 	var mp_frac := 1.0
@@ -314,9 +393,7 @@ func recalc() -> void:
 	for k in STAT_KEYS:
 		b[k] = 0.0
 	var cdr_keep := 1.0
-	var spx := {"crit": [0.0, 1.0], "arc": [], "pierce": 0, "armor_break": [], "grievous": [], "charge_fast": 0.0,
-		"tenacity": 0.0, "spell_shield": 0.0, "regen_ooc": 1.0, "charge_move": 1.0, "hurt_haste": [], "far_bonus": 0.0,
-		"heal_amp": 0.0, "as_aura": [], "heart": 0.0, "low_ls": 0.0, "spell_vamp": 0.0, "scepter": false}
+	var spx: Dictionary = SP0.duplicate()
 	var specials: Array = mods_sp.duplicate()
 	for k0 in mods_stats:
 		var k: String = STAT_ALIAS.get(k0, k0)
@@ -340,15 +417,22 @@ func recalc() -> void:
 					if float(spc[k][1]) > float(spx["crit"][1]): spx["crit"] = spc[k]
 				"arc":
 					if spx["arc"].is_empty() or int(spc[k][1]) > int(spx["arc"][1]): spx["arc"] = spc[k]
-				"armor_break", "grievous", "hurt_haste", "as_aura":
-					if spx[k].is_empty() or float(spc[k][0]) > float(spx[k][0]): spx[k] = spc[k]
+				"last_dr", "lifeline", "opener", "execute", "r_rush", "giant":      # [when, how much]: the stronger one
+					if spx[k].is_empty() or float(spc[k][1]) > float(spx[k][1]): spx[k] = spc[k]
 				"pierce": spx["pierce"] = maxi(int(spx["pierce"]), int(spc[k]))
-				"regen_ooc": spx["regen_ooc"] = maxf(float(spx["regen_ooc"]), float(spc[k]))
 				"charge_move": spx["charge_move"] = minf(float(spx["charge_move"]), float(spc[k]))
-				"scepter": spx["scepter"] = true
+				"shield_cd": spx["shield_cd"] = minf(float(spx["shield_cd"]), float(spc[k]))
+				"scepter", "r_refresh": spx[k] = true
+				"aura":                    # several auras of one hero add up by kind
+					var au: Dictionary = (spx["aura"] as Dictionary).duplicate()
+					for x in spc[k]:
+						au[x] = maxf(float(au.get(x, 0.0)), float(spc[k][x]))
+					spx["aura"] = au
 				"shard": pass
 				_:
-					if spx.has(k): spx[k] = maxf(float(spx[k]), float(spc[k]))
+					if spx.get(k) is Array:            # [how much, how long / how far]: the stronger one
+						if spx[k].is_empty() or float(spc[k][0]) > float(spx[k][0]): spx[k] = spc[k]
+					elif spx.has(k): spx[k] = maxf(float(spx[k]), float(spc[k]))
 	var base: Dictionary = def["stats"]
 	var melee: bool = bool(def["melee"])
 	var n := {}
@@ -358,18 +442,18 @@ func recalc() -> void:
 	n["def"] = float(base["def"]) + b["def"]
 	n["res"] = float(base["res"]) + b["res"]
 	n["ms"] = float(base["ms"]) + b["ms"]
-	n["hp_max"] = (float(base["hp"]) + b["hp"]) * hp_mult
+	n["hp_max"] = (float(base["hp"]) + b["hp"]) * hp_mult * (1.0 + float(spx["hp_pct"]))
 	n["mana_max"] = float(base["mana"]) + b["mana"]
 	n["hpr"] = float(base["hpr"]) + regen_bonus + b["hpr"]
 	n["mpr"] = float(base["mpr"]) + b["mpr"]
 	n["ls"] = b["ls"] / 100.0
-	n["pow"] = b["pow"] / 100.0
+	n["pow"] = b["pow"] / 100.0 + float(n["mana_max"]) * float(spx["mana_pow"]) / 100.0
 	n["cdr"] = 1.0 - cdr_keep
 	# melee heroes get half of any attack range bonus (it widens the swing radius)
 	n["range"] = float(def["range"]) + b["range"] * (0.5 if melee else 1.0)
 	n["pspd"] = float(def.get("proj_speed", 1100.0)) + b["pspd"]
 	n["vision"] = float(def.get("vision", 900.0)) + b["vision"]
-	n["arc"] = float(def.get("arc", 0.0)) + (20.0 if melee and int(spx["pierce"]) > 0 else 0.0)
+	n["arc"] = float(def.get("arc", 0.0)) + (float(spx["arc_deg"]) if melee else 0.0)
 	n["sp"] = spx
 	kit.stat_mods(n)
 	n["hpr"] = float(n["hpr"]) + float(n["hp_max"]) * float(spx["heart"]) / 100.0
@@ -386,11 +470,21 @@ func tenacity() -> float:
 
 ## outgoing skill heals and shields: skill power and 支援信标
 func support_mult() -> float:
-	return pow_mult() * (1.0 + float(sp().get("heal_amp", 0.0)))
+	return pow_mult() * skill_amp() * (1.0 + float(sp().get("heal_amp", 0.0)))
 
 ## skill power multiplier for skill damage, heals and shields
 func pow_mult() -> float:
-	return 1.0 + float(ST.get("pow", 0.0))
+	return 1.0 + float(ST.get("pow", 0.0)) + (float(sp()["r_rush"][1]) if rush_t > 0.0 else 0.0)
+
+## control this hero applies lasts this much longer (震荡器)
+func cc_mult() -> float:
+	return 1.0 + float(sp().get("cc_long", 0.0))
+
+## a hero of the other side has been controlled by this one: 弱点震荡器
+func note_cc(u) -> void:
+	var ex: Array = sp().get("cc_expose", [])
+	if not ex.is_empty() and u != null and not u.dead:
+		u.add_buff("expose", float(ex[1]), float(ex[0]), self)
 
 # ============================================================ skills
 func cast_error(s: String, tgt) -> String:
@@ -536,9 +630,41 @@ func _finish_cast(s: String, tgt, aim: Vector2, chg: float) -> void:
 	cds[s] = skill_cd(s)
 	g.reveal(self)
 	g.skill_fx(self, s, "cast", tpos, 0.0, {"tgt": tgt if unit_cast else null, "chg": chg})
+	skill_now = s
 	kit.cast(s, tgt if unit_cast else null, tpos, chg)
+	skill_now = ""
 	kit.on_cast(s)
+	_item_cast(s)
 	g.on_hero_cast(self, s)
+
+## what the items do when a skill goes off
+func _item_cast(s: String) -> void:
+	var x := sp()
+	if float(x["spellblade"]) > 0.0 and blade_cd <= 0.0:
+		blade_ready = true
+	var ch: Array = x["cast_haste"]
+	if not ch.is_empty():
+		add_buff("haste", float(ch[1]), float(ch[0]), self)
+	if s == "r":
+		if not (x["r_rush"] as Array).is_empty():
+			rush_t = float(x["r_rush"][0])
+		if bool(x["r_refresh"]):
+			for k in ["w", "q", "e"]:
+				cds[k] = 0.0
+
+## a knock-out or an assist: 收割环, 回响回路
+func on_takedown() -> void:
+	if dead:
+		return
+	var x := sp()
+	if float(x.get("reap", 0.0)) > 0.0:
+		g.heal(null, self, max_hp * float(x["reap"]))
+	var rf: float = float(x.get("refund", 0.0))
+	if rf > 0.0:
+		for k in ["w", "q", "e"]:
+			cds[k] = float(cds[k]) * (1.0 - rf)
+		if rf >= 1.0:
+			cds["r"] = float(cds["r"]) * 0.8
 
 func _update_charge(d: float) -> void:
 	if charging == "":
@@ -626,6 +752,10 @@ func _fire_attack(_aim: Vector2) -> void:
 	g.reveal(self)
 	var info := {"proc": false, "bonus": 0.0, "ls": 0.0}
 	kit.on_attack_fire(null, info)
+	if blade_ready:
+		blade_ready = false
+		blade_cd = 1.5
+		info["blade"] = float(sp()["spellblade"]) * atk_dmg()
 	var dmg: float = atk_dmg() * g.rng.randf_range(0.95, 1.05)
 	var dir := Vector2.from_angle(face)
 	stat_add("atk_fired")
@@ -650,6 +780,9 @@ func attack_hit(tgt, base: float, info: Dictionary) -> void:
 	if bool(info.get("far", false)):
 		dmg *= 1.0 + float(spx.get("far_bonus", 0.0))
 	var kind := "attack"
+	var ex: Array = spx.get("execute", [])
+	if not ex.is_empty() and float(tgt.hp) < float(tgt.max_hp) * float(ex[0]):
+		dmg *= 1.0 + float(ex[1])
 	var crit: Array = spx.get("crit", [0.0, 1.0])
 	if float(crit[0]) > 0.0 and g.rng.randf() < float(crit[0]):
 		dmg *= float(crit[1])
@@ -662,7 +795,13 @@ func attack_hit(tgt, base: float, info: Dictionary) -> void:
 	if ls > 0.0 and hp < max_hp * float(spx.get("low_ls", 0.0)):
 		ls *= 2.0   # 嗜血狂刃
 	if ls > 0.0:
+		var spill: float = dealt * ls - (max_hp - hp)
 		g.heal(null, self, dealt * ls)
+		var cap: float = max_hp * float(spx.get("overheal", 0.0))
+		if spill > 0.0 and cap > 0.0:
+			add_barrier(minf(cap, (barrier if barrier_t > 0.0 else 0.0) + spill), 5.0)
+	if spx.has("frenzy"):
+		_item_hit(tgt, dealt, spx, info)
 	var ab: Array = spx.get("armor_break", [])
 	if not tgt.dead and not ab.is_empty():
 		tgt.deso_t = float(ab[1])
@@ -676,6 +815,76 @@ func attack_hit(tgt, base: float, info: Dictionary) -> void:
 			arc_n = 0
 			g.item_chain(self, tgt, int(arc[1]), float(arc[2]))
 	kit.on_attack_hit(tgt, info)
+
+## the on-hit effects of the items
+func _item_hit(tgt, _dealt: float, x: Dictionary, info: Dictionary) -> void:
+	if not (x["frenzy"] as Array).is_empty() and not info.has("frenzy_counted"):
+		info["frenzy_counted"] = true
+		frenzy_n = mini(int(x["frenzy"][1]), frenzy_n + 1)
+		frenzy_t = 5.0
+	if tgt.dead:
+		return
+	if info.has("blade"):
+		var bd: float = info["blade"]
+		info.erase("blade")
+		g.damage(self, tgt, bd, "proc", "magic")
+		if tgt.dead:
+			return
+	var gi: Array = x["giant"]
+	if not gi.is_empty() and not info.has("giant_counted"):
+		info["giant_counted"] = true
+		giant_n += 1
+		if giant_n >= int(gi[0]):
+			giant_n = 0
+			g.damage(self, tgt, float(tgt.max_hp) * float(gi[1]), "proc", "magic")
+			if tgt.dead:
+				return
+	var c: Array = x["chill"]
+	if not c.is_empty() and (tgt.slow <= 0.0 or tgt.slow_pct <= float(c[0])):
+		tgt.slow = maxf(float(tgt.slow), float(c[1]) * cc_mult())
+		tgt.slow_pct = float(c[0])
+	if not (x["atk_grievous"] as Array).is_empty():
+		tgt.add_buff("grievous", float(x["atk_grievous"][1]), float(x["atk_grievous"][0]), self)
+	if not (x["expose_hit"] as Array).is_empty():
+		tgt.add_buff("expose", float(x["expose_hit"][1]), float(x["expose_hit"][0]), self)
+
+## the clocks of the item effects; twice a second: burning, the heat of the 灼热器, is he running after somebody?
+func _tick_items(d: float) -> void:
+	blade_cd = maxf(0.0, blade_cd - d)
+	rush_t = maxf(0.0, rush_t - d)
+	if frenzy_n > 0:
+		frenzy_t -= d
+		if frenzy_t <= 0.0:
+			frenzy_n = 0
+	if adapt_n > 0:
+		adapt_t -= d
+		if adapt_t <= 0.0:
+			adapt_n = 0
+	if spell_shield_used and spell_shield_cd > 0.0:
+		spell_shield_cd -= d
+		if spell_shield_cd <= 0.0:
+			spell_shield_used = false
+	_pulse -= d
+	if _pulse > 0.0:
+		return
+	_pulse += 0.5
+	var x := sp()
+	if not burn.is_empty():
+		var src = burn["src"]
+		g.damage(src if src != null and is_instance_valid(src) else null, self, float(burn["dps"]) * 0.5, "burn", "pure")
+		if dead:
+			return
+		burn["t"] = float(burn["t"]) - 0.5
+		if float(burn["t"]) <= 0.01:
+			burn = {}
+	var im: Array = x.get("immolate", [])
+	if not im.is_empty():
+		for u in g.foes_in(team, position, float(im[1])):
+			g.damage(self, u, float(im[0]) * 0.5, "heat", "magic")
+	chase_on = false
+	if float(x.get("chase", 0.0)) > 0.0 and ctl_move.length() > 0.1:
+		var f = g.nearest_foe(team, position, 1000.0)
+		chase_on = f != null and ctl_move.normalized().dot((f.position - position).normalized()) > 0.4
 
 ## next point to walk toward on the way to p: straight when the line is clear, otherwise the path
 func steer_point(p: Vector2) -> Vector2:
@@ -717,6 +926,9 @@ func update(d: float) -> void:
 		position = g.clamp_pos(position + (knock + pull) * d, radius)
 		knock = knock.move_toward(Vector2.ZERO, 1200.0 * d)
 		pull = Vector2.ZERO
+	_tick_items(d)
+	if dead:
+		return
 	kit.tick(d)
 	if dead:
 		return

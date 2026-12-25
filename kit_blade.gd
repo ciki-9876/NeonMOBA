@@ -91,6 +91,7 @@ func _cast_dash(pos: Vector2) -> void:
 	h.start_dash(to, 2600.0, _q_land)
 
 func _q_land() -> void:
+	h.skill_now = "w"
 	var a := q_from
 	var b: Vector2 = h.position
 	var seg: Vector2 = b - a
@@ -109,11 +110,13 @@ func _q_land() -> void:
 				e.mark = float(h.sdef["w"]["mark"])
 				e.mark_src = h
 				if stun_t > 0.0:
-					e.stun = maxf(float(e.stun), stun_t * (0.3 if bool(e.boss) else 1.0))
+					e.stun = maxf(float(e.stun), stun_t * h.cc_mult())
+					h.note_cc(e)
 			hits += 1
 	if not g.skill_fx(h, "w", "dashcut", b, 0.0, {"from": a}):
 		g.beam_fx(a, b, SLASH_COL, 0.6)
 	slashes.append([a, b, 0.0])
+	h.skill_now = ""
 	if hits > 0:
 		g.add_shake(4.0, h)
 
@@ -211,7 +214,9 @@ func tick(d: float) -> void:
 	h.trail.clear_points()
 	slashes.append([old, h.position, 0.0])
 	var dmg: float = h.atk_dmg() + h.sv("r", "bonus")
+	h.skill_now = "r"
 	var dealt: float = g.damage(h, u, dmg, "skill", "phys", Vector2.ZERO)
+	h.skill_now = ""
 	var ls: float = float(h.ST.get("ls", 0.0))
 	if ls > 0.0 and dealt > 0.0:
 		h.hp = minf(h.max_hp, h.hp + dealt * ls)

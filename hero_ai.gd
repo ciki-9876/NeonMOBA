@@ -11,6 +11,7 @@ extends RefCounted
 const Profiles = preload("res://game/profiles.gd")
 const ItemsDB = preload("res://items_db.gd")
 const Tune = preload("res://game/tuning.gd")
+const Builds = preload("res://game/builds.gd")
 
 var h
 var g
@@ -1037,10 +1038,9 @@ func _roam(brain) -> void:
 		_amove(tgt.position)
 
 # ------------------------------------------------------------ growth (items only)
-## items that answer what hurts us (round mode counter-building); per role: [tank, others]
-const COUNTERS := {"phys": ["reactive", "plate"], "magic": ["barrier", "coat"], "heal": ["drill", "wound"], "tanky": ["drill", "drill"]}
-const ARMOR_ITEMS := ["plate", "reactive", "tboots", "drill", "permafrost"]
-const MR_ITEMS := ["coat", "barrier", "permafrost"]
+## items that answer what hurts us (after a lost round), first one that can still be reached: [tank, others]
+const COUNTERS := {"phys": [["plate3b", "plate3d", "plate4b"], ["plate2b", "plate3d"]], "magic": [["coat3a", "coat3c", "coat4a"], ["coat2a", "coat3a"]],
+	"heal_pow": ["core3d"], "heal_atk": ["scope3b"], "tanky_pow": ["core3b"], "tanky_atk": ["blade3a", "chip3b"]}
 ## 1 = adapts its build to the opponent after a lost round (tuning: --ai_b adapt=0 turns it off)
 var adapt := 1.0
 
@@ -1053,85 +1053,8 @@ func revive_noise() -> float:
 	return 0.05 + decide_err * 0.5
 var _cover_end := -1.0      # cover is a short break of line of sight per retreat, not a place to camp
 
-func _shop() -> void:
-	if g.rounds != null:
-		_shop_rounds()
-		return
-	_buy_next(h.def["build"])
-
-## does the hero own id, or an item built from it? (特化芯片 counts once fitted)
-func _owns(id: String) -> bool:
-	if g.is_consumed_item(id):
-		return h.shard_owned
-	for x in h.inv:
-		if _contains(str(x), id):
-			return true
-	return false
-
-func _contains(x: String, id: String) -> bool:
-	if x == id:
-		return true
-	for c in ItemsDB.DB[x]["comps"]:
-		if _contains(str(c), id):
-			return true
-	return false
-
-## components of id still missing from the inventory (the same matching as the shop's recipe cost:
-## a component counts only while it sits in the inventory as itself)
-func _missing_parts(id: String, avail: Array, out: Array) -> void:
-	for c in ItemsDB.DB[id]["comps"]:
-		var cid: String = str(c)
-		var i := avail.find(cid)
-		if i >= 0:
-			avail.remove_at(i)
-		else:
-			out.append(cid)
-			_missing_parts(cid, avail, [])   # its own parts are covered by buying it later
-
-## the priciest missing part of id (or a part of that part) that fits in the budget ("" = none)
-func _affordable_part(id: String, budget: float) -> String:
-	var miss := []
-	_missing_parts(id, h.inv.duplicate(), miss)
-	var best := ""
-	var best_c := -1.0
-	var queue: Array = miss.duplicate()
-	while not queue.is_empty():
-		var cid: String = str(queue.pop_front())
-		var p := float(g.shop_price_for(h, cid))
-		if p <= budget:
-			if p > best_c:
-				best = cid
-				best_c = p
-		else:
-			var sub := []
-			_missing_parts(cid, h.inv.duplicate(), sub)
-			queue.append_array(sub)
-	return best
-
-## buys toward the build: the first item not owned yet — whole when affordable, otherwise its priciest
-## affordable missing part. An item with no affordable part is saved for only when the hero has at least
-## 60% of its price; otherwise the next item of the build is tried. Returns true if something was bought.
-func _buy_next(build: Array) -> bool:
-	for id in build:
-		var sid: String = str(id)
-		if _owns(sid):
-			continue
-		var price := float(g.shop_price_for(h, sid))
-		var pick := sid
-		if h.gold < price:
-			pick = _affordable_part(sid, h.gold)
-			if pick == "":
-				if h.gold >= price * 0.6:
-					return false
-				continue
-		if not g.is_consumed_item(pick) and g.inv_after(h, pick) > 6:
-			g.sell_cheapest(h)
-		return g.buy_for(h, pick, false) == ""
-	return false
-
-# ------------------------------------------------------------ round mode shopping
-## what is killing us: after a lost round, buy an answer to the damage type that dominates what
-## our team has taken so far (armor vs physical, magic resist vs magic). {} -> no counter needed
+## what is killing us: after a lost round, an answer to the damage that dominates what our team has taken so far.
+## Returns the next step toward it, "" = nothing to answer (or answered already)
 func _counter_item() -> String:
 	if adapt <= 0.0 or g.rounds.loss_streak[h.team] <= 0:
 		return ""
@@ -1150,64 +1073,68 @@ func _counter_item() -> String:
 			n_foes += 1
 	var idx := 0 if h.role() == "tank" else 1
 	var total := phys + magic
-	var kind := ""
+	var caster: bool = float(h.ST.get("pow", 0.0)) * 40.0 >= float(h.ST.get("dmg_bonus", 0.0)) * 0.5
+	var want := []
 	if total >= 1500.0 and phys / total >= 0.6:
-		kind = "phys"
+		want = COUNTERS["phys"][idx]
 	elif total >= 1500.0 and magic / total >= 0.6:
-		kind = "magic"
-	elif foe_heal >= 1200.0 and h.role() != "support":
-		kind = "heal"
-	elif n_foes > 0 and foe_hp / n_foes > 2000.0 and h.role() == "carry" and float(h.ST.get("pow", 0.0)) <= 0.0:
-		kind = "tanky"   # physical carries vs an effectively tanky lineup: armor break
-	if kind == "":
+		want = COUNTERS["magic"][idx]
+	elif foe_heal >= 1200.0 and h.role() != "tank" and (caster or not bool(h.def["melee"])):
+		want = COUNTERS["heal_pow" if caster else "heal_atk"]
+	elif n_foes > 0 and foe_hp / n_foes > 2000.0 and h.role() == "carry":
+		want = COUNTERS["tanky_pow" if caster else "tanky_atk"]
+	if want.is_empty():
 		return ""
-	var want: String = str(COUNTERS[kind][idx])
-	var owned: Array = ARMOR_ITEMS if kind == "phys" else (MR_ITEMS if kind == "magic" else [want])
-	for id in owned:
-		if _owns(str(id)):
-			return ""
-	return want
+	var fam: String = h.item_of(str(ItemsDB.DB[want[0]]["fam"]))
+	if fam != "" and int(ItemsDB.DB[fam]["lv"]) >= (3 if idx == 0 else 2):
+		return ""                        # already a real answer in the bag
+	for id in want:
+		var path: Array = g.item_path(h, str(id))
+		if not path.is_empty() and (fam != "" or h.inv.size() < g.SLOTS):
+			return str(path[0])
+	return ""
 
-## the loser's one full-price sale: sell the item that helps least against what hurts us and
-## (if possible) just covers the shortfall
-func _refund_pick(shortfall: float, keep: String) -> int:
+## the loser's one full-price sale: the item that helps least against what hurts us and (if possible) just covers the shortfall
+func _refund_pick(shortfall: float, fam: String) -> int:
 	var best := -1
 	var best_c := 1e9
-	var top := -1
-	var top_c := -1.0
 	for i in h.inv.size():
 		var id: String = h.inv[i]
-		if id == keep or ARMOR_ITEMS.has(id) or MR_ITEMS.has(id):
+		if str(ItemsDB.DB[id]["fam"]) in [fam, "plate", "coat"] or int(ItemsDB.DB[id]["lv"]) > 2:
 			continue
-		var c := float(ItemsDB.DB[id]["cost"])
+		var c: float = g.item_worth(id)
 		if c >= shortfall and c < best_c:
 			best_c = c
 			best = i
-		if c > top_c:
-			top_c = c
-			top = i
-	return best if best >= 0 else top
+	return best
 
-func _shop_rounds() -> void:
-	if g.rounds.phase != "buy":
+## buy phase: the answer to what hurts first, then along the plan: the first step that can be paid. A step that is nearly
+## affordable (60 %) is saved for instead of buying something further down the list
+func _shop() -> void:
+	if g.rounds == null or g.rounds.phase != "buy":
 		return
 	var want := _counter_item()
 	if want != "":
 		var price: float = float(g.shop_price_for(h, want))
 		if h.gold < price and h.refund_tokens > 0:
-			var idx := _refund_pick(price - h.gold, want)
+			var idx := _refund_pick(price - h.gold, str(ItemsDB.DB[want]["fam"]))
 			if idx >= 0:
 				g.sell_for(h, idx)
 				h.stat_add("refund_used")
-		if h.gold >= price:
-			if g.inv_after(h, want) > 6:
-				g.sell_cheapest(h)
-			if g.buy_for(h, want, false) == "":
-				h.stat_add("counter_buy")
-	# spend down: whole items or components toward the build, a few purchases per shopping tick
-	for i in 6:
-		if not _buy_next(h.def["build"]):
+		if h.gold >= price and g.buy_for(h, want, false) == "":
+			h.stat_add("counter_buy")
+	for i in 12:
+		if not _buy_next():
 			break
+
+func _buy_next() -> bool:
+	for id in Builds.steps(g, h, Builds.plan_of(h)["list"]):
+		var price: float = float(g.shop_price_for(h, id))
+		if h.gold >= price:
+			return g.buy_for(h, id, false) == ""
+		if h.gold >= price * 0.6:
+			return false
+	return false
 
 # ============================================================ 3C driver
 ## The decision code above sets an intent (_move / _amove / _engage / _cast). Every step, _drive() turns it into

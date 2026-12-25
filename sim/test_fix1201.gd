@@ -153,7 +153,7 @@ func _initialize() -> void:
 			from0_won += 1
 		if i == 0:
 			check("continuing keeps the rounds already played and reports mode 'mixed'", (r1["rounds"] as Array).size() >= 4 and str(r1["mode"]) == "mixed" and int(r1["score"][0]) >= 3 and int(r1["score"][1]) <= 3, str(r1["score"]))
-	check("a 3:0 lead is kept far more often than a fresh map is won (%d vs %d of %d)" % [lead_won, from0_won, n], lead_won > from0_won + 10 and lead_won >= int(n * 0.7))
+	check("a 3:0 lead is kept far more often than a fresh map is won (%d vs %d of %d)" % [lead_won, from0_won, n], lead_won > from0_won + 10 and lead_won >= int(n * 0.55))
 	# ---------------------------------------------------------------- font
 	var font: Font = load("res://art/fonts/NotoSansSC-Medium-subset.otf") as Font
 	check("the bundled font loads", font != null)

@@ -9,7 +9,7 @@ const HintsT = preload("res://game/story/hints.gd")
 const DraftT = preload("res://ui/tutorial_draft.gd")
 const Meta = preload("res://game/league/meta.gd")
 const HeroesDB = preload("res://heroes_db.gd")
-const ItemsDB = preload("res://items_db.gd")
+const Builds = preload("res://game/builds.gd")
 
 const OK_SHOW := 1.2            # seconds a ticked-off step stays on the bar
 const DUMMY_DONE_SHOW := 3.0
@@ -248,8 +248,7 @@ func _start_match(id: String) -> void:
 	lg.gm._start_rounds(_match["a"], _match["b"], 1, seed, _match["setup"])
 	lg.gm.tut_recommend = []
 	if str(m.get("steps", "")) == "rounds" and not (_match["a"] as Array).is_empty():
-		var build: Array = HeroesDB.HEROES[str(_match["a"][0])].get("build", [])
-		lg.gm.tut_recommend = _with_parts(build.slice(0, 2))
+		lg.gm.tut_recommend = (Builds.plans(str(_match["a"][0]))[0]["list"] as Array).slice(0, 2)
 	_bar.visible = true
 	_show_bar()
 
@@ -382,17 +381,6 @@ func _pop_text(id: String) -> String:
 		if str(d["id"]) == id:
 			return str(d["text"])
 	return ""
-
-## the items and everything they are built from (the shop shows the basic tab first)
-func _with_parts(ids: Array) -> Array:
-	var out := []
-	for id in ids:
-		if not out.has(str(id)):
-			out.append(str(id))
-		for c in ItemsDB.DB[str(id)].get("comps", []):
-			if not out.has(str(c)):
-				out.append(str(c))
-	return out
 
 func _show_bar() -> void:
 	if _match_id == "":

@@ -20,7 +20,7 @@ const ORDER := [["ban", 0], ["ban", 1], ["ban", 0], ["ban", 1],
 ## docs/design/英雄设计体系_3C.md 第七节（七）): random lineups of all 18 heroes, about 370 maps per hero; heroes whose numbers
 ## changed after those batches are set near 0. Formula: (win rate − 50%) × 0.6 (shrunk: one batch swings ±10 points).
 ## The AI drafts with it and the quick resolver uses it (Draft.value adds 2 × prior ability points).
-const HERO_PRIOR := {"harborlight": 0.03, "blade": 0.03, "falcon": 0.02, "aegis": 0.01, "tide": 0.01, "breakwater": 0.01, "rail": 0.01, "downpour": 0.01, "anchor": 0.00, "frost": 0.00, "drift": 0.00, "echo": -0.01, "seer": -0.01, "ember": -0.01, "bedrock": -0.01, "banner": -0.01, "lumen": -0.02, "cinderline": -0.03}
+const HERO_PRIOR := {"falcon": 0.03, "drift": 0.03, "breakwater": 0.02, "aegis": 0.01, "lumen": 0.01, "tide": 0.01, "frost": 0.01, "echo": 0.00, "banner": 0.00, "harborlight": -0.01, "seer": -0.01, "ember": -0.01, "cinderline": -0.02, "bedrock": -0.02, "blade": -0.02, "downpour": -0.02, "rail": -0.02, "anchor": -0.02}
 
 # ------------------------------------------------------------ map veto
 ## state: {"pool": [...], "maps": [m1, m2, m3], "bans": [...], "step": 0..3}; steps: A pick, B pick, A ban, done

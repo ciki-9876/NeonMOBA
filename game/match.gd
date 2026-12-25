@@ -21,6 +21,7 @@ const Terrain = preload("res://game/terrain.gd")
 const Maps = preload("res://game/maps.gd")
 const Commentary = preload("res://game/league/commentary.gd")
 const Tune = preload("res://game/tuning.gd")
+const Builds = preload("res://game/builds.gd")
 
 signal world_cleared
 signal match_started
@@ -104,15 +105,8 @@ func _load_assets() -> void:
 	_slice("res://art/heroes4.png", C.HERO_ROWS4)
 	_slice("res://art/heroes5.png", C.HERO_ROWS5)
 	_slice("res://art/heroes6.png", C.HERO_ROWS6)
-	var icons: Texture2D = load("res://art/items.png")
-	var order: Array = ItemsDB.ORDER
-	for i in order.size():
-		var at := AtlasTexture.new()
-		at.atlas = icons
-		at.region = Rect2((i % C.ICON_COLS) * 24, (i / C.ICON_COLS) * 24, 24, 24)
-		TEX["it_" + str(order[i])] = at
 	if DisplayServer.get_name() != "headless":
-		Art.patch(TEX, HeroesDB.HEROES, order)
+		Art.patch(TEX, HeroesDB.HEROES, ItemsDB.ORDER)
 
 # ============================================================ flow
 func _clear_world() -> void:
@@ -231,6 +225,10 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 			h.apply_mods(mods)
 			if h.ai != null:
 				h.ai.apply_profile(h.profile)
+				h.plan = rng.randi() % maxi(1, Builds.plans(hid).size())
+			var pl: Array = setup.get("plans", [[], []])[tm]        # sim: a fixed plan per hero slot
+			if i < pl.size():
+				h.plan = int(pl[i])
 			if is_p:
 				player = h
 	hands = null
@@ -271,7 +269,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	toast(rounds.obj.intro(), Tok.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
-var tut_recommend: Array = []     # item ids the shop highlights (the tutorial matches: the hero's first build items)
+var tut_recommend: Array = []     # item ids the shop marks instead of the plan (the tutorial matches: its first two goals)
 var bench: Array = [[], []]
 var team_runes: Array = [{}, {}]
 var sub_records := {}      # pid -> numbers of a player who was substituted out {"team", "hero", "k", "d", "a", "dmg", "heal"}
@@ -645,8 +643,14 @@ func heal(src, tgt, amount: float) -> void:
 	if tgt == null or not is_instance_valid(tgt) or tgt.dead or amount <= 0.0:
 		return
 	amount *= 1.0 - tgt.buff_v("grievous")
-	if src != null and is_instance_valid(src) and src.is_hero:
+	var by_skill: bool = src != null and is_instance_valid(src) and src.is_hero
+	if by_skill:
+		if tgt != src and not _splash:
+			var sp_k: float = float(src.sp().get("heal_splash", 0.0))
+			if sp_k > 0.0:
+				_splash_heal(src, tgt, amount * sp_k)
 		amount *= src.support_mult()
+		on_support(src, tgt)
 	var before: float = tgt.hp
 	tgt.hp = minf(tgt.max_hp, tgt.hp + amount)
 	var done: float = tgt.hp - before
@@ -654,6 +658,25 @@ func heal(src, tgt, amount: float) -> void:
 		src.heal_done += done
 		if done >= 1.0:
 			_popup(tgt.position + Vector2(0, -tgt.radius - 10.0), "+%d" % int(done), "heal", src.is_player or tgt.is_player, 10.0)
+
+var _splash := false
+## 涌动信标: the team mate closest to the healed one gets a share
+func _splash_heal(src, tgt, amount: float) -> void:
+	var best = null
+	for u in allies_in(src.team, tgt.position, 700.0):
+		if u != tgt and u.hp < u.max_hp and (best == null or u.position.distance_to(tgt.position) < best.position.distance_to(tgt.position)):
+			best = u
+	if best != null:
+		_splash = true
+		heal(src, best, amount)
+		_splash = false
+
+## src has healed or shielded tgt with a skill: 净化信标
+func on_support(src, tgt) -> void:
+	var gd: Array = src.sp().get("heal_guard", [])
+	if not gd.is_empty() and tgt != src:
+		tgt.slow = 0.0
+		tgt.add_buff("dr", float(gd[1]), float(gd[0]), src)
 
 ## forced movement (hooks, vortex pulls). Heroes are carried by their dash; creeps snap.
 func displace(u, dest: Vector2, speed: float) -> void:
@@ -671,24 +694,44 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	var src_hero: bool = src != null and is_instance_valid(src) and src.is_hero
 	var a := amount
 	var skill_dmg: bool = kind in ["skill", "dot", "chain"]
+	var spx: Dictionary = src.sp() if src_hero else {}
 	if src_hero and skill_dmg:
-		a *= src.pow_mult()
+		a *= src.pow_mult() * src.skill_amp()
+		var op: Array = spx.get("opener", [])
+		if not op.is_empty() and float(tgt.hp) > float(tgt.max_hp) * float(op[0]):
+			a *= 1.0 + float(op[1])
+	var raw := a
 	if dtype == "phys":
 		a *= def_mult(tgt.armor_val())
 	elif dtype == "magic":
-		a *= def_mult(tgt.mr_val())
-	a *= tgt.dmg_taken_mult()
-	if src_hero and tgt.is_hero and src.team != tgt.team and rounds != null:
+		var mr: float = tgt.mr_val()
+		a *= def_mult(mr * (1.0 - float(spx.get("magic_pen", 0.0))) if mr > 0.0 else mr)
+	if kind != "burn":                          # burn is a share of damage that has been through all of this already
+		a *= tgt.dmg_taken_mult()
+	if src_hero and tgt.is_hero and src.team != tgt.team and rounds != null and not kind in ["burn", "guard"]:
 		a *= rounds.last_stand(src.team)       # D47: the outnumbered side hits harder and takes less
 	if src_hero and kind == "skill" and tgt.is_hero:
-		var gv: Array = src.sp().get("grievous", [])
+		var gv: Array = spx.get("grievous", [])
 		if not gv.is_empty():
 			tgt.add_buff("grievous", float(gv[1]), float(gv[0]), src)
-		# 屏障发生器: the first skill hit each round raises a shield before the damage lands
+		# 相位涂层: a skill hit raises a shield before the damage lands, then the shield has to recharge
 		var ssh: float = float(tgt.sp().get("spell_shield", 0.0))
 		if ssh > 0.0 and not tgt.spell_shield_used:
 			tgt.spell_shield_used = true
+			tgt.spell_shield_cd = float(tgt.sp().get("shield_cd", 9999.0))
 			tgt.add_barrier(ssh, 4.0)
+		var ad: Array = tgt.sp().get("adapt", [])
+		if not ad.is_empty():
+			tgt.adapt_n = mini(int(ad[1]), tgt.adapt_n + 1)
+			tgt.adapt_t = 6.0
+	# 守护电池: a share is taken off, a team mate close by takes half of that share (never passed on again)
+	if kind != "guard" and tgt.is_hero and tgt.guard_by != null and is_instance_valid(tgt.guard_by) and not tgt.guard_by.dead:
+		var part: float = a * tgt.guard_v
+		a -= part
+		damage(src, tgt.guard_by, part * 0.5, "guard", "pure")
+	# 反应装甲: a share of a basic attack goes back
+	if is_attack and src_hero and tgt.is_hero and float(tgt.sp().get("thorns", 0.0)) > 0.0:
+		damage(tgt, src, raw * float(tgt.sp()["thorns"]), "thorns", "magic")
 	if tgt.barrier > 0.0:
 		var absorbed: float = minf(a, tgt.barrier)
 		tgt.barrier -= absorbed
@@ -696,7 +739,7 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		if a <= 0.0:
 			tgt.flash = 0.04
 			return 0.0
-	var show: bool = kind not in ["dot", "enemy"] and src_hero and src.is_player
+	var show: bool = kind not in ["dot", "enemy", "burn", "heat", "thorns", "guard"] and src_hero and src.is_player
 	if show:
 		var ls := "set"
 		var txt := str(int(a))
@@ -714,9 +757,16 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		tgt.stat_add("taken_" + dtype, a)
 		if src_hero:
 			src.stat_add("dmg_hero", a)
-			var vamp: float = float(src.sp().get("spell_vamp", 0.0))
+			var vamp: float = float(spx.get("spell_vamp", 0.0))
 			if vamp > 0.0 and skill_dmg:
 				heal(null, src, a * vamp)
+			var bn: float = float(spx.get("burn", 0.0))
+			if bn > 0.0 and skill_dmg:
+				var left: float = float(tgt.burn["dps"]) * float(tgt.burn["t"]) if not tgt.burn.is_empty() else 0.0
+				tgt.burn = {"dps": (left + a * bn) / 3.0, "t": 3.0, "src": src}
+			var ab: float = float(tgt.sp().get("absorb", 0.0))
+			if ab > 0.0 and skill_dmg:
+				tgt.regen_buffs.append({"hp": a * ab * 0.5, "t": 2.0})
 			var bf = brain(src.team)
 			if bf != null and bf.focus == tgt:
 				src.stat_add("focus_dmg", a)
@@ -724,11 +774,17 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		if tgt.is_hero and t - tgt.last_hurt > 3.0:
 			tgt.engage_t = t   # start of this fight for the TTK measure (first hit after 3 s without damage)
 		tgt.last_hurt = t
-		if kind != "dot":
+		var ll: Array = tgt.sp().get("lifeline", [])
+		if not ll.is_empty() and not tgt.lifeline_used and tgt.hp > 0.0 and tgt.hp < tgt.max_hp * float(ll[0]):
+			tgt.lifeline_used = true
+			tgt.regen_buffs.append({"hp": tgt.max_hp * float(ll[1]) / 3.0, "t": 3.0})
+			_popup(tgt.position + Vector2(0, -60), "急救", "heal", true)
+			sfx("mend", 1.1, -4.0)
+		if not kind in ["dot", "burn", "heat", "guard"]:
 			tgt.flash = 0.1
 			if kind in ["skill", "crit"]:
 				hit_stop(0.05, tgt.position)
-		if tgt.is_player and tgt.hurt_cd <= 0.0 and kind != "dot":
+		if tgt.is_player and tgt.hurt_cd <= 0.0 and not kind in ["dot", "burn", "heat", "guard"]:
 			tgt.hurt_cd = 0.35
 			sfx("hurt", rng.randf_range(0.9, 1.1), -8.0)
 			if a > tgt.max_hp * 0.04:
@@ -784,6 +840,10 @@ func _hero_died(v, killer) -> void:
 		k.streak += 1
 	for hh in helpers:
 		hh.assists += 1
+	if k != null:
+		k.on_takedown()
+	for hh in helpers:
+		hh.on_takedown()
 	rounds.on_hero_killed(v, k, helpers)
 	_kill_feed(v, k, kt)
 
@@ -903,126 +963,163 @@ func _apply_auras() -> void:
 	for h in heroes:
 		h.ac_v = 0.0
 		h.shiva_v = 0.0
+		h.mire = 0.0
+		h.guard_by = null
+		for k in h.aur:
+			h.aur[k] = 0.0
 	for h in heroes:
 		if h.dead: continue
-		var aura: Array = h.sp().get("as_aura", [])
-		if aura.is_empty(): continue
-		for u in foes_in(h.team, h.position, float(aura[1])):
-			u.shiva_v = maxf(u.shiva_v, float(aura[0]))
+		var x: Dictionary = h.sp()
+		var aura: Array = x.get("as_aura", [])
+		if not aura.is_empty():
+			for u in foes_in(h.team, h.position, float(aura[1])):
+				u.shiva_v = maxf(u.shiva_v, float(aura[0]))
+		var sl: Array = x.get("slow_aura", [])
+		if not sl.is_empty():
+			for u in foes_in(h.team, h.position, float(sl[1])):
+				u.mire = maxf(u.mire, float(sl[0]))
+		var au: Dictionary = x.get("aura", {})
+		var gv: float = float(x.get("guard_ally", 0.0))
+		if au.is_empty() and gv <= 0.0: continue
+		for u in heroes:
+			if u.team != h.team or u.dead: continue
+			var dd: float = u.position.distance_to(h.position)
+			if dd <= 700.0:
+				for k in au:
+					u.aur[k] = maxf(float(u.aur[k]), float(au[k]))
+			if gv > 0.0 and u != h and dd <= 600.0 and (u.guard_by == null or gv > u.guard_v):
+				u.guard_by = h
+				u.guard_v = gv
 
 # ============================================================ projectiles & zones
 # ============================================================ shop & inventory (works for any hero)
-func _plan_cost(id: String, avail: Array) -> int:
-	var it: Dictionary = ItemsDB.DB[id]
-	var comps: Array = it["comps"]
-	if comps.is_empty():
-		return int(it["cost"])
-	var c: int = int(it["recipe"])
-	for comp in comps:
-		var i := avail.find(comp)
-		if i >= 0:
-			avail.remove_at(i)
-		else:
-			c += _plan_cost(comp, avail)
-	return c
+## Items are trees (items_db.gd, docs/design/装备分叉升级.md): a hero carries at most one item of a family and moves up its tree.
+const SLOTS := 6
 
-## consumed on purchase (no inventory slot): 特化芯片
-func is_consumed_item(id: String) -> bool:
-	return (ItemsDB.DB[id]["special"] as Dictionary).has("shard")
+## what is missing on the way from what the hero wears to this node, lowest first; [] = he has it or stands on another branch
+func item_path(h, id: String) -> Array:
+	var have: String = h.item_of(str(ItemsDB.DB[id]["fam"]))
+	var out := []
+	var cur := id
+	while cur != "" and cur != have:
+		out.push_front(cur)
+		cur = str(ItemsDB.DB[cur]["from"])
+	return out if cur == have else []
+
+## can this node still be reached (or is it on the way already taken)?
+func item_open(h, id: String) -> bool:
+	return h.item_of(str(ItemsDB.DB[id]["fam"])) == id or not item_path(h, id).is_empty()
 
 func shop_price_for(h, id: String) -> int:
-	if is_consumed_item(id):
-		return int(ItemsDB.DB[id]["cost"])
-	return _plan_cost(id, h.inv.duplicate())
+	var c := 0
+	for x in item_path(h, id):
+		c += int(ItemsDB.DB[x]["step"])
+	return c
 
 ## what an item in the bag has cost altogether
 func item_worth(id: String) -> float:
 	return float(ItemsDB.DB[id]["cost"])
 
-func inv_after(h, id: String) -> int:
-	var avail: Array = h.inv.duplicate()
-	_plan_cost(id, avail)
-	return avail.size() + 1
-
 func sell_cheapest(h) -> void:
 	var bi := -1
 	var bc := 1e9
 	for i in h.inv.size():
-		var c := float(ItemsDB.DB[h.inv[i]]["cost"])
+		var c := item_worth(h.inv[i])
 		if c < bc:
 			bc = c
 			bi = i
 	if bi >= 0:
 		sell_for(h, bi)
 
-## returns "" on success, otherwise the reason
-## returns "" on success, otherwise the reason
+## buys the node and everything still missing below it. Returns "" on success, otherwise the reason.
+## free: outside the buy phase (the supply crate of 乱战)
 func buy_for(h, id: String, verbose: bool, free := false) -> String:
+	if not ItemsDB.DB.has(id):
+		return "没有这件装备"
 	var it: Dictionary = ItemsDB.DB[id]
 	if rounds != null and not free:
 		var why: String = rounds.shop_block_reason()
 		if why != "":
 			return why
-	var spc: Dictionary = it["special"]
-	if is_consumed_item(id):
-		if h.shard_owned:
-			return "已经装配过特化芯片"
-		if h.gold < float(it["cost"]):
-			return "金钱不足"
-		h.gold -= float(it["cost"])
-		h.shard_owned = true
-		h.recalc()
-		if verbose:
-			sfx("pickup", 1.3, -4.0)
-			toast("装配 %s：%s" % [it["name"], str(h.def.get("shard_note", it["note"]))], Color(0.6, 1.0, 0.6), 3.0)
-		return ""
-	if spc.has("scepter") and h.inv.has(id):
-		return "已经拥有终极协议"
-	var avail: Array = h.inv.duplicate()
-	var cost := _plan_cost(id, avail)
-	if avail.size() + 1 > 6:
-		return "物品栏已满（右键物品可出售）"
+	var have: String = h.item_of(str(it["fam"]))
+	var path := item_path(h, id)
+	if path.is_empty():
+		if have == id:
+			return "已经有了"
+		if int(ItemsDB.DB[have]["lv"]) > int(it["lv"]) and _above(have, id):
+			return "已经升过这一级了"
+		return "这件装备已经选了另一个方向（可以先出售，再重新买）"
+	if have == "" and h.inv.size() >= SLOTS:
+		return "六个格子满了（右键物品可出售）"
+	var cost: int = shop_price_for(h, id)
 	if h.gold < float(cost):
-		return "金钱不足（还差 %d）" % int(cost - h.gold)
+		return "金钱不足（还差 %d）" % int(ceil(cost - h.gold))
+	if not free:
+		h.undo.append([h.inv.duplicate(), h.gold])
 	h.gold -= float(cost)
-	var used: int = h.inv.size() - avail.size()
-	h.inv = avail
-	h.inv.append(id)
+	if have == "":
+		h.inv.append(id)
+	else:
+		h.inv[h.inv.find(have)] = id
 	h.recalc()
 	if verbose:
-		sfx("rune", 1.1, -6.0)
-		toast(("合成 %s" if used > 0 else "购买 %s") % it["name"], Color(1.0, 0.85, 0.3), 3.0)
+		sfx("rune" if int(it["lv"]) > 1 else "pickup", 1.0 + 0.08 * int(it["lv"]), -6.0)
+		toast(("升级到 %d 级：%s" % [int(it["lv"]), it["name"]]) if have != "" else "购买 %s" % it["name"], Color(1.0, 0.85, 0.3), 2.5)
 	return ""
 
-## something worth `value` gold for free, in the middle of a fight: the next thing of his build that fits, the rest in gold.
-## Returns what it was, in words
-func gift(h, value: float) -> String:
-	var got := ""
-	var had: float = h.gold
-	h.gold = value
-	for id in h.def["build"]:
-		if not h.inv.has(id) and shop_price_for(h, str(id)) <= int(value) and buy_for(h, str(id), false, true) == "":
-			got = str(ItemsDB.DB[str(id)]["name"])
-			break
-	var rest: float = h.gold
-	h.gold = had + rest
-	if got == "":
-		return "%d 金" % int(rest)
-	return got + (" 和 %d 金" % int(rest) if rest >= 50.0 else "")
+func _above(top: String, id: String) -> bool:
+	var cur := top
+	while cur != "":
+		if cur == id:
+			return true
+		cur = str(ItemsDB.DB[cur]["from"])
+	return false
+
+## takes back the last purchase or sale of this buy phase
+func undo_for(h) -> bool:
+	if h.undo.is_empty() or (rounds != null and rounds.shop_block_reason() != ""):
+		return false
+	var u: Array = h.undo.pop_back()
+	h.inv = u[0]
+	h.gold = float(u[1])
+	if u.size() > 2:
+		h.refund_tokens = int(u[2])
+	h.recalc()
+	return true
 
 func sell_for(h, i: int) -> float:
 	if i >= h.inv.size(): return 0.0
 	if rounds != null and rounds.shop_block_reason() != "": return 0.0
+	h.undo.append([h.inv.duplicate(), h.gold, h.refund_tokens])
 	var id: String = h.inv[i]
-	var v := float(ItemsDB.DB[id]["cost"]) * 0.5
+	var v := item_worth(id) * 0.5
 	if rounds != null and h.refund_tokens > 0:
 		h.refund_tokens -= 1
-		v = float(ItemsDB.DB[id]["cost"])
+		v = item_worth(id)
 	h.gold += v
 	h.inv.remove_at(i)
 	h.recalc()
 	return v
 
+## something worth `value` gold for free, in the middle of a fight: the next steps of the hero's plan that fit, the rest in
+## gold. Returns what it was, in words
+func gift(h, value: float) -> String:
+	var had: float = h.gold
+	var got := []
+	h.gold = value
+	for i in 4:
+		var id: String = Builds.next(self, h)
+		if id == "" or float(shop_price_for(h, id)) > h.gold or buy_for(h, id, false, true) != "":
+			break
+		if not got.is_empty() and str(ItemsDB.DB[id]["from"]) == str(got.back()):
+			got.pop_back()
+		got.append(id)
+	var rest: float = h.gold
+	h.gold = had + rest
+	var names := got.map(func(x): return str(ItemsDB.DB[x]["name"]))
+	if names.is_empty():
+		return "%d 金" % int(rest)
+	return "、".join(PackedStringArray(names)) + (" 和 %d 金" % int(rest) if rest >= 50.0 else "")
 
 # ============================================================ setup & fixed-step loop
 func _ready() -> void:

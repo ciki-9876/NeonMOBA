@@ -158,7 +158,9 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 
 func _do(e: Dictionary, ctx: Dictionary) -> void:
 	_chg = float(ctx.get("charge", 0.0))
+	h.skill_now = str(ctx.get("s", ""))
 	var op: String = str(e["do"])
+	var cc: float = h.cc_mult() if op in ["stun", "root", "slow", "silence", "taunt"] else 1.0
 	match op:
 		"damage":
 			var amt: float = val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp
@@ -175,27 +177,32 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 		"barrier":
 			for u in _units(e, ctx):
 				u.add_barrier((val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * h.support_mult(), val(e.get("dur", 4.0)))
+				g.on_support(h, u)
 		"stun":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.stun = maxf(float(u.stun), val(e["dur"]) * (0.3 if bool(u.boss) else 1.0))
+					u.stun = maxf(float(u.stun), val(e["dur"]) * cc)
+					h.note_cc(u)
 		"root":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.add_buff("root", val(e["dur"]))
+					u.add_buff("root", val(e["dur"]) * cc)
+					h.note_cc(u)
 		"slow":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.slow = maxf(float(u.slow), val(e["dur"]))
+					u.slow = maxf(float(u.slow), val(e["dur"]) * cc)
 					u.slow_pct = val(e.get("pct", 0.3))
 		"silence":
 			for u in _units(e, ctx):
 				if u.team != h.team:
-					u.silence = maxf(float(u.silence), val(e["dur"]))
+					u.silence = maxf(float(u.silence), val(e["dur"]) * cc)
+					h.note_cc(u)
 		"taunt":
 			for u in _units(e, ctx):
 				if u.team != h.team and not bool(u.boss):
-					u.add_buff("taunt", val(e["dur"]), 0.0, h)
+					u.add_buff("taunt", val(e["dur"]) * cc, 0.0, h)
+					h.note_cc(u)
 		"banish":
 			for u in _units(e, ctx):
 				var bd: float = val(e["dur"])
@@ -236,6 +243,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 					away = Vector2.RIGHT
 				var gap: float = (h.radius + float(u.radius) + 8.0) if to_caster else float(u.radius) * 0.6
 				g.displace(u, cpos + away * gap, val(e.get("speed", 1600.0)))
+				h.note_cc(u)
 		"shot":
 			h.stat_add("shot_fired")
 			shots.append({"pos": ctx["origin"], "dir": ctx["dir"], "speed": val(e.get("speed", 1400.0)) * Tune.SHOT_SPEED_MULT,

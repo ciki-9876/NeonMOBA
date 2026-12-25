@@ -13,10 +13,11 @@ extends Node2D
 ##   def      physical defense bonus (flat)
 ##   res      magic resist bonus (flat)
 ##   grievous incoming heals and shields reduced (v = 0..1)
+##   expose   takes more damage from everybody (v = 0..1)
 ##   regen    hp regen bonus (per second)
 ## barrier / barrier_t : a damage-absorbing shield
 
-const NEGATIVE := ["root", "taunt", "grievous"]
+const NEGATIVE := ["root", "taunt", "grievous", "expose"]
 
 var team := 1
 ## deterministic id inside the current match (assigned by game/match.gd). Use it instead of
@@ -118,7 +119,7 @@ func add_barrier(amount: float, dur: float) -> void:
 	barrier_t = maxf(barrier_t, dur)
 
 func dmg_taken_mult() -> float:
-	return 1.0 - clampf(buff_v("dr"), 0.0, 0.9)
+	return (1.0 - clampf(buff_v("dr"), 0.0, 0.9)) * (1.0 + buff_v("expose"))
 
 ## removes debuffs; strong also removes stuns
 func cleanse(strong: bool) -> void:

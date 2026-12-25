@@ -369,7 +369,7 @@ func _initialize() -> void:
 			Season.quick_rest(pl, false)
 	check("the city cup is semi + final and then the season starts", str(pl["phase"]) == "regular" and int(pl["week"]) == 0 and seen_final and str(pl["city"]["champion"]) != "", "%s champion %s" % [pl["phase"], pl["city"]["champion"]])
 	var fl: Dictionary = pl["world"]["story"]["flags"]
-	check("the city result is a story flag", fl.has("city_champ") or fl.has("city_runner") or fl.has("city_out"), str(fl))
+	check("the city result is a story flag", fl.has("city_champ") or fl.has("city_runner") or fl.has("city_third") or fl.has("city_out"), str(fl))
 	check("no payroll was paid during the city cup (only prizes)", Finance.money(pl["world"]) >= money_pl, "%d -> %d" % [money_pl, Finance.money(pl["world"])])
 	check("the regular season follows, S1 league table is empty", Season.standings(pl, "sec")[0]["w"] == 0)
 	var plain: Dictionary = Season.create(32, {"pick": "mute"})

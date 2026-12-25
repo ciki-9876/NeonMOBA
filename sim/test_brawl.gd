@@ -93,10 +93,10 @@ func _initialize() -> void:
 	gm.heroes[3].position = gm.home_pos(1)
 	r.score = [0, 5]
 	var w0: float = worth(gm.heroes[0])
-	check("the side that is behind finds more", o.drop_value(0) == 2000.0 and o.drop_value(1) == 500.0)
+	check("the side that is behind finds more", o.drop_value(0) == o.DROP_VALUE[0] and o.drop_value(1) == o.DROP_VALUE[2] and o.DROP_VALUE[0] > o.DROP_VALUE[2])
 	run(1.2)
 	check("alone for a second: open", o.drop.is_empty())
-	check("worth about 2000", near(worth(gm.heroes[0]) - w0, 2000.0, 30.0), "%.0f" % (worth(gm.heroes[0]) - w0))
+	check("worth what it should", near(worth(gm.heroes[0]) - w0, o.DROP_VALUE[0], 30.0), "%.0f" % (worth(gm.heroes[0]) - w0))
 	# quarters, overtime, the end
 	run(80.0)
 	check("a quarter lasts 70 s", r.phase == "post" and near(float(r.history.back()["live"]), 70.0, 0.1), str(r.history.back()))
@@ -141,6 +141,4 @@ func worth(h) -> float:
 	var v: float = h.gold
 	for id in h.inv:
 		v += float(gm.item_worth(str(id)))
-	if h.shard_owned:
-		v += float(gm.item_worth("chipx"))
 	return v

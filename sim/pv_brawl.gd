@@ -86,6 +86,6 @@ func play(seed: int) -> Dictionary:
 	var hs := []
 	for h in gm.heroes:
 		hs.append({"id": h.hid, "team": h.team, "k": h.kills, "d": h.deaths, "dmg": int(h.stats.get("dmg_hero", 0.0)), "heal": int(h.heal_done),
-			"throne": int(h.stats.get("throne_gold", 0.0)), "drops": int(h.stats.get("drops", 0.0)), "pts": int(h.stats.get("points", 0.0)), "inv": h.inv.duplicate()})
+			"throne": int(h.stats.get("throne_gold", 0.0)), "drops": int(h.stats.get("drops", 0.0)), "pts": int(h.stats.get("points", 0.0)), "inv": h.inv.duplicate(), "plan": h.plan})
 	res["heroes"] = hs
 	return res

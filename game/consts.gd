@@ -5,7 +5,6 @@ const Hero = preload("res://hero.gd")
 
 const PIX := 3.0
 
-const ICON_COLS := 10
 
 const ARENA_R := 1250.0
 

@@ -192,7 +192,7 @@ func play(mseed: int) -> Dictionary:
 	for h in gm.heroes:
 		heroes.append({"id": str(h.hid), "name": str(h.def["short"]), "team": h.team,
 			"k": h.kills, "d": h.deaths, "a": h.assists, "gold": int(h.gold), "heal": int(h.heal_done),
-			"items": h.inv.duplicate(), "stats": h.stats.duplicate()})
+			"items": h.inv.duplicate(), "plan": h.plan, "stats": h.stats.duplicate()})
 	var w := -1
 	var res := {"seed": mseed, "a": a, "b": b, "kills": gm.team_kills.duplicate(), "time": snappedf(gm.t, 0.1), "heroes": heroes}
 	var r = gm.rounds

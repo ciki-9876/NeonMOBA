@@ -40,7 +40,7 @@ const WIN_PAY := 2000.0
 const LOSS_PAY_BASE := 1500.0     # loss payout: 1500 / 2000 / 2500 / ... (+500 per consecutive loss)
 const LOSS_PAY_STEP := 500.0
 const QUARTER_PAY := 3500.0       # 乱战: both sides after every quarter; the side that trails gets QUARTER_HELP more
-const QUARTER_HELP := 500.0
+const QUARTER_HELP := 300.0
 
 static func loss_pay(streak: int) -> float:
 	return LOSS_PAY_BASE + LOSS_PAY_STEP * float(maxi(streak, 1) - 1)
@@ -156,6 +156,7 @@ func update(d: float) -> void:
 				phase_t = 0.0
 				for h in g.heroes:
 					h.refund_tokens = 0
+					h.undo = []
 				g.round_live.emit(round_n)
 		"live":
 			if obj.scored:

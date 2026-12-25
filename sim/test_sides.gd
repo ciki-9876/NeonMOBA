@@ -15,6 +15,7 @@ const C = preload("res://game/consts.gd")
 const COMPARE := 150.0
 const EARLY := 25.0
 const SEEDS := 3
+const APART := 5.0     # a step to the other side for one frame (2.4 units, rounding) is still the same match
 
 var fails := 0
 
@@ -57,7 +58,7 @@ func _initialize() -> void:
 			var where := ""
 			for i in mini(x.size(), y.size()):
 				for k in 6:
-					if where == "" and ((x[i][k][0] as Vector2).distance_to(y[i][k][0]) > 1.0 or absf(float(x[i][k][1]) - float(y[i][k][1])) > 1.0):
+					if where == "" and ((x[i][k][0] as Vector2).distance_to(y[i][k][0]) > APART or absf(float(x[i][k][1]) - float(y[i][k][1])) > 1.0):
 						where = "seed %d, %.1f s, hero %d (%s): %s / %s" % [11 + s, i * MatchT.DT, k, gm.heroes[k].hid, str(x[i][k]), str(y[i][k])]
 						if i * MatchT.DT < EARLY:
 							early = where

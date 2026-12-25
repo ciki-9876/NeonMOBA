@@ -21,7 +21,7 @@ const DROP_WARN := 30.0           # seconds into a quarter
 const DROP_FALL := 6.0
 const DROP_R := 110.0
 const DROP_HOLD := 1.0            # seconds one side has to stand there alone
-const DROP_VALUE := [2000.0, 1000.0, 500.0]   # behind by DROP_GAP or more / close / ahead by DROP_GAP or more
+const DROP_VALUE := [1500.0, 1000.0, 700.0]   # behind by DROP_GAP or more / close / ahead by DROP_GAP or more
 const DROP_GAP := 3
 ## what sim/pv_brawl.gd --set can sweep
 static var TUNE := {"gold": 12.0, "crown": 1.0, "drop": 1.0}
