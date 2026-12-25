@@ -52,89 +52,93 @@ line = lambda x0, y0, x1, y1: (lambda t: (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
 spindle = lambda w, p=.35: (lambda t: w * np.minimum(sm(0, p, t), 1 - sm(1 - p * 1.2, 1, t)))
 taper = lambda w: (lambda t: w * sm(0, .10, t) * (1 - t) ** .75)
 
-# 1 the cut of a blade: u along the arc, v from the hand to the tip. Lies along the width, the sharp side is at the top
-w, h = 1024, 256; c = Canvas(w, h)
-c.brush(line(-.98, -.10, .98, -.10), lambda t: .80 * np.sin(np.pi * np.clip(t, 0, 1)) ** .7, 70, .50, 3, .75, 160)
-c.brush(line(-.96, -.62, .97, -.62), lambda t: .30 * np.sin(np.pi * t) ** .6, 36, .15, 8, .95, 160)
-g = c.get(); v = np.linspace(0, 1, h)[:, None]; u = np.linspace(0, 1, w)[None]
-edge = np.exp(-((v - (.10 + .16 * (1 - np.sin(np.pi * u) ** .7))) / .035) ** 2) * np.sin(np.pi * u) ** .5
-heat = np.clip(g * (1.05 - .95 * v) + edge, 0, 1); ord_ = np.clip(.15 + .55 * (1 - v) + .5 * (fbm(1024, 9, 9)[:h, :w] - .4), 0, 1)
-save("cut", heat, ord_, blur=10)
+def main():
+    global c, g
+    # 1 the cut of a blade: u along the arc, v from the hand to the tip. Lies along the width, the sharp side is at the top
+    w, h = 1024, 256; c = Canvas(w, h)
+    c.brush(line(-.98, -.10, .98, -.10), lambda t: .80 * np.sin(np.pi * np.clip(t, 0, 1)) ** .7, 70, .50, 3, .75, 160)
+    c.brush(line(-.96, -.62, .97, -.62), lambda t: .30 * np.sin(np.pi * t) ** .6, 36, .15, 8, .95, 160)
+    g = c.get(); v = np.linspace(0, 1, h)[:, None]; u = np.linspace(0, 1, w)[None]
+    edge = np.exp(-((v - (.10 + .16 * (1 - np.sin(np.pi * u) ** .7))) / .035) ** 2) * np.sin(np.pi * u) ** .5
+    heat = np.clip(g * (1.05 - .95 * v) + edge, 0, 1); ord_ = np.clip(.15 + .55 * (1 - v) + .5 * (fbm(1024, 9, 9)[:h, :w] - .4), 0, 1)
+    save("cut", heat, ord_, blur=10)
 
-# 2 a straight stroke, thick in front, torn behind
-c = Canvas(1024, 192); c.brush(line(-.97, 0, .97, 0), lambda t: .72 * sm(0, .55, t) * (1 - sm(.90, 1, t)) ** .5 + .02, 60, .55, 12, .85, 170); g = c.get(); h, w = g.shape; u = np.linspace(0, 1, w)[None]; v = np.linspace(-1, 1, h)[:, None]
-save("stroke", np.clip(g * (.55 + .55 * u) + np.exp(-(v / .10) ** 2) * sm(.05, .6, u) * (1 - sm(.96, 1, u)), 0, 1), np.clip(.1 + .7 * u + .4 * (fbm(1024, 19, 9)[:h, :w] - .5), 0, 1), blur=10)
+    # 2 a straight stroke, thick in front, torn behind
+    c = Canvas(1024, 192); c.brush(line(-.97, 0, .97, 0), lambda t: .72 * sm(0, .55, t) * (1 - sm(.90, 1, t)) ** .5 + .02, 60, .55, 12, .85, 170); g = c.get(); h, w = g.shape; u = np.linspace(0, 1, w)[None]; v = np.linspace(-1, 1, h)[:, None]
+    save("stroke", np.clip(g * (.55 + .55 * u) + np.exp(-(v / .10) ** 2) * sm(.05, .6, u) * (1 - sm(.96, 1, u)), 0, 1), np.clip(.1 + .7 * u + .4 * (fbm(1024, 19, 9)[:h, :w] - .5), 0, 1), blur=10)
 
-# 3 a blow on the ground: thick rays of different length round a hot middle
-c = Canvas()
-n = 22
-for i in range(n):
-    a = 2 * math.pi * (i + rng.random() * .55) / n; L = .60 + .38 * rng.random() if i % 2 == 0 else .42 + .25 * rng.random()
-    c.brush(line(.13 * math.cos(a), .13 * math.sin(a), L * math.cos(a), L * math.sin(a)), taper(.050 + .040 * rng.random()), 14, .30, 100 + i, .9, 40)
-g = c.get(); save("blow", np.clip(g * (1.15 - .75 * RR) + sm(.34, .10, RR + .10 * (fbm(S, 3) - .5)), 0, 1), np.clip(1 - RR * .8 + .4 * (fbm(S, 6) - .5), 0, 1))
+    # 3 a blow on the ground: thick rays of different length round a hot middle
+    c = Canvas()
+    n = 22
+    for i in range(n):
+        a = 2 * math.pi * (i + rng.random() * .55) / n; L = .60 + .38 * rng.random() if i % 2 == 0 else .42 + .25 * rng.random()
+        c.brush(line(.13 * math.cos(a), .13 * math.sin(a), L * math.cos(a), L * math.sin(a)), taper(.050 + .040 * rng.random()), 14, .30, 100 + i, .9, 40)
+    g = c.get(); save("blow", np.clip(g * (1.15 - .75 * RR) + sm(.34, .10, RR + .10 * (fbm(S, 3) - .5)), 0, 1), np.clip(1 - RR * .8 + .4 * (fbm(S, 6) - .5), 0, 1))
 
-# 4 a wave running out: a torn ring, thick outside, dragged inwards
-c = Canvas()
-for i in range(7):
-    a = 2 * math.pi * i / 7 + rng.random() * .5; c.brush(arc(.84 + .02 * rng.random(), a, a + 1.25 + .5 * rng.random()), spindle(.085 + .03 * rng.random()), 20, .30, 200 + i, .9, 70)
-for i in range(46):
-    a = 2 * math.pi * rng.random(); L = .12 + .22 * rng.random(); c.brush(line(.84 * math.cos(a), .84 * math.sin(a), (.84 - L) * math.cos(a), (.84 - L) * math.sin(a)), taper(.018 + .014 * rng.random()), 6, .25, 300 + i, .7, 24)
-g = c.get(); save("wave", np.clip(g + np.exp(-((RR - .895) / .016) ** 2) * .9, 0, 1), np.clip(.15 + .75 * sm(.5, .95, RR) + .5 * (fbm(S, 26) - .5), 0, 1))
+    # 4 a wave running out: a torn ring, thick outside, dragged inwards
+    c = Canvas()
+    for i in range(7):
+        a = 2 * math.pi * i / 7 + rng.random() * .5; c.brush(arc(.84 + .02 * rng.random(), a, a + 1.25 + .5 * rng.random()), spindle(.085 + .03 * rng.random()), 20, .30, 200 + i, .9, 70)
+    for i in range(46):
+        a = 2 * math.pi * rng.random(); L = .12 + .22 * rng.random(); c.brush(line(.84 * math.cos(a), .84 * math.sin(a), (.84 - L) * math.cos(a), (.84 - L) * math.sin(a)), taper(.018 + .014 * rng.random()), 6, .25, 300 + i, .7, 24)
+    g = c.get(); save("wave", np.clip(g + np.exp(-((RR - .895) / .016) ** 2) * .9, 0, 1), np.clip(.15 + .75 * sm(.5, .95, RR) + .5 * (fbm(S, 26) - .5), 0, 1))
 
-# 5 the sun of 圣光: a bold disc with brushed rays, long and short
-c = Canvas()
-for i in range(16):
-    a = 2 * math.pi * i / 16; L = .95 if i % 2 == 0 else .74; c.brush(line(.47 * math.cos(a), .47 * math.sin(a), L * math.cos(a), L * math.sin(a)), (lambda q: (lambda t: q * (1 - t) ** .9 + .001))(.105 if i % 2 == 0 else .065), 20, .16, 400 + i, .95, 50)
-c.brush(arc(.385, 0, 2 * math.pi), lambda t: .038 + 0 * t, 12, .10, 430, .95, 160)
-for i in range(8):
-    a = 2 * math.pi * (i + .5) / 8; c.brush(arc(.20, a - .30, a + .30), spindle(.045, .4), 10, .1, 440 + i, .9, 30)
-g = c.get(); save("sun", np.clip(g + .55 * sm(.36, .30, RR) * (.5 + .5 * RR / .36) + sm(.13, .10, RR), 0, 1), np.clip(1 - RR * .85 + .35 * (fbm(S, 46) - .5), 0, 1))
+    # 5 the sun of 圣光: a bold disc with brushed rays, long and short
+    c = Canvas()
+    for i in range(16):
+        a = 2 * math.pi * i / 16; L = .95 if i % 2 == 0 else .74; c.brush(line(.47 * math.cos(a), .47 * math.sin(a), L * math.cos(a), L * math.sin(a)), (lambda q: (lambda t: q * (1 - t) ** .9 + .001))(.105 if i % 2 == 0 else .065), 20, .16, 400 + i, .95, 50)
+    c.brush(arc(.385, 0, 2 * math.pi), lambda t: .038 + 0 * t, 12, .10, 430, .95, 160)
+    for i in range(8):
+        a = 2 * math.pi * (i + .5) / 8; c.brush(arc(.20, a - .30, a + .30), spindle(.045, .4), 10, .1, 440 + i, .9, 30)
+    g = c.get(); save("sun", np.clip(g + .55 * sm(.36, .30, RR) * (.5 + .5 * RR / .36) + sm(.13, .10, RR), 0, 1), np.clip(1 - RR * .85 + .35 * (fbm(S, 46) - .5), 0, 1))
 
-# 6 the red moon of 绯刃: two big crescents chasing each other
-c = Canvas()
-for k in (0, math.pi):
-    c.brush(arc(.80, k, k + 2.75), lambda t: .150 * np.sin(np.pi * t ** .8) ** .9 + .001, 46, .34, 500 + int(k), .9, 120)
-    c.brush(arc(.52, k + .9, k + 3.1), lambda t: .075 * np.sin(np.pi * t ** .8) ** .9 + .001, 24, .40, 510 + int(k), .75, 100)
-    c.brush(arc(.93, k + .3, k + 2.4), lambda t: .018 * np.sin(np.pi * t) + .001, 6, .15, 520 + int(k), .9, 100)
-g = c.get(); save("moon", g, np.clip((AA / (2 * math.pi) * 2) % 1 * .7 + .4 * fbm(S, 56), 0, 1))
+    # 6 the red moon of 绯刃: two big crescents chasing each other
+    c = Canvas()
+    for k in (0, math.pi):
+        c.brush(arc(.80, k, k + 2.75), lambda t: .150 * np.sin(np.pi * t ** .8) ** .9 + .001, 46, .34, 500 + int(k), .9, 120)
+        c.brush(arc(.52, k + .9, k + 3.1), lambda t: .075 * np.sin(np.pi * t ** .8) ** .9 + .001, 24, .40, 510 + int(k), .75, 100)
+        c.brush(arc(.93, k + .3, k + 2.4), lambda t: .018 * np.sin(np.pi * t) + .001, 6, .15, 520 + int(k), .9, 100)
+    g = c.get(); save("moon", g, np.clip((AA / (2 * math.pi) * 2) % 1 * .7 + .4 * fbm(S, 56), 0, 1))
 
-# 7 the crest of 铁壁: a shield with a four-pointed star
-def shield(c, k):
-    c.move_to(0, -.86 * k); c.curve_to(.30 * k, -.74 * k, .52 * k, -.72 * k, .66 * k, -.74 * k); c.curve_to(.72 * k, -.10 * k, .56 * k, .46 * k, 0, .90 * k); c.curve_to(-.56 * k, .46 * k, -.72 * k, -.10 * k, -.66 * k, -.74 * k); c.curve_to(-.52 * k, -.72 * k, -.30 * k, -.74 * k, 0, -.86 * k); c.close_path()
-c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1); shield(c.c, 1.0); shield(c.c, .82); c.c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD); c.c.fill(); rimg = c.get()
-c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1); shield(c.c, .76); c.c.fill(); body = c.get()
-c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1)
-for i in range(8):
-    r = .46 if i % 2 == 0 else .12; a = math.pi * i / 4 - math.pi / 2; (c.c.move_to if i == 0 else c.c.line_to)(r * math.cos(a), r * math.sin(a) - .06)
-c.c.close_path(); c.c.fill(); star = c.get()
-save("crest", np.clip(rimg * (.80 + .2 * fbm(S, 61, 14)) + body * (.26 + .16 * (1 - (Y + 1) / 2)) + star, 0, 1), np.clip(.2 + .6 * (1 - RR) + .4 * (fbm(S, 66) - .3), 0, 1))
+    # 7 the crest of 铁壁: a shield with a four-pointed star
+    def shield(c, k):
+        c.move_to(0, -.86 * k); c.curve_to(.30 * k, -.74 * k, .52 * k, -.72 * k, .66 * k, -.74 * k); c.curve_to(.72 * k, -.10 * k, .56 * k, .46 * k, 0, .90 * k); c.curve_to(-.56 * k, .46 * k, -.72 * k, -.10 * k, -.66 * k, -.74 * k); c.curve_to(-.52 * k, -.72 * k, -.30 * k, -.74 * k, 0, -.86 * k); c.close_path()
+    c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1); shield(c.c, 1.0); shield(c.c, .82); c.c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD); c.c.fill(); rimg = c.get()
+    c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1); shield(c.c, .76); c.c.fill(); body = c.get()
+    c = Canvas(); c.c.set_source_rgba(1, 1, 1, 1)
+    for i in range(8):
+        r = .46 if i % 2 == 0 else .12; a = math.pi * i / 4 - math.pi / 2; (c.c.move_to if i == 0 else c.c.line_to)(r * math.cos(a), r * math.sin(a) - .06)
+    c.c.close_path(); c.c.fill(); star = c.get()
+    save("crest", np.clip(rimg * (.80 + .2 * fbm(S, 61, 14)) + body * (.26 + .16 * (1 - (Y + 1) / 2)) + star, 0, 1), np.clip(.2 + .6 * (1 - RR) + .4 * (fbm(S, 66) - .3), 0, 1))
 
-# 8 wings of light: feathers fanned out, drawn once and mirrored
-c = Canvas()
-for row, (nn, L0, L1, w0) in enumerate([(9, .50, .92, .070), (7, .34, .58, .060), (5, .20, .34, .050)]):
-    for i in range(nn):
-        k = i / (nn - 1); a = -math.pi * (.40 - .62 * k) ; L = L0 + (L1 - L0) * math.sin(math.pi * (.15 + .60 * (1 - k))) ; x0, y0 = .07 + .10 * (1 - k), .10 - .20 * (1 - k) + .16 * k
-        ex, ey = x0 + L * math.cos(a), y0 + L * math.sin(a)
-        c.brush((lambda x0, y0, ex, ey: (lambda t: (x0 + (ex - x0) * t, y0 + (ey - y0) * t - .10 * np.sin(np.pi * t))))(x0, y0, ex, ey), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t * .92 + .08, 0, 1)) ** .6))(w0), 18, .10, 600 + row * 20 + i, .62, 60)
-g = c.get(); g = np.maximum(g, g[:, ::-1]); save("wings", g * (1.1 - .35 * RR), np.clip(1 - np.abs(X) + .3 * (fbm(S, 68) - .5), 0, 1))
+    # 8 wings of light: feathers fanned out, drawn once and mirrored
+    c = Canvas()
+    for row, (nn, L0, L1, w0) in enumerate([(9, .50, .92, .070), (7, .34, .58, .060), (5, .20, .34, .050)]):
+        for i in range(nn):
+            k = i / (nn - 1); a = -math.pi * (.40 - .62 * k) ; L = L0 + (L1 - L0) * math.sin(math.pi * (.15 + .60 * (1 - k))) ; x0, y0 = .07 + .10 * (1 - k), .10 - .20 * (1 - k) + .16 * k
+            ex, ey = x0 + L * math.cos(a), y0 + L * math.sin(a)
+            c.brush((lambda x0, y0, ex, ey: (lambda t: (x0 + (ex - x0) * t, y0 + (ey - y0) * t - .10 * np.sin(np.pi * t))))(x0, y0, ex, ey), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t * .92 + .08, 0, 1)) ** .6))(w0), 18, .10, 600 + row * 20 + i, .62, 60)
+    g = c.get(); g = np.maximum(g, g[:, ::-1]); save("wings", g * (1.1 - .35 * RR), np.clip(1 - np.abs(X) + .3 * (fbm(S, 68) - .5), 0, 1))
 
-# 9 the flash of a hit: four long points, four short ones
-d = np.zeros((S, S), np.float32)
-for i in range(8):
-    a = i * math.pi / 4; L = .97 if i % 4 == 0 else (.80 if i % 2 == 0 else .42); q = X * math.cos(a) + Y * math.sin(a); p = -X * math.sin(a) + Y * math.cos(a)
-    wd = (.055 if i % 2 == 0 else .040) * np.clip(1 - q / L, 0, 1) ** 1.5; d = np.maximum(d, np.where((q > 0) & (q < L), sm(1.0, .45, np.abs(p) / np.maximum(wd, 1e-5)), 0))
-save("hit", np.clip(d + sm(.17, .08, RR), 0, 1), np.clip(1 - RR, 0, 1), np.clip(sm(.75, 0, RR) ** 2 * .9 + cv2.GaussianBlur(d, (0, 0), 9) * .6, 0, 1))
+    # 9 the flash of a hit: four long points, four short ones
+    d = np.zeros((S, S), np.float32)
+    for i in range(8):
+        a = i * math.pi / 4; L = .97 if i % 4 == 0 else (.80 if i % 2 == 0 else .42); q = X * math.cos(a) + Y * math.sin(a); p = -X * math.sin(a) + Y * math.cos(a)
+        wd = (.055 if i % 2 == 0 else .040) * np.clip(1 - q / L, 0, 1) ** 1.5; d = np.maximum(d, np.where((q > 0) & (q < L), sm(1.0, .45, np.abs(p) / np.maximum(wd, 1e-5)), 0))
+    save("hit", np.clip(d + sm(.17, .08, RR), 0, 1), np.clip(1 - RR, 0, 1), np.clip(sm(.75, 0, RR) ** 2 * .9 + cv2.GaussianBlur(d, (0, 0), 9) * .6, 0, 1))
 
-# 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
-sheet = np.zeros((S, S, 3), np.float32); q = S // 2
-for i in range(4):
-    r = np.random.default_rng(70 + i); y2, x2 = np.mgrid[0:q, 0:q]; x2 = (x2 - q / 2) / (q / 2); y2 = (y2 - q / 2) / (q / 2); hgt = np.zeros((q, q), np.float32)
-    for k in range(16):
-        a = r.random() * 6.283; rr = .42 * math.sqrt(r.random()); s0 = .20 + .18 * r.random(); hgt = np.maximum(hgt, np.sqrt(np.clip(s0 * s0 - (x2 - rr * math.cos(a)) ** 2 - (y2 - rr * math.sin(a)) ** 2, 0, 1)))
-    hs = cv2.GaussianBlur(hgt, (0, 0), 3); gy, gx = np.gradient(hs * q / 2); nz = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1); lit = np.clip((-gy * .75 - gx * .35 + .55) * nz, 0, 1)
-    al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
-    sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
-cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
-names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke"]
-T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
-cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:])]))
+    # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
+    sheet = np.zeros((S, S, 3), np.float32); q = S // 2
+    for i in range(4):
+        r = np.random.default_rng(70 + i); y2, x2 = np.mgrid[0:q, 0:q]; x2 = (x2 - q / 2) / (q / 2); y2 = (y2 - q / 2) / (q / 2); hgt = np.zeros((q, q), np.float32)
+        for k in range(16):
+            a = r.random() * 6.283; rr = .42 * math.sqrt(r.random()); s0 = .20 + .18 * r.random(); hgt = np.maximum(hgt, np.sqrt(np.clip(s0 * s0 - (x2 - rr * math.cos(a)) ** 2 - (y2 - rr * math.sin(a)) ** 2, 0, 1)))
+        hs = cv2.GaussianBlur(hgt, (0, 0), 3); gy, gx = np.gradient(hs * q / 2); nz = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1); lit = np.clip((-gy * .75 - gx * .35 + .55) * nz, 0, 1)
+        al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
+        sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
+    cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
+    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke"]
+    T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
+    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:])]))
+
+if __name__ == "__main__": main()

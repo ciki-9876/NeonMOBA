@@ -5,6 +5,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float px = 1.7;
 instance uniform float flash = 0.0;
 instance uniform vec4 side : source_color = vec4(0.0);
+instance uniform float dim = 0.0;
 instance uniform float melt = 0.0;
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
@@ -17,5 +18,5 @@ void fragment() {
 	if (melt > 0.02) discard;
 	vec3 c = texture(tex, UV).rgb;
 	c = c * c * 0.30 + vec3(0.020, 0.012, 0.05);
-	ALBEDO = mix(mix(c, side.rgb * 0.45, side.a * 0.65), vec3(1.0), flash);
+	ALBEDO = (1.0 - 0.6 * dim) * mix(mix(c, side.rgb * 0.45, side.a * 0.65), vec3(1.0), flash);
 }

@@ -733,7 +733,7 @@ func refresh() -> void:
 
 ## the goal bar (本周 / 本赛季 / 生涯 / 笔记): on top of every app page
 func _goal_bar(on_phone: bool) -> void:
-	if on_phone:
+	if on_phone or (tab == "teams" and GameSettings.fine_art):      # the new page has one thing to look at
 		return
 	pg.goal_bar(body, tab != "notes")
 
@@ -905,6 +905,8 @@ func _quick_my_series() -> void:
 func _process(_d: float) -> void:
 	if bc != null:
 		bc.tick(_d)
+	if pg != null and pg.fine_team != null:
+		pg.fine_team.step(_d)
 	if skip_btn == null:
 		return
 	skip_btn.visible = in_match and gm.state == C.S.PLAY and gm.autopilot

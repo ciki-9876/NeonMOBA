@@ -22,6 +22,10 @@ func _initialize() -> void:
 	if OS.get_environment("SHOTS_OUT") != "":
 		out = OS.get_environment("SHOTS_OUT")
 	DirAccess.make_dir_recursive_absolute(out)
+	if OS.get_environment("FINE") == "1":
+		GameSettings.path = "user://settings_fine.cfg"
+		GameSettings.load_all()
+		GameSettings.fine_art = true
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	var sv := SubViewport.new()
@@ -58,8 +62,8 @@ func _process(_d: float) -> bool:
 	f += 1
 	if f == 4:
 		lg = main.lg
-		for k in ["menu", "city_room", "city_cal", "room", "calendar", "team", "team2", "base", "rivals", "market", "market_coach", "market_free", "market_mine", "schedule", "table", "stats",
-			"finance", "news", "inbox", "notes", "people", "desktop", "phone_home", "phone_inbox", "phone_notes", "pick", "reward", "reward_city", "series_veto", "series_lineup", "series_draft", "series_vs", "series_result", "meta", "codex", "settings", "help", "chat", "scene"]:
+		for k in ["menu", "city_room", "city_cal", "room", "calendar", "team", "team2", "team3", "team4", "base", "rivals", "market", "market_coach", "market_free", "market_mine", "schedule", "table", "stats",
+			"finance", "news", "inbox", "notes", "people", "desktop", "phone_home", "phone_inbox", "phone_notes", "pick", "reward", "reward_city", "series_veto", "series_lineup", "series_draft", "series_vs", "map_win", "map_lose", "series_result", "meta", "codex", "settings", "help", "chat", "scene"]:
 			if want.is_empty() or want.has(k):
 				plan.append(k)
 	if f < 6:
@@ -76,7 +80,7 @@ func _process(_d: float) -> bool:
 		return true
 	_show(str(plan[i]))
 	i += 1
-	wait = 5
+	wait = int(OS.get_environment("WAIT")) if OS.get_environment("WAIT") != "" else 5
 	return false
 
 func _hub(s: Dictionary) -> void:
@@ -130,6 +134,15 @@ func _show(k: String) -> void:
 			lg.shell.set_device("room")
 		"calendar": _app("cal", "calendar")
 		"team": _app("team", "teams")
+		"team2" when GameSettings.fine_art:
+			lg.pg.fine_team.tab = "grow"
+			lg.pg.fine_team.pick("hero_pc")
+		"team3":
+			lg.pg.fine_team.tab = "rune"
+			lg.pg.fine_team.pick("fish")
+		"team4":
+			lg.pg.fine_team.tab = "attr"
+			lg.pg.fine_team.pick("mute")
 		"team2":
 			_app("team", "teams")
 			lg.pg._pick(str(World.team(s5["world"], "spark")["players"][2]))
@@ -185,6 +198,13 @@ func _show(k: String) -> void:
 				g += 1
 				lg._ai_step()
 				lg._step_timer.stop()
+		"map_win", "map_lose":
+			if (lg.cur["maps"] as Array).is_empty():
+				lg._quick_map()
+				lg._step_timer.stop()
+			preload("res://ui/fine/result.gd").demo(lg.cur["maps"][0], lg.human_side, k == "map_win")
+			lg.bc._clear()
+			lg.bc._show_map_result(lg.cur, 0)
 		"series_result":
 			lg._quick_map()
 			var g2 := 0

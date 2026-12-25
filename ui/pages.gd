@@ -219,7 +219,14 @@ func _goal_cell(row: Node, kind: String, title: String, text: String, p: float, 
 	return c
 
 # ============================================================ 战队 · 我们
+var fine_team = null            # the page of the new look (ui/fine/team.gd)
 func team_page(body: Node) -> void:
+	if GameSettings.fine_art:
+		if fine_team == null:
+			fine_team = preload("res://ui/fine/team.gd").new()
+			fine_team.pg = self
+		fine_team.build(body)
+		return
 	var w: Dictionary = lg.season["world"]
 	var ids: Array = World.team(w, str(lg.season["human"]))["players"]
 	if not ids.has(sel):

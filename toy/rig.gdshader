@@ -8,6 +8,7 @@ uniform float glow = 1.6;
 uniform float bright = 1.0;
 instance uniform float flash = 0.0;
 instance uniform vec4 side : source_color = vec4(0.0);
+instance uniform float dim = 0.0;           // steps back into the dark (the pages, ui/fine)
 instance uniform float melt = 0.0;          // 0 whole .. 1 gone (after a knock-out)
 varying vec3 mp;
 void vertex() { mp = VERTEX; }
@@ -34,7 +35,8 @@ void fragment() {
 		if (d < 0.0) discard;
 		e += mix(vec3(1.0), side.rgb, 0.7) * (1.0 - smoothstep(0.0, 0.12, d)) * 2.0;
 	}
-	EMISSION = e + vec3(flash * 0.85);
+	ALBEDO *= mix(vec3(1.0), vec3(0.08, 0.07, 0.20), dim);
+	EMISSION = (e + vec3(flash * 0.85)) * (1.0 - 0.75 * dim);
 	gl = m.r;
 	ROUGHNESS = 1.0;
 }

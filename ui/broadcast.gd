@@ -109,6 +109,8 @@ func tick(delta: float) -> void:
 	if root == null or not root.visible:
 		return
 	_pt += delta
+	if fine != null:
+		fine.step(delta)
 	var a: float = 0.55 + 0.45 * absf(sin(_pt * 3.2))
 	for c in pulse:
 		if is_instance_valid(c):
@@ -1177,7 +1179,14 @@ func _vs_card(s: Dictionary, d: Dictionary, side: int, role: String, x: float, y
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 # ============================================================ result of one map (单图结算)
+var fine = null                # the page of the new look (ui/fine/result.gd)
 func _show_map_result(s: Dictionary, idx: int) -> void:
+	if GameSettings.fine_art:
+		if fine == null:
+			fine = preload("res://ui/fine/result.gd").new()
+			fine.bc = self
+		fine.show(s, idx)
+		return
 	var m: Dictionary = s["maps"][idx]
 	var ws: int = int(m["winner"])
 	var wc: Color = scol(ws)
