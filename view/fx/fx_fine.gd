@@ -53,7 +53,7 @@ func _heal_on(u, c: Array, strong := false) -> void:
 		return
 	var p := P(u.position)
 	_follow(f.ground("sun", p, 1.15 if strong else 0.95, 0.95, c, {"spin": 0.9, "from": 0.2, "grow": 0.18, "hold": 0.4, "e": 1.4, "body": 0.5}), u)
-	_follow(f.wall(0, p, 0.55, 3.0 if strong else 2.2, 0.65, c, {"al0": 0.45}), u)
+	_follow(f.wall(0, p, 0.55, 3.0 if strong else 2.2, 0.60, c, {"al0": 0.24}), u)
 	_follow(f.sparks(p, "plus", 6 if strong else 4, 0.95, pal("_heal"), {"speed": 0.25, "up": 2.2, "grav": 0.0, "r0": 0.55, "face": 2.0, "stagger": 0.35, "size": 1.35}), u)
 	_follow(f.sparks(p, "needle", 13, 0.8, c, {"speed": 0.2, "up": 3.6, "grav": 0.0, "r0": 0.6, "ring": 1.0, "stagger": 0.25, "size": 0.8}), u)
 
@@ -126,7 +126,7 @@ func _blade(e: Ev) -> bool:
 		"dance":
 			var a2 := f.rng.randf() * TAU
 			f.stroke(e.a + y, e.b + y + dir(e.yaw) * 0.4, 0.75, 0.28, e.c, {"wipe": 0.25, "hold": 0.25, "e": 1.6, "body": 0.6})
-			f.cut(e.p + Vector3(0, 0.65, 0), a2, 1.75, 3.6, 0.30, e.c, {"rx": f.rng.randf_range(-0.35, 0.35), "rz": f.rng.randf_range(-0.35, 0.35), "inner": 0.58, "e": 1.9, "body": 0.7})
+			f.cut(e.p + Vector3(0, 0.65, 0), a2, 1.75, 3.6, 0.30, e.c, {"rx": f.rng.randf_range(-0.35, 0.35), "rz": f.rng.randf_range(-0.35, 0.35), "inner": 0.62, "e": 1.7, "body": 0.42})
 			f.card("hit", e.p + y, 1.9, 0.14, e.c, {"from": 0.5, "grow": 0.04, "a0": a2, "halo": 0.9})
 			f.sparks(e.p + y, "petal", 6, 0.7, e.c, {"speed": 3.0, "up": 2.4, "grav": -3.0, "drag": 1.6, "face": 0.0})
 		"danceon":
@@ -165,9 +165,9 @@ func _lumen(e: Ev) -> bool:
 			f.lamp(e.p + Vector3(0, 1.5, 0), e.c[1], 2.0, 3.0, 0.5)
 		"qhit":
 			f.ground("sun", e.p, e.r, 0.85, e.c, {"spin": 0.35, "from": 0.55, "grow": 0.10, "hold": 0.30, "e": 1.55, "body": 0.55})
-			f.wall(0, e.p, e.r * 0.66, 5.5, 0.45, e.c, {"al0": 0.42, "grow": 0.05})
-			f.wall(0, e.p, e.r * 0.22, 6.5, 0.34, e.c, {"al0": 0.9, "grow": 0.04})
-			f.card("hit", e.p + Vector3(0, 0.5, 0), 3.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			f.wall(0, e.p, e.r * 0.66, 5.5, 0.45, e.c, {"al0": 0.24, "grow": 0.05})
+			f.wall(0, e.p, e.r * 0.22, 6.5, 0.34, e.c, {"al0": 0.62, "grow": 0.04})
+			f.card("hit", e.p + Vector3(0, 0.5, 0), 2.8, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
 			f.sparks(e.p + Vector3(0, 0.2, 0), "needle", 18, 0.55, e.c, {"speed": 3.4, "up": 4.0, "size": 1.1})
 			_line(e.p, e.r, e.side, 0.6)
 			f.lamp(e.p + Vector3(0, 1.8, 0), e.c[1], 3.0, 5.0, 0.35)

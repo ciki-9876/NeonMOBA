@@ -31,6 +31,7 @@ var tags: Control
 var tab := "attr"
 var was := ""                   # what is on the screen: "player/tab"
 var seen := false
+var laid := 0.0                 # the height the page was laid out for
 
 func build(body: Node) -> void:
 	lg = pg.lg
@@ -42,7 +43,8 @@ func build(body: Node) -> void:
 	card = null
 	panel = null
 	page = Control.new()
-	page.custom_minimum_size = Vector2(0, maxf(470.0, lg.shell.pc["scroll"].size.y - 4.0))
+	page.custom_minimum_size = Vector2(0, 470.0)
+	laid = 0.0
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(page)
 	var win: PanelContainer = lg.shell.pc["win"]
@@ -81,14 +83,9 @@ func build(body: Node) -> void:
 	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tags.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.add_child(tags)
-	page.resized.connect(_fill)
 
 func _fill() -> void:
 	if page == null or not is_instance_valid(page) or card != null or page.size.x < 300.0:
-		return
-	var room: float = lg.shell.pc["scroll"].size.y - 4.0
-	if room > page.size.y + 2.0:
-		page.custom_minimum_size.y = room
 		return
 	_head()
 	_tags()
@@ -132,9 +129,30 @@ func _spot(i: int) -> Vector3:
 	var x: float = (i - (who.size() - 1) * 0.5) * GAPX
 	return Vector3(x, 0, -0.55 + 0.10 * absf(i - (who.size() - 1) * 0.5))
 
+## the page is exactly as tall as the window lets it be; when that changes, everything on it is laid out again
+func _fit() -> void:
+	if page == null or not is_instance_valid(page) or not page.is_inside_tree():
+		return
+	var room: float = floorf(lg.shell.pc["scroll"].size.y)
+	if room > 200.0 and absf(page.custom_minimum_size.y - room) > 1.0:
+		page.custom_minimum_size.y = room
+		laid = 0.0
+	if page.size.x > 300.0 and absf(page.size.y - room) < 2.0 and absf(laid - room) > 1.0:
+		laid = room
+		for c in page.get_children():
+			if c != tags:
+				c.queue_free()
+		for c in tags.get_children():
+			tags.remove_child(c)
+			c.queue_free()
+		card = null
+		panel = null
+		_fill()
+
 func step(d: float) -> void:
 	if stage == null or not is_instance_valid(stage) or stage.render_target_update_mode == SubViewport.UPDATE_DISABLED:
 		return
+	_fit()
 	stage.step(d)
 	if tags != null and is_instance_valid(tags):
 		for c in tags.get_children():

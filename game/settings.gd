@@ -56,6 +56,7 @@ static func reset() -> void:
 	music = 1.0
 	fullscreen = false
 	classic_view = false
+	fine_art = false
 	reticle = true
 	FxPrefs.shake = true
 	FxPrefs.hitstop = true

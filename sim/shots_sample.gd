@@ -2,9 +2,10 @@ extends SceneTree
 const St := preload("res://toy/stage.gd")
 ## Frames of the 样片 (docs/design/美术样片.md): a team fight played by the AI, drawn frame by frame.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver vulkan --audio-driver Dummy --fixed-fps 60 --path . --script res://sim/shots_sample.gd -- key=value ...
+##   movie=1 with --write-movie x.avi --fixed-fps 30 and fps=30: a film with sound (the first 45 frames are the match being set up)
 ##   out=/tmp/sm  from=<phase second>  len=<seconds>  every=<frames per picture>  seed=  map=  old=1 (the look of today)  zoom=<cam scale>  round=
 var main: Node
-var o := {"out": "/tmp/sm", "from": "4.5", "len": "4", "every": "12", "seed": "7", "map": "core_pillars", "old": "0", "zoom": "1.0", "round": "1", "a": "aegis,blade,lumen", "b": "blade,aegis,lumen", "slot": "1", "hud": "1"}
+var o := {"out": "/tmp/sm", "from": "4.5", "len": "4", "every": "12", "seed": "7", "map": "core_pillars", "old": "0", "zoom": "1.0", "round": "1", "a": "aegis,blade,lumen", "b": "blade,aegis,lumen", "slot": "1", "hud": "1", "fps": "60", "movie": "0"}
 var f := 0
 var t0 := -1
 var n := 0
@@ -40,10 +41,10 @@ func _process(_d: float) -> bool:
 	elif f > 40:
 		if t0 < 0:
 			t0 = f
-		if (f - t0) % int(o["every"]) == 0:
+		if o["movie"] == "0" and (f - t0) % int(o["every"]) == 0:
 			St.grab(root).save_jpg("%s/f%05d.jpg" % [o["out"], n], 0.92)
 			n += 1
-		if f - t0 >= int(float(o["len"]) * 60.0):
+		if f - t0 >= int(float(o["len"]) * float(o["fps"])):
 			print("frames %d, draw calls %d, primitives %d" % [n, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 			quit()
 	return false

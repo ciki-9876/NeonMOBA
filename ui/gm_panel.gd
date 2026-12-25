@@ -373,6 +373,7 @@ func _go(what: String) -> void:
 		_career(what.substr(7))
 	else:
 		match what:
+			"look": _sample("fight")
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
@@ -478,6 +479,42 @@ func _start_match(over := {}) -> void:
 	close()
 	if int(o["gear"]) == 2 and int(o["mode"]) == 0:
 		app.shp._open_shop()
+
+func _look(on: bool) -> void:
+	GameSettings.fine_art = on
+	GameSettings.save_all()
+	if app.vw.has_method("apply_look"):
+		app.vw.apply_look()
+	else:
+		app.hd._skin()
+	refresh()
+
+## the pieces of the 样片 (docs/design/美术样片.md)
+func _sample(what: String) -> void:
+	_look(true)
+	match what:
+		"fight", "watch":
+			var prof := []
+			var a := ["blade", "aegis", "lumen"]
+			for side in 2:
+				var l := []
+				for i in 3:
+					l.append(Profiles.make([["我", "队友甲", "队友乙"], ["对手甲", "对手乙", "对手丙"]][side][i], 14, {a[i]: 70.0}, {}))
+				prof.append(l)
+			_launch(a, a.duplicate(), {"map": "core_pillars", "profiles": prof, "runes": [{}, {}]})
+			if what == "watch":
+				app.gm.set_autopilot(true)
+		"team":
+			_build("s1w4")
+			app.lg.shell.set_device("pc")
+			app.lg._open_app("team")
+			app.lg._set_tab("teams")
+		"win", "lose":
+			_series_at("map_result")
+			preload("res://ui/fine/result.gd").demo(app.lg.cur["maps"][0], app.lg.human_side, what == "win")
+			app.lg.bc._clear()
+			app.lg.bc._show_map_result(app.lg.cur, 0)
+	close()
 
 func _practice() -> void:
 	var a := _team("ember")
@@ -1025,6 +1062,7 @@ func _tab_view() -> void:
 		if app.vw.has_method("apply_style"):
 			app.vw.apply_style()
 		refresh())
+	_add(f, "新画面：%s" % _on(GameSettings.fine_art), _look.bind(not GameSettings.fine_art), "对局里点也行，同一个瞬间直接对比")
 	_add(f, "显示帧率（F3）", app._toggle_fps)
 	_add(f, "全屏 / 窗口（F11）", GameSettings.toggle_fullscreen)
 	_add(f, "屏幕震动：%s" % _on(FxPrefs.shake), func() -> void:
@@ -1035,6 +1073,9 @@ func _tab_view() -> void:
 		FxPrefs.hitstop = not FxPrefs.hitstop
 		FxPrefs.save_prefs()
 		refresh())
+	f = _section("美术样片", "点进去会自动打开新画面。看完想对比，用上面的开关切回来。")
+	for q in [["fight", "团战 · 自己打"], ["watch", "团战 · 看 AI 打"], ["team", "战队页"], ["win", "单图结算 · 赢"], ["lose", "单图结算 · 输"]]:
+		_add(f, str(q[1]), _sample.bind(str(q[0])), "", not _own_career() or q[0] in ["fight", "watch"])
 	f = _section("声音", "点一下就播。")
 	for n in app.vw.SND:
 		if str(n) != "music":

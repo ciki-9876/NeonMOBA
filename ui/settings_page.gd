@@ -27,6 +27,10 @@ func build() -> void:
 	_toggle(col, "classic", "经典像素画面", "对战画面换回 2D 像素风；3D 画面在你的电脑上不流畅时可以打开", func() -> bool: return GameSettings.classic_view, func(v: bool) -> void:
 		GameSettings.classic_view = v
 		_apply_view())
+	_toggle(col, "fine", "新画面（样片）", "正在试的新美术：立柱地图、铁壁 / 绯刃 / 圣光、对战界面、战队页和单图结算；别的内容还是现在的样子", func() -> bool: return GameSettings.fine_art, func(v: bool) -> void:
+		GameSettings.fine_art = v
+		if mnu.vw.has_method("apply_look"):
+			mnu.vw.apply_look())
 	_toggle(col, "reticle", "准星圈", "生涯里亲自上场时，显示主角「操作」能力带来的出手偏差；圈越小越准", func() -> bool: return GameSettings.reticle, func(v: bool) -> void: GameSettings.reticle = v)
 	_toggle(col, "shake", "屏幕震动", "受击、击倒、大招时镜头抖动；容易头晕可以关掉", func() -> bool: return FxPrefs.shake, func(v: bool) -> void: FxPrefs.shake = v)
 	_toggle(col, "hitstop", "命中顿帧", "技能命中和击倒时的短暂停顿；暂停界面里按 S / H 也能切换", func() -> bool: return FxPrefs.hitstop, func(v: bool) -> void: FxPrefs.hitstop = v)

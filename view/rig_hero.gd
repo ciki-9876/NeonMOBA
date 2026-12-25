@@ -262,10 +262,12 @@ func sync(d: float, vis: bool) -> void:
 			play("hit", 1.7, 0.06, 0.04, 0.16, going < 0.35)
 	hp = h.hp
 	flash = maxf(0.0, flash - d * 9.0)
-	sq_v += (-squash * 260.0 - sq_v * 15.0) * d
-	squash += sq_v * d
+	var h2: float = minf(d, 0.05) / 3.0                # small steps: a fast-forwarded match must not blow the spring up
+	for _i in 3:
+		sq_v += (-squash * 260.0 - sq_v * 15.0) * h2
+		squash = clampf(squash + sq_v * h2, -0.28, 0.28)
 	n.basis = (b * Basis(Vector3.UP, yaw)).scaled_local(Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5) * base_scale)
-	_all("flash", flash * 0.55)
+	_all("flash", flash * 0.38)
 	tree.advance(d)
 	_eyes(d)
 	_trail(d)

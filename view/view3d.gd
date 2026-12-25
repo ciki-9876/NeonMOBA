@@ -148,6 +148,21 @@ func apply_style() -> void:
 	elif gm.rounds != null and gm.state == C.S.PLAY and not _built:
 		_reset3()
 
+## the new look or today's (GameSettings.fine_art, 样片): can be switched in the middle of a match
+func apply_look() -> void:
+	if gm.rounds != null and gm.state == C.S.PLAY and toy:
+		_reset3()
+	if hd != null:
+		hd._skin()
+
+func _pick_fx() -> void:
+	if (fsk is FxFine) == GameSettings.fine_art:
+		return
+	fsk = FxFine.new() if GameSettings.fine_art else FxSkills.new()
+	fsk.f = fxl
+	fsk.vw = self
+	fst.sk = fsk
+
 static func p3(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x * U, y, p.y * U)
 
@@ -187,6 +202,7 @@ func _grade(on: bool) -> void:
 	fill3.light_energy = 0.34 if on else 0.30
 
 func _build_arena() -> void:
+	_pick_fx()
 	fine = null
 	fover = null
 	if GameSettings.fine_art:
