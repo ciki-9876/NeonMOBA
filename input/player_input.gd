@@ -3,6 +3,7 @@ extends Node2D
 ## right button = the hero's signature skill, Q / E / R = skills toward the cursor.
 ## Every skill is hold-to-preview: key down shows what it would cover (game/preview.gd), key up casts it; the right button or
 ## Esc drops a Q / E / R preview. A skill that charges starts charging on key down and fires on key up, as before.
+## Captain's orders (game/orders.gd): 1–4 = 集合 / 开打 / 撤 / 守核心, F or the middle button = 集火 / 保护 by what it points at.
 ## Writes the hero's virtual controller (hero.gd ctl_*) every frame; the AI writes the same controller.
 ## (split out of the old monolithic main.gd — see docs/架构说明.md)
 
@@ -139,6 +140,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if k == KEY_X:
 				gm.rounds.decline_revive(gm.player)
 				return
+		var order_map := {KEY_1: "gather", KEY_2: "fight", KEY_3: "back", KEY_4: "core"}
+		if gm.orders != null and (order_map.has(k) or k == KEY_F):
+			if k == KEY_F:
+				_order_mark()
+			else:
+				_order(order_map[k])
+			return
 		if SKILL_KEYS.has(k):
 			_begin(str(SKILL_KEYS[k]))
 		elif k == KEY_F6 and bool(gm.last_cfg.get("setup", {}).get("league_watch", false)):
@@ -155,6 +163,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton:
 		if gm.state != C.S.PLAY or gm.paused or shp.shop_open or gm.player == null or gm.autopilot:
 			return
+		if ev.button_index == MOUSE_BUTTON_MIDDLE and ev.pressed and gm.orders != null:
+			_order_mark()
 		if ev.button_index == MOUSE_BUTTON_RIGHT:
 			right_held = ev.pressed
 			if not ev.pressed:
@@ -209,6 +219,49 @@ func _press(s: String) -> void:
 	var err: String = gm.player.press(s)
 	if err != "":
 		_deny(err)
+
+# ------------------------------------------------------------ captain's orders (game/orders.gd)
+func _order(id: String, unit = null) -> void:
+	var err: String = gm.orders.give(id, unit)
+	if err != "":
+		_deny(err)
+		return
+	vw.sfx("select")
+	if not GameSettings.orders_used:        # the first-time hint has done its job
+		GameSettings.orders_used = true
+		GameSettings.save_all()
+
+## F / middle button: an opponent = 集火, a team mate or oneself = 保护. Uses the real mouse position (no hands spread).
+func _order_mark() -> void:
+	var why: String = gm.orders.block_reason()
+	if why != "":
+		_deny(why)
+		return
+	var u = _order_target(vw.aim_point())
+	if u == null:
+		_deny("把鼠标指向对手或队友")
+		return
+	_order("protect" if u.team == gm.player.team else "focus", u)
+
+## the hero the mouse means: the nearest one right at it (visible opponent, team mate, oneself),
+## otherwise the nearest visible opponent within 260
+func _order_target(p: Vector2):
+	var best = null
+	var bd := 1e9
+	for h in gm.heroes:
+		var d: float = p.distance_to(h.position)
+		if not h.dead and gm.visible_to(h, gm.player.team) and d <= h.radius + 60.0 and d < bd:
+			bd = d
+			best = h
+	if best != null:
+		return best
+	bd = 260.0
+	for h in gm.heroes:
+		var d2: float = p.distance_to(h.position)
+		if not h.dead and h.team != gm.player.team and gm.visible_to(h, gm.player.team) and d2 <= bd:
+			bd = d2
+			best = h
+	return best
 
 func _unit_at(p: Vector2, foes_only: bool):
 	var best_u = null

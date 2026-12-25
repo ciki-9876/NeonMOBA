@@ -84,6 +84,10 @@ func critical(tm: int) -> bool:
 	return progress(1 - tm) >= 0.6 or progress(tm) >= 0.75
 
 # ------------------------------------------------------------ words
+## the captain's order "go to the objective" (game/orders.gd "core"): its name on the order bar and what he shouts
+func order_words() -> Array:
+	return ["守核心", "守核心！"]
+
 func win_reason() -> String:
 	return "目标"
 

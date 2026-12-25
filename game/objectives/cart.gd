@@ -112,6 +112,9 @@ func winner() -> int:
 func ahead() -> int:
 	return -1 if absf(s) < EVEN else (0 if s > 0.0 else 1)
 
+func order_words() -> Array:
+	return ["推车", "推车！"]
+
 func win_reason() -> String:
 	return "推到终点"
 

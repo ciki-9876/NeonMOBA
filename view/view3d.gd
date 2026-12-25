@@ -42,6 +42,7 @@ var orb_ring: ShaderMaterial
 var orb_ringq: MeshInstance3D
 var spawn_q: Array = []
 var aim_strip: MeshInstance3D
+var ward_ring: Node3D    # 队长指挥 保护: a dashed mint ring round the protected team mate
 var aim_m: StandardMaterial3D
 var pv_pool: Array = []    # quads of the skill preview (see _sync_preview)
 var sticks: MultiMeshInstance3D
@@ -800,8 +801,7 @@ func _draw_bars() -> void:
 	for h in gm.heroes:
 		if h.dead or not _seen(h) or not hs.has(h):
 			continue
-		var c: Vector2 = cam3.unproject_position(p3(h.position, float(TALL.get(str(h.hid), 1.85)))) / _s2()
-		var o := c + Vector2(-w / 2 + 7, -8)
+		var o := _bar_at(h, w)
 		var col: Color = side_col(h.team) if not h.is_player or hd.bc_watch else Color("6fe39a")
 		bars.draw_style_box(_sb(INK, 5), Rect2(o - Vector2(4, 4), Vector2(w + 8, 18)))
 		var k: float = clampf(h.hp / h.max_hp, 0.0, 1.0)
@@ -839,6 +839,25 @@ func _draw_bars() -> void:
 			if on and tx != null:
 				bars.draw_texture_rect(tx, Rect2(Vector2(x, o.y - 7), Vector2(22, 22)), false)
 				x += 22.0
+	# captain's orders, over every bar: the focus mark and the bubbles, above the names
+	var focus = marked()[0]
+	var taken: Array = []     # every bar with its level badge and name
+	for h in gm.heroes:
+		if not h.dead and _seen(h) and hs.has(h):
+			taken.append(Rect2(_bar_at(h, w) + Vector2(-18, -20), Vector2(w + 24, 34)))
+	if focus != null and not focus.dead and _seen(focus) and hs.has(focus):
+		var tip: Vector2 = _bar_at(focus, w) + Vector2(w / 2.0, -22.0)
+		draw_focus_mark(bars, tip)
+		taken.append(Rect2(tip + Vector2(-13, -16), Vector2(26, 16)))
+	for h in gm.heroes:
+		var say := say_of(h)
+		if say == "" or h.dead or not _seen(h) or not hs.has(h):
+			continue
+		var at: Vector2 = _bar_at(h, w) + Vector2(w / 2.0, -21.0 if h != focus else -40.0)
+		var box := Rect2(at + Vector2(-bubble_width(say) / 2.0, -33), Vector2(bubble_width(say), 33))
+		var up := lift_clear(box, taken, 70.0)
+		taken.append(Rect2(box.position - Vector2(0, up), box.size))
+		draw_bubble(bars, at - Vector2(0, up), say)
 	_draw_reticle()
 	if not gm.rounds.orb.is_empty():
 		var od: Vector2 = cam3.unproject_position(p3(gm.rounds.orb["pos"], 1.75)) / _s2()
@@ -849,6 +868,11 @@ func _draw_bars() -> void:
 		var sz: int = int(q["size"])
 		bars.draw_string_outline(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, 7, Color(0.05, 0.03, 0.13, al))
 		bars.draw_string(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, Color(q["col"], al))
+
+## top left corner of a hero's health bar on the canvas
+func _bar_at(h, w: float) -> Vector2:
+	var c: Vector2 = cam3.unproject_position(p3(h.position, float(TALL.get(str(h.hid), 1.85)))) / _s2()
+	return c + Vector2(-w / 2 + 7, -8)
 
 ## the aiming circle: as wide as the captain's shots scatter at that distance; the dot is where the hero aims right now
 func _draw_reticle() -> void:
@@ -945,6 +969,14 @@ func _match_nodes() -> void:
 	orb_ringq.scale = Vector3(1.05, 1, 1.05)
 	orb_node.add_child(orb_ringq)
 	orb_node.visible = false
+	ward_ring = Node3D.new()
+	cur3.add_child(ward_ring)
+	var dash := K.torus(0.92, 0.075, 6, 6, 0.0, TAU / 16.0)
+	var under_dash := K.torus(0.92, 0.125, 6, 6, -0.03, TAU / 16.0 + 0.03)       # a dark edge: mint alone fades on the light floor
+	for i in 10:
+		for e in [[under_dash, K.glow(Tok.BG1, 1.0), 0.05], [dash, K.glow(Tok.SUPPORT, 1.0), 0.14]]:
+			K.part(ward_ring, e[0], e[1], Vector3(0, e[2], 0), Vector3(0, 36 * i, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ward_ring.visible = false
 	aim_m = K.add_glow(Color(0.6, 0.95, 1.0, 0.16), 1.0)
 	aim_strip = K.part(cur3, K.rbox(Vector3(1.0, 0.005, 0.05), 0.002, 1), aim_m)
 	aim_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1023,6 +1055,11 @@ func _sync_marks() -> void:
 			(c as Node3D).scale = Vector3.ONE * (0.25 + 0.75 * k) * (1.0 + 0.06 * sin(tt * 6.0))
 		for i in 3:
 			(orb_node.get_node("ring%d" % i) as Node3D).rotation += Vector3(0.03, 0.02 + i * 0.01, 0.0)
+	var ward = marked()[1]
+	ward_ring.visible = ward != null and _seen(ward)
+	if ward_ring.visible:
+		ward_ring.position = p3(ward.position)
+		ward_ring.rotation.y = tt * 0.8
 	var h = gm.player
 	var pv: Dictionary = inp.preview() if h != null and not hd.bc_watch else {}
 	_sync_preview(pv)

@@ -374,6 +374,7 @@ func _go(what: String) -> void:
 		match what:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"nolevel": _start_match({"map": 0})
+			"orders": _start_match({"map": 0, "mode": 0})
 			"revive": _start_match({"map": 0})
 			"charge": _practice()
 			"fx": _parade(false)

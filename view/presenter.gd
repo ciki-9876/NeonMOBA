@@ -466,6 +466,98 @@ func _chain_ls() -> LabelSettings:
 		_chain_label = _ls(20, Color(1.0, 0.95, 0.4))
 	return _chain_label
 
+# ============================================================ captain's orders (game/orders.gd): bubbles and marks
+const SAY_TIME := 0.9
+var says := {}           # hero -> {"text", "at": match time}
+var _say_boxes := {}
+
+func order_say(h, text: String) -> void:
+	says[h] = {"text": text, "at": gm.t}
+
+## the bubble over this hero's head right now ("" = none)
+func say_of(h) -> String:
+	var s = says.get(h)
+	return "" if s == null or gm.t - float(s["at"]) > SAY_TIME else str(s["text"])
+
+## [the opponent being focused or null, the team mate being protected or null]
+func marked() -> Array:
+	if gm.orders == null or gm.orders.mark.is_empty():
+		return [null, null]
+	var u = gm.orders.mark["unit"]
+	if not is_instance_valid(u) or u.dead:
+		return [null, null]
+	return [u, null] if gm.orders.mark["id"] == "focus" else [null, u]
+
+## a speech bubble whose tail tip is at `at`: a light block, mint for 收到, yellow for 残了
+func draw_bubble(o: CanvasItem, at: Vector2, text: String) -> void:
+	var bg: Color = Tok.SUPPORT if text == "收到" else (Tok.WARN if text == "残了" else Tok.T1)
+	if not _say_boxes.has(bg):
+		_say_boxes[bg] = UITheme.block(bg, Tok.edge(bg), 9, 0, 2)
+	var w: float = bubble_width(text)
+	o.draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -7), at + Vector2(5, -7), at]), Tok.edge(bg))
+	o.draw_style_box(_say_boxes[bg], Rect2(at + Vector2(-w / 2.0, -33), Vector2(w, 28)))
+	o.draw_string(ui_font, at + Vector2(-w / 2.0, -14), text, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Tok.BG0)
+
+func bubble_width(text: String) -> float:
+	return ui_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 18.0
+
+## how far a bubble box has to move up so that it lies on no health bar, name or earlier bubble (`taken`);
+## 0 when that would take it further than `limit` from its head
+func lift_clear(box: Rect2, taken: Array, limit: float) -> float:
+	var up := 0.0
+	for i in 6:
+		var moved := false
+		for t in taken:
+			if Rect2(box.position - Vector2(0, up), box.size).intersects(t):
+				up = box.end.y - (t as Rect2).position.y + 1.0
+				moved = true
+		if not moved:
+			return up
+		if up > limit:
+			break
+	return 0.0
+
+## the red downward corner over a focused opponent; its tip is at `at`
+func draw_focus_mark(o: CanvasItem, at: Vector2) -> void:
+	var pts := PackedVector2Array([at + Vector2(-11, -14), at + Vector2(11, -14), at])
+	o.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Tok.BG0, 5.0)
+	o.draw_colored_polygon(pts, Tok.LOSE)
+
+## the classic picture: marks and bubbles above the bars, at a constant size on screen
+func _draw_order_marks(o: Node2D, view: Rect2) -> void:
+	if says.is_empty() and marked()[0] == null:
+		return
+	var focus = marked()[0]
+	var s: float = 1.0 / maxf(cam.zoom.x, 0.1)
+	var shown: Array = []
+	var taken: Array = []     # bars with names and levels, in world units
+	for h in gm.heroes:
+		if h.dead or not view.has_point(h.position) or not _seen(h):
+			continue
+		var head: float = 16.0 * h.spr.scale.y if h.spr.vframes == 2 else 0.0
+		var top: float = -maxf(_foot(h), head) - 16.0
+		var named: bool = hd.bc_watch or h.team != _viewer()
+		taken.append(Rect2(h.position + Vector2(-56, top - (16.0 if named else 2.0)), Vector2(96, 28.0 if named else 14.0)))
+		shown.append([h, h.position + Vector2(0, top - (18.0 if named else 4.0))])
+	for e in shown:
+		if e[0] == focus:
+			taken.append(Rect2(e[1] + Vector2(-13, -16) * s, Vector2(26, 16) * s))
+	for e in shown:
+		var h = e[0]
+		var at: Vector2 = e[1]
+		var text := say_of(h)
+		if h == focus:
+			o.draw_set_transform(at, 0.0, Vector2(s, s))
+			draw_focus_mark(o, Vector2.ZERO)
+			at.y -= 18.0 * s
+		if text != "":
+			var box := Rect2(at + Vector2(-bubble_width(text) / 2.0, -33) * s, Vector2(bubble_width(text), 33) * s)
+			var up := lift_clear(box, taken, 70.0 * s)
+			taken.append(Rect2(box.position - Vector2(0, up), box.size))
+			o.draw_set_transform(at - Vector2(0, up), 0.0, Vector2(s, s))
+			draw_bubble(o, Vector2.ZERO, text)
+		o.draw_set_transform(Vector2.ZERO)
+
 # ============================================================ drawing
 func _draw_floor() -> void:
 	if gm.state == C.S.MENU or gm.state == C.S.SELECT:
@@ -520,6 +612,14 @@ func _draw_minimap() -> void:
 		m.draw_circle(c + h.position * k, 5.0 if h.is_player else 3.5, col)
 		if h.is_player:
 			m.draw_arc(c + h.position * k, 7.0, 0, TAU, 16, Color.WHITE, 1.5)
+	var mk := marked()
+	if mk[0] != null and _seen(mk[0]):
+		var fp: Vector2 = c + mk[0].position * k
+		m.draw_colored_polygon(PackedVector2Array([fp + Vector2(-6, -13), fp + Vector2(6, -13), fp + Vector2(0, -4)]), Tok.LOSE)
+	if mk[1] != null:
+		var wp: Vector2 = c + mk[1].position * k
+		for i in 4:
+			m.draw_arc(wp, 9.5, TAU * i / 4.0, TAU * i / 4.0 + 0.9, 6, Tok.SUPPORT, 2.0)
 	var vr := Rect2(c + (cam.get_screen_center_position() - Vector2(640, 360) / cam.zoom.x) * k, Vector2(1280, 720) / cam.zoom.x * k).intersection(Rect2(c - Vector2(84, 84), Vector2(168, 168)))
 	m.draw_rect(vr, Color(1, 1, 1, 0.35), false, 1.0)
 
@@ -539,6 +639,7 @@ func _draw_overlay() -> void:
 	for h in gm.heroes:
 		if h.dead or not view.has_point(h.position) or not _seen(h): continue
 		_draw_hero(o, h, tick)
+	_draw_order_marks(o, view)
 	if inp.selected != null and is_instance_valid(inp.selected) and inp.selected != gm.player and not inp.selected.dead:
 		o.draw_arc(inp.selected.position, inp.selected.radius + 10.0, 0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 2.5)
 	if gm.player != null and not gm.player.dead and gm.mode == C.M.ROUNDS:
@@ -560,6 +661,11 @@ func _draw_under() -> void:
 	for h in gm.heroes:
 		if not h.dead and _seen(h):
 			_draw_base(o, h)
+	var ward = marked()[1]
+	if ward != null and _seen(ward):          # 保护: a dashed mint ring round the feet
+		for i in 10:
+			var a0: float = TAU * i / 10.0 + tick * 0.8
+			o.draw_arc(ward.position, _foot(ward) + 16.0, a0, a0 + TAU / 17.0, 6, Tok.SUPPORT, 5.0)
 
 ## hero base: removed 2026-12-03 (the side is read from the health bar). Kept as a hook for the ground layer.
 func _draw_base(_o: Node2D, _h) -> void:
@@ -746,6 +852,7 @@ func _popup_done(l: Label) -> void:
 
 # ============================================================ lifecycle handlers (split from match code)
 func _v_world_cleared() -> void:
+	says.clear()
 	for c in fx.get_children():
 		c.queue_free()
 	popups = 0

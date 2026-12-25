@@ -7,6 +7,9 @@ extends RefCounted
 ##   engage_ok : whether the backline may commit (the frontline is in, or we are being dived)
 ##   front   : where the frontline stands; carries and supports form up behind it
 
+## The captain's orders (game/orders.gd) change none of the reading below: order_slot() only answers where a team mate
+## who follows an order stands; team mates who have not reacted yet, and everyone after it ran out, use the plan as usual.
+
 ## D41 tuning (decision): misread of a fight = exp(N(0, team decide_err × JUDGE_K)); retreat below RETREAT_POWER × their power
 const JUDGE_K := 1.2
 const RETREAT_POWER := 0.4
@@ -216,14 +219,7 @@ func slot(h) -> Vector2:
 		return bc - enemy_dir * br * 0.5 - side * br * 0.8
 	if not obj.is_empty() and bool(obj["open"]) and intent != "retreat":
 		# round mode, core open: everybody stands inside the core (capture needs presence)
-		var core: Vector2 = obj["pos"]
-		var r: float = g.rounds.obj.radius() * 0.55
-		match h.role():
-			"tank":
-				return core + enemy_dir * r * 0.5
-			"carry":
-				return core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
-		return core + back * r + side * r * 0.5 * float(idx)
+		return _core_slot(h, obj["pos"])
 	match h.role():
 		"tank":
 			return front + enemy_dir * (60.0 if intent == "fight" else 0.0)
@@ -231,6 +227,52 @@ func slot(h) -> Vector2:
 			var rng: float = minf(h.atk_range() * 0.8, 380.0)
 			return front + back * maxf(120.0, rng) + side * 90.0 * float(idx)
 	return front + back * 360.0 + side * 70.0 * float(idx)
+
+func _core_slot(h, core: Vector2) -> Vector2:
+	var back := -enemy_dir
+	var side := back.orthogonal()
+	var idx: int = int(h.uid % 3) - 1
+	var r: float = g.rounds.obj.radius() * 0.55
+	match h.role():
+		"tank":
+			return core + enemy_dir * r * 0.5
+		"carry":
+			return core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
+	return core + back * r + side * r * 0.5 * float(idx)
+
+## where a team mate who follows the captain's order `id` stands (gather / back / core / protect).
+## No random numbers here: _stage() draws one, so the core order uses the map's default staging point.
+func order_slot(h, id: String) -> Vector2:
+	var back := -enemy_dir
+	var side := back.orthogonal()
+	var obj: Dictionary = g.objective(team)
+	var home: Vector2 = g.home_pos(team)
+	var p: Vector2 = front
+	match id:
+		"gather":
+			var cap: Vector2 = g.player.position
+			match h.role():
+				"tank": p = cap + enemy_dir * 90.0
+				"carry": p = cap + back * 110.0 + side * 70.0
+				_: p = cap + back * 110.0 - side * 70.0
+		"back":
+			p = home.lerp(obj["stage"] if not obj.is_empty() else Vector2.ZERO, 0.5)
+		"core":
+			if not obj.is_empty() and bool(obj["open"]):
+				return _core_slot(h, obj["pos"])
+			var stage: Vector2 = obj["stage"] if not obj.is_empty() else front
+			match h.role():
+				"tank": p = stage + enemy_dir * 60.0
+				"carry": p = stage + side * 80.0
+				_: p = stage - side * 80.0
+		"protect":
+			var ward = g.orders.mark["unit"]
+			var foe = g.nearest_foe_hero(team, ward.position)
+			var dir: Vector2 = (foe.position - ward.position).normalized() if foe != null else enemy_dir
+			p = ward.position + dir * 110.0 if h.role() == "tank" else ward.position - dir * 160.0
+	if g.terrain != null:
+		p = g.terrain.push_out(p, 30.0)
+	return p
 
 # ------------------------------------------------------------ terrain: lanes, memory, brush checks
 func _team_aware() -> float:

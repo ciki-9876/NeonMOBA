@@ -16,6 +16,7 @@ const Profiles = preload("res://game/profiles.gd")
 const RunesDB = preload("res://game/runes_db.gd")
 const Growth = preload("res://game/league/growth.gd")
 const Hands = preload("res://game/hands.gd")
+const Orders = preload("res://game/orders.gd")
 const Terrain = preload("res://game/terrain.gd")
 const Maps = preload("res://game/maps.gd")
 const Commentary = preload("res://game/league/commentary.gd")
@@ -74,6 +75,7 @@ var brains := {}
 var last_cfg := {}
 var hands = null                  # game/hands.gd: the captain's abilities on the player's own hands (D35)
 var hands_ai := false
+var orders = null                 # game/orders.gd: the captain's commands to the team mates; null = none in this match
 var last_seen := {}
 ## display names of team 0 / team 1 (league matches pass the real team names)
 var team_names := ["霓虹队", "赤潮队"]
@@ -128,6 +130,7 @@ func _clear_world() -> void:
 	player = null
 	rounds = null
 	hands = null
+	orders = null
 	last_seen = {}
 	terrain = null
 	brains = {}
@@ -233,9 +236,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	if bool(setup.get("hands", false)) and player != null and (human or hands_ai):
 		hands = Hands.new()
 		hands.setup(setup.get("hands_profile", player.profile), str(player.hid), match_seed if hands_ai else -1)
-		for h2 in heroes:
-			if h2.team == player.team and h2 != player and h2.ai != null:
-				h2.ai.engage_delay *= hands.follow
+		_lead_team()
 	brains = {}
 	for tm in [first, 1 - first]:
 		brains[tm] = TeamAI.new()
@@ -250,6 +251,9 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	rounds.practice = bool(setup.get("practice", false))
 	rounds.foe_hp = float(setup.get("foe_hp", 1.0))
 	rounds.start_map()
+	if bool(setup.get("orders", true)) and not rounds.practice:
+		orders = Orders.new()
+		orders.setup(self, bool(setup.get("orders_ai", false)))
 	if rounds.practice:           # the training dummy: stands still, takes whatever you give it
 		for hh in heroes:
 			if hh.team == 1:
@@ -332,7 +336,15 @@ func _give_control(h: Hero) -> void:
 	h.is_player = true
 	if hands != null:
 		hands.setup(h.profile, str(h.hid))
+		_lead_team()
 	autopilot = false
+
+## D35: the captain's 决断 sets how fast the team mates follow him. Kept on their AI (hero_ai.gd lead_mult), so it
+## survives the profile being read again when the pressure changes. The captain's orders use it too.
+func _lead_team() -> void:
+	for h2 in heroes:
+		if h2.team == player.team and h2.ai != null:
+			h2.ai.set_lead(hands.follow if h2 != player else 1.0)
 
 ## telegraphed areas and skillshots of the other team, for AI dodging (kit.threats())
 func threats_for(tm: int) -> Array:
@@ -988,6 +1000,8 @@ func set_autopilot(on: bool) -> void:
 		if not player.profile.is_empty():
 			ai.apply_profile(player.profile)
 		player.ai = ai
+	if on and orders != null:
+		orders.clear()
 
 ## heroes act one after another inside a step; which team goes first alternates, so neither side has the first word (D52)
 var _order_a: Array = []
@@ -1009,6 +1023,8 @@ func step(d: float) -> void:
 	_update_vis()
 	_apply_auras()
 	if state == C.S.PLAY:
+		if orders != null:
+			orders.tick()
 		for tm in brains:
 			brains[tm].update(d)
 		for h in order:
@@ -1101,6 +1117,11 @@ func slash_fx(h, tgt, strong: bool) -> void:
 func swing_fx(h, dir: Vector2, strong: bool) -> void:
 	if vw != null:
 		vw.swing_fx(h, dir, strong)
+
+## a short line over a hero's head (captain commands)
+func order_say(h, text: String) -> void:
+	if vw != null:
+		vw.order_say(h, text)
 
 func toast(text: String, col := Color.WHITE, dur := 4.0) -> void:
 	if hd != null:
