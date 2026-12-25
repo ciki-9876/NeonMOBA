@@ -19,6 +19,7 @@ var crowd_m: Array = []
 var gem_m: ShaderMaterial
 var gem: Node3D
 var rings: Array = []
+var lift := 0.0
 var motes: GPUParticles3D
 
 static func has(map_id: String) -> bool:
@@ -181,6 +182,8 @@ func _core() -> void:
 	for i in 4:                        # splinters that circle it
 		var s := K.part(gem, K.crystal(0.075, 0.16, 0.11, 5), gem_m, Vector3(cos(TAU * i / 4.0) * 0.66, 0.12 * (1 if i % 2 == 0 else -1), sin(TAU * i / 4.0) * 0.66), Vector3(18, 0, 14))
 		s.layers = 2
+	for c in gem.get_children():
+		c.set_meta("y0", (c as Node3D).position.y)
 	rings = []
 	for k in 2:
 		var rg := K.pivot(cn, Vector3(0, 1.75, 0))
@@ -261,6 +264,17 @@ func step(d: float) -> void:
 	if absf(ow) > 0.02:
 		own = own.lerp(vw.side_col(0 if ow > 0 else 1), clampf(absf(ow) * 1.6, 0.0, 0.85))
 	gem_m.set_shader_parameter("own", own)
+	# the heart rises out of the way while somebody stands under it
+	var near := false
+	for h in gm.heroes:
+		if not h.dead and h.position.distance_to(gm.rounds.obj.pos()) < 150.0:
+			near = true
+	lift = lerpf(lift, 1.25 if near else 0.0, 1.0 - exp(-5.0 * d))
+	for c in gem.get_children():
+		(c as Node3D).position.y = float(c.get_meta("y0")) + lift
+	for r in rings:
+		(r as Node3D).position.y = 1.75 + lift * 1.15
+		(r as Node3D).scale = Vector3.ONE * (1.0 - 0.22 * lift)
 	var open: bool = gm.rounds.obj.is_open()
 	rings[0].rotation = Vector3(0.45 + 0.1 * sin(tt * 0.7), tt * (1.1 if open else 0.35), 0.0)
 	rings[1].rotation = Vector3(-0.55, -tt * (0.8 if open else 0.25), 0.3 + 0.1 * sin(tt * 0.9))

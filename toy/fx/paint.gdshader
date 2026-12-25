@@ -18,6 +18,7 @@ uniform float e = 1.9;           // brightness
 uniform float body = 1.0;        // 1 covers what is behind it, 0 = only light
 uniform float halo = 0.6;
 uniform float a0 = 0.0;
+uniform float soft = 1.0;        // < 1 when many effects are on the screen
 uniform vec3 a = vec3(0.0);
 uniform vec3 b = vec3(1.0, 0.0, 0.0);
 uniform float w = 0.5;
@@ -73,6 +74,6 @@ void fragment() {
 	c = mix(c, c1, edge * 0.7);
 	float al = smoothstep(0.02, 0.30, heat);
 	vec3 glow = c1 * s.b * s.b * halo * show * (1.0 - out_k) * (0.8 + birth);
-	ALBEDO = c * al * mix(e * 0.75, e * 1.25, smoothstep(0.5, 1.0, q)) + glow;
-	ALPHA = clamp(al * body, 0.0, 1.0);
+	ALBEDO = (c * al * mix(e * 0.75, e * 1.25, smoothstep(0.5, 1.0, q)) + glow) * soft;
+	ALPHA = clamp(al * body * soft, 0.0, 1.0);
 }

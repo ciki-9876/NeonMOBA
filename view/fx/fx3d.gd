@@ -406,6 +406,8 @@ func _paint(name: String, mode: int, key: String, mesh: Callable, prio: int, lif
 	_put(e, life, p, pal, o, PAINT)
 	e.m.set_shader_parameter("tex", pic(name))
 	e.m.set_shader_parameter("mode", mode)
+	# in a full team fight every single piece steps back a little, so that the heroes stay in front
+	e.m.set_shader_parameter("soft", clampf(1.0 - (live.size() - 16) / 60.0, 0.45, 1.0))
 	e.m.render_priority = int(o.get("prio", prio))
 	return e
 

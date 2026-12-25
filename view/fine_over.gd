@@ -59,7 +59,7 @@ func pop(pos: Vector2, text: String, style: String) -> void:
 	if pops.size() > 30:
 		pops.pop_front()
 	var side: float = vw.rng.randf_range(-1.0, 1.0)
-	pops.append({"p": vw.p3(pos, 1.62), "at": pos, "t": 0.0, "v": int(raw) if raw.is_valid_int() else 0, "text": text.trim_suffix("!") if key != "" else text, "col": col, "size": size, "dx": side * 26.0 + (18.0 if side > 0 else -18.0), "key": key,
+	pops.append({"p": vw.p3(pos, 1.62 if key != "" else 2.25), "at": pos, "t": 0.0, "v": int(raw) if raw.is_valid_int() else 0, "text": text.trim_suffix("!") if key != "" else text, "col": col, "size": size, "dx": side * 26.0 + (18.0 if side > 0 else -18.0), "key": key,
 		"life": 0.80 if key != "" else 1.0, "low": style == "heal"})
 
 func draw_pops(o: CanvasItem) -> void:
