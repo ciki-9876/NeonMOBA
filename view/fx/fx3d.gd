@@ -9,6 +9,8 @@ const SH := {
 	"decal": preload("res://toy/fx/decal.gdshader"), "puff": preload("res://toy/fx/puff.gdshader"), "spark": preload("res://toy/fx/spark.gdshader"),
 	"spike": preload("res://toy/fx/spike.gdshader"), "spike_line": preload("res://toy/fx/spike_line.gdshader"), "ribbon": preload("res://toy/fx/ribbon.gdshader"),
 	"flash": preload("res://toy/fx/flash.gdshader"), "slash": preload("res://toy/fx/slash.gdshader"), "wall": preload("res://toy/fx/wall.gdshader"), "dome": preload("res://toy/fx/dome.gdshader")}
+const NOISE := preload("res://toy/fx/noise.png")
+const CRACKS := preload("res://toy/fx/cracks.png")
 const HUGE := AABB(Vector3(-40, -10, -40), Vector3(80, 30, 80))
 const MAX_LIVE := 420          # far above a full team fight (about 150); a guard, not a budget
 # kinds of the ground shader
@@ -68,6 +70,11 @@ var pools := {}
 var rng := RandomNumberGenerator.new()
 var _mesh := {}
 var made := 0
+
+func _init() -> void:
+	for x in SH:
+		(SH[x] as Shader).set_default_texture_parameter("fx_noise", NOISE)
+		(SH[x] as Shader).set_default_texture_parameter("fx_cracks", CRACKS)
 
 # ============================================================ running
 func step(d: float) -> void:

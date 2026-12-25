@@ -101,6 +101,10 @@ func _build_env() -> void:
 	fst.f = fxl
 	fst.sk = fsk
 	fst.vw = self
+	# one frame with every effect in it while the main menu is up: the graphics card compiles the shaders then, not when a match starts
+	if toy:
+		fxl.warm()
+		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func build_above(world: Node2D) -> void:
 	super(world)
@@ -657,9 +661,11 @@ var _q_t := 0.0
 var _q_n := 0
 var _q_prev := 0.0
 var _q_fail := 0
+var _q_skip := 2.0             # the first seconds of a match load things: they say nothing about the speed of the computer
 func _adapt(delta: float) -> void:
 	var d: float = delta / maxf(Engine.time_scale, 0.01)
-	if d > 0.2 or _q_fail >= 2:            # a hitch (loading, window moved) is not a slow computer
+	_q_skip = maxf(0.0, _q_skip - d)
+	if d > 0.1 or _q_skip > 0.0 or _q_fail >= 2:            # a hitch (loading, window moved) is not a slow computer
 		return
 	_q_t += d
 	_q_n += 1
@@ -934,6 +940,7 @@ func _reset3() -> void:
 	_build_arena()
 	_match_nodes()
 	fxl.warm()
+	_q_skip = 2.0
 	_built = true
 
 ## markers that belong to one match: spawn circles, the energy orb, the aim strip

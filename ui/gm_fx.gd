@@ -16,6 +16,8 @@ var auto := true
 var loaded := -1              # which six heroes are on the stage
 var lbl: Label
 var auto_btn: Button
+var stat: Label               # 六人齐放: what the last round of ultimates cost
+var frames: Array = []        # seconds of every frame since the last throw
 
 func setup(a, together: bool) -> void:
 	app = a
@@ -28,9 +30,11 @@ func _ready() -> void:
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	p.offset_top = 92
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var col := VBoxContainer.new()
+	p.add_child(col)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Tok.SP_8)
-	p.add_child(row)
+	col.add_child(row)
 	lbl = Kit.label("", "LabelH")
 	lbl.custom_minimum_size = Vector2(270, 0)
 	row.add_child(lbl)
@@ -44,12 +48,23 @@ func _ready() -> void:
 			auto_btn.text = "停在这个" if auto else "自动播放")
 		row.add_child(auto_btn)
 	else:
-		row.add_child(Kit.button("换一组英雄", "", func() -> void: _go(18)))
+		row.add_child(Kit.button("换一组英雄", "", func() -> void:
+			frames.clear()
+			_go(18)))
+		var hide_btn := Kit.button("隐藏特效")
+		hide_btn.pressed.connect(func() -> void:
+			var fx: Node3D = app.vw.fxl
+			fx.visible = not fx.visible
+			hide_btn.text = "隐藏特效" if fx.visible else "显示特效")
+		row.add_child(hide_btn)
+		stat = Kit.label("正在量第一轮…", "LabelHint")
+		col.add_child(stat)
 	row.add_child(Kit.button("结束", "", stop))
 	_go(0)
 
 func stop() -> void:
 	queue_free()
+	app.vw.fxl.visible = true
 	app.gm.god = false
 	app.mnu._show_menu()
 
@@ -105,9 +120,28 @@ func _cast(h, s: String) -> void:
 	h.ctl_aim = aim
 	h._finish_cast(s, h.soft_target(s), aim, 1.0)
 
+## the cost of one round: average, the slow end, and how sharp the 3D picture is drawn at the moment (view3d.gd _adapt)
+func _report() -> void:
+	if frames.size() < 10:
+		return
+	var sum := 0.0
+	for x in frames:
+		sum += x
+	var a: Array = frames.duplicate()
+	a.sort()
+	var sharp: float = app.vw.sv.scaling_3d_scale
+	stat.text = "上一轮：平均 %.1f 毫秒 · 最慢的 1/20 在 %.1f 毫秒以上 · 最慢一帧 %.1f · 清晰度 %d%%%s" % [
+		sum / a.size() * 1000.0, a[int(a.size() * 0.95)] * 1000.0, a[-1] * 1000.0, roundi(sharp * 100.0), "" if app.vw.fxl.visible else " · 特效已隐藏"]
+	print("六人齐放 第 %d 组 " % (i / 18 + 1), stat.text)
+	frames.clear()
+
 func _process(d: float) -> void:
 	var gm = app.gm
+	if all_at_once and t > 0.45:
+		frames.append(d / maxf(Engine.time_scale, 0.01))
 	if t == 0.0:
+		if all_at_once:
+			_report()
 		_stage()
 		if all_at_once:
 			lbl.text = "六人齐放大招（按 F3 看帧率）"
