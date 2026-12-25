@@ -2,7 +2,7 @@ extends SceneTree
 ## 技能特效取图：在真实对局里让一个英雄把右键、Q、R 各放一次，按时间拼成一张图（一行一个技能）。
 ##   xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 60 --script res://sim/shots_fx.gd -- --heroes ember,frost --out /tmp/fx [--skills w,q,r] [--times 0.05,0.15,...] [--foe 1]
 const C = preload("res://game/consts.gd")
-var opt := {"heroes": "ember", "skills": "w,q,r", "times": "0.03,0.12,0.25,0.45,0.75,1.2", "out": "/tmp/fx", "map": "core_open", "chg": "1.0", "w": "330", "h": "300", "foe": "0"}
+var opt := {"heroes": "ember", "skills": "w,q,r", "times": "0.03,0.12,0.25,0.45,0.75,1.2", "out": "/tmp/fx", "map": "core_open", "chg": "1.0", "w": "330", "h": "300", "foe": "0", "fine": "0"}
 var main: Node
 var f := 0
 var list: Array = []
@@ -27,6 +27,7 @@ func _initialize() -> void:
 	GameSettings.path = "user://settings_fx.cfg"
 	GameSettings.load_all()
 	GameSettings.classic_view = false
+	GameSettings.fine_art = str(opt["fine"]) == "1"
 	root.size = Vector2i(1000, 562)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

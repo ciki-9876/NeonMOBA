@@ -76,6 +76,7 @@ func setup(hero, view, parent: Node3D) -> void:
 	rng.seed = 77 + int(h.uid)
 	n = Rig.make(id)
 	parent.add_child(n)
+	n.scale *= 1.12                 # a little larger than the old figures: they are read from above
 	base_scale = n.scale.x
 	sk = n.find_children("*", "Skeleton3D", true, false)[0]
 	meshes = n.find_children("*", "MeshInstance3D", true, false)

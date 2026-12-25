@@ -8,7 +8,7 @@ uniform vec3 shade : source_color = vec3(0.56, 0.50, 0.86);
 uniform vec3 ally : source_color = vec3(0.31, 0.78, 1.0);
 uniform vec3 foe : source_color = vec3(1.0, 0.36, 0.46);
 uniform vec3 mid : source_color = vec3(0.72, 0.56, 1.0);
-uniform float bright = 0.80;
+uniform float bright = 0.50;
 uniform float t = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }

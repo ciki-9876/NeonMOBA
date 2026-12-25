@@ -8,7 +8,8 @@ const K := preload("res://toy/kit.gd")
 const SH := {
 	"decal": preload("res://toy/fx/decal.gdshader"), "puff": preload("res://toy/fx/puff.gdshader"), "spark": preload("res://toy/fx/spark.gdshader"),
 	"spike": preload("res://toy/fx/spike.gdshader"), "spike_line": preload("res://toy/fx/spike_line.gdshader"), "ribbon": preload("res://toy/fx/ribbon.gdshader"),
-	"flash": preload("res://toy/fx/flash.gdshader"), "slash": preload("res://toy/fx/slash.gdshader"), "wall": preload("res://toy/fx/wall.gdshader"), "dome": preload("res://toy/fx/dome.gdshader")}
+	"flash": preload("res://toy/fx/flash.gdshader"), "slash": preload("res://toy/fx/slash.gdshader"), "wall": preload("res://toy/fx/wall.gdshader"), "dome": preload("res://toy/fx/dome.gdshader"),
+	"paint": preload("res://toy/fx/paint.gdshader"), "smoke": preload("res://toy/fx/smoke.gdshader")}
 const NOISE := preload("res://toy/fx/noise.png")
 const CRACKS := preload("res://toy/fx/cracks.png")
 const HUGE := AABB(Vector3(-40, -10, -40), Vector3(80, 30, 80))
@@ -393,6 +394,56 @@ func dome(kind: int, p: Vector3, r: float, life: float, pal: Array, o := {}) -> 
 	_put(e, life, p, pal, o, {"al0": 1.0, "hit": 0.0, "grow": 0.15})
 	e.m.set_shader_parameter("kind", kind)
 	e.n.scale = Vector3(r, r * float(o.get("tall", 1.0)), r)
+	return e
+
+# ------------------------------------------------------------ painted pictures (the new look, tools/gen_fx_paint.py)
+func pic(name: String) -> Texture2D:
+	return load("res://art/fx/paint_%s.png" % name)
+
+const PAINT := {"grow": 0.12, "from": 0.35, "spin": 0.0, "hold": 0.35, "wipe": 0.0, "e": 1.9, "body": 1.0, "halo": 0.6, "a0": 0.0}
+func _paint(name: String, mode: int, key: String, mesh: Callable, prio: int, life: float, p: Vector3, pal: Array, o: Dictionary) -> El:
+	var e := _geo(key, "paint", mesh, prio)
+	_put(e, life, p, pal, o, PAINT)
+	e.m.set_shader_parameter("tex", pic(name))
+	e.m.set_shader_parameter("mode", mode)
+	e.m.render_priority = int(o.get("prio", prio))
+	return e
+
+## painted on the ground, r = its real radius
+func ground(name: String, p: Vector3, r: float, life: float, pal: Array, o := {}) -> El:
+	var e := _paint(name, 0, "pg", _plane, -1, life, Vector3(p.x, float(o.get("y", 0.05)), p.z), pal, o)
+	e.n.scale = Vector3(r * 2.0, 1.0, r * 2.0)
+	e.n.rotation = Vector3(0, float(o.get("rot", 0.0)), 0)
+	return e
+
+## a picture that faces the camera
+func card(name: String, p: Vector3, size: float, life: float, pal: Array, o := {}) -> El:
+	var e := _paint(name, 1, "pc", _plane2, 3, life, p, pal, o)
+	e.n.scale = Vector3(size, size * float(o.get("tall", 1.0)), size)
+	return e
+
+## a brush stroke from a to b
+func stroke(a: Vector3, b: Vector3, w: float, life: float, pal: Array, o := {}) -> El:
+	var e := _paint(str(o.get("pic", "stroke")), 2, "ps", _plane2, 2, life, Vector3.ZERO, pal, {"wipe": 0.30, "hold": 0.25}.merged(o, true))
+	e.m.set_shader_parameter("w", w)
+	span(e, a, b)
+	return e
+
+## the cut of a blade: an arc round p
+func cut(p: Vector3, yaw: float, reach: float, arc: float, life: float, pal: Array, o := {}) -> El:
+	var e := _paint("cut", 3, "pk", func() -> Mesh: return _once("strip", _strip), 2, life, p, pal, {"wipe": 0.35, "hold": 0.22, "halo": 0.35}.merged(o, true))
+	e.m.set_shader_parameter("reach", reach)
+	e.m.set_shader_parameter("arc", arc)
+	e.m.set_shader_parameter("inner", float(o.get("inner", 0.35)))
+	e.m.set_shader_parameter("flip", float(o.get("flip", 0.0)))
+	e.n.rotation = Vector3(float(o.get("rx", 0.0)), -yaw, float(o.get("rz", 0.0)))
+	return e
+
+func smoke(p: Vector3, n: int, life: float, pal: Array, o := {}) -> El:
+	n = bucket(n)
+	var e := _geo("smoke%d" % n, "smoke", func() -> MultiMesh: return _once("smoke%d" % n, func() -> MultiMesh: return _cloud(_plane2(), n)), 0)
+	_put(e, life + float(o.get("stagger", 0.06)), p, pal, o.merged({"life": life}), {"life": 0.7, "spread": 1.2, "hollow": 0.0, "up": 0.35, "size": 0.7, "cone": 3.2, "yaw": 0.0, "stagger": 0.06, "dens": 0.7})
+	e.m.set_shader_parameter("tex", pic("smoke"))
 	return e
 
 ## a small model (fx_props.gd). tick(el, delta) moves it

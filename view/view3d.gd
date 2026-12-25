@@ -24,9 +24,11 @@ var core_beam: MeshInstance3D
 var core_light: OmniLight3D
 var hs := {}             # hero -> {"n": Node3D, "base": mat, ...}
 const FineStage := preload("res://view/fine_stage.gd")
+const FineOver := preload("res://view/fine_over.gd")
 const RigHero := preload("res://view/rig_hero.gd")
 const FxT := preload("res://view/fx/fx3d.gd")
 const FxSkills := preload("res://view/fx/fx_skills.gd")
+const FxFine := preload("res://view/fx/fx_fine.gd")
 const FxStatus := preload("res://view/fx/fx_status.gd")
 var fxl: FxT                 # the effect library (view/fx/)
 var fsk: FxSkills
@@ -99,7 +101,7 @@ func _build_env() -> void:
 	w3.add_child(arena)
 	fxl = FxT.new()
 	w3.add_child(fxl)
-	fsk = FxSkills.new()
+	fsk = FxFine.new() if GameSettings.fine_art else FxSkills.new()
 	fsk.f = fxl
 	fsk.vw = self
 	fst = FxStatus.new()
@@ -166,15 +168,16 @@ var env3: Environment
 var sun3: DirectionalLight3D
 var fill3: DirectionalLight3D
 var _curve3: Texture
+var fover: FineOver = null    # bars and numbers of the new look
 var fine: FineStage = null    # the arena of the new look, null = the look of today
 
 ## light and colour of the whole picture: today's, or the ones of the new look
 func _grade(on: bool) -> void:
 	env3.ambient_light_color = Color("c9c6f6") if on else Color("b3a9f2")
-	env3.ambient_light_energy = 0.50 if on else 0.70
+	env3.ambient_light_energy = 0.46 if on else 0.70
 	env3.adjustment_color_correction = null if on else _curve3
-	env3.adjustment_saturation = 1.08 if on else 1.04
-	env3.adjustment_contrast = 1.05 if on else 1.03
+	env3.adjustment_saturation = 1.20 if on else 1.04
+	env3.adjustment_contrast = 1.10 if on else 1.03
 	env3.glow_intensity = 0.42 if on else 0.62
 	env3.fog_density = 0.0045 if on else 0.0105
 	env3.background_color = Color("1b1445") if on else Color("191337")
@@ -185,6 +188,10 @@ func _grade(on: bool) -> void:
 
 func _build_arena() -> void:
 	fine = null
+	fover = null
+	if GameSettings.fine_art:
+		fover = FineOver.new()
+		fover.vw = self
 	_grade(false)
 	if GameSettings.fine_art and FineStage.has(gm.map_id):
 		for c in arena.get_children():
@@ -930,6 +937,9 @@ func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter 
 	if not toy:
 		super(pos, text, style, _always, jitter)
 		return
+	if fover != null:
+		fover.pop(pos, text, style)
+		return
 	var col := Color.WHITE
 	var size := 20
 	match style:
@@ -964,6 +974,9 @@ func _draw_bars() -> void:
 	var w := 76.0
 	for h in gm.heroes:
 		if h.dead or not _seen(h) or not hs.has(h):
+			continue
+		if fover != null:
+			fover.bar(bars, h, w)
 			continue
 		var o := _bar_at(h, w)
 		var col: Color = side_col(h.team) if not h.is_player or hd.bc_watch else Color("6fe39a")
@@ -1033,6 +1046,8 @@ func _draw_bars() -> void:
 	for q in mem_say:
 		var ms: Vector2 = to_screen(q[0], 0.1)
 		_label(ms + Vector2(-90, 6), str(q[1]), 180, 18, Tok.MEMORY)
+	if fover != null:
+		fover.draw_pops(bars)
 	for q in pop:
 		var pp: Vector2 = cam3.unproject_position(q["p"]) / _s2() + Vector2(0, -44.0 * (1.0 - pow(1.0 - minf(float(q["t"]) / 0.6, 1.0), 3.0)))
 		var al: float = clampf((0.75 - float(q["t"])) / 0.35, 0.0, 1.0)
@@ -1404,6 +1419,8 @@ func frame(delta: float) -> void:
 		core_beam.visible = r.obj.is_open()
 		(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
 		(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07
+	if fover != null:
+		fover.step(delta)
 	var keep := []
 	for q in pop:
 		q["t"] = float(q["t"]) + delta
@@ -1411,7 +1428,7 @@ func frame(delta: float) -> void:
 			keep.append(q)
 	pop = keep
 	# the 3D camera frames what the 2D camera frames
-	var wide: float = 12.8 / maxf(_zoom, 0.1) * cam_scale
+	var wide: float = 12.8 / maxf(_zoom, 0.1) * cam_scale * (0.90 if fine != null else 1.0)
 	var dist: float = wide / (2.0 * tan(deg_to_rad(cam_fov * 0.5)) * 16.0 / 9.0)
 	var tg := p3(cam.get_screen_center_position(), 0.3) + Vector3(0, 0, 0.55)
 	var sh := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * (gm.shake if FxPrefs.shake else 0.0) * 0.006

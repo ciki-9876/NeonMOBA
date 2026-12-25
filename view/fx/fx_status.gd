@@ -79,6 +79,13 @@ func _at(e: Fx.El, h, y := 0.0) -> Fx.El:
 	e.tick = func(x: Fx.El, _d: float) -> void: x.n.position = Sk.P(h.position, y0)
 	return e
 
+## the mark on the ground under a hero: a drawn circle, in the new look the painted sign of the hero
+const SIGN := {"aegis": "wave", "blade": "moon", "lumen": "sun"}
+func _sign(id: String, p: Vector3, r: float, c: Array, n: float, spin: float) -> Fx.El:
+	if GameSettings.fine_art and SIGN.has(id):
+		return f.ground(SIGN[id], p, r, 1.0, c, {"held": true, "spin": spin, "from": 1.5, "grow": 0.22, "e": 1.3, "body": 0.5})
+	return f.decal(Fx.CIRCLE, p, r, 1.0, c, {"held": true, "n": n, "spin": spin, "grow": 0.2})
+
 func sync(h, vis: bool, top: float) -> void:
 	if not on.has(h):
 		on[h] = {}
@@ -129,7 +136,7 @@ func sync(h, vis: bool, top: float) -> void:
 	_want(h, "regen", vis and bf.has("regen") and float(bf["regen"]["t"]) > AURA, func() -> Fx.El:
 		return _at(f.sparks(p, "plus", 4, 1.0, sk.pal("_heal"), {"held": true, "loop": 1.0, "speed": 0.05, "up": 1.7, "grav": 0.0, "r0": 0.6, "face": 2.0, "size": 1.0}), h))
 	_want(h, "dr", vis and bf.has("dr") and float(bf["dr"]["t"]) > AURA, func() -> Fx.El: return _at(f.decal(Fx.HEX, p, 0.95, 1.0, [Color.WHITE, sc.lightened(0.3), sc, sc], held), h))
-	_want(h, "mark", vis and h.mark > 0.05, func() -> Fx.El: return _at(f.decal(Fx.CIRCLE, p, 0.92, 1.0, sk.pal("blade"), {"held": true, "n": 3.0, "spin": 1.4}), h))
+	_want(h, "mark", vis and h.mark > 0.05, func() -> Fx.El: return _at(_sign("blade", p, 0.92, sk.pal("blade"), 3.0, 1.4), h))
 	if vis and h.charged > 0.05:
 		m["zap"] = float(m["zap"]) + 1.0
 		if int(m["zap"]) % 16 == 0:
@@ -140,7 +147,7 @@ func sync(h, vis: bool, top: float) -> void:
 	_want(h, "charge", chg, func() -> Array:
 		return [f.flash(Fx.ORB, p, 0.4, 1.0, c, held),
 			f.sparks(p, "streak", 13, 0.34, c, {"held": true, "loop": 1.0, "speed": -2.6, "up": 0.0, "grav": 0.0, "drag": 0.0, "r0": 0.95, "ring": 1.0, "size": 0.9}),
-			_at(f.decal(Fx.CIRCLE, p, 0.95, 1.0, c, {"held": true, "n": 6.0, "spin": 2.0}), h)], 0.08)
+			_at(_sign(str(h.hid), p, 0.95, c, 6.0, 2.0), h)], 0.08)
 	if chg:
 		var fw := Sk.dir_of(h.face)
 		var o: Array = on[h]["charge"]
@@ -155,7 +162,7 @@ func sync(h, vis: bool, top: float) -> void:
 		m["full"] = false
 	# the ultimate is announced: the circle under the caster closes while he winds up
 	_want(h, "wind", vis and h.casting() and h.cast_skill == "r", func() -> Array:
-		return [_at(f.decal(Fx.CIRCLE, p, 1.35, 1.0, c, {"held": true, "n": 6.0, "spin": 3.0, "grow": 0.2}), h),
+		return [_at(_sign(str(h.hid), p, 1.35, c, 6.0, 3.0), h),
 			_at(f.sparks(p + Vector3(0, 0.2, 0), "streak", 18, 0.35, c, {"held": true, "loop": 1.0, "speed": -3.0, "up": 1.6, "grav": 0.0, "drag": 0.0, "r0": 1.5, "ring": 1.0, "size": 1.1}), h)], 0.1)
 	# 绯刃 Q: as many blades as attacks left
 	if "oath_n" in h.kit:
