@@ -23,6 +23,8 @@ var core_node: Node3D
 var core_beam: MeshInstance3D
 var core_light: OmniLight3D
 var hs := {}             # hero -> {"n": Node3D, "base": mat, ...}
+const FineStage := preload("res://view/fine_stage.gd")
+const RigHero := preload("res://view/rig_hero.gd")
 const FxT := preload("res://view/fx/fx3d.gd")
 const FxSkills := preload("res://view/fx/fx_skills.gd")
 const FxStatus := preload("res://view/fx/fx_status.gd")
@@ -86,10 +88,12 @@ func _build_env() -> void:
 	K.outline_px = 2.0
 	w3 = Node3D.new()
 	sv.add_child(w3)
-	St.env(w3, Color("191337"), Color("b3a9f2"), 0.70, {"fog": Color("33256b"), "fog_d": 0.0105, "ssao": false, "glow": 0.62, "sat": 1.04, "con": 1.03, "curve": 1.95})
+	env3 = St.env(w3, Color("191337"), Color("b3a9f2"), 0.70, {"fog": Color("33256b"), "fog_d": 0.0105, "ssao": false, "glow": 0.62, "sat": 1.04, "con": 1.03, "curve": 1.95})
 	var s := St.sun(w3, Vector3(-58, 34, 0), Color("fff0d8"), 1.42)
 	s.directional_shadow_max_distance = 48.0
-	St.sun(w3, Vector3(-22, -150, 0), Color("8a8cff"), 0.30, false)
+	sun3 = s
+	fill3 = St.sun(w3, Vector3(-22, -150, 0), Color("8a8cff"), 0.30, false)
+	_curve3 = env3.adjustment_color_correction
 	cam3 = St.cam(w3, Vector3(0, 18, 14), Vector3.ZERO, cam_fov)
 	arena = Node3D.new()
 	w3.add_child(arena)
@@ -158,7 +162,37 @@ func _area_mat(kind: int, col: Color, rad: float) -> ShaderMaterial:
 	m.set_shader_parameter("rad", rad)
 	return m
 
+var env3: Environment
+var sun3: DirectionalLight3D
+var fill3: DirectionalLight3D
+var _curve3: Texture
+var fine: FineStage = null    # the arena of the new look, null = the look of today
+
+## light and colour of the whole picture: today's, or the ones of the new look
+func _grade(on: bool) -> void:
+	env3.ambient_light_color = Color("c9c6f6") if on else Color("b3a9f2")
+	env3.ambient_light_energy = 0.50 if on else 0.70
+	env3.adjustment_color_correction = null if on else _curve3
+	env3.adjustment_saturation = 1.08 if on else 1.04
+	env3.adjustment_contrast = 1.05 if on else 1.03
+	env3.glow_intensity = 0.42 if on else 0.62
+	env3.fog_density = 0.0045 if on else 0.0105
+	env3.background_color = Color("1b1445") if on else Color("191337")
+	sun3.light_color = Color("fff0d8")
+	sun3.light_energy = 1.22 if on else 1.42
+	sun3.rotation_degrees = Vector3(-52, 36, 0) if on else Vector3(-58, 34, 0)
+	fill3.light_energy = 0.34 if on else 0.30
+
 func _build_arena() -> void:
+	fine = null
+	_grade(false)
+	if GameSettings.fine_art and FineStage.has(gm.map_id):
+		for c in arena.get_children():
+			c.queue_free()
+		_grade(true)
+		fine = FineStage.new()
+		fine.build(self)
+		return
 	for c in arena.get_children():
 		c.queue_free()
 	var R: float = C.ARENA_R * U
@@ -514,6 +548,7 @@ func _stands(R: float) -> void:
 		mi2.multimesh = mm2
 		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi2.material_override = K.glow(sc[q], 1.9)
+		mi2.set_meta("stick", sc[q])
 		arena.add_child(mi2)
 	for a in [35.0, 145.0, 215.0, 325.0]:
 		var d := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
@@ -527,6 +562,8 @@ func _stands(R: float) -> void:
 
 # ============================================================ heroes
 func _hero_node(h) -> Dictionary:
+	if GameSettings.fine_art and RigHero.can(str(h.hid)):
+		return _rig_node(h)
 	var n: Node3D = Hs.make(str(h.hid), str(h.def["role"]), _hcol(h))
 	w3.add_child(n)
 	var c := side_col(h.team)
@@ -545,11 +582,43 @@ func _hero_node(h) -> Dictionary:
 		"legL": n.find_child("legL", true, false), "legR": n.find_child("legR", true, false), "scarf": n.find_child("scarf", true, false), "weapon": n.find_child("weapon", true, false),
 		"meshes": n.find_children("*", "MeshInstance3D", true, false), "act": 0.0, "act_kind": ""}
 
+## a hero with a skeleton (view/rig_hero.gd), and the ring under him
+func _rig_node(h) -> Dictionary:
+	var rh := RigHero.new()
+	rh.setup(h, self, w3)
+	var sc := Color(FOE if h.team != _viewer() else ALLY, 0.75)
+	rh._all("side", sc)
+	var base := MeshInstance3D.new()
+	base.mesh = _quad(1.0)
+	var bm := _area_mat(3, side_col(h.team), 0.6)
+	bm.set_shader_parameter("boost", 1.25)
+	base.material_override = bm
+	w3.add_child(base)
+	return {"n": rh.n, "base": base, "bm": bm, "rig": rh, "fade": 0.0}
+
+func _sync_rig(h, s: Dictionary, d: float) -> void:
+	var rh: RigHero = s["rig"]
+	var vis: bool = not h.dead and _seen(h)
+	rh.sync(d, vis)
+	fst.sync(h, vis, float(TALL.get(str(h.hid), 1.85)) - 0.10)
+	var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
+	if absf(fade - float(s["fade"])) > 0.01:
+		s["fade"] = fade
+		rh.fade(fade)
+	var b: MeshInstance3D = s["base"]
+	b.visible = vis
+	b.position = p3(h.position, 0.03)
+	b.scale = Vector3.ONE * (h.hit_r * U / 0.40)
+	(s["bm"] as ShaderMaterial).set_shader_parameter("k", h.face)
+
 func _sync_heroes(d: float) -> void:
 	for h in gm.heroes:
 		if not hs.has(h):
 			hs[h] = _hero_node(h)
 		var s: Dictionary = hs[h]
+		if s.has("rig"):
+			_sync_rig(h, s, d)
+			continue
 		var n: Node3D = s["n"]
 		var vis: bool = not h.dead and _seen(h)
 		n.visible = vis
@@ -1017,8 +1086,21 @@ func _clear_fx() -> void:
 	zone_live = []
 	hole_live = []
 
+func _rig_round_end(_n: int, w: int, _why: String) -> void:
+	for h in hs:
+		if hs[h].has("rig") and w >= 0:
+			hs[h]["rig"].round_over(h.team == w)
+
+func _rig_round_start(_n: int) -> void:
+	for h in hs:
+		if hs[h].has("rig"):
+			hs[h]["rig"].reset()
+
 func _v_match_started() -> void:
 	super()
+	if not gm.round_ended.is_connected(_rig_round_end):
+		gm.round_ended.connect(_rig_round_end)
+		gm.round_started.connect(_rig_round_start)
 	_built = false
 	if toy:
 		_reset3()
@@ -1026,6 +1108,8 @@ func _v_match_started() -> void:
 ## build the arena and the heroes of the match that runs now
 func _reset3() -> void:
 	for h in hs:
+		if hs[h].has("rig"):
+			hs[h]["rig"].trail.queue_free()
 		for k in ["n", "base"]:
 			(hs[h][k] as Node).queue_free()
 	hs.clear()
@@ -1298,7 +1382,10 @@ func frame(delta: float) -> void:
 		sv.size = want
 	tt += delta
 	_adapt(delta)
-	floor_mat.set_shader_parameter("t", tt)
+	if fine != null:
+		fine.step(delta)
+	else:
+		floor_mat.set_shader_parameter("t", tt)
 	_sync_heroes(maxf(delta, 0.0001))
 	_sync_shots(delta)
 	_sync_marks()

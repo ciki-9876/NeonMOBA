@@ -5,7 +5,7 @@ const DIR := "res://art/hero3d/"
 const BODY := preload("res://toy/rig.gdshader")
 const LINE := preload("res://toy/rig_line.gdshader")
 const EYES := preload("res://toy/rig_eyes.gdshader")
-const LOOPS := ["aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
+const LOOPS := ["stunned", "sad", "aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
 ## game size of the model (the KayKit skeleton is 2.4 units tall) and what hangs from springs: [first bone, last bone, stiffness, drag, gravity]
 const DEF := {
 	"aegis": {"scale": 0.72, "glow": 1.5, "eye_glow": 1.5, "springs": [["cape1", "cape3", 1.1, 0.35, 0.55], ["plume2", "plume4", 2.2, 0.35, 0.1]]},

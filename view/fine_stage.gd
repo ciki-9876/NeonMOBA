@@ -1,0 +1,267 @@
+extends RefCounted
+## The arena of the new look (样片): painted ground, baked props (tools/hero3d), living bushes, a crystal heart, crowd and
+## light. Built into the same `arena` node by view3d.gd when GameSettings.fine_art is on and the map has a painted ground.
+## It draws the same terrain the match uses; nothing here changes the rules.
+const K := preload("res://toy/kit.gd")
+const St := preload("res://toy/stage.gd")
+const DIR := "res://art/hero3d/"
+const PROP := preload("res://toy/rig.gdshader")
+const U := 0.01
+
+var vw
+var arena: Node3D
+var gm
+var tt := 0.0
+var hype := 0.0
+var floor_m: ShaderMaterial
+var leaf_m: Array = []
+var crowd_m: Array = []
+var gem_m: ShaderMaterial
+var gem: Node3D
+var rings: Array = []
+var motes: GPUParticles3D
+
+static func has(map_id: String) -> bool:
+	return ResourceLoader.exists(DIR + "floor_%s.webp" % map_id)
+
+static func _prop_mat(id: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PROP
+	m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
+	m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
+	m.set_shader_parameter("glow", 1.9)
+	m.set_shader_parameter("shade", Color(0.52, 0.45, 0.82))
+	return m
+
+func _prop(id: String, p: Vector3, rot := 0.0, sc := Vector3.ONE, mat: ShaderMaterial = null) -> Node3D:
+	var n: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	arena.add_child(n)
+	n.position = p
+	n.rotation.y = rot
+	n.scale = sc
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat if mat != null else _prop_mat(id)
+	return n
+
+func build(view) -> void:
+	vw = view
+	gm = vw.gm
+	arena = vw.arena
+	var R: float = gm.C.ARENA_R * U
+	floor_m = ShaderMaterial.new()
+	floor_m.shader = preload("res://toy/fine/floor.gdshader")
+	floor_m.set_shader_parameter("tex", load(DIR + "floor_%s.webp" % gm.map_id))
+	floor_m.set_shader_parameter("neon", load(DIR + "neon_%s.png" % gm.map_id))
+	floor_m.set_shader_parameter("ally", vw.side_col(0))
+	floor_m.set_shader_parameter("foe", vw.side_col(1))
+	var fl := K.part(arena, K.disc(R + 0.45, 96), floor_m)
+	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rim(R)
+	_crowd(R)
+	var t = gm.terrain
+	var pm := _prop_mat("pillar")
+	for i in t.circles.size():
+		var pl: Array = t.circles[i]
+		_prop("pillar", vw.p3(pl[0]), 0.4 * i, Vector3.ONE * (float(pl[1]) * U / 0.62), pm)
+		vw.arena_lights.append(St.omni(vw.w3, vw.p3(pl[0], 1.7), Color("b48cff"), 0.55, 2.6))
+	var wm := _prop_mat("wall")
+	for rc in t.rects:
+		var along: bool = rc.size.x >= rc.size.y
+		var ln: float = (rc.size.x if along else rc.size.y) * U
+		_prop("wall", vw.p3(rc.get_center()), 0.0 if along else PI / 2, Vector3(ln / 6.0, 1, (rc.size.y if along else rc.size.x) * U / 0.6), wm)
+	_bushes(t.brush)
+	_core()
+	_motes(R)
+	for tm in 2:
+		var c: Color = vw.side_col(tm)
+		var bm := K.part(arena, K.lathe([Vector2(2.02, 1.5), Vector2(2.02, 0.0)], 48), K.add_glow(Color(c, 0.05), 1.0), vw.p3(gm.home_pos(tm)))
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vw.arena_lights.append(St.omni(vw.w3, vw.p3(gm.home_pos(tm), 1.4), c, 1.0, 5.0))
+
+## the edge of the platform: pale stone, a dark step, a line of light in the colour of the side
+func _rim(R: float) -> void:
+	var stone := K.mat(Color("b9aede"), {"rim": 0.25, "line": 0.0, "shade": Color(0.55, 0.48, 0.84)})
+	var dark := K.mat(Color("453d86"), {"rim": 0.2, "line": 0.0})
+	K.part(arena, K.lathe([Vector2(R + 0.40, 0.0), Vector2(R + 0.44, 0.13), Vector2(R + 0.52, 0.17), Vector2(R + 0.98, 0.17), Vector2(R + 1.06, 0.11), Vector2(R + 1.06, -0.12)], 96), stone)
+	K.part(arena, K.lathe([Vector2(R + 1.06, -0.10), Vector2(R + 1.22, -0.16), Vector2(R + 1.10, -0.9), Vector2(R + 0.6, -2.4)], 96), dark)
+	for tm in 2:
+		var a0: float = PI * 0.53 if tm == 0 else -PI * 0.47
+		K.part(arena, K.torus(R + 0.75, 0.050, 90, 8, a0, a0 + PI * 0.94), K.glow(vw.side_col(tm), 1.9), Vector3(0, 0.185, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# studs with a lamp every few metres
+	var stud := MultiMesh.new()
+	stud.transform_format = MultiMesh.TRANSFORM_3D
+	stud.mesh = K.rbox(Vector3(0.34, 0.16, 0.62), 0.05)
+	stud.instance_count = 36
+	for i in 36:
+		var a: float = TAU * i / 36.0
+		stud.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a + PI / 2), Vector3(cos(a) * (R + 0.75), 0.17, sin(a) * (R + 0.75))))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = stud
+	mi.material_override = K.mat(Color("f0b860"), {"rim": 0.4, "gloss": 0.6, "line": 0.0})
+	arena.add_child(mi)
+
+func _crowd(R: float) -> void:
+	vw._stands(R)
+	# the sticks of the old stands wave now
+	crowd_m = []
+	for c in arena.get_children():
+		if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).material_override is ShaderMaterial and c.has_meta("stick"):
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://toy/fine/crowd.gdshader")
+			m.set_shader_parameter("col", c.get_meta("stick"))
+			(c as MultiMeshInstance3D).material_override = m
+			crowd_m.append(m)
+
+func _bushes(list: Array) -> void:
+	leaf_m = []
+	var blade := K.loft([Vector3(0, 0, 0), Vector3(0.02, 0.20, 0.03), Vector3(0.05, 0.42, 0.10), Vector3(0.12, 0.60, 0.24)], [Vector2(0.055, 0.012), Vector2(0.115, 0.014), Vector2(0.085, 0.010), Vector2(0.004, 0.004)], 4, Vector3(0, 0, 1), 3, false)
+	var pal := [[Color("145050"), Color("2f9c74"), Color("9fe07a")], [Color("17594f"), Color("43b57c"), Color("d2f08a")], [Color("123f4c"), Color("2a8a78"), Color("7cd69a")]]
+	for q in 3:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://toy/fine/leaf.gdshader")
+		m.set_shader_parameter("root", pal[q][0])
+		m.set_shader_parameter("mid", pal[q][1])
+		m.set_shader_parameter("tip", pal[q][2])
+		leaf_m.append(m)
+	var flower := K.ell(Vector3(0.055, 0.035, 0.055), 6, 4)
+	for bi in list.size():
+		var p: Vector3 = vw.p3(list[bi][0])
+		var r: float = float(list[bi][1]) * U
+		var rg := RandomNumberGenerator.new()
+		rg.seed = 300 + bi
+		for q in 3:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = blade
+			var tufts: int = int(r * r * 5.2)
+			mm.instance_count = tufts * 5
+			for i in tufts:
+				var a: float = rg.randf() * TAU
+				var d: float = sqrt(rg.randf()) * r * 0.97
+				var c := p + Vector3(cos(a) * d, 0, sin(a) * d)
+				var h0: float = rg.randf_range(0.85, 1.35) * lerpf(1.12, 0.78, d / r)
+				for j in 5:                        # leaves of one tuft lean away from each other
+					var b := Basis(Vector3.UP, TAU * j / 5.0 + a * 3.0).rotated(Vector3(sin(a), 0, cos(a)), 0.10) * Basis(Vector3.RIGHT, rg.randf_range(0.10, 0.42))
+					mm.set_instance_transform(i * 5 + j, Transform3D(b.scaled(Vector3.ONE * h0 * rg.randf_range(0.8, 1.1)), c + Vector3(rg.randf_range(-0.05, 0.05), 0, rg.randf_range(-0.05, 0.05))))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = leaf_m[q]
+			arena.add_child(mi)
+		var fm := MultiMesh.new()
+		fm.transform_format = MultiMesh.TRANSFORM_3D
+		fm.mesh = flower
+		fm.instance_count = int(r * 7.0)
+		for i in fm.instance_count:
+			var a2: float = rg.randf() * TAU
+			var d2: float = sqrt(rg.randf()) * r * 0.9
+			fm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rg.randf_range(0.8, 1.3)), p + Vector3(cos(a2) * d2, rg.randf_range(0.50, 0.68), sin(a2) * d2)))
+		var fi := MultiMeshInstance3D.new()
+		fi.multimesh = fm
+		fi.material_override = K.mat(Color("ffb3d1") if bi % 2 == 0 else Color("fff0a8"), {"rim": 0.3, "line": 0.0, "emit": 0.25})
+		arena.add_child(fi)
+
+func _core() -> void:
+	vw.core_node = K.pivot(arena, vw.p3(gm.rounds.obj.pos()))
+	var cn: Node3D = vw.core_node
+	var r: float = gm.rounds.obj.radius() * U
+	var q := MeshInstance3D.new()
+	q.mesh = vw._quad(r * 2.0 * 1.06)
+	vw.core_mat = vw._area_mat(2, vw.side_col(0), r)
+	vw.core_mat.set_shader_parameter("col2", vw.side_col(1))
+	vw.core_mat.set_shader_parameter("boost", 1.35)
+	q.material_override = vw.core_mat
+	q.position.y = 0.032
+	cn.add_child(q)
+	_prop("pedestal", vw.p3(gm.rounds.obj.pos(), -0.050))
+	gem = K.pivot(cn, Vector3(0, 1.75, 0), Vector3.ZERO, "crystal")
+	gem_m = ShaderMaterial.new()
+	gem_m.shader = preload("res://toy/fine/crystal.gdshader")
+	var g := K.part(gem, K.crystal(0.36, 0.66, 0.52, 7), gem_m)
+	g.layers = 2
+	for i in 4:                        # splinters that circle it
+		var s := K.part(gem, K.crystal(0.075, 0.16, 0.11, 5), gem_m, Vector3(cos(TAU * i / 4.0) * 0.66, 0.12 * (1 if i % 2 == 0 else -1), sin(TAU * i / 4.0) * 0.66), Vector3(18, 0, 14))
+		s.layers = 2
+	rings = []
+	for k in 2:
+		var rg := K.pivot(cn, Vector3(0, 1.75, 0))
+		var rm := K.part(rg, K.torus(0.86 + 0.16 * k, 0.026, 56, 8, 0.0, TAU * 0.82), K.mat(Color("ffcf7a"), {"gloss": 0.9, "emit": 0.35, "line": 0.0, "rim": 0.6}))
+		rm.layers = 2
+		rings.append(rg)
+	vw.core_beam = K.part(cn, K.lathe([Vector2(0.50, 6.0), Vector2(0.62, 0.0)], 32), K.add_glow(Color(0.62, 0.50, 1.0, 0.075), 1.0))
+	vw.core_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vw.core_light = St.omni(vw.w3, vw.p3(gm.rounds.obj.pos(), 1.7), Color("b9a0ff"), 1.1, 4.6)
+	vw.core_light.light_cull_mask = 1
+	vw.arena_lights.append(vw.core_light)
+
+## petals and sparks that drift through the light
+func _motes(R: float) -> void:
+	motes = GPUParticles3D.new()
+	motes.amount = 90
+	motes.lifetime = 9.0
+	motes.preprocess = 9.0
+	motes.visibility_aabb = AABB(Vector3(-R, -1, -R), Vector3(R * 2, 6, R * 2))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(R * 0.95, 1.4, R * 0.95)
+	pm.direction = Vector3(1, 0.1, 0.3)
+	pm.spread = 40.0
+	pm.initial_velocity_min = 0.10
+	pm.initial_velocity_max = 0.42
+	pm.gravity = Vector3(0, -0.03, 0)
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.angular_velocity_min = -60.0
+	pm.angular_velocity_max = 60.0
+	pm.scale_min = 0.5
+	pm.scale_max = 1.3
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.35
+	pm.turbulence_noise_scale = 1.6
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = gr
+	pm.color_ramp = gt
+	motes.process_material = pm
+	var pmesh := K.plate([Vector2(0, 0.055), Vector2(0.030, 0.01), Vector2(0, -0.055), Vector2(-0.030, 0.01)], 0.006, 0.002)
+	motes.draw_pass_1 = pmesh
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.vertex_color_use_as_albedo = true
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.albedo_color = Color("ffc9de")
+	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	motes.material_override = mm
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motes.position.y = 1.7
+	arena.add_child(motes)
+
+func cheer(v: float) -> void:
+	hype = maxf(hype, v)
+
+func step(d: float) -> void:
+	tt += d
+	hype = maxf(0.0, hype - d * 0.35)
+	floor_m.set_shader_parameter("t", tt)
+	var who := PackedVector3Array()
+	for h in gm.heroes:
+		who.append(Vector3(h.position.x * U, h.position.y * U, 0.0 if h.dead else 1.0))
+	while who.size() < 6:
+		who.append(Vector3.ZERO)
+	for m in leaf_m:
+		m.set_shader_parameter("t", tt)
+		m.set_shader_parameter("who", who.slice(0, 6))
+	for m in crowd_m:
+		m.set_shader_parameter("t", tt)
+		m.set_shader_parameter("hype", 0.22 + 0.78 * hype)
+	gem_m.set_shader_parameter("t", tt)
+	var ow: float = gm.rounds.obj.progress(0) - gm.rounds.obj.progress(1)
+	var own := Color("b88fff")
+	if absf(ow) > 0.02:
+		own = own.lerp(vw.side_col(0 if ow > 0 else 1), clampf(absf(ow) * 1.6, 0.0, 0.85))
+	gem_m.set_shader_parameter("own", own)
+	var open: bool = gm.rounds.obj.is_open()
+	rings[0].rotation = Vector3(0.45 + 0.1 * sin(tt * 0.7), tt * (1.1 if open else 0.35), 0.0)
+	rings[1].rotation = Vector3(-0.55, -tt * (0.8 if open else 0.25), 0.3 + 0.1 * sin(tt * 0.9))
+	vw.core_light.light_color = own

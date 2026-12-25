@@ -185,3 +185,24 @@ def add(arm):
     write(R, "blade_pose", [(0, s4), (1.0, s5), (2.0, s4)])
     a1 = cp(start); R.turn(a1, "head", x=2); a2 = cp(a1); R.shift(a2, z=-0.014); R.turn(a2, "spine", x=2); R.turn(a2, "head", z=5)
     write(R, "aegis_pose", [(0, a1), (1.1, a2), (2.2, a1)])
+
+    # ================================================= everybody
+    def dz(P, u):                                              # stunned: the head rolls round, the arms hang
+        a = u * TAU; R.shift(P, z=-0.06, x=0.02 * S(a)); R.turn(P, "spine", x=10 + 5 * math.cos(a), y=7 * S(a)); R.turn(P, "head", x=8 + 14 * math.cos(a + 0.6), y=16 * S(a + 0.6))
+        R.arm_to(P, "r", (-.35, -.10 + .1 * S(a), -.93), (-.15, -.35, -.9), (-.2, -.7, -.7)); R.arm_to(P, "l", (.35, -.10 - .1 * S(a), -.93), (.15, -.35, -.9))
+    layer(R, "stunned", at(idle), at(idle), 24, dz, 1.0)
+    def sd(P, u):                                              # a lost round: head down
+        b = S(u * TAU); R.turn(P, "spine", x=14 + 1.5 * b); R.turn(P, "head", x=20 + 2 * b); R.shift(P, z=-0.04)
+        R.arm_to(P, "r", (-.30, -.05, -.95), (-.15, -.25, -.95), (-.1, -.55, -.8)); R.arm_to(P, "l", (.30, -.05, -.95), (.15, -.25, -.95))
+    layer(R, "sad", at(idle), at(idle), 24, sd, 2.2)
+
+def impacts(arm):
+    """when the weapon moves fastest, for the table HIT in view/rig_hero.gd"""
+    R = Rig(arm)
+    for a in ("chop", "slash", "slash2", "stab", "big_chop", "big_slash", "spin", "bash", "aegis_w", "blade_w"):
+        n = int(bpy.data.actions[a].frame_range[1]); last = None; best = (0, 0)
+        for i in range(2 * n + 1):
+            M = R.mats(R.pose(a, i / 2)); q = M["handslot.r"] @ R.arm.data.bones["handslot.r"].matrix_local.inverted(); t = q @ Vector((-0.883, -1.3, 1.049))
+            if last is not None and (t - last).length > best[0]: best = ((t - last).length, i / 2)
+            last = t
+        print("IMPACT", a, "len %.2f" % (n / FPS), "at %.2f" % (best[1] / FPS))

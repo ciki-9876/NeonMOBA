@@ -39,22 +39,10 @@ def eye_patch(mod, arm):
     m = ob.modifiers.new("Armature", "ARMATURE"); m.object = arm; ob.parent = arm
     return ob
 
-def hero(name):
-    t0 = time.time()
-    mod = importlib.import_module(name)
-    H = mod.build()
-    kit.cull(H)
-    arm = kit.rig(H.bones); drop_ik(arm)
-    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
-    arm.animation_data_clear()
-    arm.data.pose_position = "REST"
-    ob, part = kit.build_object(H, arm)
-    print(name, "tris", len(part), "verts", len(ob.data.vertices), "%.0fs" % (time.time() - t0), flush=True)
-    S = H.tex * 2                                                     # painted at twice the size
-    P, N, M = kit.raster(ob, part, S)
+def paint_all(H, mod, name, ob, P, N, M):
+    S = H.tex * 2
     ao = kit.bake_ao(ob, H.tex, 0.30); ao = kit.cv2.resize(ao, (S, S), interpolation=kit.cv2.INTER_CUBIC)
     fine = kit.bake_ao(ob, H.tex, 0.07, 16); fine = kit.cv2.resize(fine, (S, S), interpolation=kit.cv2.INTER_CUBIC)
-    print("  baked %.0fs" % (time.time() - t0), "used %.0f%%" % ((M >= 0).mean() * 100), flush=True)
     col = np.zeros((S, S, 3)); mask = np.zeros((S, S, 3))
     for i, q in enumerate(H.parts):
         k = M == i
@@ -85,6 +73,22 @@ def hero(name):
     os.makedirs(OUT, exist_ok=True)
     for s in ("col", "mask"):
         im = kit.cv2.imread(f"/tmp/pipe/{name}_x2_{s}.png"); im = kit.cv2.resize(im, (H.tex, H.tex), interpolation=kit.cv2.INTER_AREA); kit.cv2.imwrite(f"{OUT}/{name}_{s}.png", im)
+
+def hero(name):
+    t0 = time.time()
+    mod = importlib.import_module(name)
+    H = mod.build()
+    kit.cull(H)
+    arm = kit.rig(H.bones); drop_ik(arm)
+    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
+    arm.animation_data_clear()
+    arm.data.pose_position = "REST"
+    ob, part = kit.build_object(H, arm)
+    print(name, "tris", len(part), "verts", len(ob.data.vertices), "%.0fs" % (time.time() - t0), flush=True)
+    S = H.tex * 2                                                     # painted at twice the size
+    P, N, M = kit.raster(ob, part, S)
+    paint_all(H, mod, name, ob, P, N, M)
+    print("  baked %.0fs" % (time.time() - t0), "used %.0f%%" % ((M >= 0).mean() * 100), flush=True)
     ob.data.materials.clear(); ob.data.materials.append(bpy.data.materials.new("body"))
     eo = eye_patch(mod, arm); eo.data.materials.append(bpy.data.materials.new("eyes"))
     arm.data.pose_position = "POSE"
@@ -92,7 +96,23 @@ def hero(name):
     bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_animations=False, export_yup=True, export_influence_nb=4, export_materials="PLACEHOLDER", export_tangents=False, export_def_bones=False)
     print("  done %.0fs" % (time.time() - t0), flush=True)
 
+def prop(name):
+    """a thing without bones, painted the same way"""
+    t0 = time.time(); import stage_props as mod
+    H = getattr(mod, name)(); kit.cull(H)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    ob, part = kit.build_object(H, None)
+    P, N, M = kit.raster(ob, part, H.tex * 2)
+    paint_all(H, mod, name, ob, P, N, M)
+    ob.data.materials.clear(); ob.data.materials.append(bpy.data.materials.new("body"))
+    ob.vertex_groups.clear()
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_animations=False, export_yup=True, export_materials="PLACEHOLDER")
+    print(name, "tris", len(part), "done %.0fs" % (time.time() - t0), flush=True)
+
 if __name__ == "__main__":
-    for n in [a for a in sys.argv[1:] if not a.startswith("--")]: hero(n)
+    for n in [a for a in sys.argv[1:] if not a.startswith("-")]: hero(n)
+    for a in sys.argv[1:]:
+        if a.startswith("--props="):
+            for n in a[8:].split(","): prop(n)
     if "--anims" in sys.argv:
         import anims; anims.export(OUT)

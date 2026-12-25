@@ -11,6 +11,7 @@ static var sfx := 1.0          # 0..1, on top of the per-sound volumes
 static var music := 1.0        # 0..1
 static var fullscreen := false
 static var classic_view := false   # the match drawn as 2D pixel art instead of the 3D toy view
+static var fine_art := false        # the new look being tried out (样片, docs/design/美术样片.md)
 static var reticle := true         # show the aiming circle in career matches (game/hands.gd)
 ## the captain's orders (game/orders.gd): the first-time hint shows on at most 3 maps, never again after one order
 static var orders_used := false
@@ -31,6 +32,7 @@ static func load_all() -> void:
 	music = clampf(float(cf.get_value("audio", "music", 1.0)), 0.0, 1.0)
 	fullscreen = bool(cf.get_value("display", "fullscreen", false))
 	classic_view = bool(cf.get_value("display", "classic_view", false))
+	fine_art = bool(cf.get_value("display", "fine_art", false))
 	reticle = bool(cf.get_value("display", "reticle", true))
 	orders_used = bool(cf.get_value("hints", "orders_used", false))
 	orders_hints = int(cf.get_value("hints", "orders_hints", 0))
@@ -42,6 +44,7 @@ static func save_all() -> void:
 	cf.set_value("audio", "music", music)
 	cf.set_value("display", "fullscreen", fullscreen)
 	cf.set_value("display", "classic_view", classic_view)
+	cf.set_value("display", "fine_art", fine_art)
 	cf.set_value("display", "reticle", reticle)
 	cf.set_value("hints", "orders_used", orders_used)
 	cf.set_value("hints", "orders_hints", orders_hints)

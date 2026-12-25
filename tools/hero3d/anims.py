@@ -15,7 +15,9 @@ def export(out):
         if a.name in names: a.name = names[a.name]
         else: bpy.data.actions.remove(a)
     try:
-        importlib.import_module("moves").add(arm)
+        m = importlib.import_module("moves"); m.add(arm)
+        import sys
+        if "--impacts" in sys.argv: m.impacts(arm)
     except ModuleNotFoundError:
         pass
     drop_ik(arm)
