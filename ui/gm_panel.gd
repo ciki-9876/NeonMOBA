@@ -282,6 +282,8 @@ func _own_note() -> bool:
 func _reset_stage() -> void:
 	var lg = app.lg
 	var gm = app.gm
+	if is_instance_valid(parade):
+		parade.queue_free()
 	_held = false
 	no_cd = false
 	frozen = {}
@@ -374,6 +376,7 @@ func _go(what: String) -> void:
 			"nolevel": _start_match({"map": 0})
 			"revive": _start_match({"map": 0})
 			"charge": _practice()
+			"fx": _parade(false)
 			"hands_low": _start_match({"map": 0, "me": 0, "hands": 1})
 			"watch": _series_at("watch")
 			"veto", "series_result": _series_at(what)
@@ -421,6 +424,8 @@ func _tab_match() -> void:
 	for m in Maps.ORDER:
 		_add(f, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
 	_add(f, "木桩练习", _practice, "站着不动、不会倒的对手")
+	_add(f, "特效巡演", _parade.bind(false), "18 个英雄的右键、Q、R 逐个放一遍")
+	_add(f, "六人齐放大招", _parade.bind(true), "看团战乱不乱、掉不掉帧")
 	_add(f, "3C 实验场", func() -> void:
 		_reset_stage()
 		if Save.sandbox:
@@ -464,6 +469,14 @@ func _start_match(over := {}) -> void:
 func _practice() -> void:
 	var a := _team("ember")
 	_launch(a, ["aegis", "frost", "rail"], {"map": "core_open", "practice": true})
+	close()
+
+var parade: CanvasLayer
+func _parade(together: bool) -> void:
+	_reset_stage()
+	parade = preload("res://ui/gm_fx.gd").new()
+	parade.setup(app, together)
+	add_child(parade)
 	close()
 
 func _launch(a: Array, b: Array, setup: Dictionary) -> void:

@@ -734,8 +734,9 @@ func _hero_died(v, killer) -> void:
 	hit_stop(0.12, v.position, true)
 	if vw != null:
 		vw.add_shake(9.0, v)
-	_burst(v.position, c, 50, 480.0, 0.9, 4.0)
-	_ring(v.position, 20, 360, 0.7, c, 10)
+	if not skill_fx(v, "", "down", v.position):
+		_burst(v.position, c, 50, 480.0, 0.9, 4.0)
+		_ring(v.position, 20, 360, 0.7, c, 10)
 	sfx("boom", 0.9, -4.0)
 	v.die()
 	v.deaths += 1
@@ -1036,6 +1037,10 @@ func _note_seen() -> void:
 
 # ============================================================ forwarding stubs
 # Presentation/UI calls made by the simulation. They do nothing when the match runs headless.
+## a skill does something visible (view/fx/fx_skills.gd). false = the picture has nothing for it (the classic 2D view): draw the old ring or burst
+func skill_fx(h, s: String, ev: String, p: Vector2, r := 0.0, o := {}) -> bool:
+	return true if vw == null else vw.skill_fx(h, s, ev, p, r, o)
+
 func _announce(text: String, col: Color, dur := 1.6) -> void:
 	if hd != null:
 		hd._announce(text, col, dur)

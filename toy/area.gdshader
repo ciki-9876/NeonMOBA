@@ -56,6 +56,10 @@ void fragment() {
 		float run = fract((q.x - abs(q.y) * -0.7) * 3.2 - t * 1.3);
 		float arrow = smoothstep(0.62, 0.66, run) * smoothstep(0.90, 0.86, run) * step(abs(q.y), 0.17) * step(0.40, q.x) * step(q.x + abs(q.y), 0.90);
 		al = max(al, arrow * k2 * 0.85);
+	} else if (kind == 5) {      // the edge of an area that has a picture of its own: dashes only
+		float n = max(10.0, floor(rad * 7.0));
+		float dash = step(0.42, fract((a + t * 0.5) / 6.2831853 * n));
+		al = edge * dash;
 	} else {
 		float da = abs(atan(sin(a - k), cos(a - k)));
 		float arrow = smoothstep(0.42, 0.36, da + (r - 0.80) * 1.9) * step(0.80, r) * inside;

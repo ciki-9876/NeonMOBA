@@ -222,8 +222,9 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 			if mx > 0.0:
 				dest = h.position + (dest - h.position).limit_length(mx)
 			var c2 := ctx.duplicate()
-			g.ghost(h, h.position, Color(h.def["col"]) * Color(1, 1, 1, 0.6))
 			h.start_dash(dest, val(e.get("speed", 1800.0)), _after_dash.bind(e.get("then", []), c2))
+			if not g.skill_fx(h, str(ctx["s"]), "dash", h.dash["to"]):
+				g.ghost(h, h.position, Color(h.def["col"]) * Color(1, 1, 1, 0.6))
 		"pull":
 			var to_caster: bool = str(e.get("to", "caster")) == "caster"
 			var cpos: Vector2 = h.position if to_caster else _center(e, ctx)
@@ -251,7 +252,9 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 		"fx":
 			var p := _center(e, ctx)
 			var col := _col(e)
-			if str(e.get("kind", "ring")) == "ring":
+			if g.skill_fx(h, str(ctx["s"]), "hit", p, val(e.get("r", 200.0)), {"tgt": ctx["target"], "chg": _chg}):
+				pass
+			elif str(e.get("kind", "ring")) == "ring":
 				g._ring(p, 10.0, val(e.get("r", 200.0)), 0.45, col, 10.0)
 			else:
 				g._burst(p, col, 24, val(e.get("r", 300.0)), 0.5, 3.0)

@@ -14,7 +14,6 @@ const HEALC := Color("6ff0b8")
 
 var w3: Node3D
 var arena: Node3D
-var fx3: Node3D
 var cam3: Camera3D
 var bars: Control
 var floor_mat: ShaderMaterial
@@ -23,8 +22,16 @@ var core_node: Node3D
 var core_beam: MeshInstance3D
 var core_light: OmniLight3D
 var hs := {}             # hero -> {"n": Node3D, "base": mat, ...}
-var bolt_pool: Array = []
-var shot_pool: Array = []
+const FxT := preload("res://view/fx/fx3d.gd")
+const FxSkills := preload("res://view/fx/fx_skills.gd")
+const FxStatus := preload("res://view/fx/fx_status.gd")
+var fxl: FxT                 # the effect library (view/fx/)
+var fsk: FxSkills
+var fst: FxStatus
+var bolt_live: Array = []    # {"b": the bolt of the match, "e": ribbon, "h": head}
+var shot_live: Array = []    # what fx_skills made for every shot / area / black hole of the kits
+var zone_live: Array = []
+var hole_live: Array = []
 var area_pool: Array = []
 var pop: Array = []      # damage numbers {"p": Vector3, "t", "text", "col", "size"}
 var tt := 0.0
@@ -37,8 +44,6 @@ var spawn_q: Array = []
 var aim_strip: MeshInstance3D
 var aim_m: StandardMaterial3D
 var pv_pool: Array = []    # quads of the skill preview (see _sync_preview)
-var line_pool: Array = []
-var hole_pool: Array = []
 var sticks: MultiMeshInstance3D
 var _built := false
 var arena_lights: Array = []
@@ -86,8 +91,15 @@ func _build_env() -> void:
 	cam3 = St.cam(w3, Vector3(0, 18, 14), Vector3.ZERO, cam_fov)
 	arena = Node3D.new()
 	w3.add_child(arena)
-	fx3 = Node3D.new()
-	w3.add_child(fx3)
+	fxl = FxT.new()
+	w3.add_child(fxl)
+	fsk = FxSkills.new()
+	fsk.f = fxl
+	fsk.vw = self
+	fst = FxStatus.new()
+	fst.f = fxl
+	fst.sk = fsk
+	fst.vw = self
 
 func build_above(world: Node2D) -> void:
 	super(world)
@@ -435,9 +447,7 @@ func _hero_node(h) -> Dictionary:
 	base.material_override = bm
 	base.position.y = 0.03
 	w3.add_child(base)
-	var bub := K.part(w3, K.ell(Vector3(0.78, 0.95, 0.78), 24, 16), K.add_glow(Color(0.8, 0.9, 1.0, 0.10), 1.0))
-	bub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return {"n": n, "base": base, "bm": bm, "bubble": bub, "fade": 0.0, "pos": h.position, "phase": 0.0, "flash": 0.0, "hp": h.hp, "yaw": PI / 2 - h.face, "lean": 0.0, "dead": false,
+	return {"n": n, "base": base, "bm": bm, "fade": 0.0, "pos": h.position, "phase": 0.0, "flash": 0.0, "hp": h.hp, "yaw": PI / 2 - h.face, "lean": 0.0, "dead": false,
 		"body": n.get_node("body"), "armL": n.find_child("armL", true, false), "armR": n.find_child("armR", true, false), "head": n.find_child("head", true, false),
 		"legL": n.find_child("legL", true, false), "legR": n.find_child("legR", true, false), "scarf": n.find_child("scarf", true, false), "weapon": n.find_child("weapon", true, false),
 		"meshes": n.find_children("*", "MeshInstance3D", true, false), "act": 0.0, "act_kind": ""}
@@ -451,12 +461,7 @@ func _sync_heroes(d: float) -> void:
 		var vis: bool = not h.dead and _seen(h)
 		n.visible = vis
 		(s["base"] as Node3D).visible = vis
-		var bub: MeshInstance3D = s["bubble"]
-		var ban: bool = h.has_buff("banish")
-		bub.visible = vis and (ban or h.barrier > 1.0)
-		if bub.visible:
-			bub.position = p3(h.position, 0.75)
-			(bub.material_override as StandardMaterial3D).albedo_color = Color(0.75, 0.55, 1.0, 0.30) if ban else Color(0.85, 0.93, 1.0, 0.13)
+		fst.sync(h, vis, float(TALL.get(str(h.hid), 1.85)) - 0.10)
 		# own heroes hiding in the brush are see-through
 		var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
 		if absf(fade - float(s["fade"])) > 0.01:
@@ -466,7 +471,6 @@ func _sync_heroes(d: float) -> void:
 		if h.dead:
 			if not bool(s["dead"]):
 				s["dead"] = true
-				_shards(p3(s["pos"], 0.6), side_col(h.team), 26, 3.4, 0.9)
 			continue
 		s["dead"] = false
 		var mv: Vector2 = h.position - (s["pos"] as Vector2)
@@ -531,89 +535,105 @@ func _sync_heroes(d: float) -> void:
 		(s["bm"] as ShaderMaterial).set_shader_parameter("k", h.face)
 
 # ============================================================ projectiles and ground areas
-func _sync_shots() -> void:
-	var i := 0
-	for b in gm.bolts:
-		if i >= bolt_pool.size():
-			var n := Node3D.new()
-			w3.add_child(n)
-			K.part(n, K.loft([Vector3(0, 0, -0.16), Vector3(0, 0, 0.14)], [0.045, 0.062], 8, Vector3.UP, 1), K.glow(Color.WHITE, 2.2))
-			var tail := K.part(n, K.loft([Vector3(0, 0, -0.95), Vector3(0, 0, -0.30), Vector3(0, 0, 0.10)], [0.004, 0.055, 0.085], 8, Vector3.UP, 2, false), K.add_glow(Color(1, 1, 1, 0.7), 1.0))
-			bolt_pool.append([n, tail])
-		var e: Array = bolt_pool[i]
-		var nn: Node3D = e[0]
-		nn.visible = true
-		nn.position = p3(b["pos"], 0.72)
-		var dir: Vector2 = b["dir"]
-		nn.rotation = Vector3(0, atan2(dir.x, dir.y), 0)
+func _sync_shots(d: float) -> void:
+	# basic attacks: a tracer with a bright head, in the colours of the shooter; the head's rim is the colour of the side
+	bolt_live = _track(bolt_live, gm.bolts, func(b: Dictionary) -> Dictionary:
 		var ow = b["owner"]
-		var c := side_col(int(b["team"]))
-		if ow != null and is_instance_valid(ow) and int(b["team"]) == _viewer():
-			c = c.lerp(_hcol(ow), 0.45)
-		var m: StandardMaterial3D = (e[1] as MeshInstance3D).material_override
-		m.albedo_color = Color(c.r * 1.6, c.g * 1.6, c.b * 1.6, 0.75)
-		i += 1
-	for j in range(i, bolt_pool.size()):
-		(bolt_pool[j][0] as Node3D).visible = false
-	i = 0
-	var ai := 0
+		var c: Array = fsk.pal(str(ow.hid)) if ow != null and is_instance_valid(ow) else fsk.pal("_gold")
+		var sc := side_col(int(b["team"]))
+		var p := p3(b["pos"], 0.72)
+		return {"b": b, "c": c, "p0": p, "e": fxl.ribbon(FxT.TRACER, p, p, 0.20, 1.0, [c[0], c[1].lerp(sc, 0.35), sc, sc], {"held": true}),
+			"h": fxl.flash(FxT.ORB, p, 0.34, 1.0, [Color.WHITE, c[1], sc, sc], {"held": true})}, func(s: Dictionary) -> void:
+		var b: Dictionary = s["b"]
+		fxl.drop(s["h"])
+		fxl.let_go(s["e"], 0.08)
+		if not (b["hit"] as Array).is_empty() or float(b["left"]) > 1.0:
+			fsk.bolt_end(b["pos"], (b["dir"] as Vector2).angle(), s["c"]), "b")
+	for s in bolt_live:
+		var p := p3(s["b"]["pos"], 0.72)
+		var dv: Vector2 = s["b"]["dir"]
+		fxl.span(s["e"], p - Vector3(dv.x, 0, dv.y) * minf(1.5, p.distance_to(s["p0"])), p)
+		s["h"].n.position = p
+	var shots := []
+	var zones := []
+	var holes := []
 	for h in gm.heroes:
 		if "shots" in h.kit:
-			for sh in h.kit.shots:
-				if i >= shot_pool.size():
-					var n2 := Node3D.new()
-					w3.add_child(n2)
-					K.part(n2, K.ell(Vector3(0.5, 0.5, 0.62)), K.glow(Color.WHITE, 2.0), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.55)
-					var hull := K.part(n2, K.ell(Vector3(0.5, 0.5, 0.75)), K.add_glow(Color(1, 1, 1, 0.5), 1.0))
-					var tl := K.part(n2, K.loft([Vector3(0, 0, -3.6), Vector3(0, 0, -1.4), Vector3(0, 0, 0.1)], [0.02, 0.26, 0.46], 10, Vector3.UP, 3, false), K.add_glow(Color(1, 1, 1, 0.4), 1.0))
-					var ol := St.omni(n2, Vector3(0, 0.4, 0), Color.WHITE, 2.2, 3.6)
-					shot_pool.append([n2, hull, tl, ol])
-				var e2: Array = shot_pool[i]
-				var n3: Node3D = e2[0]
-				n3.visible = true
-				n3.position = p3(sh["pos"], 0.62)
-				var d2: Vector2 = sh["dir"]
-				n3.rotation = Vector3(0, atan2(d2.x, d2.y), 0)
-				var ss: float = maxf(0.45, float(sh["w"]) * U * 0.72)
-				n3.scale = Vector3.ONE * ss
-				var trl: Array = sh.get("trail", [])
-				var tlen: float = 1.2
-				if trl.size() >= 1:
-					tlen = clampf((sh["pos"] as Vector2).distance_to(trl[0]) * U, 0.8, 5.5)
-				(e2[2] as Node3D).scale = Vector3(1, 1, tlen / ss / 3.6)
-				var c2: Color = _norm(sh["col"])
-				((e2[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c2.r * 1.5, c2.g * 1.5, c2.b * 1.5, 0.55)
-				((e2[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c2.r * 1.3, c2.g * 1.3, c2.b * 1.3, 0.45)
-				(e2[3] as OmniLight3D).light_color = c2
-				i += 1
+			for x in h.kit.shots:
+				shots.append(x)
+				_owner[shots.size() - 1] = h
 		if "zones" in h.kit:
-			for z in h.kit.zones:
-				if ai >= area_pool.size():
-					var q := MeshInstance3D.new()
-					q.mesh = _quad(2.0)
-					q.material_override = _area_mat(0, FOE, 2.0)
-					w3.add_child(q)
-					var cur := K.part(q, K.lathe([Vector2(1.0, 0.42), Vector2(1.0, 0.0)], 48), K.add_glow(Color(1, 1, 1, 0.12), 1.0))
-					area_pool.append([q, cur])
-				var q2: MeshInstance3D = area_pool[ai][0]
-				q2.visible = true
-				var r: float = float(z["r"]) * U
-				q2.position = p3(z["pos"], 0.035 + 0.002 * ai)
-				q2.scale = Vector3(r, 1.0, r)
-				var mm: ShaderMaterial = q2.material_override
-				var c3: Color = HEALC if bool(z["heal"]) else side_col(int(z["team"]))
-				mm.set_shader_parameter("kind", 0 if str(z["kind"]) == "delay" else 1)
-				mm.set_shader_parameter("col", c3)
-				mm.set_shader_parameter("rad", r)
-				mm.set_shader_parameter("k", clampf(float(z["t"]) / maxf(float(z["dur"]), 0.01), 0.0, 1.0))
-				mm.set_shader_parameter("t", tt)
-				mm.set_shader_parameter("boost", 1.35)
-				((area_pool[ai][1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(c3.r, c3.g, c3.b, 0.07)
-				ai += 1
-	for j in range(i, shot_pool.size()):
-		(shot_pool[j][0] as Node3D).visible = false
+			for x in h.kit.zones:
+				zones.append([x, h])
+		if "sings" in h.kit:
+			for x in h.kit.sings:
+				holes.append([x, h])
+	shot_live = _track(shot_live, shots, func(x: Dictionary) -> Dictionary: return fsk.shot_new(_owner[_index(shots, x)], x), fsk.shot_end, "sh")
+	for s in shot_live:
+		fsk.shot_move(s, d)
+	zone_live = _track(zone_live, zones.map(func(q): return q[0]), func(x: Dictionary) -> Dictionary:
+		for q in zones:
+			if is_same(q[0], x):
+				return fsk.zone_new(q[1], x)
+		return {}, fsk.zone_end, "z")
+	for s in zone_live:
+		fsk.zone_move(s, d)
+	hole_live = _track(hole_live, holes.map(func(q): return q[0]), func(x: Dictionary) -> Dictionary: return fsk.hole_new(holes[0][1], x), fsk.zone_end, "z")
+	for s in hole_live:
+		fsk.zone_move(s, d)
+	# the outline of every area: one language for all heroes, by side (docs/design/对战美术评估与优化方案.md A2)
+	var ai := 0
+	for q in zones:
+		var z: Dictionary = q[0]
+		if ai >= area_pool.size():
+			var qm := MeshInstance3D.new()
+			qm.mesh = _quad(2.0)
+			var am := _area_mat(0, FOE, 2.0)
+			am.render_priority = -1
+			qm.material_override = am
+			w3.add_child(qm)
+			area_pool.append(qm)
+		var q2: MeshInstance3D = area_pool[ai]
+		q2.visible = true
+		var r: float = float(z["r"]) * U
+		q2.position = p3(z["pos"], 0.050 + 0.002 * ai)
+		q2.scale = Vector3(r, 1.0, r)
+		var mm: ShaderMaterial = q2.material_override
+		mm.set_shader_parameter("kind", 0 if str(z["kind"]) == "delay" else 5)
+		mm.set_shader_parameter("col", HEALC if bool(z["heal"]) else side_col(int(z["team"])))
+		mm.set_shader_parameter("rad", r)
+		mm.set_shader_parameter("k", clampf(float(z["t"]) / maxf(float(z["dur"]), 0.01), 0.0, 1.0))
+		mm.set_shader_parameter("t", tt)
+		mm.set_shader_parameter("boost", 1.35)
+		ai += 1
 	for j in range(ai, area_pool.size()):
-		(area_pool[j][0] as Node3D).visible = false
+		(area_pool[j] as Node3D).visible = false
+
+var _owner := {}
+static func _index(list: Array, x) -> int:
+	for i in list.size():
+		if is_same(list[i], x):
+			return i
+	return -1
+
+## keeps one record per thing of the match: makes it when the thing appears, ends it when the thing is gone.
+## The dictionaries of the match are compared by identity; nothing is written into them.
+func _track(have: Array, now: Array, make: Callable, end: Callable, key: String) -> Array:
+	var out := []
+	for s in have:
+		if _index(now, s[key]) >= 0:
+			out.append(s)
+		else:
+			end.call(s)
+	for x in now:
+		var known := false
+		for s in out:
+			if is_same(s[key], x):
+				known = true
+				break
+		if not known:
+			out.append(make.call(x))
+	return out
 
 ## pixels of the 3D picture per unit of the 2D canvas
 func _s2() -> Vector2:
@@ -681,97 +701,33 @@ func _hcol(h) -> Color:
 	return _norm(h.def["col"])
 
 # ============================================================ one-off effects (called by the match)
-## effect meshes are built once and kept (building one in script costs up to a millisecond)
-var _meshes := {}
-func _mesh(key: String, make: Callable) -> Mesh:
-	if not _meshes.has(key):
-		_meshes[key] = make.call()
-	return _meshes[key]
-
-func _shards(p: Vector3, col: Color, n: int, spd: float, life: float, size := 0.09) -> void:
-	var q := CPUParticles3D.new()
-	q.one_shot = true
-	q.amount = n
-	q.lifetime = life
-	q.explosiveness = 1.0
-	q.direction = Vector3(0, 1, 0)
-	q.spread = 85.0
-	q.gravity = Vector3(0, -7.0, 0)
-	q.initial_velocity_min = spd * 0.5
-	q.initial_velocity_max = spd
-	q.scale_amount_min = 0.5
-	q.scale_amount_max = 1.2
-	var cv := Curve.new()
-	cv.add_point(Vector2(0, 1))
-	cv.add_point(Vector2(1, 0))
-	q.scale_amount_curve = cv
-	size = snappedf(size, 0.02)
-	q.mesh = _mesh("c%.2f" % size, func() -> Mesh: return K.crystal(size * 0.6, size, size, 4))
-	q.material_override = K.glow(col, 1.7)
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	q.position = p
-	fx3.add_child(q)
-	q.emitting = true
-	var tw := q.create_tween()
-	tw.tween_interval(life + 0.2)
-	tw.tween_callback(q.queue_free)
-
 func _burst(pos: Vector2, col: Color, amount := 14, spd := 300.0, life := 0.5, scl := 3.0) -> void:
 	if not toy:
 		super(pos, col, amount, spd, life, scl)
 		return
-	_shards(p3(pos, 0.55), _norm(col), mini(amount, 26), clampf(spd * 0.012, 1.4, 4.5), life + 0.15, 0.045 + 0.014 * scl)
+	fsk.generic_burst(pos, mini(amount, 26), spd, life + 0.15, _norm(col))
 
 func _ring(pos: Vector2, r0: float, r1: float, life: float, col: Color, width: float) -> void:
 	if not toy:
 		super(pos, r0, r1, life, col, width)
 		return
-	var c := _norm(col)
-	var mi := MeshInstance3D.new()
-	var wq: float = snappedf(width, 2.0)
-	mi.mesh = _mesh("t%d" % int(wq), func() -> Mesh: return K.torus(1.0, 0.014 + wq * 0.0008, 48, 5))
-	var m := K.add_glow(Color(c.r, c.g, c.b, 0.95), 1.7)
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = p3(pos, 0.12)
-	mi.scale = Vector3.ONE * maxf(0.05, r0 * U)
-	fx3.add_child(mi)
-	var dome := K.part(fx3, _mesh("dome", func() -> Mesh: return K.ell(Vector3(1.0, 0.62, 1.0), 20, 10)), K.add_glow(Color(c.r, c.g, c.b, 0.13), 1.0), p3(pos, 0.0))
-	dome.scale = mi.scale
-	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(r1 * U, 1.0, r1 * U), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(m, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
-	tw.tween_property(dome, "scale", Vector3(r1 * U, r1 * U * 0.8, r1 * U), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(dome.material_override, "albedo_color:a", 0.0, life * 0.8)
-	tw.chain().tween_callback(mi.queue_free)
-	tw.tween_callback(dome.queue_free)
+	fsk.generic_ring(pos, maxf(r0, r1), life, _norm(col))
 
 func swing_fx(h, dir: Vector2, strong: bool) -> void:
 	if not toy:
 		super(h, dir, strong)
 		return
-	var c: Color = side_col(h.team).lerp(_hcol(h), 0.5)
-	var reach: float = h.melee_reach() * U
-	var arc: float = h.melee_arc()
-	var base: float = dir.angle()
-	var P := []
-	for ring in 5:
-		var row := PackedVector3Array()
-		for i in 21:
-			var k: float = float(i) / 20.0
-			var a: float = base - arc / 2.0 + arc * k
-			var w: float = sin(k * PI)
-			var rr: float = reach * (1.0 - 0.34 * w * float(ring) / 4.0)
-			row.append(Vector3(cos(a) * rr, 0.62 + 0.10 * sin(float(ring) / 4.0 * PI), sin(a) * rr))
-		P.append(row)
-	var m := K.add_glow(Color(c.r, c.g, c.b, 0.85), 1.9)
-	var mi := K.part(fx3, K.surf(P, false, true), m, p3(h.position))
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var tw := mi.create_tween()
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.22).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
-	sfx("ahit", rng.randf_range(0.6, 0.75), -8.0, 0.04)
+	fsk.swing(h, dir, strong)
+	sfx("swing", rng.randf_range(0.9, 1.15) * (0.85 if strong else 1.0), -9.0, 0.04)
+
+## what a skill looks like (view/fx/fx_skills.gd); the classic picture says false and gets its rings and bursts
+func skill_fx(h, s: String, ev: String, p: Vector2, r: float, o: Dictionary) -> bool:
+	if not toy or fsk == null:
+		return false
+	if ev == "down":
+		fsk.knocked_out(p, side_col(h.team))
+		return true
+	return fsk.play(h, s, ev, p, r, o)
 
 func slash_fx(h, tgt, strong: bool) -> void:
 	if not toy:
@@ -783,48 +739,28 @@ func x_slash_fx(p: Vector2, col: Color) -> void:
 	if not toy:
 		super(p, col)
 		return
-	_shards(p3(p, 0.7), _norm(col), 18, 3.5, 0.5)
+	fxl.flash(FxT.CROSS, p3(p, 0.8), 2.6, 0.35, [Color.WHITE, _norm(col), _norm(col), _norm(col)])
 
 func beam_fx(a: Vector2, b: Vector2, col: Color, scl := 1.0) -> void:
 	if not toy:
 		super(a, b, col, scl)
 		return
 	var c := _norm(col)
-	var d := p3(b, 0.7) - p3(a, 0.7)
-	for k in 2:
-		var m: StandardMaterial3D = K.add_glow(Color(1, 1, 1, 1), 2.0) if k == 0 else K.add_glow(Color(c.r, c.g, c.b, 0.6), 1.5)
-		var mi := K.part(fx3, K.loft([Vector3.ZERO, d], [0.09 * scl, 0.09 * scl] if k == 0 else [0.26 * scl, 0.26 * scl], 10, Vector3.UP, 1), m, p3(a, 0.7))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tw := mi.create_tween()
-		tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
-		tw.tween_callback(mi.queue_free)
+	fxl.ribbon(FxT.BEAM, p3(a, 0.7), p3(b, 0.7), 0.55 * scl, 0.35, [Color.WHITE, c, c.darkened(0.3), c])
 
 func _bolt(a: Vector2, b: Vector2, col := Color(2.4, 2.2, 0.8)) -> void:
 	if not toy:
 		super(a, b, col)
 		return
-	var pts := []
-	var rad := []
-	for i in 8:
-		var q := a.lerp(b, i / 7.0)
-		if i > 0 and i < 7:
-			q += (b - a).orthogonal().normalized() * rng.randf_range(-16, 16)
-		pts.append(p3(q, 0.7))
-		rad.append(0.035)
 	var c := _norm(col)
-	for k in 2:
-		var m := K.add_glow(Color(1, 1, 1, 0.95) if k == 0 else Color(c.r, c.g, c.b, 0.55), 2.0)
-		var mi := K.part(fx3, K.loft(pts, rad if k == 0 else rad.map(func(x): return x * 3.0), 6, Vector3.UP, 1), m)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tw := mi.create_tween()
-		tw.tween_property(m, "albedo_color:a", 0.0, 0.24)
-		tw.tween_callback(mi.queue_free)
+	fxl.ribbon(FxT.BOLT, p3(a, 0.75), p3(b, 0.75), 0.75, 0.30, [Color.WHITE, c.lightened(0.2), c, c])
+	fxl.flash(FxT.STAR, p3(b, 0.75), 0.9, 0.10, [Color.WHITE, c.lightened(0.2), c, c], {"n": 5.0})
 
 func ghost(h, p: Vector2, col: Color) -> void:
 	if not toy:
 		super(h, p, col)
 		return
-	_shards(p3(p, 0.6), _norm(col), 12, 1.6, 0.5)
+	fxl.flash(FxT.SOFT, p3(p, 0.75), 1.5, 0.35, [Color.WHITE, _norm(col), _norm(col), _norm(col)])
 
 func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter := 0.0) -> void:
 	if not toy:
@@ -942,9 +878,18 @@ func _sb(c: Color, r: int) -> StyleBoxFlat:
 # ============================================================ frame
 func _v_world_cleared() -> void:
 	super()
-	for c in fx3.get_children():
-		c.queue_free()
+	_clear_fx()
 	pop = []
+
+func _clear_fx() -> void:
+	if fxl == null:
+		return
+	fxl.clear()
+	fst.clear()
+	bolt_live = []
+	shot_live = []
+	zone_live = []
+	hole_live = []
 
 func _v_match_started() -> void:
 	super()
@@ -955,14 +900,16 @@ func _v_match_started() -> void:
 ## build the arena and the heroes of the match that runs now
 func _reset3() -> void:
 	for h in hs:
-		for k in ["n", "base", "bubble"]:
+		for k in ["n", "base"]:
 			(hs[h][k] as Node).queue_free()
 	hs.clear()
+	_clear_fx()
 	for l in arena_lights:
 		l.queue_free()
 	arena_lights = []
 	_build_arena()
 	_match_nodes()
+	fxl.warm()
 	_built = true
 
 ## markers that belong to one match: spawn circles, the energy orb, the aim strip
@@ -1091,48 +1038,6 @@ func _sync_marks() -> void:
 		aim_strip.position = p3(h.position + a * (h.radius + reach) * 0.5, 0.05)
 		aim_strip.rotation.y = -h.face
 		aim_strip.scale = Vector3(maxf(0.1, (reach - h.radius) * U), 1, 1.0 + 1.5 * h.charge)
-	# the two hand-written kits: Drift's singularities, Blade's slashes and oath marks
-	var li := 0
-	var hi := 0
-	for hh in gm.heroes:
-		if "slashes" in hh.kit:
-			for sl in hh.kit.slashes:
-				if li >= line_pool.size():
-					var mi := K.part(w3, K.loft([Vector3(0, 0, -0.5), Vector3(0, 0, 0), Vector3(0, 0, 0.5)], [0.02, 0.10, 0.02], 8, Vector3.UP, 4), K.add_glow(Color(1.0, 0.5, 0.6, 0.9), 1.8))
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					line_pool.append(mi)
-				var ln: MeshInstance3D = line_pool[li]
-				var a3 := p3(sl[0], 0.7)
-				var b3 := p3(sl[1], 0.7)
-				ln.visible = a3.distance_to(b3) > 0.05
-				if ln.visible:
-					ln.position = (a3 + b3) * 0.5
-					ln.rotation = Vector3(0, atan2(b3.x - a3.x, b3.z - a3.z), 0)
-					ln.scale = Vector3(1, 1, a3.distance_to(b3))
-				(ln.material_override as StandardMaterial3D).albedo_color.a = 1.0 - float(sl[2]) / 0.25
-				li += 1
-		if "sings" in hh.kit:
-			for sg in hh.kit.sings:
-				if hi >= hole_pool.size():
-					var hn := Node3D.new()
-					w3.add_child(hn)
-					K.part(hn, K.ell(Vector3(0.24, 0.24, 0.24), 20, 14), K.glow(Color("1a0a34"), 1.0), Vector3(0, 0.6, 0))
-					for q3 in 4:
-						K.part(hn, K.torus(1.0 - 0.2 * q3, 0.030, 48, 6, 0.6 * q3, 0.6 * q3 + 4.2), K.glow(Color("c77bff") if q3 % 2 == 0 else Color("62e8ff"), 1.8), Vector3(0, 0.10 + 0.12 * q3, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					K.part(hn, K.disc(1.0, 48), K.add_glow(Color(0.5, 0.2, 0.9, 0.22), 1.0), Vector3(0, 0.03, 0))
-					hole_pool.append(hn)
-				var hq: Node3D = hole_pool[hi]
-				hq.visible = true
-				hq.position = p3(sg["pos"])
-				var rr: float = float(sg["r"]) * U
-				hq.scale = Vector3(rr, 1.0, rr) * (1.0 - 0.25 * float(sg["t"]) / maxf(float(sg["dur"]), 0.01))
-				for q4 in range(1, 5):
-					(hq.get_child(q4) as Node3D).rotation.y = tt * (2.2 + q4)
-				hi += 1
-	for i in range(li, line_pool.size()):
-		(line_pool[i] as Node3D).visible = false
-	for i in range(hi, hole_pool.size()):
-		(hole_pool[i] as Node3D).visible = false
 
 func frame(delta: float) -> void:
 	super(delta)
@@ -1151,8 +1056,9 @@ func frame(delta: float) -> void:
 	_adapt(delta)
 	floor_mat.set_shader_parameter("t", tt)
 	_sync_heroes(maxf(delta, 0.0001))
-	_sync_shots()
+	_sync_shots(delta)
 	_sync_marks()
+	fxl.step(delta)
 	var r = gm.rounds
 	if r.obj.id == "cart":
 		_sync_cart(maxf(delta, 0.0001))

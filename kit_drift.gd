@@ -95,19 +95,20 @@ func _beam(dir: Vector2, hit: Dictionary, chg: float) -> void:
 			if bool(e.is_hero) and not any:
 				any = true
 				h.stat_add("shot_hit")
-	g.beam_fx(a, b, Color(0.4, 2.2, 2.6) if chg < 1.0 else Color(2.6, 2.6, 0.8), 1.0 + 0.6 * chg)
-	g.sfx("lance")
+	if not g.skill_fx(h, "w", "beam", b, 0.0, {"from": a, "chg": chg}):
+		g.beam_fx(a, b, Color(0.4, 2.2, 2.6) if chg < 1.0 else Color(2.6, 2.6, 0.8), 1.0 + 0.6 * chg)
+	g.sfx("drift_w", 1.1 - 0.2 * chg)
 	g.add_shake(5.0, h)
 
 # ------------------------------------------------------------ Q: 相位闪烁
 func _cast_blink(p: Vector2) -> void:
 	var to: Vector2 = p - h.position
 	var dest: Vector2 = g.clamp_pos(h.position + to.limit_length(blink_dist()), h.radius)
-	g.ghost(h, h.position, Color(2.0, 0.4, 1.8, 0.7))
-	g._ring(h.position, 30, 4, 0.3, Color(2.2, 0.5, 2.0), 8)
+	if not g.skill_fx(h, "q", "blink", dest):
+		g.ghost(h, h.position, Color(2.0, 0.4, 1.8, 0.7))
+		g._ring(h.position, 30, 4, 0.3, Color(2.2, 0.5, 2.0), 8)
 	h.position = dest
 	h.trail.clear_points()
-	g.sfx("blink")
 	var r: float = float(h.sdef["q"]["radius"])
 	var nova: float = h.sv("q", "nova")
 	var det: float = h.sv("q", "det")
@@ -122,9 +123,10 @@ func _cast_blink(p: Vector2) -> void:
 			detonated += 1
 			g._popup(e.position + Vector2(0, -float(e.radius) - 16.0), "引爆!", "big")
 		g.damage(h, e, dmg, "skill", "magic", (e.position - dest).normalized() * 1.5)
-	g._ring(dest, 20, r, 0.4, Color(2.4, 0.6, 2.2), 12)
-	g._burst(dest, Color(2.2, 0.6, 2.2), 30, 380.0, 0.5, 3.0)
-	g.sfx("nova", 1.0 if detonated == 0 else 0.85)
+	if not g.skill_fx(h, "q", "nova", dest, r):
+		g._ring(dest, 20, r, 0.4, Color(2.4, 0.6, 2.2), 12)
+		g._burst(dest, Color(2.2, 0.6, 2.2), 30, 380.0, 0.5, 3.0)
+	g.sfx("drift_q", 1.0 if detonated == 0 else 0.85)
 	g.add_shake(6.0 + detonated * 1.5, h)
 	if detonated >= 3 and h.is_player:
 		g.hitstop = 0.06
@@ -135,8 +137,9 @@ func _cast_r(p: Vector2) -> void:
 	sings.append({"pos": p, "t": 0.0, "dur": 3.0, "r": r, "scepter": h.has_scepter()})
 	for e in g.foes_in(h.team, p, r):
 		e.charged = 5.0
-	g.sfx("singularity")
-	g._ring(p, r, 20, 0.5, Color(2.0, 0.5, 2.4), 10)
+	g.sfx("drift_r1", 1.0, -2.0)
+	if not g.skill_fx(h, "r", "open", p, r):
+		g._ring(p, r, 20, 0.5, Color(2.0, 0.5, 2.4), 10)
 
 func tick_world(d: float) -> void:
 	if sings.is_empty():
@@ -159,7 +162,8 @@ func tick_world(d: float) -> void:
 				g.damage(h, e, dps * d, "dot", "magic")
 		if Engine.get_process_frames() % 3 == 0:
 			var a: float = randf() * TAU          # cosmetic: never from the match rng (it would depend on the frame rate)
-			g._burst(p + Vector2.RIGHT.rotated(a) * r, Color(1.6, 0.6, 2.4), 2, 60.0, 0.4, 2.0)
+			if not g.skill_fx(h, "r", "feed", p):
+				g._burst(p + Vector2.RIGHT.rotated(a) * r, Color(1.6, 0.6, 2.4), 2, 60.0, 0.4, 2.0)
 		if float(s["t"]) >= float(s["dur"]):
 			var inside: Array = g.foes_in(h.team, p, r)
 			var charged_n := 0
@@ -170,10 +174,11 @@ func tick_world(d: float) -> void:
 			for e in inside:
 				e.stun = maxf(float(e.stun), 0.2 if bool(e.boss) else 0.6)
 				g.damage(h, e, burst, "skill", "magic", (e.position - p).normalized() * 2.0)
-			g._ring(p, 10, r * 1.5, 0.7, Color(2.6, 0.7, 2.6), 16)
-			g._burst(p, Color(2.4, 0.7, 2.4), 60, 600.0, 0.9, 4.0)
-			g._burst(p, Color(0.6, 2.2, 2.6), 40, 450.0, 0.8, 3.0)
-			g.sfx("collapse")
+			if not g.skill_fx(h, "r", "collapse", p, r):
+				g._ring(p, 10, r * 1.5, 0.7, Color(2.6, 0.7, 2.6), 16)
+				g._burst(p, Color(2.4, 0.7, 2.4), 60, 600.0, 0.9, 4.0)
+				g._burst(p, Color(0.6, 2.2, 2.6), 40, 450.0, 0.8, 3.0)
+			g.sfx("drift_r")
 			g.add_shake(22.0, h)
 			if h.is_player:
 				g._flash(Color(1.0, 0.5, 1.0, 0.25))

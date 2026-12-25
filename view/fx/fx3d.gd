@@ -1,0 +1,445 @@
+extends Node3D
+## 卡通特效库（3D 画面）：所有特效都由这几种基础件拼成，基础件的画法在 toy/fx/*.gdshader。
+##   decal 地面痕迹 · lane 一条路上的痕迹 · puffs 火球/烟/水花 · sparks 飞散的碎片 · spikes 地里长出来的冰和石头 ·
+##   ribbon 闪电/光束/拖尾 · flash 对着镜头的闪光 · slash 刀光 · wall 竖着的光柱/水墙 · dome 护罩 · prop 小模型
+## 每个技能怎么拼：fx_skills.gd。画面专用：不读也不改对局的随机数，暂停和顿帧时跟着停。
+## 每一件都从池子里拿（同一种网格 + 着色器），用完放回去；动画全在着色器里算，这里每帧只写 t 和 k 两个数。
+const K := preload("res://toy/kit.gd")
+const SH := {
+	"decal": preload("res://toy/fx/decal.gdshader"), "puff": preload("res://toy/fx/puff.gdshader"), "spark": preload("res://toy/fx/spark.gdshader"),
+	"spike": preload("res://toy/fx/spike.gdshader"), "spike_line": preload("res://toy/fx/spike_line.gdshader"), "ribbon": preload("res://toy/fx/ribbon.gdshader"),
+	"flash": preload("res://toy/fx/flash.gdshader"), "slash": preload("res://toy/fx/slash.gdshader"), "wall": preload("res://toy/fx/wall.gdshader"), "dome": preload("res://toy/fx/dome.gdshader")}
+const HUGE := AABB(Vector3(-40, -10, -40), Vector3(80, 30, 80))
+const MAX_LIVE := 420          # far above a full team fight (about 150); a guard, not a budget
+# kinds of the ground shader
+const SHOCK := 0
+const SCORCH := 1
+const CRACK := 2
+const SWIRL := 3
+const CIRCLE := 4
+const FROST := 5
+const WATER := 6
+const SUNRAY := 7
+const SOUND := 8
+const CHEVRON := 9
+const HEX := 10
+const LAVA := 11
+const MAGNET := 12
+const RAIN := 13
+const HOLE := 14
+const GLOW := 15
+const SINK := 16
+const L_CRACK := 20
+const L_FIRE := 21
+const L_ICE := 22
+const L_RAIL := 23
+const L_LIGHT := 24
+const L_WATER := 25
+# kinds of the ribbon shader
+const BOLT := 0
+const BEAM := 1
+const STROKE := 2
+const WAVE := 3
+const TAIL := 4
+const TRACER := 5
+const ROPE := 6
+# kinds of the flash shader
+const STAR := 0
+const SOFT := 1
+const RING := 2
+const CROSS := 3
+const ORB := 4
+
+## one running piece
+class El extends RefCounted:
+	var n: Node3D
+	var m: ShaderMaterial
+	var key := ""
+	var t := 0.0
+	var life := 1.0
+	var delay := 0.0
+	var held := false          # stays until let_go()
+	var out0 := -1.0           # when it was let go
+	var tick := Callable()     # tick(el, delta), for pieces that move
+	var on := true
+
+var live: Array = []
+var pools := {}
+var rng := RandomNumberGenerator.new()
+var _mesh := {}
+var made := 0
+
+# ============================================================ running
+func step(d: float) -> void:
+	var keep: Array = []
+	for e: El in live:
+		if not e.on:
+			continue
+		if e.delay > 0.0:
+			e.delay -= d
+			if e.delay > 0.0:
+				keep.append(e)
+				continue
+			e.n.visible = true
+		else:
+			e.t += d
+		var k: float = 0.0
+		if e.held:
+			k = 0.0
+		elif e.out0 >= 0.0:
+			k = 0.42 + 0.58 * (e.t - e.out0) / e.life
+		else:
+			k = e.t / e.life
+		if k >= 1.0:
+			_give(e)
+			continue
+		if e.m != null:
+			e.m.set_shader_parameter("t", e.t)
+			e.m.set_shader_parameter("k", k)
+		if e.tick.is_valid():
+			e.tick.call(e, d)
+		keep.append(e)
+	live = keep
+	_count_lamps()
+
+func _give(e: El) -> void:
+	e.on = false
+	e.n.visible = false
+	e.tick = Callable()
+	(pools[e.key] as Array).append([e.n, e.m])
+
+## a held piece fades now
+func let_go(e, sec := 0.35) -> void:
+	if e == null or not e.on or not e.held:
+		return
+	e.held = false
+	e.out0 = e.t
+	e.life = maxf(sec, 0.02)
+
+func drop(e) -> void:
+	if e != null and e.on:
+		_give(e)
+
+func clear() -> void:
+	for e: El in live:
+		if e.on:
+			_give(e)
+	live = []
+
+func _take(key: String, make: Callable) -> El:
+	var e := El.new()
+	e.key = key
+	if not pools.has(key):
+		pools[key] = []
+	var p: Array = pools[key]
+	if p.is_empty():
+		var a: Array = make.call()
+		e.n = a[0]
+		e.m = a[1]
+		add_child(e.n)
+		made += 1
+	else:
+		var b: Array = p.pop_back()
+		e.n = b[0]
+		e.m = b[1]
+	e.n.visible = true
+	live.append(e)
+	return e
+
+func _geo(key: String, sh: String, mesh_of: Callable, prio: int, line := false) -> El:
+	return _take(key, func() -> Array:
+		var res = mesh_of.call()
+		var g: GeometryInstance3D
+		if res is MultiMesh:
+			g = MultiMeshInstance3D.new()
+			(g as MultiMeshInstance3D).multimesh = res
+		else:
+			g = MeshInstance3D.new()
+			(g as MeshInstance3D).mesh = res
+		var m := ShaderMaterial.new()
+		m.shader = SH[sh]
+		m.render_priority = prio
+		if line:
+			var l := ShaderMaterial.new()
+			l.shader = SH["spike_line"]
+			m.next_pass = l
+		g.material_override = m
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.custom_aabb = HUGE
+		return [g, m])
+
+func _put(e: El, life: float, p: Vector3, pal: Array, o: Dictionary, defs: Dictionary) -> El:
+	e.life = maxf(life, 0.02)
+	e.held = bool(o.get("held", false))
+	e.delay = float(o.get("delay", 0.0))
+	e.n.position = p
+	if e.delay > 0.0:
+		e.n.visible = false
+	for k in defs:
+		e.m.set_shader_parameter(k, o.get(k, defs[k]))
+	e.m.set_shader_parameter("seed", float(o.get("seed", rng.randf() * 10.0)))
+	e.m.set_shader_parameter("t", 0.0)
+	e.m.set_shader_parameter("k", 0.0)
+	for i in 4:
+		e.m.set_shader_parameter(["c0", "c1", "c2", "c3"][i], pal[i])
+	return e
+
+# ============================================================ the pieces
+func _once(key: String, make: Callable):
+	if not _mesh.has(key):
+		_mesh[key] = make.call()
+	return _mesh[key]
+
+func _plane() -> Mesh:
+	return _once("plane", func() -> Mesh:
+		var m := PlaneMesh.new()
+		m.size = Vector2.ONE
+		return m)
+
+func decal(kind: int, p: Vector3, r: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("decal", "decal", _plane, -2)
+	_put(e, life, Vector3(p.x, float(o.get("y", 0.045)), p.z), pal, o, {"grow": 0.22, "n": 6.0, "spin": 0.3, "pw": 1.0, "side": Color(1, 1, 1, 0)})
+	e.m.set_shader_parameter("kind", kind)
+	e.m.set_shader_parameter("rad", r)
+	e.m.render_priority = int(o.get("prio", -2))
+	e.n.scale = Vector3(r * 2.0, 1.0, r * 2.0)
+	e.n.rotation = Vector3(0, float(o.get("rot", 0.0)), 0)
+	return e
+
+## a mark along the way from a to b, w wide
+func lane(kind: int, a: Vector3, b: Vector3, w: float, life: float, pal: Array, o := {}) -> El:
+	var d := b - a
+	d.y = 0.0
+	var ln: float = maxf(d.length(), 0.05)
+	var e := decal(kind, (a + b) * 0.5, ln, life, pal, o)
+	e.m.set_shader_parameter("wid", w)
+	e.n.scale = Vector3(ln, 1.0, w)
+	e.n.rotation = Vector3(0, atan2(-d.z, d.x), 0)
+	return e
+
+static func bucket(n: int) -> int:
+	for b in [4, 6, 9, 13, 18, 26, 36, 50]:
+		if n <= b:
+			return b
+	return 50
+
+func _cloud(mesh: Mesh, n: int) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = n
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 71 + n
+	for i in n:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color((i + rg.randf() * 0.8) / n, rg.randf(), rg.randf(), rg.randf()))      # x: spread evenly around the circle
+	return mm
+
+func puffs(p: Vector3, n: int, life: float, pal: Array, o := {}) -> El:
+	n = bucket(n)
+	var e := _geo("puff%d" % n, "puff", func() -> MultiMesh: return _once("puff%d" % n, func() -> MultiMesh: return _cloud(K.ell(Vector3.ONE, 16, 10), n)), 0)
+	return _put(e, life + float(o.get("stagger", 0.08)), p, pal, o.merged({"life": life}), {"life": 0.7, "spread": 1.2, "hollow": 0.0, "up": 0.5, "size": 0.45, "cone": 3.2, "yaw": 0.0, "lump": 1.0, "stagger": 0.08, "smoke": 1.0})
+
+func bit(name: String) -> Mesh:
+	return _once("bit_" + name, func() -> Mesh:
+		match name:
+			"streak": return K.loft([Vector3(0, 0, -0.34), Vector3(0, 0, 0.10)], [0.004, 0.036], 5, Vector3.UP, 1)
+			"needle": return K.loft([Vector3(0, 0, -0.42), Vector3(0, 0, 0.0), Vector3(0, 0, 0.16)], [0.004, 0.030, 0.004], 5, Vector3.UP, 1)
+			"shard": return K.crystal(0.055, 0.13, 0.07, 4)
+			"stone": return K.crystal(0.10, 0.09, 0.08, 5)
+			"petal": return K.plate([Vector2(0, -0.13), Vector2(0.055, 0.0), Vector2(0, 0.13), Vector2(-0.055, 0.0)], 0.012, 0.002)
+			"feather": return K.plate([Vector2(0, -0.20), Vector2(0.05, -0.05), Vector2(0.045, 0.10), Vector2(0, 0.20), Vector2(-0.045, 0.10), Vector2(-0.05, -0.05)], 0.012, 0.002)
+			"star": return K.plate(K.star_poly(4, 0.13, 0.04), 0.02, 0.004)
+			"star5": return K.plate(K.star_poly(5, 0.12, 0.055), 0.03, 0.006)
+			"plus": return K.plate([Vector2(-0.035, -0.11), Vector2(0.035, -0.11), Vector2(0.035, -0.035), Vector2(0.11, -0.035), Vector2(0.11, 0.035), Vector2(0.035, 0.035), Vector2(0.035, 0.11), Vector2(-0.035, 0.11), Vector2(-0.035, 0.035), Vector2(-0.11, 0.035), Vector2(-0.11, -0.035), Vector2(-0.035, -0.035)], 0.03, 0.006)
+			"note": return _merge([[K.ell(Vector3(0.060, 0.045, 0.02), 10, 6), Vector3(-0.03, -0.08, 0)], [K.rbox(Vector3(0.018, 0.22, 0.02), 0.004, 1), Vector3(0.024, 0.03, 0)], [K.plate([Vector2(0, 0), Vector2(0.09, -0.05), Vector2(0.09, -0.01), Vector2(0, 0.055)], 0.02, 0.003), Vector3(0.024, 0.085, 0)]])
+			"drop": return K.ell(Vector3(0.05, 0.05, 0.085), 8, 6)
+			"arrow": return K.plate([Vector2(0, 0.13), Vector2(0.09, 0.02), Vector2(0.035, 0.02), Vector2(0.035, -0.11), Vector2(-0.035, -0.11), Vector2(-0.035, 0.02), Vector2(-0.09, 0.02)], 0.02, 0.004)
+			"hex": return K.plate(range(6).map(func(i): return Vector2.from_angle(TAU * i / 6.0) * 0.11), 0.02, 0.004)
+		return K.ell(Vector3.ONE * 0.05, 8, 6))
+
+func _merge(parts: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in parts:
+		st.append_from(q[0], 0, Transform3D(Basis.IDENTITY, q[1]))
+	return st.commit()
+
+func sparks(p: Vector3, mesh: String, n: int, life: float, pal: Array, o := {}) -> El:
+	n = bucket(n)
+	var key := "sp_%s%d" % [mesh, n]
+	var e := _geo(key, "spark", func() -> MultiMesh: return _once(key, func() -> MultiMesh: return _cloud(bit(mesh), n)), 1)
+	return _put(e, life + float(o.get("stagger", 0.03)), p, pal, o.merged({"life": life}), {"life": 0.6, "speed": 4.0, "up": 3.0, "grav": -9.0, "drag": 1.2, "r0": 0.0, "ring": 0.0, "cone": 3.2, "yaw": 0.0, "size": 1.0, "stagger": 0.03, "face": 1.0, "swirl": 0.0, "loop": 0.0, "lit": 0.0, "e": 1.8, "fade": 1.0})
+
+## layout: ring | disc | lane (along +x, 0..1) | one
+func spikes(p: Vector3, layout: String, ice: bool, n: int, life: float, pal: Array, o := {}) -> El:
+	n = bucket(n) if layout != "one" else n
+	var mn: String = "ice" if ice else "rock"
+	var key := "sk_%s_%s%d" % [layout, mn, n]
+	var e := _geo(key, "spike", func() -> MultiMesh: return _once(key, func() -> MultiMesh: return _field(layout, ice, n)), 0, true)
+	_put(e, life, p, pal, o.merged({"life": life}), {"life": 1.0, "place": Vector2.ONE, "size": 0.6, "tall": 1.0, "wave": 0.0, "lean": 0.35, "sink": 0.0})
+	e.m.set_shader_parameter("icy", 1.0 if ice else 0.0)
+	var l: ShaderMaterial = e.m.next_pass
+	for k in ["life", "place", "size", "tall", "wave", "lean", "sink", "seed"]:
+		l.set_shader_parameter(k, e.m.get_shader_parameter(k))
+	e.n.rotation = Vector3(0, float(o.get("rot", 0.0)), 0)
+	e.tick = func(x: El, _d: float) -> void: (x.m.next_pass as ShaderMaterial).set_shader_parameter("t", x.t)
+	return e
+
+func _field(layout: String, ice: bool, n: int) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _once("spike_" + ("i" if ice else "r"), func() -> Mesh: return K.crystal(0.20, 1.0, 0.0001, 5) if ice else K.lathe([Vector2(0, 0.80), Vector2(0.15, 0.74), Vector2(0.27, 0.34), Vector2(0.34, 0.0)], 5))
+	mm.instance_count = n
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 5 + n
+	for i in n:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		var u: float = float(i) / n
+		var c := Color(0, 0, 0, rg.randf())
+		match layout:
+			"ring":
+				var a: float = TAU * (u + rg.randf_range(-0.2, 0.2) / n)
+				var rr: float = rg.randf_range(0.90, 1.0)
+				c.r = cos(a) * rr
+				c.g = sin(a) * rr
+				c.b = rg.randf()
+			"disc":
+				var a2: float = i * 2.399963
+				var r2: float = sqrt((i + 0.6) / n)
+				c.r = cos(a2) * r2
+				c.g = sin(a2) * r2
+				c.b = r2
+			"lane":
+				c.r = (i + 0.5) / n
+				c.g = (1.0 if i % 2 == 0 else -1.0) * rg.randf_range(0.12, 0.42)
+				c.b = c.r
+		mm.set_instance_custom_data(i, c)
+	return mm
+
+func ribbon(kind: int, a: Vector3, b: Vector3, w: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("ribbon", "ribbon", _plane2, 2)
+	_put(e, life, Vector3.ZERO, pal, o, {"amp": 1.0})
+	e.m.set_shader_parameter("kind", kind)
+	e.m.set_shader_parameter("w", w)
+	span(e, a, b)
+	return e
+
+func _plane2() -> Mesh:
+	return _once("quad", func() -> Mesh:
+		var m := QuadMesh.new()
+		m.size = Vector2.ONE
+		return m)
+
+func span(e: El, a: Vector3, b: Vector3) -> void:
+	e.m.set_shader_parameter("a", a)
+	e.m.set_shader_parameter("b", b)
+
+func flash(kind: int, p: Vector3, size: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("flash", "flash", _plane2, 3)
+	_put(e, life, p, pal, o, {"n": 7.0, "e": 2.2, "a0": 0.0})
+	e.m.set_shader_parameter("kind", kind)
+	e.n.scale = Vector3.ONE * size
+	return e
+
+func slash(p: Vector3, yaw: float, reach: float, arc: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("slash", "slash", func() -> Mesh: return _once("strip", _strip), 2)
+	_put(e, life, p, pal, o, {"inner": 0.30, "flip": 0.0, "tilt": 0.10, "torn": 1.0})
+	e.m.set_shader_parameter("reach", reach)
+	e.m.set_shader_parameter("arc", arc)
+	e.n.rotation = Vector3(float(o.get("rx", 0.0)), -yaw, float(o.get("rz", 0.0)))
+	return e
+
+func _strip() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in 40:
+		for q in [[x, 0], [x + 1, 0], [x + 1, 1], [x, 0], [x + 1, 1], [x, 1]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(float(q[0]) / 40.0, float(q[1])))
+			st.add_vertex(Vector3(float(q[0]) / 40.0, 0, float(q[1])))
+	return st.commit()
+
+func wall(kind: int, p: Vector3, r: float, h: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("wall", "wall", func() -> Mesh: return _once("tube", _tube), 1)
+	_put(e, life, p, pal, o, {"grow": 0.15, "al0": 1.0})
+	e.m.set_shader_parameter("kind", kind)
+	e.m.set_shader_parameter("rad", r)
+	e.n.scale = Vector3(r, h, r)
+	return e
+
+func _tube() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x in 48:
+		for q in [[x, 0], [x + 1, 0], [x + 1, 1], [x, 0], [x + 1, 1], [x, 1]]:
+			var a: float = TAU * float(q[0]) / 48.0
+			st.set_normal(Vector3(cos(a), 0, sin(a)))
+			st.set_uv(Vector2(float(q[0]) / 48.0, float(q[1])))
+			st.add_vertex(Vector3(cos(a), float(q[1]), sin(a)))
+	return st.commit()
+
+func dome(kind: int, p: Vector3, r: float, life: float, pal: Array, o := {}) -> El:
+	var e := _geo("dome", "dome", func() -> Mesh: return _once("ball", func() -> Mesh: return K.ell(Vector3.ONE, 32, 20)), 1)
+	_put(e, life, p, pal, o, {"al0": 1.0, "hit": 0.0, "grow": 0.15})
+	e.m.set_shader_parameter("kind", kind)
+	e.n.scale = Vector3(r, r * float(o.get("tall", 1.0)), r)
+	return e
+
+## a small model (fx_props.gd). tick(el, delta) moves it
+func prop(key: String, make: Callable, p: Vector3, life: float, o := {}) -> El:
+	var e := _take("prop_" + key, func() -> Array:
+		var n: Node3D = make.call()
+		for g in n.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(o.get("shadow", false)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return [n, null])
+	e.life = maxf(life, 0.02)
+	e.held = bool(o.get("held", false))
+	e.delay = float(o.get("delay", 0.0))
+	e.n.visible = e.delay <= 0.0
+	e.n.position = p
+	e.n.rotation = o.get("rot3", Vector3(0, float(o.get("rot", 0.0)), 0))
+	e.n.scale = Vector3.ONE * float(o.get("size", 1.0))
+	return e
+
+## a lamp that flares up and dies. At most four at a time: lights are the expensive part
+var _lamps := 0
+func lamp(p: Vector3, col: Color, e0: float, r: float, life: float) -> void:
+	if _lamps >= 4:
+		return
+	_lamps += 1
+	var e := _take("lamp", func() -> Array:
+		var l := OmniLight3D.new()
+		l.shadow_enabled = false
+		return [l, null])
+	e.life = life
+	e.n.position = p
+	var l: OmniLight3D = e.n
+	l.light_color = col
+	l.omni_range = r
+	l.light_energy = e0
+	e.tick = func(x: El, _d: float) -> void: (x.n as OmniLight3D).light_energy = e0 * pow(1.0 - x.t / x.life, 2.0)
+	_lamp_ends.append(e)
+
+var _lamp_ends: Array = []
+func _count_lamps() -> void:
+	if _lamp_ends.is_empty():
+		return
+	_lamp_ends = _lamp_ends.filter(func(e): return e.on)
+	_lamps = _lamp_ends.size()
+
+## one of everything under the floor, so that the graphics card has compiled every shader before the first fight
+func warm() -> void:
+	var pal := [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]
+	var p := Vector3(0, -4, 0)
+	decal(0, p, 1.0, 0.1, pal, {"y": -4.0})
+	puffs(p, 6, 0.1, pal)
+	sparks(p, "streak", 6, 0.1, pal)
+	spikes(p, "one", true, 1, 0.1, pal)
+	ribbon(0, p, p + Vector3.RIGHT, 0.1, 0.1, pal)
+	flash(0, p, 0.1, 0.1, pal)
+	slash(p, 0.0, 0.1, 1.0, 0.1, pal)
+	wall(0, p, 0.1, 0.1, 0.1, pal)
+	dome(0, p, 0.1, 0.1, pal)

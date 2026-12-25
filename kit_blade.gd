@@ -85,8 +85,9 @@ func _cast_dash(pos: Vector2) -> void:
 		dir = Vector2.from_angle(h.face)
 	var to: Vector2 = from + dir * maxd   # always the full distance toward the cursor
 	q_from = from
-	g.ghost(h, from, Color(2.6, 0.4, 0.5, 0.7))
-	g.sfx("dash", 1.15, -2.0)
+	if not g.skill_fx(h, "w", "blink", to):
+		g.ghost(h, from, Color(2.6, 0.4, 0.5, 0.7))
+	g.sfx("blade_w", 1.0, -2.0)
 	h.start_dash(to, 2600.0, _q_land)
 
 func _q_land() -> void:
@@ -110,9 +111,9 @@ func _q_land() -> void:
 				if stun_t > 0.0:
 					e.stun = maxf(float(e.stun), stun_t * (0.3 if bool(e.boss) else 1.0))
 			hits += 1
-	g.beam_fx(a, b, SLASH_COL, 0.6)
+	if not g.skill_fx(h, "w", "dashcut", b, 0.0, {"from": a}):
+		g.beam_fx(a, b, SLASH_COL, 0.6)
 	slashes.append([a, b, 0.0])
-	g.sfx("lance", 1.35, -4.0)
 	if hits > 0:
 		g.add_shake(4.0, h)
 
@@ -122,9 +123,10 @@ func _cast_oath() -> void:
 	oath_t = float(h.sdef["q"]["dur"])
 	h.ms_buff_t = 3.0
 	h.ms_buff_pct = float(h.sdef["q"]["ms"]) / 100.0
-	g._ring(h.position, 60, 10, 0.4, SLASH_COL, 8)
-	g._burst(h.position, SLASH_COL, 18, 220.0, 0.5, 2.5)
-	g.sfx("learn", 0.7, -2.0)
+	if not g.skill_fx(h, "q", "oath", h.position):
+		g._ring(h.position, 60, 10, 0.4, SLASH_COL, 8)
+		g._burst(h.position, SLASH_COL, 18, 220.0, 0.5, 2.5)
+	g.sfx("blade_q", 1.0, -2.0)
 
 func on_attack_fire(_tgt, info: Dictionary) -> void:
 	if oath_n > 0 and oath_t > 0.0:
@@ -147,8 +149,9 @@ func _execute(u) -> void:
 	g._popup(u.position + Vector2(-24, -float(u.radius) - 30.0), "处决!", "big")
 	g.damage(h, u, extra, "crit", "phys", Vector2.ZERO)
 	h.cds["w"] = maxf(0.0, float(h.cds["w"]) - float(h.sdef["e"]["wcdr"]))
-	g.x_slash_fx(u.position, SLASH_COL)
-	g.sfx("ahit", 0.6, -2.0)
+	if not g.skill_fx(h, "e", "execute", u.position):
+		g.x_slash_fx(u.position, SLASH_COL)
+	g.sfx("blade_e", 1.0, -2.0)
 
 # ------------------------------------------------------------ R 千刃
 func _cast_r(pos: Vector2) -> void:
@@ -159,8 +162,9 @@ func _cast_r(pos: Vector2) -> void:
 	r_last = null
 	h.atk_phase = 0
 	h.invuln = 0.35
-	g.sfx("blink", 0.7)
-	g._ring(h.position, 10, 120, 0.35, SLASH_COL, 8)
+	g.sfx("blade_r")
+	if not g.skill_fx(h, "r", "danceon", h.position, 240.0):
+		g._ring(h.position, 10, 120, 0.35, SLASH_COL, 8)
 
 func _pick_target():
 	if r_first and h.is_foe(r_target):
@@ -202,7 +206,6 @@ func tick(d: float) -> void:
 		return
 	var old: Vector2 = h.position
 	var off: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * (float(u.radius) + 34.0) * g.turn(h.team)
-	g.ghost(h, old, Color(2.6, 0.4, 0.5, 0.6))
 	h.position = g.clamp_pos(u.position + off, h.radius)
 	h.face = (u.position - h.position).angle()
 	h.trail.clear_points()
@@ -218,8 +221,10 @@ func tick(d: float) -> void:
 		else:
 			u.mark = float(h.sdef["w"]["mark"])
 			u.mark_src = h
-	g.x_slash_fx(u.position, SLASH_COL)
-	g.sfx("attack", g.rng.randf_range(1.3, 1.6), -4.0)
+	if not g.skill_fx(h, "r", "dance", u.position, 0.0, {"from": old}):
+		g.ghost(h, old, Color(2.6, 0.4, 0.5, 0.6))
+		g.x_slash_fx(u.position, SLASH_COL)
+	g.sfx("blade_r2", g.rng.randf_range(0.9, 1.15), -3.0)
 	g.add_shake(3.0, h)
 	r_last = u
 	r_left -= 1

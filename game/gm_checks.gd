@@ -5,6 +5,7 @@ extends RefCounted
 const PATH := "user://gm_checks.cfg"
 
 const LIST := [
+	{"id": "fx", "new": true, "title": "技能特效", "go": "fx", "how": "54 个技能逐个播放，可以停在一个上反复看。看每个英雄认不认得出、范围画得准不准、挡不挡人、声音合不合适。再去「对战」页点「六人齐放大招」，按 F3 看帧率。"},
 	{"id": "hold", "new": true, "title": "按住预览、松开释放", "go": "charge", "how": "对着木桩按住 Q、R，看范围画得准不准、够不够清楚；松开才放出去。按住时点右键或 Esc 取消。看手感会不会觉得慢。"},
 	{"id": "hitbox", "new": true, "title": "受击判定变大", "go": "charge", "how": "让瞄准线从木桩脚底圈的边上擦过去。圈内和圈边稍外一点都该打中。"},
 	{"id": "cart", "new": true, "title": "推车 · 长街", "go": "cart", "how": "亲手推一张图。看车速合不合适、站到车边的感觉、小车挡不挡视线、快输时能不能追回来。"},

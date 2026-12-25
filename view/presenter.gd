@@ -50,7 +50,12 @@ var music: AudioStreamPlayer
 func _load_view_assets() -> void:
 	for n in ["shoot", "hit", "explode", "boom", "pickup", "levelup", "hurt", "dash", "select", "zap", "warning", "music",
 			"attack", "ahit", "lance", "blink", "nova", "chain", "singularity", "collapse", "learn", "deny", "slam",
-			"whistle", "silence", "mend", "fuse", "rune", "boss"]:
+			"whistle", "silence", "mend", "fuse", "rune", "boss",
+			"aegis_w", "aegis_q", "aegis_r", "anchor_w", "anchor_w2", "anchor_q", "anchor_r1", "anchor_r", "frost_w", "frost_q", "frost_r", "rail_w", "rail_q", "rail_r",
+			"breakwater_w", "breakwater_q", "breakwater_r", "bedrock_w", "bedrock_q", "bedrock_r", "ember_w", "ember_q", "ember_r1", "ember_r", "cinderline_w", "cinderline_q", "cinderline_r",
+			"falcon_w", "falcon_q", "falcon_r", "downpour_w", "downpour_q", "downpour_r", "drift_w", "drift_q", "drift_r1", "drift_r", "blade_w", "blade_q", "blade_r", "blade_r2", "blade_e",
+			"lumen_w", "lumen_q", "lumen_r", "seer_w", "seer_q", "seer_r", "tide_w", "tide_q", "tide_r", "echo_w", "echo_q", "echo_r", "harborlight_w", "harborlight_q", "harborlight_r",
+			"banner_w", "banner_q", "banner_r", "hit_fire", "hit_ice", "hit_stone", "hit_bullet", "hit_star", "hit_sound", "hit_horn", "shield_up", "shield_break", "swing"]:
 		SND[n] = load("res://sfx/%s.wav" % n)
 	fade_grad = Gradient.new()
 	fade_grad.set_color(0, Color(1, 1, 1, 1))
@@ -149,6 +154,10 @@ func add_shake(v: float, src) -> void:
 			return
 		v *= 0.5
 	gm.shake = maxf(gm.shake, v)
+
+## what a skill looks like: only the 3D picture has something of its own (view/fx/)
+func skill_fx(_h, _s: String, _ev: String, _p: Vector2, _r: float, _o: Dictionary) -> bool:
+	return false
 
 ## 3C melee: the swing sweeps the whole arc in front of the hero
 func swing_fx(h, dir: Vector2, strong: bool) -> void:

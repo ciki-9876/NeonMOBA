@@ -535,6 +535,7 @@ func _finish_cast(s: String, tgt, aim: Vector2, chg: float) -> void:
 	mana -= sv(s, "mana")
 	cds[s] = skill_cd(s)
 	g.reveal(self)
+	g.skill_fx(self, s, "cast", tpos, 0.0, {"tgt": tgt if unit_cast else null, "chg": chg})
 	kit.cast(s, tgt if unit_cast else null, tpos, chg)
 	kit.on_cast(s)
 	g.on_hero_cast(self, s)
