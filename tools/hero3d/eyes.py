@@ -77,3 +77,5 @@ if __name__ == "__main__":
     cells(visor(rgb("6fe6ff"), rgb("f2feff")), "aegis")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
+    import players
+    for k, q in players.SPEC.items(): cells(anime(*q["eyes"]), "p_" + k)

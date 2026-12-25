@@ -76,7 +76,9 @@ def paint_all(H, mod, name, ob, P, N, M):
 
 def hero(name):
     t0 = time.time()
-    mod = importlib.import_module(name)
+    if name.startswith("p_"):
+        import players; mod = players.Player(name)
+    else: mod = importlib.import_module(name)
     H = mod.build()
     kit.cull(H)
     arm = kit.rig(H.bones); drop_ik(arm)

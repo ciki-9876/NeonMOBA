@@ -231,6 +231,27 @@ def add(arm):
     p1 = cp(ls); R.turn(p1, "head", y=-7, x=-3); p2 = cp(p1); R.shift(p2, z=0.012); R.turn(p2, "head", y=3, x=2); R.turn(p2, "upperarm.l", x=-5)
     write(R, "lumen_pose", [(0, p1), (1.2, p2), (2.4, p1)])
 
+    # ================================================= the players (战队页): one way of standing for each kind of person, and one gesture
+    HIP_R = ((-.86, .30, -.42), (.52, -.42, -.74)); HIP_L = ((.86, .30, -.42), (-.52, -.42, -.74))
+    def stand_as(name, shape, period=2.6, amp=1.0):
+        def fn(P, u):
+            b = S(u * TAU); shape(P, u); R.shift(P, z=0.008 * b * amp); R.turn(P, "chest", x=1.3 * b * amp); R.turn(P, "head", x=-1.2 * S(u * TAU - 0.5) * amp)
+        layer(R, name, at(idle), at(idle), 24, fn, period)
+    def s_ash(P, u): R.shift(P, x=0.05); R.turn(P, "hips", y=5); R.turn(P, "spine", y=-9, z=10, x=-3); R.turn(P, "head", y=9, z=-6, x=-3); R.arm_to(P, "l", *HIP_L); R.arm_to(P, "r", (-.50, -.02, -.87), (-.20, -.30 + .02 * S(u * TAU), -.93))
+    def s_cross(P, u): R.shift(P, z=0.0); R.turn(P, "spine", x=-5); R.turn(P, "head", x=4, y=2 * S(u * TAU)); R.arm_to(P, "r", (-.62, -.52, -.58), (.80, -.60, .06)); R.arm_to(P, "l", (.62, -.55, -.62), (-.80, -.58, .24))
+    def s_ear(P, u): R.shift(P, x=-0.03); R.turn(P, "spine", y=5, z=-8); R.turn(P, "head", y=-8, z=6, x=3); R.arm_to(P, "l", (.93, -.28, .10), (-.30, -.10, .95)); R.arm_to(P, "r", (-.42, -.06, -.90), (.28, -.62, -.52))
+    def s_shy(P, u): R.shift(P, z=-0.02); R.turn(P, "spine", x=8, z=-6); R.turn(P, "head", x=6, y=5, z=10); R.arm_to(P, "r", (-.46, .10, -.88), (.42, -.80, -.30)); R.arm_to(P, "l", (.46, .10, -.88), (-.42, -.80, -.30))
+    def s_cool(P, u): R.shift(P, x=-0.05); R.turn(P, "hips", y=-5); R.turn(P, "spine", y=8, z=-14, x=-3); R.turn(P, "head", y=-5, z=22, x=-2); R.arm_to(P, "r", *HIP_R); R.arm_to(P, "l", (.42, .04, -.90), (.12, -.30, -.95))
+    stand_as("pl_ash", s_ash, 2.6); stand_as("pl_cross", s_cross, 3.0); stand_as("pl_ear", s_ear, 2.2); stand_as("pl_shy", s_shy, 2.8, 0.8); stand_as("pl_cool", s_cool, 2.9, 0.8)
+    def pose_of(shape): P = cp(idle[0]); shape(P, 0.0); return P
+    f0 = pose_of(s_ash); f1 = cp(idle[0]); R.shift(f1, z=-0.10); R.turn(f1, "spine", x=14, z=-14); R.turn(f1, "head", x=-6, z=10); R.arm_to(f1, "r", (-.55, .10, -.80), (-.10, -.75, .55)); R.arm_to(f1, "l", (.60, .25, -.70), (.10, -.80, .20))
+    f2 = cp(idle[0]); R.shift(f2, z=0.05); R.turn(f2, "spine", x=-8, z=12); R.turn(f2, "head", x=-6, z=-8); R.arm_to(f2, "r", (-.45, -.60, .62), (.05, -.30, .95)); R.arm_to(f2, "l", *HIP_L); f3 = cp(f2); R.shift(f3, z=-0.03); R.turn(f3, "head", x=8)
+    write(R, "pl_fist", [(0, f0), (0.16, f1), (0.30, f2), (0.42, f3), (0.80, f2), (1.15, f0)], {1: "out", 2: "snap", 4: "lin"})
+    g0 = pose_of(s_ash); g1 = cp(g0); R.arm_to(g1, "r", (-.72, -.30, .40), (-.20, -.30, .93)); R.turn(g1, "head", y=6); g2 = cp(g1); R.arm_to(g2, "r", (-.72, -.30, .40), (-.62, -.30, .72))
+    write(R, "pl_wave", [(0, g0), (0.20, g1), (0.36, g2), (0.52, g1), (0.68, g2), (0.84, g1), (1.15, g0)], {1: "out"})
+    n0 = pose_of(s_cross); n1 = cp(n0); R.turn(n1, "head", x=16); R.shift(n1, z=-0.015); n2 = cp(n0); R.turn(n2, "head", x=-6)
+    write(R, "pl_nod", [(0, n0), (0.16, n1), (0.32, n2), (0.48, n1), (0.80, n0)])
+
     # ================================================= everybody
     def dz(P, u):                                              # stunned: the head rolls round, the arms hang
         a = u * TAU; R.shift(P, z=-0.06, x=0.02 * S(a)); R.turn(P, "spine", x=10 + 5 * math.cos(a), y=7 * S(a)); R.turn(P, "head", x=8 + 14 * math.cos(a + 0.6), y=16 * S(a + 0.6))
