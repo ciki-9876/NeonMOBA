@@ -51,6 +51,11 @@ func pop(pos: Vector2, text: String, style: String) -> void:
 					q["col"] = col
 				q["size"] = mini(40, int(q["size"]) + 1)
 				return
+	if key == "" and style == "big":           # a shout is not repeated on the same spot
+		for q in pops:
+			if q["text"] == text and float(q["t"]) < 0.9 and (q["at"] as Vector2).distance_to(pos) < 160.0:
+				return
+		size = 27
 	if pops.size() > 30:
 		pops.pop_front()
 	var side: float = vw.rng.randf_range(-1.0, 1.0)

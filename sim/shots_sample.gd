@@ -44,6 +44,6 @@ func _process(_d: float) -> bool:
 			St.grab(root).save_jpg("%s/f%05d.jpg" % [o["out"], n], 0.92)
 			n += 1
 		if f - t0 >= int(float(o["len"]) * 60.0):
-			print("frames ", n)
+			print("frames %d, draw calls %d, primitives %d" % [n, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 			quit()
 	return false

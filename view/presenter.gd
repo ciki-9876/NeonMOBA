@@ -614,10 +614,12 @@ func _draw_minimap() -> void:
 	var m := hd.minimap
 	var c := Vector2(92, 92)
 	var k := 86.0 / C.ARENA_R
-	m.draw_circle(c + Vector2(0, 3), 92.0, Tok.LINE)
-	m.draw_circle(c, 91.0, Tok.LINE)
-	m.draw_circle(c, 88.0, Color(Tok.BG1, 0.96))
-	for tm in 2:
+	var painted: bool = hd.skin != null and hd.skin.minimap(m, c, k)
+	if not painted:
+		m.draw_circle(c + Vector2(0, 3), 92.0, Tok.LINE)
+		m.draw_circle(c, 91.0, Tok.LINE)
+		m.draw_circle(c, 88.0, Color(Tok.BG1, 0.96))
+	for tm in (0 if painted else 2):
 		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(Tok.side(tm, _viewer()), 0.35))
 	if gm.rounds != null:
 		if gm.rounds.obj.id == "cart":

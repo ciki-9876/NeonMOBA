@@ -10,7 +10,7 @@ const EMBER := ["fff3d0", "ffb054", "f25a2a", "6b1f2c"]
 
 func _init() -> void:
 	_pal = {"_film": hexes(["f1ecff", "c9bfee", "8d80c8", "5a4fa0"]), "aegis": hexes(["fffdf0", "8fd2ff", "2f78f0", "1c2b6b"]), "blade": hexes(["fff4ee", "ff5a68", "d01238", "3c0a22"]),
-		"lumen": hexes(["fffdf0", "ffe28a", "ffad2e", "a35a1c"]), "_ember": hexes(EMBER), "_gold": hexes(["fffbe6", "ffd86b", "f59a2c", "7a4420"])}
+		"lumen": hexes(["fffbe0", "ffd049", "ff8f1c", "a35a1c"]), "_ember": hexes(EMBER), "_gold": hexes(["fffbe6", "ffd86b", "f59a2c", "7a4420"])}
 
 # ============================================================ shared
 func _cast(e: Ev) -> void:
@@ -96,8 +96,7 @@ func _aegis(e: Ev) -> bool:
 			f.decal(Fx.CRACK, e.p, e.r * 0.45, 1.4, hot, {"grow": 0.10, "prio": -4, "y": 0.035})
 			for i in 3:                    # the roar itself, seen from the front
 				_follow(f.flash(Fx.RING, e.p + Vector3(0, 1.15, 0) + dir(e.h.face) * 0.3, 1.8 + i * 0.7, 0.30, hot, {"delay": 0.09 * i}), e.h)
-			var au := f.dome(0, e.p + Vector3(0, 0.1, 0), 1.10, 4.0, pal("_gold"), {"al0": 0.42, "tall": 1.55, "grow": 0.2})
-			au.tick = _stick(e.h)
+			_follow(f.card("crest", e.p + Vector3(0, 1.0, 0), 2.3, 0.55, pal("_gold"), {"from": 1.6, "grow": 0.14, "hold": 0.35, "e": 1.6, "body": 0.35}), e.h)
 			_dust(e.p, e.r * 0.62, 18, 0.42)
 			_line(e.p, e.r, e.side, 0.7)
 			f.lamp(e.p + Vector3(0, 1.5, 0), hot[1], 3.0, 5.0, 0.4)
@@ -165,7 +164,7 @@ func _lumen(e: Ev) -> bool:
 			f.sparks(e.p + Vector3(0, 1.6, 0), "feather", 6, 1.2, e.c, {"speed": 0.8, "up": 0.6, "grav": -1.4, "drag": 1.0, "r0": 0.5, "face": 0.0, "size": 1.0})
 			f.lamp(e.p + Vector3(0, 1.5, 0), e.c[1], 2.0, 3.0, 0.5)
 		"qhit":
-			f.ground("sun", e.p, e.r, 0.85, e.c, {"spin": 0.35, "from": 0.55, "grow": 0.10, "hold": 0.30, "e": 1.35, "body": 0.75})
+			f.ground("sun", e.p, e.r, 0.85, e.c, {"spin": 0.35, "from": 0.55, "grow": 0.10, "hold": 0.30, "e": 1.55, "body": 0.55})
 			f.wall(0, e.p, e.r * 0.66, 5.5, 0.45, e.c, {"al0": 0.42, "grow": 0.05})
 			f.wall(0, e.p, e.r * 0.22, 6.5, 0.34, e.c, {"al0": 0.9, "grow": 0.04})
 			f.card("hit", e.p + Vector3(0, 0.5, 0), 3.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})

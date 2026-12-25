@@ -103,7 +103,7 @@ func sync(h, vis: bool, top: float) -> void:
 	var has: bool = bar > 1.0 and not ban
 	if has and not on[h].has("shield"):
 		vw.sfx("shield_up", 1.0, -10.0, 0.15)
-	_want(h, "shield", has, func() -> Fx.El: return _at(f.dome(0, p + Vector3(0, 0.72, 0), 0.80, 1.0, [Color.WHITE, sc.lightened(0.35), sc, sc], {"held": true, "tall": 1.20, "al0": 0.85}), h), 0.12)
+	_want(h, "shield", has, func() -> Fx.El: return _at(f.dome(0, p + Vector3(0, 0.72, 0), 0.80, 1.0, [Color.WHITE, sc.lightened(0.35), sc, sc], {"held": true, "tall": 1.20, "al0": 0.85 if not GameSettings.fine_art else 0.50}), h), 0.12)
 	if has:
 		m["hit"] = maxf(0.0, float(m.get("hit", 0.0)) - 0.10)
 		if bar < float(m["bar"]) - 6.0:

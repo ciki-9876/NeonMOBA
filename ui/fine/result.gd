@@ -69,9 +69,9 @@ func show(s: Dictionary, idx: int) -> void:
 		_sound(0.46, "levelup", 1.0, -6.0)
 
 func _sound(at: float, n: String, pitch: float, vol: float) -> void:
-	var r := root
+	var id := root.get_instance_id()
 	root.get_tree().create_timer(at).timeout.connect(func() -> void:
-		if is_instance_valid(r) and bc.lg.gm != null and bc.lg.gm.vw != null:
+		if root != null and is_instance_id_valid(id) and bc.lg.gm != null and bc.lg.gm.vw != null:
 			bc.lg.gm.vw.sfx(n, pitch, vol))
 
 # ============================================================ the stage
@@ -190,13 +190,13 @@ func _title(s: Dictionary, idx: int, m: Dictionary, side: int, won: bool, hot: C
 	var word := P.text(box, "胜利" if won else "惜败", 108, P.PALE, Vector2(22, -10), 330, HORIZONTAL_ALIGNMENT_LEFT, true)
 	word.size = Vector2(330, 150)
 	var sub := Control.new()
-	sub.position = Vector2(50, 176)
+	sub.position = Vector2(50, 172)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sub)
 	P.text(sub, "第 %d 图 · %s" % [idx + 1, bc.lg._map_name(str(m["map"]))], 16, P.SOFT, Vector2(2, 0))
 	var a: int = int(m["score"][side])
 	var b: int = int(m["score"][1 - side])
-	var sc := P.text(sub, "", 56, P.PALE, Vector2(0, 18), 200, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var sc := P.text(sub, "", 68, P.PALE, Vector2(396, -136), 240, HORIZONTAL_ALIGNMENT_LEFT, true)
 	M.roll(sc, float(a), func(v: float) -> String: return "%d : %d" % [int(round(v)), int(round(b * v / maxf(1.0, a)))], 0.55, 0.5)
 	# the rounds, one pip each
 	var rounds: Array = m.get("rounds", [])
@@ -209,7 +209,7 @@ func _title(s: Dictionary, idx: int, m: Dictionary, side: int, won: bool, hot: C
 			c.draw_circle(Vector2(8, 8), 8.0, col)
 			if how.contains("全歼") and rw == side:
 				c.draw_circle(Vector2(8, 8), 3.5, P.PALE))
-		pip.position = Vector2(4 + i * 24, 98)
+		pip.position = Vector2(402 + i * 24, -38)
 		pip.size = Vector2(16, 16)
 		pip.mouse_filter = Control.MOUSE_FILTER_STOP
 		pip.tooltip_text = "第 %d 回合：%s（%s）" % [i + 1, bc.lg._tname(Series.tid(s, rw)) if rw in [0, 1] else "平", how]

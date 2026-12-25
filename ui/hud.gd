@@ -401,8 +401,20 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 	box.add_child(ml)
 	slots[key] = {"box": box, "icon": icon, "cd": cdr, "cdl": cdl, "mana": ml, "size": size, "cap": cap, "key": kl}
 
+## the HUD of the new look (ui/fine/hud_skin.gd), null = today's
+var skin = null
+func _skin() -> void:
+	if GameSettings.fine_art and skin == null:
+		skin = preload("res://ui/fine/hud_skin.gd").new()
+		skin.attach(self)
+	elif not GameSettings.fine_art and skin != null:
+		skin.clear_end()
+		skin.detach()
+		skin = null
+
 ## re-skin the skill bar for the player's hero
 func _setup_hud() -> void:
+	_skin()
 	hero_pic.texture = Art.hero(str(gm.player.hid))
 	hero_name_lbl.text = str(gm.player.display_name())
 	var icons: Dictionary = gm.player.def["icons"]
@@ -457,6 +469,10 @@ func _hud_match_ended(win: bool) -> void:
 			("你" if not gm.autopilot else str(gm.player.profile.get("name", "你"))), gm.player.display_name(), gm.player.kills, gm.player.deaths, gm.player.assists,
 			"[ 回车 查看本图结算 ]" if league else "[ R 再来一局    Esc 返回菜单 ]"]
 
+	if skin != null:
+		center_lbl.modulate.a = 0.0
+		skin.ended(win)
+
 func _feed(text: String, col: Color) -> void:
 	var l := _label(16, col, HORIZONTAL_ALIGNMENT_RIGHT)
 	l.text = text
@@ -490,6 +506,9 @@ func _announce(text: String, col: Color, dur := 1.6) -> void:
 	var m: float = maxf(1.0, maxf(col.r, maxf(col.g, col.b)))
 	var c: Color = col / m
 	c.a = 1.0
+	if skin != null:
+		skin.announce(text, c, dur)
+		return
 	for old in banner_box.get_children():
 		old.queue_free()
 	var strip := Panel.new()
@@ -661,6 +680,8 @@ func _update_fx_ui(delta: float) -> void:
 	if p.has_buff("dr"): buffs.append("减伤 %d%%" % int(p.buff_v("dr") * 100.0))
 	buff_lbl.text = "   ".join(PackedStringArray(buffs))
 	shp._update_ui_v3(delta)
+	if skin != null:
+		skin.step(delta)
 	hp_fill.size.x = 406.0 * clampf(p.hp / p.max_hp, 0.0, 1.0)
 	hp_txt.text = "%d / %d   +%.1f" % [int(p.hp), int(p.max_hp), p.hp_regen()]
 	mp_fill.size.x = 406.0 * clampf(p.mana / p.mana_max, 0.0, 1.0)
@@ -745,6 +766,8 @@ func _update_board() -> void:
 
 func _hud_world_cleared() -> void:
 	end_dim.visible = false
+	if skin != null:
+		skin.clear_end()
 	order_strip.visible = false
 	_order_hinted = false
 	kf_entries.clear()
@@ -781,6 +804,9 @@ func _short(n) -> String:
 ## the score plate of a match that is not on air: two team blocks, the round and the clock, round pips, capture bars
 func _draw_top() -> void:
 	if gm.rounds == null or bc_on or gm.player == null:
+		return
+	if skin != null:
+		skin.top(top_bar)
 		return
 	var r = gm.rounds
 	var o := top_bar
