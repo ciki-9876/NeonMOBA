@@ -1,0 +1,85 @@
+extends RefCounted
+## Heroes made with tools/hero3d (art/hero3d): a mesh on a skeleton, painted textures, the shared animation library.
+##   Rig.has("blade")    Rig.make("blade") -> Node3D with children "Rig/Skeleton3D", an AnimationPlayer "ap"; "eyes" shows the face
+const DIR := "res://art/hero3d/"
+const BODY := preload("res://toy/rig.gdshader")
+const LINE := preload("res://toy/rig_line.gdshader")
+const EYES := preload("res://toy/rig_eyes.gdshader")
+const LOOPS := ["aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
+## game size of the model (the KayKit skeleton is 2.4 units tall) and what hangs from springs: [first bone, last bone, stiffness, drag, gravity]
+const DEF := {
+	"aegis": {"scale": 0.72, "glow": 1.5, "eye_glow": 1.5, "springs": [["cape1", "cape3", 1.1, 0.35, 0.55], ["plume2", "plume4", 2.2, 0.35, 0.1]]},
+	"blade": {"scale": 0.66, "glow": 1.8, "eye_glow": 1.0, "springs": [["scarfa1", "scarfa4", 0.45, 0.28, 0.30], ["scarfb1", "scarfb4", 0.45, 0.28, 0.35], ["pony1", "pony3", 1.0, 0.3, 0.4]]},
+}
+static var line_px := 1.7
+static var _lib: AnimationLibrary
+static var _mats := {}
+
+static func has(id: String) -> bool:
+	return DEF.has(id) and ResourceLoader.exists(DIR + id + ".glb")
+
+static func library() -> AnimationLibrary:
+	if _lib == null:
+		var n: Node = (load(DIR + "anims.glb") as PackedScene).instantiate()
+		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+		_lib = ap.get_animation_library("").duplicate(true)
+		for a in _lib.get_animation_list():
+			var an := _lib.get_animation(a)
+			an.loop_mode = Animation.LOOP_LINEAR if a in LOOPS else Animation.LOOP_NONE
+			for t in range(an.get_track_count() - 1, -1, -1):         # sizes never change; they would only cost time
+				if an.track_get_type(t) == Animation.TYPE_SCALE_3D:
+					an.remove_track(t)
+		n.free()
+	return _lib
+
+static func _mat(id: String, kind: String) -> ShaderMaterial:
+	var key := "%s %s %.2f" % [id, kind, line_px]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		if kind == "eyes":
+			m.shader = EYES
+			m.set_shader_parameter("tex", load(DIR + id + "_eyes.png"))
+			m.set_shader_parameter("glow", DEF[id]["eye_glow"])
+		else:
+			m.shader = BODY
+			m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
+			m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
+			m.set_shader_parameter("glow", DEF[id]["glow"])
+			var l := ShaderMaterial.new()
+			l.shader = LINE
+			l.set_shader_parameter("tex", load(DIR + id + "_col.png"))
+			l.set_shader_parameter("px", line_px)
+			m.next_pass = l
+		_mats[key] = m
+	return _mats[key]
+
+static func make(id: String) -> Node3D:
+	var n: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	n.scale = Vector3.ONE * float(DEF[id]["scale"])
+	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var eye: bool = str(mi.name).begins_with("eyes")
+		(mi as MeshInstance3D).material_override = _mat(id, "eyes" if eye else "body")
+		(mi as MeshInstance3D).extra_cull_margin = 1.5
+		if eye:
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ap := AnimationPlayer.new()
+	ap.name = "ap"
+	n.add_child(ap)
+	ap.root_node = NodePath("..")
+	ap.add_animation_library("", library())
+	for s in DEF[id]["springs"]:
+		if sk.find_bone(s[0]) < 0:
+			continue
+		var sp := SpringBoneSimulator3D.new()
+		sk.add_child(sp)
+		sp.setting_count = 1
+		sp.set_root_bone_name(0, s[0])
+		sp.set_end_bone_name(0, s[1])
+		sp.set_extend_end_bone(0, true)
+		sp.set_end_bone_length(0, 0.2)
+		sp.set_stiffness(0, s[2])
+		sp.set_drag(0, s[3])
+		sp.set_gravity(0, s[4])
+		sp.set_radius(0, 0.04)
+	return n

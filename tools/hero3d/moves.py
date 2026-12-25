@@ -1,0 +1,187 @@
+"""Moves of our own on the KayKit skeleton: poses taken from the base set, bent into character, and timed by hand.
+Pose = {bone: (location, quaternion)} in bone space. Axes of turn(): x+ = lean forward, y+ = lean to his left, z+ = turn to his left."""
+import bpy, math
+from mathutils import Quaternion, Vector, Matrix
+FPS = 24.0
+UP = ("spine", "chest", "head", "upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l", "upperarm.r", "lowerarm.r", "wrist.r", "hand.r", "handslot.r")
+LA = ("upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l"); RA = tuple(b[:-1] + "r" for b in LA)
+LEGS = ("root", "hips") + tuple(f"{b}.{s}" for s in "lr" for b in ("upperleg", "lowerleg", "foot", "toes"))
+
+class Rig:
+    def __init__(self, arm):
+        self.arm = arm; self.bones = [b.name for b in arm.data.bones if not b.name.startswith(("knee", "control", "heel", "IK", "elbow", "handIK"))]
+        self.par = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
+        self.rest = {}
+        for b in arm.data.bones:
+            m = b.matrix_local
+            self.rest[b.name] = (b.parent.matrix_local.inverted() @ m) if b.parent else m.copy()
+    def use(self, act):
+        ad = self.arm.animation_data; ad.action = bpy.data.actions[act]
+        if ad.action.slots: ad.action_slot = ad.action.slots[0]
+    def pose(self, act, frame):
+        self.use(act); bpy.context.scene.frame_set(int(frame), subframe=frame % 1)
+        dg = bpy.context.evaluated_depsgraph_get(); ev = self.arm.evaluated_get(dg)
+        out = {}
+        for n in self.bones:                               # from the posed matrices: IK and constraints are already in there
+            pb = ev.pose.bones[n]; p = pb.parent
+            loc = (p.matrix.inverted() @ pb.matrix) if p else pb.matrix.copy()
+            b = self.rest[n].inverted() @ loc
+            l, q, s = b.decompose(); out[n] = (l, q)
+        return out
+    def mats(self, P):
+        M = {}
+        def get(n):
+            if n not in M:
+                l, q = P.get(n, (Vector(), Quaternion())); b = Matrix.Translation(l) @ q.to_matrix().to_4x4()
+                M[n] = (get(self.par[n]) if self.par[n] else Matrix.Identity(4)) @ self.rest[n] @ b
+            return M[n]
+        for n in P: get(n)
+        return M
+    def turn(self, P, bone, x=0, y=0, z=0):
+        M = self.mats(P); r = M[bone].to_quaternion()
+        d = Quaternion((0, 0, 1), math.radians(z)) @ Quaternion((0, 1, 0), math.radians(y)) @ Quaternion((1, 0, 0), math.radians(x))
+        base = ((M[self.par[bone]] if self.par[bone] else Matrix.Identity(4)) @ self.rest[bone]).to_quaternion()
+        P[bone] = (P[bone][0], base.inverted() @ d @ r); return P
+    def aim(self, P, bone, to, track=None, k=1.0):
+        """swings the bone so that it (or `track`, a direction in the rest pose) points along `to`; no more twist than needed"""
+        r = self.arm.data.bones[bone].matrix_local.to_quaternion(); t = Vector(track) if track else r @ Vector((0, 1, 0))
+        M = self.mats(P); q = M[bone].to_quaternion(); cur = q @ r.inverted() @ t
+        d = cur.rotation_difference(Vector(to).normalized()); d = Quaternion().slerp(d, k)
+        base = ((M[self.par[bone]] if self.par[bone] else Matrix.Identity(4)) @ self.rest[bone]).to_quaternion()
+        P[bone] = (P[bone][0], base.inverted() @ d @ q); return P
+    def arm_to(self, P, s, up, fore, tip=None):
+        """whole arm: direction of the upper arm, the forearm, and of the weapon in the hand"""
+        self.aim(P, "upperarm." + s, up); self.aim(P, "lowerarm." + s, fore)
+        for b in ("wrist.", "hand."): P[b + s] = (P[b + s][0], Quaternion())
+        if tip: self.aim(P, "wrist." + s, tip, (0, -1, 0))
+        return P
+    def shift(self, P, x=0, y=0, z=0, bone="hips"):
+        M = self.mats(P); base = ((M[self.par[bone]] if self.par[bone] else Matrix.Identity(4)) @ self.rest[bone]).to_quaternion()
+        P[bone] = (P[bone][0] + base.inverted() @ Vector((x, y, z)), P[bone][1]); return P
+
+def mix(a, b, k, bones=None):
+    out = {}
+    for n in a:
+        w = k if bones is None or n in bones else 0.0
+        out[n] = (a[n][0].lerp(b[n][0], w), a[n][1].slerp(b[n][1], w))
+    return out
+def cp(P): return {n: (v[0].copy(), v[1].copy()) for n, v in P.items()}
+
+def write(R, name, keys, ease=None):
+    """keys = [(seconds, pose)]; ease[i] shapes the way into key i: 'in' slow start, 'out' fast start, 'io' both, 'snap' almost at once"""
+    act = bpy.data.actions.new(name); ad = R.arm.animation_data; ad.action = act
+    for pb in R.arm.pose.bones: pb.rotation_mode = "QUATERNION"
+    end = keys[-1][0]; n = int(round(end * FPS * 2)); last = {}
+    for i in range(n + 1):
+        t = min(end, i / (FPS * 2)); j = 0
+        while j < len(keys) - 2 and t >= keys[j + 1][0]: j += 1
+        a, b = keys[j], keys[j + 1]; u = min(1, max(0, (t - a[0]) / max(1e-6, b[0] - a[0])))
+        e = (ease or {}).get(j + 1, "io")
+        u = {"io": u * u * (3 - 2 * u), "in": u * u, "out": 1 - (1 - u) ** 2, "out3": 1 - (1 - u) ** 3, "snap": 1 - (1 - u) ** 5, "lin": u}[e]
+        P = mix(a[1], b[1], u)
+        for m in P:
+            pb = R.arm.pose.bones[m]; q = P[m][1]
+            if m in last and last[m].dot(q) < 0: q = -q
+            last[m] = q
+            pb.rotation_quaternion = q; pb.location = P[m][0]
+            pb.keyframe_insert("rotation_quaternion", frame=t * FPS)
+            if m in ("hips", "root"): pb.keyframe_insert("location", frame=t * FPS)
+    return act
+
+def layer(R, name, lower, upper, n, fn=None, period=None):
+    """a loop: legs of one loop, upper body of another pose or loop. lower/upper = functions (0..1) -> pose"""
+    keys = []
+    L = period
+    for i in range(n + 1):
+        u = i / n; a, b = lower(u % 1.0), upper(u % 1.0)
+        P = {m: (b[m] if m in UP else a[m]) for m in a}; P = {m: (v[0].copy(), v[1].copy()) for m, v in P.items()}
+        if fn: fn(P, u)
+        keys.append((u * L, P))
+    write(R, name, keys, {i: "lin" for i in range(1, n + 1)})
+
+def add(arm):
+    R = Rig(arm); S = math.sin; TAU = 2 * math.pi
+    idle = [R.pose("idle", 24 * i / 12) for i in range(13)]
+    run = [R.pose("run", 19 * i / 19) for i in range(20)]
+    at = lambda seq: (lambda u: seq[int(round(u * (len(seq) - 1))) % len(seq)])
+    guard = R.pose("block", 10); low = R.pose("big_idle", 6)
+
+    # ================================================= 铁壁
+    def ai(P, u):                                              # breathes behind his shield, weight on the back foot
+        b = S(u * TAU); R.shift(P, z=-0.030 + 0.012 * b, y=0.02); R.turn(P, "spine", x=5 + 1.5 * b, z=-9); R.turn(P, "head", x=-3 - 1.5 * b, z=8)
+        R.turn(P, "upperarm.r", x=2.5 * b)
+    ab = [mix(idle[i % 13], guard, 0.62, LA + ("chest", "spine")) for i in range(13)]
+    layer(R, "aegis_idle", at(idle), at(ab), 24, ai, 1.9)
+    def ar(P, u):                                              # a heavy trot, shield leading
+        R.turn(P, "spine", x=9, z=-8 + 5 * S(u * TAU)); R.turn(P, "head", x=-6, z=8 - 4 * S(u * TAU)); R.shift(P, z=-0.02 + 0.045 * abs(S(u * TAU)))
+        R.turn(P, "spine", y=5 * S(u * TAU))
+    arb = [mix(run[i], guard, 0.60, LA) for i in range(20)]
+    layer(R, "aegis_run", at(run), at(arb), 19, ar, 0.86)
+
+    start = cp(mix(idle[0], guard, 0.62, LA + ("chest", "spine")))
+    def charge(lean, leg):
+        P = cp(mix(run[leg], guard, 1.0, UP)); R.shift(P, z=-0.12, y=-0.10); R.turn(P, "hips", x=8); R.turn(P, "spine", x=lean, z=-30); R.turn(P, "head", x=-lean, z=26)
+        R.turn(P, "upperarm.l", x=-lean - 6); R.arm_to(P, "r", (-.45, .75, -.35), (-.2, .9, .1), (-.2, .8, .5)); return P
+    wind = cp(start); R.shift(wind, z=-0.12, y=0.10); R.turn(wind, "spine", x=-10, z=22); R.turn(wind, "head", x=6, z=-20)
+    hitp = cp(charge(6, 5)); R.turn(hitp, "spine", z=40, x=-10); R.turn(hitp, "upperarm.l", x=-22, z=14); R.shift(hitp, y=-0.10, z=0.06)
+    write(R, "aegis_w", [(0, start), (0.12, wind), (0.20, charge(16, 4)), (0.29, charge(19, 13)), (0.38, charge(16, 4)), (0.45, hitp), (0.60, hitp), (0.86, start)], {1: "out", 2: "snap", 5: "snap", 6: "lin"})
+
+    up = cp(start); R.turn(up, "spine", x=-10, z=14); R.turn(up, "head", x=-12); R.arm_to(up, "r", (-.55, -.25, .80), (-.12, -.15, 1.0), (.10, .10, 1.0)); R.shift(up, z=0.04)
+    kneel = cp(start); R.shift(kneel, z=-0.10); R.turn(kneel, "spine", x=16); R.turn(kneel, "upperarm.r", x=-30)
+    write(R, "aegis_q", [(0, start), (0.10, kneel), (0.24, up), (0.52, up), (0.80, start)], {1: "out", 2: "snap", 3: "lin"})
+
+    coil = cp(start); R.shift(coil, z=-0.17); R.turn(coil, "spine", x=30); R.turn(coil, "chest", x=12); R.turn(coil, "head", x=10); R.turn(coil, "upperarm.l", y=18); R.turn(coil, "upperarm.r", y=-24, x=-20)
+    def roar(k, j):
+        P = cp(R0); R.turn(P, "spine", x=-20 + j); R.turn(P, "chest", x=-12); R.turn(P, "head", x=-22 - 3 * j, z=4 * j); R.shift(P, z=-0.05)
+        R.arm_to(P, "r", (-.90, .15, -.25 + .03 * j), (-.55, -.35, .70), (-.55, .10, .85)); R.arm_to(P, "l", (.90, .15, -.25 - .03 * j), (.55, -.45, .60))
+        return P
+    R0 = idle[0]
+    ks = [(0, start), (0.20, coil), (0.30, roar(1, 0))] + [(0.30 + 0.05 * i, roar(1, (1 if i % 2 else -1) * (1.6 - 0.1 * i))) for i in range(1, 11)] + [(1.15, start)]
+    write(R, "aegis_r", ks, {1: "out", 2: "snap"})
+
+    # win: sword to the sky, then the shield is planted and he nods
+    w1 = cp(up); R.turn(w1, "spine", z=-14); R.arm_to(w1, "l", (.75, -.1, -.55), (.55, -.75, .0)); R.shift(w1, z=0.06)
+    w0 = cp(kneel); w2 = cp(w1); R.shift(w2, z=0.05); R.turn(w2, "head", z=12)
+    w3 = cp(start); R.turn(w3, "spine", x=-6); R.turn(w3, "head", x=8); w4 = cp(w3); R.turn(w4, "head", x=-14)
+    write(R, "aegis_win", [(0, start), (0.24, w0), (0.42, w1), (0.62, w2), (0.82, w1), (1.02, w2), (1.22, w1), (1.70, w3), (2.0, w4), (2.4, start)], {1: "out", 2: "snap"})
+
+    # ================================================= 绯刃
+    def bi(P, u):                                              # low, sideways, the blade trailing, small nervous shifts
+        b = S(u * TAU); R.shift(P, z=-0.055 + 0.014 * b, x=0.010 * S(u * TAU * 2)); R.turn(P, "spine", x=8 + 1.6 * b, z=-20); R.turn(P, "chest", z=-6); R.turn(P, "head", x=-8 - 1.6 * b, z=26)
+    rest_arm = cp(idle[0]); R.turn(rest_arm, "upperarm.r", x=22, z=-16, y=-14); R.turn(rest_arm, "lowerarm.r", x=16); R.turn(rest_arm, "wrist.r", x=34, z=-34)
+    R.turn(rest_arm, "upperarm.l", x=-26, z=-6); R.turn(rest_arm, "lowerarm.l", x=-34, z=-30)
+    bb = [mix(idle[i % 13], rest_arm, 1.0, LA + RA) for i in range(13)]
+    layer(R, "blade_idle", at(idle), at(bb), 24, bi, 1.7)
+    def br(P, u):                                              # the ninja run: chest low, arms thrown back
+        R.shift(P, z=-0.07 + 0.040 * abs(S(u * TAU)), y=-0.04); R.turn(P, "hips", x=12); R.turn(P, "spine", x=26, z=4 * S(u * TAU)); R.turn(P, "head", x=-34, z=-4 * S(u * TAU))
+        w = 0.10 * S(u * TAU * 2)
+        R.arm_to(P, "r", (-.45, .80, -.35 + w), (-.20, .95, .05 + w), (-.25, .92, .20 + w)); R.arm_to(P, "l", (.45, .80, -.35 - w), (.22, .95, .05 - w))
+    rest_arm_q = {n: v[1].copy() for n, v in idle[0].items()}
+    layer(R, "blade_run", at(run), at(run), 19, br, 0.62)
+
+    bs = cp(bb[0]); bi(bs, 0.0)
+    crouch = cp(bs); R.shift(crouch, z=-0.16, y=0.06); R.turn(crouch, "spine", x=20, z=-24); R.turn(crouch, "head", x=-14, z=24); R.turn(crouch, "upperarm.r", x=18, z=-26)
+    fly = cp(run[5]); R.shift(fly, z=-0.18, y=-0.12); R.turn(fly, "hips", x=20); R.turn(fly, "spine", x=16, z=-34); R.turn(fly, "head", x=-34, z=30)
+    for b in RA: fly[b] = (fly[b][0], crouch[b][1].copy())
+    R.arm_to(fly, "r", (-.55, .75, -.2), (-.3, .9, .05), (-.45, .85, .12)); R.arm_to(fly, "l", (.3, -.85, -.1), (-.2, -.9, .25))
+    cut = R.pose("big_slash", 13); done = R.pose("big_slash", 17)
+    end = cp(done); R.shift(end, z=-0.13); R.turn(end, "spine", x=14, z=16); R.turn(end, "head", x=-10, z=-14)
+    for b in LA: end[b] = (end[b][0], bs[b][1].copy())
+    R.turn(end, "upperarm.l", x=40, z=26)
+    write(R, "blade_w", [(0, bs), (0.09, crouch), (0.15, fly), (0.30, fly), (0.36, mix(fly, end, 0.6)), (0.42, end), (0.74, end), (1.0, bs)], {1: "out", 2: "snap", 3: "lin", 4: "in", 5: "out", 6: "lin"})
+
+    show = cp(bs); R.turn(show, "spine", x=-6, z=20); R.turn(show, "upperarm.r", x=-68, z=34); R.turn(show, "lowerarm.r", x=-26, z=40); R.turn(show, "wrist.r", z=36)
+    R.turn(show, "upperarm.l", x=-40, z=-22); sweep = cp(show); R.turn(sweep, "upperarm.l", z=52, x=-12); R.turn(sweep, "head", z=16); R.turn(sweep, "spine", z=8)
+    flick = cp(bs); R.turn(flick, "upperarm.r", x=30, z=-46); R.turn(flick, "spine", z=-22); R.turn(flick, "head", z=16)
+    write(R, "blade_q", [(0, bs), (0.12, show), (0.32, sweep), (0.42, flick), (0.60, flick), (0.80, bs)], {1: "snap", 2: "io", 3: "snap", 4: "lin"})
+
+    # win: the blade twirls once and rests on the shoulder, the free hand on the hip
+    s1 = cp(bs); R.turn(s1, "spine", z=20, x=-8); R.turn(s1, "head", z=-14); R.arm_to(s1, "r", (-.6, -.55, -.35), (-.25, -.75, .60), (-.1, -.7, .7))
+    s2 = cp(s1); R.aim(s2, "wrist.r", (-.5, .5, .7), (0, -1, 0)); s3 = cp(s1); R.aim(s3, "wrist.r", (-.6, .1, -.8), (0, -1, 0))
+    s4 = cp(idle[0]); R.shift(s4, x=0.05); R.turn(s4, "hips", y=5); R.turn(s4, "spine", y=-9, z=10); R.turn(s4, "head", y=8, z=-6)
+    R.arm_to(s4, "r", (-.62, -.35, -.70), (-.05, -.45, .90), (-.30, .80, .52)); R.arm_to(s4, "l", (.85, .25, -.50), (-.55, -.45, -.65))
+    s5 = cp(s4); R.turn(s5, "head", y=-5, x=-4); R.shift(s5, z=-0.012); R.turn(s5, "spine", x=2)
+    write(R, "blade_win", [(0, bs), (0.18, s1), (0.32, s2), (0.46, s3), (0.70, s4), (1.4, s5), (2.1, s4), (2.8, s5), (3.5, s4)], {1: "snap", 2: "lin", 3: "lin", 4: "out3"})
+    write(R, "blade_pose", [(0, s4), (1.0, s5), (2.0, s4)])
+    a1 = cp(start); R.turn(a1, "head", x=2); a2 = cp(a1); R.shift(a2, z=-0.014); R.turn(a2, "spine", x=2); R.turn(a2, "head", z=5)
+    write(R, "aegis_pose", [(0, a1), (1.1, a2), (2.2, a1)])
