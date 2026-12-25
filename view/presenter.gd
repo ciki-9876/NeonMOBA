@@ -474,6 +474,50 @@ var _say_boxes := {}
 func order_say(h, text: String) -> void:
 	says[h] = {"text": text, "at": gm.t}
 
+## the round starts over (回合重来): nothing of the fight that did not happen stays on the screen
+func forget() -> void:
+	says = {}
+
+## an opponent stops doing what he did the first time
+func memory_broke(h) -> void:
+	_ring(h.position, 20, 200, 0.5, Tok.MEMORY, 6)
+	_popup(h.position + Vector2(0, -40), "变了", "memory", true)
+
+## where the opponents went the first time, the next 2.6 s: [[points], hero]
+const AHEAD := 2.6
+const GHOST_AT := 1.3
+func memory_paths() -> Array:
+	var rw = gm.rewind
+	if rw == null or not rw.again or gm.rounds.phase != "live" or gm.player == null:
+		return []
+	var out := []
+	for h in rw.foes():
+		if h.dead or not rw.holds(h):
+			continue
+		var pts := PackedVector2Array()
+		for i in int(AHEAD / 0.05) + 1:
+			var p: Vector2 = rw.place(h.uid, gm.rounds.phase_t + i * 0.05)
+			if p == Vector2.INF or gm.rounds.phase_t + i * 0.05 > float(rw.past["len"]):
+				break
+			pts.append(p)
+		out.append([pts, h])
+	return out
+
+## the classic picture: the way ahead, a ring where he will be, and the skills that are coming
+func _draw_memory(o: Node2D) -> void:
+	for m in memory_paths():
+		var pts: PackedVector2Array = m[0]
+		if pts.size() > 1:
+			o.draw_polyline(pts, Color(Tok.MEMORY, 0.6), 8.0)
+			o.draw_arc(pts[mini(int(GHOST_AT / 0.05), pts.size() - 1)], m[1].radius, 0, TAU, 32, Tok.MEMORY, 5.0)
+	if gm.rewind != null and gm.rewind.again and gm.rounds.phase == "live":
+		for e in gm.rewind.casts_soon(CAST_AHEAD):
+			if str(e.get("kind", "")) in ["line", "dash"]:
+				o.draw_line(e["a"], e["b"], Color(Tok.MEMORY, 0.35), maxf(6.0, float(e["w"])))
+			elif float(e.get("r", 0.0)) > 0.0:
+				o.draw_arc(e["c"], float(e["r"]), 0, TAU, 48, Tok.MEMORY, 5.0)
+const CAST_AHEAD := 2.0
+
 ## the bubble over this hero's head right now ("" = none)
 func say_of(h) -> String:
 	var s = says.get(h)
@@ -614,6 +658,14 @@ func _draw_minimap() -> void:
 			if gm.hands != null and gm.hands.brush_hint and gm.terrain != null and gm.terrain.brush_at(ls[0]) >= 0:
 				m.draw_circle(lp, 9.0, Color(Tok.LOSE, 0.35))
 			m.draw_arc(lp, 4.0, 0, TAU, 14, Color(Tok.LOSE, 0.25 + 0.6 * a), 2.0)
+	for e in memory_paths():                 # 回合重来: the way they are about to take
+		var mp := PackedVector2Array()
+		for q in e[0]:
+			mp.append(c + q * k)
+		if mp.size() > 1:
+			m.draw_polyline(mp, Tok.MEMORY, 2.5)
+		if not mp.is_empty():
+			m.draw_arc(mp[mini(int(GHOST_AT / 0.05), mp.size() - 1)], 5.0, 0, TAU, 14, Tok.MEMORY, 2.0)
 	for h in gm.heroes:
 		if h.dead or not _seen(h): continue
 		var col: Color = h.team_color()
@@ -669,6 +721,7 @@ func _draw_under() -> void:
 	for h in gm.heroes:
 		if not h.dead and _seen(h):
 			_draw_base(o, h)
+	_draw_memory(o)
 	var ward = marked()[1]
 	if ward != null and _seen(ward):          # 保护: a dashed mint ring round the feet
 		for i in 10:

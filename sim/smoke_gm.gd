@@ -84,6 +84,29 @@ func build_plan() -> void:
 			if o.has("score"):
 				check("score set", main.gm.rounds.score == [[0, 0], [3, 3], [0, 2]][o["score"]])
 			step(3.0))
+	# 回合重来: lose a round, say yes, the memory is on the screen, the ghosts are in the fight
+	plan.append(func() -> void:
+		g._start_match({"map": 0, "rewind": 1})
+		while main.gm.rounds.phase != "live":
+			step(0.1)
+		step(6.0)
+		main.gm.rounds.end_round(1, "test"))
+	plan.append(func() -> void:
+		check("rewind: the question is on the screen", main.rwu.ask.visible)
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_T
+		ev.pressed = true
+		main.rwu._input(ev))
+	plan.append(func() -> void:
+		check("rewind: the memory is on the screen", main.rwu.mem.visible and main.gm.rounds.phase == "buy" and main.gm.rounds.score == [0, 0])
+		main.gm.rounds.ready_now = true
+		step(4.0)
+		check("rewind: they come the same way", main.gm.rewind.holding() > 0 and not main.vw.memory_paths().is_empty()))
+	plan.append(func() -> void:
+		check("rewind: the strip is on the screen", main.rwu.strip.visible and not main.rwu.mem.visible)
+		main.gm.rounds.end_round(1, "test"))
+	plan.append(func() -> void:
+		check("rewind: only once", not main.rwu.ask.visible))
 	plan.append(func() -> void:
 		g._start_match({"map": 4})
 		g.open()

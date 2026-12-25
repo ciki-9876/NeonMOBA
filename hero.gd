@@ -635,7 +635,7 @@ func _finish_cast(s: String, tgt, aim: Vector2, chg: float) -> void:
 	skill_now = ""
 	kit.on_cast(s)
 	_item_cast(s)
-	g.on_hero_cast(self, s)
+	g.on_hero_cast(self, s, tpos, chg)
 
 ## what the items do when a skill goes off
 func _item_cast(s: String) -> void:

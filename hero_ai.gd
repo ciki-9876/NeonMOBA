@@ -15,6 +15,7 @@ const Builds = preload("res://game/builds.gd")
 
 var h
 var g
+var rnd: RandomNumberGenerator      # match.gd ai_rng()
 var think := 0.0
 var react := 0.22
 var aim_err := 40.0
@@ -68,11 +69,12 @@ func set_lead(m: float) -> void:
 func setup(hero, game, difficulty: int) -> void:
 	h = hero
 	g = game
+	rnd = g.ai_rng()
 	difficulty = clampi(difficulty, 0, 2)
 	react = [0.42, 0.26, 0.14][difficulty]
 	aim_err = [110.0, 50.0, 14.0][difficulty]
 	greed = [0.7, 1.0, 1.2][difficulty]
-	think = g.rng.randf_range(0.0, 0.5)
+	think = rnd.randf_range(0.0, 0.5)
 	apply_profile(Profiles.from_difficulty(difficulty))
 
 const DODGE_CAP := 0.72
@@ -123,7 +125,7 @@ func apply_profile(p: Dictionary, swing := {}) -> void:
 func _roll(key, period := 2.5) -> float:
 	var r = _rolls.get(key)
 	if r == null or g.t >= float(r[1]):
-		r = [g.rng.randf(), g.t + period * g.rng.randf_range(0.8, 1.2)]
+		r = [rnd.randf(), g.t + period * rnd.randf_range(0.8, 1.2)]
 		_rolls[key] = r
 	return float(r[0])
 
@@ -158,7 +160,7 @@ func _check_pressure() -> void:
 		for k in Profiles.ATTRS:
 			if k != "composure":
 				# D41: mean shift −4 .. +4 points (was −1 .. +1, invisible after the sensitivity scaling); spread 3 .. 0.5
-				swing[k] = g.rng.randfn((comp - 0.5) * COMPOSURE_SHIFT, lerpf(3.0, 0.5, comp))
+				swing[k] = rnd.randfn((comp - 0.5) * COMPOSURE_SHIFT, lerpf(3.0, 0.5, comp))
 	apply_profile(profile, swing)
 
 func update(d: float) -> void:
@@ -171,7 +173,7 @@ func update(d: float) -> void:
 	_drive(d)
 	if think > 0.0:
 		return
-	think = react * g.rng.randf_range(0.8, 1.25)
+	think = react * rnd.randf_range(0.8, 1.25)
 	shop_t -= react
 	if shop_t <= 0.0:
 		shop_t = 1.5
@@ -383,7 +385,7 @@ func _try_dodge() -> bool:
 			continue
 		var is_bolt: bool = bool(th.get("bolt", false))
 		h.stat_add("bolt_seen" if is_bolt else "dodge_seen")
-		if g.rng.randf() < dodge:
+		if rnd.randf() < dodge:
 			h.stat_add("bolt_dodge" if is_bolt else "dodge_try")
 			_move(g.clamp_pos(h.position + away, h.radius))
 			cast_lock = 0.0
@@ -803,7 +805,7 @@ func _try_skills(t, foes: Array, brain) -> bool:
 		var rad: float = float(h.kit.skill_radius(s))
 		var est: float = float(h.kit.est_damage(s))
 		var lead: Vector2 = t.vel * 0.3 if t_hero else Vector2.ZERO
-		var err: Vector2 = Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf() * aim_err * _aim_k(rad if rad > 0.0 else 0.5 * float(h.sdef[s].get("width", 60.0)), AIM_SKILL) * g.turn(h.team)
+		var err: Vector2 = Vector2.from_angle(rnd.randf() * TAU) * rnd.randf() * aim_err * _aim_k(rad if rad > 0.0 else 0.5 * float(h.sdef[s].get("width", 60.0)), AIM_SKILL) * g.turn(h.team)
 		var pos: Vector2 = t.position + lead + err
 		var tgt = t if as_unit else null
 		var cnt := Vector2(1.0 if t_hero else 0.0, 0.0 if t_hero else 1.0)
@@ -1188,7 +1190,7 @@ func _cast(s: String, tgt, pos: Vector2) -> String:
 	if h.charging == s:
 		_charge_unit = tgt if unit_ok and tgt != h else null
 		# good mechanics: waits for a fuller charge (but not when the target is about to walk out of reach)
-		_charge_goal = clampf(0.55 + 0.45 * mech01 + g.rng.randf_range(-0.15, 0.1), 0.3, 1.0)
+		_charge_goal = clampf(0.55 + 0.45 * mech01 + rnd.randf_range(-0.15, 0.1), 0.3, 1.0)
 		h.ctl_hold = true
 	return ""
 
@@ -1217,7 +1219,7 @@ func _drive(d: float) -> void:
 	h.ctl_fire = false
 	# a new swing / shot starts: sample this shot's aim error
 	if h.atk_phase == 1 and _last_phase != 1:
-		_aim_off = Vector2.from_angle(g.rng.randf() * TAU) * sqrt(g.rng.randf()) * aim_err * 0.6 * _aim_k(Tune.BOLT_R, AIM_BOLT) * g.turn(h.team)
+		_aim_off = Vector2.from_angle(rnd.randf() * TAU) * sqrt(rnd.randf()) * aim_err * 0.6 * _aim_k(Tune.BOLT_R, AIM_BOLT) * g.turn(h.team)
 	_last_phase = h.atk_phase
 	if h.casting():
 		_aim_at(_cast_unit.position if _cast_unit != null and is_instance_valid(_cast_unit) else _cast_aim, d)
@@ -1298,8 +1300,8 @@ func _kite(u, d: float) -> void:
 		return
 	_strafe_t -= d
 	if _strafe_t <= 0.0:
-		_strafe_t = g.rng.randf_range(0.35, 0.9)
-		_strafe = -_strafe if g.rng.randf() < 0.7 else _strafe
+		_strafe_t = rnd.randf_range(0.35, 0.9)
+		_strafe = -_strafe if rnd.randf() < 0.7 else _strafe
 	var dirn := to / maxf(dist, 1.0)
 	var mv: Vector2 = dirn.orthogonal() * _strafe * (0.25 + 0.75 * mech01)
 	if dist < want * 0.6:

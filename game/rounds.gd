@@ -80,9 +80,16 @@ func time_left() -> float:
 	if practice and phase == "live":
 		return LIVE_MAX
 	match phase:
-		"buy": return (FIRST_BUY_TIME if round_n == 1 else BUY_TIME) - phase_t
+		"buy": return buy_time() - phase_t
 		"live": return obj.live_max() + (obj.OT_MAX if obj.scored and obj.overtime else 0.0) - phase_t
 	return POST_TIME - phase_t
+
+func buy_time() -> float:
+	if practice:
+		return 0.6
+	if g.rewind != null and g.rewind.again:
+		return g.rewind.BUY_TIME
+	return FIRST_BUY_TIME if round_n == 1 else BUY_TIME
 
 func spawn_pos(tm: int, i: int) -> Vector2:
 	if practice and tm == 1:           # the dummies stand in front of the player from the first second
@@ -151,7 +158,7 @@ func update(d: float) -> void:
 				var home: Vector2 = g.home_pos(h.team)
 				if h.position.distance_to(home) > SPAWN_R and not practice:
 					h.position = home + (h.position - home).limit_length(SPAWN_R)
-			if phase_t >= (0.6 if practice else (FIRST_BUY_TIME if round_n == 1 else BUY_TIME)) or (ready_now and phase_t >= 2.0):
+			if phase_t >= buy_time() or (ready_now and phase_t >= 2.0):
 				phase = "live"
 				phase_t = 0.0
 				for h in g.heroes:
@@ -168,6 +175,8 @@ func update(d: float) -> void:
 				obj.update(d)
 				_check_round_end()
 		"post":
+			if g.rewind != null and g.rewind.asking:
+				phase_t = minf(phase_t, POST_TIME - 0.5)       # waits for the answer
 			if phase_t >= POST_TIME:
 				if map_over():
 					g.winner = 0 if score[0] > score[1] else 1
@@ -273,6 +282,8 @@ func end_round(w: int, reason: String) -> void:
 			if h.team == tm:
 				h.gold += pay
 				h.refund_tokens = 0 if won else 1
+	if g.rewind != null:
+		g.rewind.on_round_end(w)
 	g.round_ended.emit(round_n, w, reason)
 
 ## kill rewards inside a round; the dead hero may now choose to revive

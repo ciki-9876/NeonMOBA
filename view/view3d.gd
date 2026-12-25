@@ -872,6 +872,7 @@ func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter 
 		"crit": col = Tok.AMBER; size = 30
 		"heal": col = HEALC; size = 24
 		"gold": col = Color("ffd34f"); size = 18
+		"memory": col = Tok.MEMORY; size = 26
 	if pop.size() > 44:
 		pop.pop_front()
 	pop.append({"p": p3(pos + Vector2(rng.randf_range(-1, 1) * maxf(jitter, 12.0), 0), 1.5), "t": 0.0, "text": text, "col": col, "size": size})
@@ -960,6 +961,9 @@ func _draw_bars() -> void:
 		var o2 = gm.rounds.obj
 		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
 		_label(dd + Vector2(-60, 0), "空投" if o2.drop_landed() else "空投 %d" % int(ceil(o2.DROP_FALL - float(o2.drop["t"]))), 120, 15, Color("ffe08a"))
+	for q in mem_say:
+		var ms: Vector2 = to_screen(q[0], 0.1)
+		_label(ms + Vector2(-90, 6), str(q[1]), 180, 18, Tok.MEMORY)
 	for q in pop:
 		var pp: Vector2 = cam3.unproject_position(q["p"]) / _s2() + Vector2(0, -44.0 * (1.0 - pow(1.0 - minf(float(q["t"]) / 0.6, 1.0), 3.0)))
 		var al: float = clampf((0.75 - float(q["t"])) / 0.35, 0.0, 1.0)
@@ -1080,14 +1084,17 @@ func _match_nodes() -> void:
 	aim_strip = K.part(cur3, K.rbox(Vector3(1.0, 0.005, 0.05), 0.002, 1), aim_m)
 	aim_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pv_pool = []
+	mem_pool = []
+	mem_ghost = {}
+	mem_line = null
 
 const AIM := preload("res://toy/aim.gdshader")
 const PV_HARM := Color("5fd8ff")
 const PV_FRIEND := Color("6fe39a")
 
 ## one flat quad of the preview, taken from the pool: centre and size in world units of the 2D plane, yaw = direction
-func _pv_quad(i: int, kind: int, c: Vector2, sz: Vector2, ang: float, col: Color, y: float, full := 1.0) -> int:
-	if i >= pv_pool.size():
+func _pv_quad(i: int, kind: int, c: Vector2, sz: Vector2, ang: float, col: Color, y: float, full := 1.0, pool := pv_pool) -> int:
+	if i >= pool.size():
 		var q := MeshInstance3D.new()
 		q.mesh = _quad(1.0)
 		var m := ShaderMaterial.new()
@@ -1095,8 +1102,8 @@ func _pv_quad(i: int, kind: int, c: Vector2, sz: Vector2, ang: float, col: Color
 		q.material_override = m
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cur3.add_child(q)
-		pv_pool.append(q)
-	var n: MeshInstance3D = pv_pool[i]
+		pool.append(q)
+	var n: MeshInstance3D = pool[i]
 	n.visible = true
 	n.position = p3(c, y)
 	n.rotation.y = -ang
@@ -1135,6 +1142,107 @@ func _sync_preview(o: Dictionary) -> void:
 			i = _pv_quad(i, 3, u.position, Vector2.ONE * u.hit_r * 2.7, 0.0, PV_FRIEND if u.team == h.team else Color("ff8a5c"), 0.052)
 	for j in range(i, pv_pool.size()):
 		(pv_pool[j] as Node3D).visible = false
+
+# ------------------------------------------------------------ 回合重来 (game/rewind.gd): what the opponents did the first time
+const MEM_COL := Color("b45cff")     # Tok.MEMORY, stronger: the pale one turns grey on the floor
+var mem_pool: Array = []     # quads of the skills that are coming
+var mem_ghost := {}          # hero -> a see-through copy of his model, 1.3 s ahead of him
+var mem_line: MeshInstance3D # the way he is going to take
+var mem_say: Array = []      # [canvas point, text] of the skills that are coming
+
+func _ghost_of(h) -> Node3D:
+	if not mem_ghost.has(h):
+		var n: Node3D = Hs.make(str(h.hid), str(h.def["role"]), _hcol(h))
+		cur3.add_child(n)
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as GeometryInstance3D).transparency = 0.55
+			(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.set_instance_shader_parameter("side", Color(MEM_COL, 1.0))
+			mi.set_instance_shader_parameter("flash", 0.35)
+		mem_ghost[h] = n
+	return mem_ghost[h]
+
+func _sync_memory() -> void:
+	mem_say = []
+	for h in mem_ghost:
+		(mem_ghost[h] as Node3D).visible = false
+	var paths := memory_paths()
+	if paths.is_empty() and mem_pool.is_empty() and mem_line == null:
+		return
+	if mem_line == null:
+		mem_line = MeshInstance3D.new()
+		mem_line.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_fog = true
+		m.albedo_color = Color(1.5, 1.5, 1.5)
+		mem_line.material_override = m
+		mem_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cur3.add_child(mem_line)
+	var im: ImmediateMesh = mem_line.mesh
+	im.clear_surfaces()
+	var quads: Array = []        # dashes that run along the way: [a, b, alpha]
+	for e in paths:
+		var pts: PackedVector2Array = e[0]
+		var h = e[1]
+		if pts.size() < 2:
+			continue
+		var gi: int = mini(int(GHOST_AT / 0.05), pts.size() - 1)
+		if pts[gi].distance_to(h.position) > 45.0 or not _seen(h):      # standing still: no second figure on top of him
+			var gn := _ghost_of(h)
+			gn.visible = true
+			gn.position = p3(pts[gi])
+			gn.rotation.y = PI / 2 - gm.rewind.facing(h.uid, gm.rounds.phase_t + gi * 0.05)
+		var run := 0.0
+		for i in pts.size() - 1:
+			var l: float = pts[i].distance_to(pts[i + 1])
+			if l > 0.5 and fposmod(run - tt * 90.0, 64.0) < 40.0:
+				quads.append([pts[i], pts[i + 1], 0.85 * (1.0 - 0.75 * i / float(pts.size()))])
+			run += l
+	if not quads.is_empty():
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q in quads:
+			var nrm: Vector2 = ((q[1] - q[0]) as Vector2).normalized().orthogonal() * 12.0
+			im.surface_set_color(Color(MEM_COL.lightened(0.45), q[2]))
+			for v in [q[0] - nrm, q[0] + nrm, q[1] + nrm, q[0] - nrm, q[1] + nrm, q[1] - nrm]:
+				im.surface_add_vertex(p3(v, 0.05))
+		im.surface_end()
+	var n := 0
+	if gm.rewind != null and gm.rewind.again and gm.rounds.phase == "live":
+		for c in gm.rewind.casts_soon(CAST_AHEAD):
+			var k: float = 1.0 - float(c["in"]) / CAST_AHEAD
+			var col := Color(MEM_COL, 0.4 + 0.6 * k)
+			var at: Vector2 = c["from"]
+			if str(c.get("kind", "")) in ["line", "dash"]:
+				var a: Vector2 = c["a"]
+				var b: Vector2 = c["b"]
+				if a.distance_to(b) > 4.0:
+					n = _pv_quad(n, 0, a.lerp(b, 0.5), Vector2(a.distance_to(b), maxf(40.0, float(c["w"]))), (b - a).angle(), col, 0.046, k, mem_pool)
+			if float(c.get("r", 0.0)) > 0.0 and float(c["r"]) < 2000.0:
+				n = _pv_quad(n, 1, c["c"], Vector2.ONE * float(c["r"]) * 2.0, 0.0, col, 0.042, 1.0, mem_pool)
+				at = c["c"]
+			for u in gm.heroes:
+				if u.uid == int(c["uid"]):
+					mem_say.append([at, "%s %.1f" % [str(u.sdef[c["s"]]["name"]), float(c["in"])]])
+	for j in range(n, mem_pool.size()):
+		(mem_pool[j] as Node3D).visible = false
+
+func forget() -> void:
+	super()
+	if toy:
+		_clear_fx()
+		pop = []
+
+func memory_broke(h) -> void:
+	if not toy:
+		super(h)
+		return
+	fsk.generic_ring(h.position, 190.0, 0.5, Tok.MEMORY)
+	fsk.generic_burst(h.position, 18, 320.0, 0.6, Tok.MEMORY)
+	_popup(h.position + Vector2(0, -20), "变了", "memory", true)
 
 func _sync_marks() -> void:
 	var r = gm.rounds
@@ -1194,6 +1302,7 @@ func frame(delta: float) -> void:
 	_sync_heroes(maxf(delta, 0.0001))
 	_sync_shots(delta)
 	_sync_marks()
+	_sync_memory()
 	fxl.step(delta)
 	var r = gm.rounds
 	if r.obj.id == "cart":

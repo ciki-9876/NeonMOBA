@@ -16,6 +16,7 @@ const JUDGE_K := 1.2
 const RETREAT_POWER := 0.4
 
 var g
+var rnd: RandomNumberGenerator      # match.gd ai_rng()
 var team := 0
 var t := 0.0
 var intent := "group"
@@ -41,6 +42,7 @@ var _check_brush := false    # this round: does the team scout brush when enemie
 func setup(game, tm: int) -> void:
 	g = game
 	team = tm
+	rnd = g.ai_rng()
 
 func _alive(tm: int) -> Array:
 	var out := []
@@ -111,7 +113,7 @@ func update(d: float) -> void:
 	err /= maxf(1.0, float(allies.size()))
 	if g.t >= _judge_t:
 		_judge_t = g.t + 3.0
-		_judge = exp(g.rng.randfn(0.0, err * JUDGE_K))
+		_judge = exp(rnd.randfn(0.0, err * JUDGE_K))
 	my_power *= _judge
 	var total_foes := _power(foes + all_ghosts)
 	# ---- intent
@@ -333,7 +335,7 @@ func _stage(obj: Dictionary) -> Vector2:
 		_lane_round = g.rounds.round_n
 		lane = _pick_lane(st.size())
 		lane_brush = g.terrain.brush_at(st[lane])
-		_check_brush = g.rng.randf() < aware01
+		_check_brush = rnd.randf() < aware01
 		g.rounds.note_lane(team, lane)
 	return st[lane]
 
@@ -347,10 +349,10 @@ func _pick_lane(n: int) -> int:
 	if not h.is_empty() and int(h[h.size() - 1]["winner"]) != team:
 		lost = true
 	var prev := lane
-	var r: float = g.rng.randf()
-	var pick: int = 0 if r < 0.5 else (1 + g.rng.randi_range(0, n - 2))
-	if lost and pick == prev and g.rng.randf() < 0.4 + 0.5 * aware01:
-		pick = (prev + 1 + g.rng.randi_range(0, n - 2)) % n
+	var r: float = rnd.randf()
+	var pick: int = 0 if r < 0.5 else (1 + rnd.randi_range(0, n - 2))
+	if lost and pick == prev and rnd.randf() < 0.4 + 0.5 * aware01:
+		pick = (prev + 1 + rnd.randi_range(0, n - 2)) % n
 	return pick
 
 func _update_memory(allies: Array, foes: Array) -> void:

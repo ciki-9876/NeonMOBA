@@ -19,6 +19,7 @@ const Hud = preload("res://ui/hud.gd")
 const ShopUI = preload("res://ui/shop_ui.gd")
 const Menus = preload("res://ui/menus.gd")
 const PlayerInput = preload("res://input/player_input.gd")
+const RewindUI = preload("res://ui/rewind_ui.gd")
 const LeagueUI = preload("res://ui/league_ui.gd")
 const GmPanel = preload("res://ui/gm_panel.gd")
 
@@ -33,6 +34,7 @@ var shp: ShopUI
 var mnu: Menus
 var inp: PlayerInput
 var lg: LeagueUI
+var rwu: RewindUI             # ui/rewind_ui.gd (回合重来)
 var gmp                        # ui/gm_panel.gd (GM 测试台), null in a released build
 var acc := 0.0
 
@@ -48,10 +50,11 @@ func _ready() -> void:
 	mnu = Menus.new()
 	inp = PlayerInput.new()
 	lg = LeagueUI.new()
+	rwu = RewindUI.new()
 	gm.vw = vw
 	gm.hd = hd
 	gm.shp = shp
-	for m in [vw, hd, shp, mnu, inp, lg]:
+	for m in [vw, hd, shp, mnu, inp, lg, rwu]:
 		m.gm = gm
 		for f in ["vw", "hd", "shp", "mnu", "inp", "lg"]:
 			if f in m and m.get(f) == null and get(f) != m:
@@ -91,6 +94,7 @@ func _ready() -> void:
 	add_child(inp)
 	add_child(hd)
 	add_child(shp)
+	add_child(rwu)
 	add_child(mnu)
 	add_child(lg)
 	gm.world_cleared.connect(vw._v_world_cleared)
@@ -99,6 +103,8 @@ func _ready() -> void:
 	gm.match_started.connect(vw._v_match_started)
 	gm.match_started.connect(hd._hud_match_started)
 	gm.match_started.connect(inp._inp_match_started)
+	gm.world_cleared.connect(rwu.off)
+	gm.match_started.connect(rwu.on_match)
 	gm.match_ended.connect(hd._hud_match_ended)
 	gm.match_ended.connect(inp._inp_match_ended)
 	gm.round_started.connect(hd._hud_round_started)

@@ -79,7 +79,7 @@ func setup(a) -> void:
 
 func _ready() -> void:
 	marks = Checks.load_marks()
-	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0}
+	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0}
 	btn = Kit.button("GM", "", toggle)
 	btn.tooltip_text = "GM 测试台（快捷键 `）"
 	btn.custom_minimum_size = Vector2(46, 26)
@@ -376,6 +376,7 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
+			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
 			"shop": _start_match({"map": 0, "gear": 2})
 			"icons": _start_match({"map": 0, "gear": 1})
 			"orders": _start_match({"map": 0, "mode": 0})
@@ -398,6 +399,7 @@ const OPTS := [
 	["hands", "能力影响手感", ["不影响（自由对战）", "影响（和生涯里一样）"]],
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
+	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
 ]
 
 func _tab_match() -> void:
@@ -459,6 +461,7 @@ func _start_match(over := {}) -> void:
 		prof.append(l)
 	var mid: String = str(Maps.ORDER[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
+	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
 	if int(o["mode"]) == 2:
 		setup["league_watch"] = true
 		setup["broadcast"] = {"watch": true, "label": "测试", "series_score": [0, 0], "map_no": 1, "map_name": str(Maps.MAPS[mid]["name"])}
@@ -549,6 +552,10 @@ func _tab_live() -> void:
 		close(), "", r.phase == "buy")
 	_add(f, "本%s我方赢" % r.obj.unit_word(), _end_round.bind(0), "", live)
 	_add(f, "本%s对手赢" % r.obj.unit_word(), _end_round.bind(1), "", live)
+	if gm.rewind != null and not r.obj.scored:
+		_add(f, "重来这一回合", func() -> void:
+			close()
+			gm.rewind.use(true), "回到这一回合的购买阶段，不用等输掉，也不算次数", not gm.rewind.past.is_empty() or r.phase != "buy")
 	_add(f, "跳到决战时间", func() -> void:
 		r.phase_t = r.OVERTIME_AT - 2.0
 		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0 and not r.obj.scored)

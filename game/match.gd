@@ -22,6 +22,7 @@ const Maps = preload("res://game/maps.gd")
 const Commentary = preload("res://game/league/commentary.gd")
 const Tune = preload("res://game/tuning.gd")
 const Builds = preload("res://game/builds.gd")
+const Rewind = preload("res://game/rewind.gd")
 
 signal world_cleared
 signal match_started
@@ -78,6 +79,7 @@ var last_cfg := {}
 var hands = null                  # game/hands.gd: the captain's abilities on the player's own hands (D35)
 var hands_ai := false
 var orders = null                 # game/orders.gd: the captain's commands to the team mates; null = none in this match
+var rewind = null                 # game/rewind.gd: 回合重来 (setup["rewind"] = how often per map); null = not in this match
 var last_seen := {}
 ## display names of team 0 / team 1 (league matches pass the real team names)
 var team_names := ["霓虹队", "赤潮队"]
@@ -126,6 +128,7 @@ func _clear_world() -> void:
 	rounds = null
 	hands = null
 	orders = null
+	rewind = null
 	last_seen = {}
 	terrain = null
 	brains = {}
@@ -187,6 +190,7 @@ func _fill_random(lst: Array) -> void:
 ##   "human":    false to let the AI play every hero (headless simulation)
 ##   "first": which team is built first (0; sim/test_sides.gd builds the same match turned by 180° with 1)
 ##   "player_slot": index of the human-controlled hero in team 0 (default 0)
+##   "rewind":   how many lost rounds of this map may be played again (0 = none, game/rewind.gd)
 ##   "bench":    [[p...], [p...]] substitutes of each team (league 4 选 3); "captain": pid of the human's captain
 func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {}) -> void:
 	_clear_world()
@@ -209,6 +213,9 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	sub_records = {}
 	captain = str(setup.get("captain", ""))
 	var pslot: int = int(setup.get("player_slot", 0))
+	if int(setup.get("rewind", 0)) > 0:
+		rewind = Rewind.new()
+		rewind.setup(self, int(setup["rewind"]))
 	var first: int = int(setup.get("first", 0))
 	first_side = first
 	for tm in [first, 1 - first]:
@@ -594,8 +601,18 @@ func _team_heroes(tm: int) -> Array:
 			out.append(h)
 	return out
 
-func on_hero_cast(_h, _s: String) -> void:
-	pass
+func on_hero_cast(h, s: String, p: Vector2, chg := 0.0) -> void:
+	if rewind != null:
+		rewind.on_cast(h, s, p, chg)
+
+## the random numbers an AI decides with: the match's own, or a stream per AI when rounds can be played again (then one more
+## shot of the player does not change everybody's luck)
+func ai_rng() -> RandomNumberGenerator:
+	if rewind == null:
+		return rng
+	var r := RandomNumberGenerator.new()
+	r.seed = rng.randi()
+	return r
 
 func item_chain(h, first, bounces: int, dmg: float) -> void:
 	var hit := {}
@@ -800,6 +817,8 @@ func _hero_died(v, killer) -> void:
 	if v.dead:
 		return
 	v.hp = 0.0
+	if rewind != null:
+		rewind.on_down(v)
 	var c: Color = Tok.hdr(v.team_color())
 	hit_stop(0.12, v.position, true)
 	if vw != null:
@@ -1200,6 +1219,8 @@ func step(d: float) -> void:
 	sfx_origin = Vector2.INF
 	_update_bolts(d)
 	_separate_heroes()
+	if rewind != null and state == C.S.PLAY:
+		rewind.after_step()
 
 ## where the viewer's team last saw each opponent: {uid: [position, time]} (the minimap shows it for hands.memory seconds)
 func _note_seen() -> void:

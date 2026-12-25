@@ -22,6 +22,7 @@ const WARN := Color("#FFD76A")
 const TANK := Color("#74AEFF")
 const CARRY := Color("#FF8F5E")
 const SUPPORT := Color("#6FE3C0")
+const MEMORY := Color("#D9B8FF")   # 前世记忆: what the player has seen before (回合重来), nothing else
 
 # battlefield side colours (docs/design/对战美术评估与优化方案.md A1): the viewer's side is cyan, the opposing side red, nothing else.
 # Green is kept for healing only. All ground markings stay below 1.0 so they never enter the glow pass.
