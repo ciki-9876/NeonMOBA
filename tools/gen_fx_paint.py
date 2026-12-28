@@ -169,6 +169,32 @@ def main():
     c.brush(arc(.60, math.pi, 0, 0, .80), lambda t: .0 * t + .001, 2, .9, 1130, .1, 10)
     g = c.get(); save("splash", np.clip(g * (.75 + .35 * sm(.8, -.6, Y)), 0, 1), np.clip(.9 - .7 * (1 - (Y + 1) / 2) + .4 * (fbm(S, 116) - .5), 0, 1))
 
+    # 16 the sound of 回响 on the ground: rings of brush, and bars of different length standing on them like a spectrum
+    c = Canvas()
+    for k, r0 in enumerate((.30, .58, .90)):
+        for j in range(3): a0 = 2 * math.pi * j / 3 + k * .7; c.brush(arc(r0, a0, a0 + 1.86), spindle(.030 + .006 * k, .3), 9, .25, 1200 + k * 5 + j, .95, 80)
+        n = (14, 26, 40)[k]
+        for i in range(n):
+            a = 2 * math.pi * i / n; L = (.05 + .13 * abs(math.sin(i * 1.7 + k)) * (.6 + .4 * rng.random())) * (1 if k < 2 else .85); c.brush(line((r0 - .035) * math.cos(a), (r0 - .035) * math.sin(a), (r0 - .035 - L) * math.cos(a), (r0 - .035 - L) * math.sin(a)), (lambda q: (lambda t: q * (1 - .3 * t)))(.016 + .003 * k), 5, .10, 1230 + k * 50 + i, .85, 14)
+    g = c.get(); save("sound", np.clip(g * (1.05 - .15 * RR) + .30 * sm(.30, .0, RR), 0, 1), np.clip(RR * .8 + .4 * (fbm(S, 121) - .5) + .1, 0, 1))
+
+    # 17 one shout, seen from above, running to the right: three bows
+    c = Canvas()
+    for k, (r0, cx, w0, sp_) in enumerate(((1.10, -.22, .095, .74), (.92, -.40, .062, .66), (.74, -.58, .042, .58))):
+        c.brush(arc(r0, -sp_, sp_, cx, 0), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t, 0, 1)) ** .7 + .002))(w0), 26 - 6 * k, .22, 1400 + k, .95, 90)
+    g = c.get(); save("chord", np.clip(g * (.75 + .35 * (X + 1) / 2), 0, 1), np.clip(.2 + .6 * (X + 1) / 2 + .4 * (fbm(S, 131) - .5), 0, 1))
+
+    # 18 the bird of 鹰隼 from above, flying to the right: long fingers of feathers, a short tail
+    c = Canvas()
+    for s in (-1, 1):
+        for i in range(11):
+            k = i / 10; x0, y0 = .26 - .20 * k * k + .05, s * (.06 + .56 * k); a = math.pi * (1.0 - s * (.08 + .33 * k)) ; L = .40 + .12 * math.sin(k * 3.0) + (.10 if i > 7 else 0)
+            c.brush(line(x0, y0, x0 + L * math.cos(a), y0 + L * math.sin(a)), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t * .86 + .14, 0, 1)) ** .6))(.052), 13, .10, 1500 + i + 20 * (s + 1), .80, 40)
+        c.brush((lambda s: (lambda t: (.40 - .30 * t ** 2.2 - .02, s * (.03 + .66 * t))))(s), lambda t: .062 * (1 - .55 * t), 20, .06, 1560 + s, 1.0, 60)
+    for i in range(5): a = math.pi + (i - 2) * .17; c.brush(line(-.12, 0, -.12 + .56 * math.cos(a), .56 * math.sin(a)), (lambda t: .046 * np.sin(np.pi * np.clip(t * .7 + .30, 0, 1)) ** .7), 11, .12, 1580 + i, .8, 36)
+    c.brush(line(-.30, 0, .74, 0), lambda t: .105 * np.sin(np.pi * np.clip(t, 0, 1)) ** .65, 24, .04, 1590, 1.0, 60)
+    g = c.get(); g = cv2.warpAffine(g, np.float32([[.86, 0, S * .07], [0, .86, S * .07]]), (S, S), flags=cv2.INTER_AREA); save("hawk", np.clip(g * (.70 + .40 * (X + 1) / 2), 0, 1), np.clip(.15 + .7 * (X + 1) / 2 + .3 * (fbm(S, 141) - .5), 0, 1))
+
     # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
     sheet = np.zeros((S, S, 3), np.float32); q = S // 2
     for i in range(4):
@@ -179,8 +205,8 @@ def main():
         al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
         sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
     cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
-    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash"]
+    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash", "sound", "chord", "hawk", "hit", "sun"]
     T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
-    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:])]))
+    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:15]), np.hstack(T[15:20])]))
 
 if __name__ == "__main__": main()

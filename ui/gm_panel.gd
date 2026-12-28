@@ -79,7 +79,7 @@ func setup(a) -> void:
 
 func _ready() -> void:
 	marks = Checks.load_marks()
-	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0}
+	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0, "pace": 0}
 	btn = Kit.button("GM", "", toggle)
 	btn.tooltip_text = "GM 测试台（快捷键 `）"
 	btn.custom_minimum_size = Vector2(46, 26)
@@ -377,6 +377,7 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
+			"pace": _start_match({"map": 0, "mode": 0, "pace": 3})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
 			"shop": _start_match({"map": 0, "gear": 2})
 			"icons": _start_match({"map": 0, "gear": 1})
@@ -401,7 +402,11 @@ const OPTS := [
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
+	["pace", "比例和速度", ["现在的样子", "A 角色缩小", "B 镜头拉高", "C 角色缩小 + 移动快 15%", "D 角色缩小 + 移动快 30%"]],
 ]
+## D63: what the user tries by hand. body / head / far only change the picture (new look), ms / gap the rules
+const PACE := [{}, {"body": 0.85, "head": 0.90, "far": 1.10}, {"far": 1.25},
+	{"body": 0.85, "head": 0.90, "far": 1.10, "ms": 1.15, "gap": 1.5}, {"body": 0.85, "head": 0.90, "far": 1.10, "ms": 1.30, "gap": 1.5}]
 
 func _tab_match() -> void:
 	var v := VBoxContainer.new()
@@ -462,6 +467,7 @@ func _start_match(over := {}) -> void:
 		prof.append(l)
 	var mid: String = str(Maps.ORDER[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
+	setup["pace"] = PACE[int(o["pace"])]
 	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
 	if int(o["mode"]) == 2:
 		setup["league_watch"] = true
@@ -496,7 +502,7 @@ func _sample(what: String) -> void:
 		"fight", "watch":
 			var prof := []
 			var a := ["blade", "aegis", "lumen"]
-			var b := ["ember", "frost", "tide"]          # the other three with a new figure
+			var b := ["falcon", "anchor", "echo"]        # the second batch of new figures
 			for side in 2:
 				var l := []
 				for i in 3:

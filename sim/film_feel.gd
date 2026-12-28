@@ -167,7 +167,7 @@ func _win() -> void:
 
 func _fight() -> void:
 	var gm = main.gm
-	gm._start_rounds(Array(str(o.get("a", "aegis,blade,lumen")).split(",")), Array(str(o.get("b", "blade,aegis,lumen")).split(",")), 1, int(o["seed"]), {"map": str(o.get("map", "core_pillars")), "player_slot": 1, "orders": false})
+	gm._start_rounds(Array(str(o.get("a", "aegis,blade,lumen")).split(",")), Array(str(o.get("b", "blade,aegis,lumen")).split(",")), 1, int(o["seed"]), {"map": str(o.get("map", "core_pillars")), "player_slot": 1, "orders": false, "pace": {"body": float(o.get("body", "1")), "head": float(o.get("head", "1")), "far": float(o.get("far", "1")), "ms": float(o.get("ms", "1")), "gap": float(o.get("gap", "1"))}})
 	gm.set_autopilot(true)
 	main.hd.toast_box.visible = false
 	await _wait(0.1)

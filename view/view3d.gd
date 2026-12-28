@@ -54,6 +54,7 @@ var sticks: MultiMeshInstance3D
 var _built := false
 var arena_lights: Array = []
 var cam_pitch := 52.0
+static var far := 1.0        # new look: how much more of the field the camera shows
 var cam_fov := 27.0
 var cam_scale := 1.0
 
@@ -501,7 +502,7 @@ func _sync_throne(d: float) -> void:
 	crown_n.visible = c != null and not c.dead and _seen(c)
 	if crown_n.visible:
 		var e: float = 1.0 - pow(1.0 - _crown_pop, 3.0)
-		crown_n.position = p3(c.position, float(TALL.get(str(c.hid), 1.85)) + 0.12 + (1.0 - e) * 1.4 + sin(tt * 2.4) * 0.03)
+		crown_n.position = p3(c.position, tall(c) + 0.12 + (1.0 - e) * 1.4 + sin(tt * 2.4) * 0.03)
 		crown_n.rotation.y = tt * 1.1
 		crown_n.scale = Vector3.ONE * (0.6 + 0.55 * e)
 	# the crate
@@ -617,6 +618,10 @@ func _hero_node(h) -> Dictionary:
 
 ## a hero with a skeleton (view/rig_hero.gd), and the ring under him
 func _rig_node(h) -> Dictionary:
+	var pace: Dictionary = (gm.last_cfg.get("setup", {}) as Dictionary).get("pace", {})
+	RigHero.body = float(pace.get("body", 1.0))
+	RigHero.head = float(pace.get("head", 1.0))
+	far = float(pace.get("far", 1.0))
 	var rh := RigHero.new()
 	rh.setup(h, self, w3)
 	var sc := Color(FOE if h.team != _viewer() else ALLY, 0.75)
@@ -633,7 +638,7 @@ func _sync_rig(h, s: Dictionary, d: float) -> void:
 	var rh: RigHero = s["rig"]
 	var vis: bool = not h.dead and _seen(h)
 	rh.sync(d, vis)
-	fst.sync(h, vis, float(TALL.get(str(h.hid), 1.85)) - 0.10)
+	fst.sync(h, vis, tall(h) - 0.10)
 	var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
 	if absf(fade - float(s["fade"])) > 0.01:
 		s["fade"] = fade
@@ -656,7 +661,7 @@ func _sync_heroes(d: float) -> void:
 		var vis: bool = not h.dead and _seen(h)
 		n.visible = vis
 		(s["base"] as Node3D).visible = vis
-		fst.sync(h, vis, float(TALL.get(str(h.hid), 1.85)) - 0.10)
+		fst.sync(h, vis, tall(h) - 0.10)
 		# own heroes hiding in the brush are see-through
 		var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
 		if absf(fade - float(s["fade"])) > 0.01:
@@ -991,7 +996,10 @@ func _st(n: String) -> Texture2D:
 		_st_tex[n] = load(p) if ResourceLoader.exists(p) else null
 	return _st_tex[n]
 
-const TALL := {"seer": 2.15, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner": 2.15, "harborlight": 2.1, "aegis": 2.0, "rail": 1.95, "breakwater": 1.95, "bedrock": 2.0}
+func tall(h) -> float:
+	return float(TALL.get(str(h.hid), 1.85)) * (RigHero.body if fine != null else 1.0)
+
+const TALL := {"seer": 2.15, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner": 2.15, "harborlight": 2.1, "aegis": 2.0, "rail": 1.95, "breakwater": 1.95, "bedrock": 2.0, "falcon": 2.1, "echo": 2.05}
 const INK := Color(0.08, 0.05, 0.18, 0.94)
 
 func _draw_bars() -> void:
@@ -1083,7 +1091,7 @@ func _draw_bars() -> void:
 
 ## top left corner of a hero's health bar on the canvas
 func _bar_at(h, w: float) -> Vector2:
-	var c: Vector2 = cam3.unproject_position(p3(h.position, float(TALL.get(str(h.hid), 1.85)))) / _s2()
+	var c: Vector2 = cam3.unproject_position(p3(h.position, tall(h))) / _s2()
 	return c + Vector2(-w / 2 + 7, -8)
 
 ## the aiming circle: as wide as the captain's shots scatter at that distance; the dot is where the hero aims right now
@@ -1454,7 +1462,7 @@ func frame(delta: float) -> void:
 			keep.append(q)
 	pop = keep
 	# the 3D camera frames what the 2D camera frames
-	var wide: float = 12.8 / maxf(_zoom, 0.1) * cam_scale * (0.90 if fine != null else 1.0)
+	var wide: float = 12.8 / maxf(_zoom, 0.1) * cam_scale * (0.90 * far if fine != null else 1.0)
 	var dist: float = wide / (2.0 * tan(deg_to_rad(cam_fov * 0.5)) * 16.0 / 9.0)
 	var tg := p3(cam.get_screen_center_position(), 0.3) + Vector3(0, 0, 0.55)
 	var sh := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * (gm.shake if FxPrefs.shake else 0.0) * 0.006

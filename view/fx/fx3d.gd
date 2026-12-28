@@ -65,12 +65,22 @@ class El extends RefCounted:
 	var out0 := -1.0           # when it was let go
 	var tick := Callable()     # tick(el, delta), for pieces that move
 	var on := true
+	var rank := 0              # level of the skill it belongs to (fx_fine.gd LV), 0 = none
+	var main := false          # the one piece that carries the skill; the others stand back
+	var born := 0.0
+	var paint := false
 
 var live: Array = []
 var pools := {}
 var rng := RandomNumberGenerator.new()
 var _mesh := {}
 var made := 0
+## levels of loudness (the new look): while lv is set, every new piece is scaled to it. {"rank", "e": light, "a": cover}
+var lv := {}
+const SIDE_E := 0.62
+const SIDE_A := 0.55
+var now := 0.0
+var _ult_at := -9.0           # when the newest ultimate struck: what was there before it steps back for a moment
 
 func _init() -> void:
 	for x in SH:
@@ -79,7 +89,15 @@ func _init() -> void:
 
 # ============================================================ running
 func step(d: float) -> void:
+	now += d
 	var keep: Array = []
+	var crowd := 0
+	var ults := 0
+	for e: El in live:
+		if e.on and e.paint:
+			crowd += 1
+			if e.rank == 5 and e.main and e.t < 0.6:
+				ults += 1
 	for e: El in live:
 		if not e.on:
 			continue
@@ -104,11 +122,24 @@ func step(d: float) -> void:
 		if e.m != null:
 			e.m.set_shader_parameter("t", e.t)
 			e.m.set_shader_parameter("k", k)
+			if e.paint:
+				e.m.set_shader_parameter("soft", _soft(e, crowd, ults))
 		if e.tick.is_valid():
 			e.tick.call(e, d)
 		keep.append(e)
 	live = keep
 	_count_lamps()
+
+## who is heard in a crowd: the piece that carries a skill, and of those the newest ultimate. The rest makes room, decoration first
+func _soft(e: El, crowd: int, ults: int) -> float:
+	if e.rank == 0:
+		return clampf(1.0 - (live.size() - 12) / 50.0, 0.38, 1.0)
+	var s: float = clampf(1.0 - (crowd - 8) / 50.0, 0.55, 1.0) if e.main else clampf(1.0 - (crowd - 5) / 18.0, 0.15, 1.0)
+	if e.rank == 5 and e.main:
+		s /= sqrt(maxf(1.0, ults * 0.6))
+	if e.born < _ult_at - 0.05 and now - _ult_at < 0.9:
+		s *= lerpf(0.45, 1.0, smoothstep(0.35, 0.9, now - _ult_at))
+	return s
 
 func _give(e: El) -> void:
 	e.on = false
@@ -181,10 +212,19 @@ func _put(e: El, life: float, p: Vector3, pal: Array, o: Dictionary, defs: Dicti
 	e.held = bool(o.get("held", false))
 	e.delay = float(o.get("delay", 0.0))
 	e.n.position = p
+	e.born = now
+	e.paint = false
+	e.rank = int(lv.get("rank", 0))
+	e.main = bool(o.get("main", false))
 	if e.delay > 0.0:
 		e.n.visible = false
 	for k in defs:
-		e.m.set_shader_parameter(k, o.get(k, defs[k]))
+		var v = o.get(k, defs[k])
+		if e.rank > 0:
+			match k:
+				"e", "halo": v = float(v) * float(lv["e"]) * (1.0 if e.main else SIDE_E)
+				"body", "al0", "dens": v = float(v) * float(lv["a"]) * (1.0 if e.main else SIDE_A)
+		e.m.set_shader_parameter(k, v)
 	e.m.set_shader_parameter("seed", float(o.get("seed", rng.randf() * 10.0)))
 	e.m.set_shader_parameter("t", 0.0)
 	e.m.set_shader_parameter("k", 0.0)
@@ -403,11 +443,15 @@ func pic(name: String) -> Texture2D:
 const PAINT := {"grow": 0.12, "from": 0.35, "spin": 0.0, "hold": 0.35, "wipe": 0.0, "e": 1.9, "body": 1.0, "halo": 0.6, "a0": 0.0}
 func _paint(name: String, mode: int, key: String, mesh: Callable, prio: int, life: float, p: Vector3, pal: Array, o: Dictionary) -> El:
 	var e := _geo(key, "paint", mesh, prio)
+	if name == "hit":                    # the flash of the blow is always in front: it lasts a tenth of a second
+		o = o.merged({"main": true})
 	_put(e, life, p, pal, o, PAINT)
+	e.paint = true
+	if e.rank == 5 and e.main and name != "hit":
+		_ult_at = now
 	e.m.set_shader_parameter("tex", pic(name))
 	e.m.set_shader_parameter("mode", mode)
-	# in a full team fight every single piece steps back a little, so that the heroes stay in front
-	e.m.set_shader_parameter("soft", clampf(1.0 - (live.size() - 12) / 50.0, 0.38, 1.0))
+	e.m.set_shader_parameter("soft", _soft(e, 0, 0))
 	e.m.render_priority = int(o.get("prio", prio))
 	return e
 

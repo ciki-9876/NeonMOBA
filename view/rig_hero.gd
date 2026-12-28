@@ -8,7 +8,7 @@ const TRAIL := preload("res://toy/fx/trail.gdshader")
 const UP := ["spine", "chest", "head", "upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l", "upperarm.r", "lowerarm.r", "wrist.r", "hand.r", "handslot.r"]
 const LEGS := ["root", "hips", "upperleg.l", "lowerleg.l", "foot.l", "toes.l", "upperleg.r", "lowerleg.r", "foot.r", "toes.r"]
 ## second of the clip in which the weapon arrives (tools/hero3d/moves.py impacts)
-const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73, "lumen_atk": 0.30, "ember_atk": 0.25, "tide_atk": 0.28}
+const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73, "lumen_atk": 0.30, "ember_atk": 0.25, "tide_atk": 0.28, "falcon_atk": 0.22, "echo_atk": 0.26}
 const MOVES := {
 	"aegis": {"idle": "aegis_idle", "run": "aegis_run", "atk": ["slash", "chop"], "stride": 2.5, "tip": 1.08, "base": 0.20, "trail": [Color("ffffff"), Color("8fc4ff")]},
 	"blade": {"idle": "blade_idle", "run": "blade_run", "atk": ["big_slash", "slash2", "slash"], "stride": 3.5, "tip": 1.62, "base": 0.45, "trail": [Color("ffe2e2"), Color("ff2f55")]},
@@ -16,6 +16,9 @@ const MOVES := {
 	"frost": {"idle": "frost_idle", "run": "frost_run", "atk": ["big_slash", "spin", "big_chop"], "stride": 2.5, "tip": 1.45, "base": 0.85, "trail": [Color("ffffff"), Color("6fd4ff")]},
 	"ember": {"idle": "ember_idle", "run": "ember_run", "atk": ["ember_atk"], "stride": 3.0, "tip": 0.45, "base": 0.05, "trail": [Color("fff3c0"), Color("ff6a22")]},
 	"tide": {"idle": "tide_idle", "run": "tide_run", "atk": ["tide_atk"], "stride": 2.7, "tip": 1.5, "base": 1.0, "trail": []},
+	"anchor": {"idle": "anchor_idle", "run": "anchor_run", "atk": ["big_slash", "big_chop", "spin"], "stride": 2.4, "tip": 1.42, "base": 0.75, "trail": [Color("fff0d0"), Color("ff9d3c")]},
+	"falcon": {"idle": "falcon_idle", "run": "falcon_run", "atk": ["falcon_atk"], "stride": 3.0, "tip": 1.6, "base": 1.0, "trail": []},
+	"echo": {"idle": "echo_idle", "run": "echo_run", "atk": ["echo_atk"], "stride": 2.8, "tip": 1.5, "base": 1.0, "trail": []},
 }
 const OPEN := 0.0
 const HALF := 1.0
@@ -25,6 +28,10 @@ const HAPPY := 4.0
 const HURT := 5.0
 const WIDE := 6.0
 const DIZZY := 7.0
+
+## how large he stands in the match: the whole body, and the head on top of that (a round head is most of what one sees from above)
+static var body := 1.0
+static var head := 1.0
 
 var h
 var vw
@@ -56,6 +63,7 @@ var flash := 0.0
 var squash := 0.0
 var sq_v := 0.0
 var dead_t := -1.0           # seconds since he fell; -1 = standing
+var away := 0.0              # 重锚: seconds until the anchor is back in his hand
 var mood := ""               # "win" | "lose" after a round
 var face_t := 0.0            # a short expression (hurt)
 var face_c := OPEN
@@ -64,6 +72,7 @@ var dust := 0.0
 var trail: MeshInstance3D
 var tr: Array = []           # [tip, base, age]
 var slot := -1
+var head_b := -1
 var tip_l := Vector3.ZERO
 var base_l := Vector3.ZERO
 var rng := RandomNumberGenerator.new()
@@ -88,6 +97,7 @@ func setup(hero, view, parent: Node3D) -> void:
 			eyes = m
 	_build_tree()
 	slot = sk.find_bone("handslot.r")
+	head_b = sk.find_bone("head")
 	var rest := sk.get_bone_global_rest(slot).affine_inverse()      # in the rest pose the weapon points forward from the right hand
 	tip_l = rest * Vector3(-0.883, 1.049, float(def["tip"]))
 	base_l = rest * Vector3(-0.883, 1.049, float(def["base"]))
@@ -269,9 +279,13 @@ func sync(d: float, vis: bool) -> void:
 	for _i in 3:
 		sq_v += (-squash * 260.0 - sq_v * 15.0) * h2
 		squash = clampf(squash + sq_v * h2, -0.28, 0.28)
-	n.basis = (b * Basis(Vector3.UP, yaw)).scaled_local(Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5) * base_scale)
+	n.basis = (b * Basis(Vector3.UP, yaw)).scaled_local(Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5) * base_scale * body)
 	_all("flash", flash * 0.38)
 	tree.advance(d)
+	sk.set_bone_pose_scale(head_b, Vector3.ONE * head)
+	if id == "anchor":                  # he threw it: the hand is empty until the chain has brought it back
+		away = 0.16 if not (h.kit.shots as Array).is_empty() else maxf(0.0, away - d)
+		sk.set_bone_pose_scale(slot, Vector3.ONE * (0.001 if away > 0.0 else 1.0))
 	_eyes(d)
 	_trail(d)
 	# dust under running feet
@@ -391,7 +405,7 @@ func _trail(d: float) -> void:
 	for q in tr:
 		q[2] = float(q[2]) + d
 	tr = tr.filter(func(q): return float(q[2]) < LIFE)
-	var cutting: bool = not (def["trail"] as Array).is_empty() and (HIT.has(act) or act == id + "_w" or (id == "frost" and act == "frost_r"))
+	var cutting: bool = not (def["trail"] as Array).is_empty() and (HIT.has(act) or (act == id + "_w" and away <= 0.0) or (id == "frost" and act == "frost_r"))
 	if cutting:
 		var g: Transform3D = sk.global_transform * sk.get_bone_global_pose(slot)
 		tr.append([g * tip_l, g * base_l, 0.0])

@@ -191,6 +191,7 @@ func _fill_random(lst: Array) -> void:
 ##   "human":    false to let the AI play every hero (headless simulation)
 ##   "first": which team is built first (0; sim/test_sides.gd builds the same match turned by 180° with 1)
 ##   "player_slot": index of the human-controlled hero in team 0 (default 0)
+##   "pace":     trial sizes and speeds of this match {"ms", "gap"} (rules) and {"body", "head", "far"} (only the picture)
 ##   "rewind":   how many lost rounds of this map may be played again (0 = none, game/rewind.gd)
 ##   "bench":    [[p...], [p...]] substitutes of each team (league 4 选 3); "captain": pid of the human's captain
 func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {}) -> void:
@@ -199,6 +200,9 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	mode = C.M.ROUNDS
 	difficulty = diff
 	last_cfg = {"mode": C.M.ROUNDS, "a": a, "b": b, "diff": diff, "setup": setup}
+	var pace: Dictionary = setup.get("pace", {})
+	Tune.ms_k = float(pace.get("ms", 1.0))
+	Tune.gap_k = float(pace.get("gap", 1.0))
 	map_id = str(setup.get("map", Maps.DEFAULT))
 	if not Maps.MAPS.has(map_id):
 		map_id = Maps.DEFAULT
@@ -971,7 +975,7 @@ func _separate_heroes() -> void:
 				continue
 			var dv: Vector2 = a.position - b.position
 			var dl := dv.length()
-			var minl: float = (a.radius + b.radius) * 0.85
+			var minl: float = (a.radius + b.radius) * 0.85 * Tune.gap_k
 			if dl < minl and dl > 0.01:
 				var push := dv / dl * (minl - dl) * 0.5
 				a.position = clamp_pos(a.position + push, a.radius)

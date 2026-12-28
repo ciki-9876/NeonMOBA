@@ -284,7 +284,7 @@ func atk_range() -> float:
 	return float(ST.get("range", def["range"]))
 
 func move_speed() -> float:
-	var ms: float = float(ST.get("ms", 300.0)) * Tune.MS_MULT
+	var ms: float = float(ST.get("ms", 300.0)) * Tune.MS_MULT * Tune.ms_k
 	if ms_buff_t > 0.0:
 		ms *= 1.0 + ms_buff_pct
 	ms *= 1.0 + buff_v("haste") + float(aur["ms"]) + (float(sp().get("chase", 0.0)) if chase_on else 0.0)
