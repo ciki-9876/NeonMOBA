@@ -189,17 +189,17 @@ var fine: FineStage = null    # the arena of the new look, null = the look of to
 ## light and colour of the whole picture: today's, or the ones of the new look
 func _grade(on: bool) -> void:
 	env3.ambient_light_color = Color("c9c6f6") if on else Color("b3a9f2")
-	env3.ambient_light_energy = 0.46 if on else 0.70
+	env3.ambient_light_energy = 0.31 if on else 0.70
 	env3.adjustment_color_correction = null if on else _curve3
 	env3.adjustment_saturation = 1.20 if on else 1.04
 	env3.adjustment_contrast = 1.10 if on else 1.03
-	env3.glow_intensity = 0.42 if on else 0.62
+	env3.glow_intensity = 0.20 if on else 0.62
 	env3.fog_density = 0.0045 if on else 0.0105
 	env3.background_color = Color("1b1445") if on else Color("191337")
 	sun3.light_color = Color("fff0d8")
-	sun3.light_energy = 1.22 if on else 1.42
+	sun3.light_energy = 0.84 if on else 1.42
 	sun3.rotation_degrees = Vector3(-52, 36, 0) if on else Vector3(-58, 34, 0)
-	fill3.light_energy = 0.34 if on else 0.30
+	fill3.light_energy = 0.22 if on else 0.30
 
 func _build_arena() -> void:
 	_pick_fx()
@@ -413,7 +413,7 @@ func _sync_cart(d: float) -> void:
 	var who: int = o.pushing
 	var c := Color(0.80, 0.78, 1.0)
 	if who == 2:
-		c = Tok.WARN
+		c = TokW.WARN
 	elif who >= 0:
 		c = side_col(who)
 	core_mat.set_shader_parameter("col", Color(c, 1.0 if o.is_open() else 0.45))
@@ -961,13 +961,13 @@ func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter 
 	match style:
 		"big": col = Color("ffd34f"); size = 32
 		"skill": col = Color("9ff0ff"); size = 26
-		"skill_tank": col = Tok.TANK; size = 24
-		"skill_carry": col = Tok.CARRY; size = 24
-		"skill_support": col = Tok.SUPPORT; size = 24
-		"crit": col = Tok.AMBER; size = 30
+		"skill_tank": col = TokW.TANK; size = 24
+		"skill_carry": col = TokW.CARRY; size = 24
+		"skill_support": col = TokW.SUPPORT; size = 24
+		"crit": col = TokW.AMBER; size = 30
 		"heal": col = HEALC; size = 24
 		"gold": col = Color("ffd34f"); size = 18
-		"memory": col = Tok.MEMORY; size = 26
+		"memory": col = TokW.MEMORY; size = 26
 	if pop.size() > 44:
 		pop.pop_front()
 	pop.append({"p": p3(pos + Vector2(rng.randf_range(-1, 1) * maxf(jitter, 12.0), 0), 1.5), "t": 0.0, "text": text, "col": col, "size": size})
@@ -1009,7 +1009,7 @@ func _draw_bars() -> void:
 		bars.draw_rect(Rect2(o + Vector2(0, 8.5), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.45, 0.62, 1.0))
 		# role badge on the left end
 		bars.draw_circle(o + Vector2(-8, 5), 10.0, INK)
-		bars.draw_circle(o + Vector2(-8, 5), 8.0, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(h.role(), Tok.T2))
+		bars.draw_circle(o + Vector2(-8, 5), 8.0, {"tank": TokW.TANK, "carry": TokW.CARRY, "support": TokW.SUPPORT}.get(h.role(), TokW.T2))
 		Art.draw_role(bars, o + Vector2(-8, 5), 5.0, h.role(), INK)
 		var nm: String = str(h.display_name())
 		_label(o + Vector2(-20, -8), nm, w + 40, 13, Color.WHITE if h.is_player else col.lightened(0.45))
@@ -1020,7 +1020,7 @@ func _draw_bars() -> void:
 		elif h.casting() and h.cast_t > 0.0:
 			kc = clampf(1.0 - h.cast_t / maxf(h.cast_point_total(), 0.01), 0.0, 1.0)
 		if kc >= 0.0:
-			var cc := Tok.WARN if kc >= 1.0 else _hcol(h).lightened(0.2)
+			var cc := TokW.WARN if kc >= 1.0 else _hcol(h).lightened(0.2)
 			bars.draw_style_box(_sb(INK, 3), Rect2(o + Vector2(-1, 14), Vector2(w + 2, 7)))
 			bars.draw_style_box(_sb(cc, 2), Rect2(o + Vector2(0, 15), Vector2(maxf(4.0, w * kc), 5)))
 			if h.casting() and not h.is_player and h.sdef.has(h.cast_skill):
@@ -1061,7 +1061,7 @@ func _draw_bars() -> void:
 		_label(dd + Vector2(-60, 0), "空投" if o2.drop_landed() else "空投 %d" % int(ceil(o2.DROP_FALL - float(o2.drop["t"]))), 120, 15, Color("ffe08a"))
 	for q in mem_say:
 		var ms: Vector2 = to_screen(q[0], 0.1)
-		_label(ms + Vector2(-90, 6), str(q[1]), 180, 18, Tok.MEMORY)
+		_label(ms + Vector2(-90, 6), str(q[1]), 180, 18, TokW.MEMORY)
 	if fover != null:
 		fover.draw_pops(bars)
 	for q in pop:
@@ -1085,7 +1085,7 @@ func _draw_reticle() -> void:
 	var r: float = clampf(tan(deg_to_rad(gm.hands.spread)) * mp.distance_to(c0), 5.0, 60.0)
 	bars.draw_arc(mp, r + 1.0, 0, TAU, 40, INK, 4.0)
 	bars.draw_arc(mp, r + 1.0, 0, TAU, 40, Color(1, 1, 1, 0.85), 1.8)
-	bars.draw_circle(to_screen(gm.player.ctl_aim, 0.35), 3.0, Tok.WARN)
+	bars.draw_circle(to_screen(gm.player.ctl_aim, 0.35), 3.0, TokW.WARN)
 
 func _label(p: Vector2, t: String, w: float, size: int, col: Color) -> void:
 	bars.draw_string_outline(ui_font, p, t, HORIZONTAL_ALIGNMENT_CENTER, w, size, 5, INK)
@@ -1192,7 +1192,7 @@ func _match_nodes() -> void:
 	var dash := K.torus(0.92, 0.075, 6, 6, 0.0, TAU / 16.0)
 	var under_dash := K.torus(0.92, 0.125, 6, 6, -0.03, TAU / 16.0 + 0.03)       # a dark edge: mint alone fades on the light floor
 	for i in 10:
-		for e in [[under_dash, K.glow(Tok.BG1, 1.0), 0.05], [dash, K.glow(Tok.SUPPORT, 1.0), 0.14]]:
+		for e in [[under_dash, K.glow(TokW.BG1, 1.0), 0.05], [dash, K.glow(TokW.SUPPORT, 1.0), 0.14]]:
 			K.part(ward_ring, e[0], e[1], Vector3(0, e[2], 0), Vector3(0, 36 * i, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ward_ring.visible = false
 	aim_m = K.add_glow(Color(0.6, 0.95, 1.0, 0.16), 1.0)
@@ -1259,7 +1259,7 @@ func _sync_preview(o: Dictionary) -> void:
 		(pv_pool[j] as Node3D).visible = false
 
 # ------------------------------------------------------------ 回合重来 (game/rewind.gd): what the opponents did the first time
-const MEM_COL := Color("b45cff")     # Tok.MEMORY, stronger: the pale one turns grey on the floor
+const MEM_COL := Color("b45cff")     # TokW.MEMORY, stronger: the pale one turns grey on the floor
 var mem_pool: Array = []     # quads of the skills that are coming
 var mem_ghost := {}          # hero -> a see-through copy of his model, 1.3 s ahead of him
 var mem_line: MeshInstance3D # the way he is going to take
@@ -1355,8 +1355,8 @@ func memory_broke(h) -> void:
 	if not toy:
 		super(h)
 		return
-	fsk.generic_ring(h.position, 190.0, 0.5, Tok.MEMORY)
-	fsk.generic_burst(h.position, 18, 320.0, 0.6, Tok.MEMORY)
+	fsk.generic_ring(h.position, 190.0, 0.5, TokW.MEMORY)
+	fsk.generic_burst(h.position, 18, 320.0, 0.6, TokW.MEMORY)
 	_popup(h.position + Vector2(0, -20), "变了", "memory", true)
 
 func _sync_marks() -> void:

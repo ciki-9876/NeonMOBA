@@ -70,10 +70,10 @@ void fragment() {
 	float birth = 1.0 - smoothstep(0.0, 0.09, t);
 	float q = clamp(heat * (1.0 - 0.35 * out_k) + birth * 0.35 * heat, 0.0, 1.2);
 	vec3 c = mix(c2, c1, smoothstep(0.12, 0.50, q));
-	c = mix(c, c0, smoothstep(0.55, 0.92, q));
+	c = mix(c, c0, smoothstep(0.62, 1.0, q) * 0.80);
 	c = mix(c, c1, edge * 0.7);
 	float al = smoothstep(0.02, 0.30, heat);
 	vec3 glow = c1 * s.b * s.b * halo * show * (1.0 - out_k) * (0.8 + birth);
-	ALBEDO = (c * al * mix(e * 0.75, e * 1.25, smoothstep(0.5, 1.0, q)) + glow) * soft;
-	ALPHA = clamp(al * body * soft, 0.0, 1.0);
+	ALBEDO = (c * al * mix(e * 0.46, e * 0.66, smoothstep(0.5, 1.0, q)) + glow * 0.55) * soft;
+	ALPHA = clamp(al * body * soft * 0.86, 0.0, 1.0);
 }

@@ -14,6 +14,14 @@ var bc                         # ui/broadcast.gd
 var stage: S3
 var root: Control
 var paper: GPUParticles3D
+var look := {}                 # the colours of this page (ui/kit/skins.gd: win / lose)
+var last := []
+
+## the colour scheme was changed while the page is open
+func again() -> void:
+	if root != null and is_instance_valid(root) and not last.is_empty():
+		root.queue_free()
+		show(last[0], last[1])
 
 static func face(hid: String) -> String:
 	var p := "res://art/ui/face_%s.png" % hid
@@ -32,6 +40,7 @@ func step(d: float) -> void:
 
 func show(s: Dictionary, idx: int) -> void:
 	close()
+	last = [s, idx]
 	var m: Dictionary = s["maps"][idx]
 	var lg = bc.lg
 	var ws: int = int(m["winner"])
@@ -45,6 +54,7 @@ func show(s: Dictionary, idx: int) -> void:
 	root.tree_exiting.connect(func() -> void:
 		if stage != null and is_instance_valid(stage):
 			stage.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	look = P.skin()["win" if won else "lose"]
 	_scene(m, mine, won)
 	var pic := TextureRect.new()
 	pic.texture = stage.get_texture()
@@ -55,14 +65,17 @@ func show(s: Dictionary, idx: int) -> void:
 	root.add_child(pic)
 	var sm := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; void fragment() { vec3 c = texture(TEXTURE, UV).rgb; vec3 n = vec3(0.007, 0.005, 0.026); c = mix(c, n, 0.74 * smoothstep(0.62, 1.0, UV.y + 0.12 * (0.4 - UV.x))); c = mix(c, n, 0.80 * smoothstep(0.36, 0.0, UV.x) * smoothstep(0.80, 0.10, UV.y)); COLOR = vec4(c, 1.0); }"
+	sh.code = "shader_type canvas_item; uniform vec3 n : source_color = vec3(0.0); uniform float k = 0.74; uniform float k2 = 0.80; void fragment() { vec3 c = texture(TEXTURE, UV).rgb; c = mix(c, n, k * smoothstep(0.62, 1.0, UV.y + 0.12 * (0.4 - UV.x))); c = mix(c, n, k2 * smoothstep(0.36, 0.0, UV.x) * smoothstep(0.80, 0.10, UV.y)); COLOR = vec4(c, 1.0); }"
 	sm.shader = sh
+	sm.set_shader_parameter("n", look["vig"])
+	sm.set_shader_parameter("k", look["vig_k"])
+	sm.set_shader_parameter("k2", 0.0 if bool(look["light"]) else 0.28 if (look["mid"] as Color).get_luminance() > 0.12 else 0.80)
 	pic.material = sm
-	var hot: Color = P.FLAME if won else Color("6f86d8")
+	var hot: Color = look["band"]
 	_title(s, idx, m, mine, won, hot)
 	_mvp(s, m, hot)
 	_table(s, m, mine)
-	var go := P.cta(root, "继续", Rect2(W - 236, H - 84, 196, 56), bc._ack_map)
+	var go := P.cta(root, "继续", Rect2(W - 236, H - 84, 196, 56), bc._ack_map, look["cta"], look["cta_on"])
 	M.pop(go, 0, 1.45)
 	_sound(0.26, "slam", 1.15 if won else 0.8, -5.0)
 	if won:
@@ -81,10 +94,7 @@ func _scene(m: Dictionary, side: int, won: bool) -> void:
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var k: float = clampf(bc.root.get_viewport().get_screen_transform().get_scale().y, 1.0, 1.5)
 	stage.size = Vector2i(int(W * k), int(H * k))
-	if won:
-		stage.tint(Color("ff8a34"), Color("4a35a8"), Color("150f38"))
-	else:
-		stage.tint(Color("5f78d8"), Color("28306a"), Color("0d0f26"))
+	stage.dress(look)
 	stage.wall_m.set_shader_parameter("ray_on", 1.0 if won else 0.0)
 	stage.wall_m.set_shader_parameter("sign_on", 0.0 if not won else 0.35)
 	stage.wall_m.set_shader_parameter("focus", Vector2(0.462, 0.60))
@@ -103,7 +113,7 @@ func _scene(m: Dictionary, side: int, won: bool) -> void:
 	if ids.size() == 3 and m["players"][ids[1]].get("hero", "") == "aegis":      # the wide one stands on the free side
 		ids = [ids[0], ids[2], ids[1]]
 	var spots := [Vector3(-0.62, 0.16, 0.45), Vector3(-2.02, 0.0, -0.95), Vector3(0.80, 0.0, -0.80)]
-	stage.podium(Vector3(-0.62, 0, 0.45), 0.66, 0.16, Color("ffb45a") if won else Color("7f96f0"))
+	stage.podium(Vector3(-0.62, 0, 0.45), 0.66, 0.16, look["sun"] if not bool(look["lit_floor"]) else look["band"], (look["floor"] as Color).lightened(0.12) if not bool(look["lit_floor"]) else (look["mid"] as Color).lightened(0.2))
 	for i in mini(3, ids.size()):
 		var hid: String = str(m["players"][ids[i]].get("hero", ""))
 		if not HeroesDB.HEROES.has(hid):
@@ -159,7 +169,8 @@ func _paper() -> void:
 	pm.turbulence_noise_strength = 0.9
 	var gr := Gradient.new()
 	gr.offsets = PackedFloat32Array([0.0, 0.28, 0.30, 0.55, 0.57, 0.80, 0.82, 1.0])
-	gr.colors = PackedColorArray([Color("ff7a30"), Color("ff7a30"), Color("ffd35c"), Color("ffd35c"), Color("fff6ea"), Color("fff6ea"), Color("6a7cff"), Color("6a7cff")])
+	var pc: Array = look["paper"]
+	gr.colors = PackedColorArray([pc[0], pc[0], pc[1], pc[1], pc[2], pc[2], pc[3], pc[3]])
 	var gt := GradientTexture1D.new()
 	gt.gradient = gr
 	pm.color_initial_ramp = gt
@@ -187,28 +198,28 @@ func _title(s: Dictionary, idx: int, m: Dictionary, side: int, won: bool, hot: C
 	root.add_child(box)
 	var band := P.brush(box, Rect2(-26, 14, 400, 118), hot, "band")
 	band.rotation = -0.045
-	var word := P.text(box, "胜利" if won else "惜败", 108, P.PALE, Vector2(22, -10), 330, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var word := P.text(box, "胜利" if won else "惜败", 108, look["band_on"], Vector2(22, -10), 330, HORIZONTAL_ALIGNMENT_LEFT, true)
 	word.size = Vector2(330, 150)
 	var sub := Control.new()
 	sub.position = Vector2(50, 172)
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sub)
-	P.text(sub, "第 %d 图 · %s" % [idx + 1, bc.lg._map_name(str(m["map"]))], 16, P.SOFT, Vector2(2, 0))
+	P.text(sub, "第 %d 图 · %s" % [idx + 1, bc.lg._map_name(str(m["map"]))], 16, look["score_s"], Vector2(2, 0))
 	var a: int = int(m["score"][side])
 	var b: int = int(m["score"][1 - side])
-	var sc := P.text(sub, "", 68, P.PALE, Vector2(396, -136), 240, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var sc := P.text(sub, "", 68, look["score"], Vector2(396, -136), 240, HORIZONTAL_ALIGNMENT_LEFT, true)
 	M.roll(sc, float(a), func(v: float) -> String: return "%d : %d" % [int(round(v)), int(round(b * v / maxf(1.0, a)))], 0.55, 0.5)
 	# the rounds, one pip each
 	var rounds: Array = m.get("rounds", [])
 	for i in rounds.size():
 		var r: Dictionary = rounds[i]
 		var rw: int = int(r.get("winner", 0))
-		var col: Color = hot if rw == side else Color(1, 1, 1, 0.22)
+		var col: Color = look["score"] if rw == side else Color(look["score"], 0.25)
 		var how: String = str(r.get("reason", ""))
 		var pip := P.Paint.new(func(c: Control) -> void:
 			c.draw_circle(Vector2(8, 8), 8.0, col)
 			if how.contains("全歼") and rw == side:
-				c.draw_circle(Vector2(8, 8), 3.5, P.PALE))
+				c.draw_circle(Vector2(8, 8), 3.5, look["band"]))
 		pip.position = Vector2(402 + i * 24, -38)
 		pip.size = Vector2(16, 16)
 		pip.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -236,14 +247,14 @@ func _mvp(s: Dictionary, m: Dictionary, hot: Color) -> void:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(c)
 	P.brush(c, Rect2(-10, -6, 112, 40), hot, "band")
-	P.text(c, "MVP", 24, P.PALE, Vector2(18, -2), 0, HORIZONTAL_ALIGNMENT_LEFT, true)
-	P.text(c, Stories.player_name(bc.lg.season, pid), 52, P.PALE, Vector2(0, 32), 0, HORIZONTAL_ALIGNMENT_LEFT, true)
-	P.text(c, "%s · %s" % [bc._hname(str(e.get("hero", ""))), bc.lg._tname(Series.tid(s, int(e.get("side", 0))))], 16, P.SOFT, Vector2(2, 102))
+	P.text(c, "MVP", 24, look["band_on"], Vector2(18, -2), 0, HORIZONTAL_ALIGNMENT_LEFT, true)
+	P.text(c, Stories.player_name(bc.lg.season, pid), 52, look["pale"], Vector2(0, 32), 0, HORIZONTAL_ALIGNMENT_LEFT, true)
+	P.text(c, "%s · %s" % [bc._hname(str(e.get("hero", ""))), bc.lg._tname(Series.tid(s, int(e.get("side", 0))))], 16, look["soft"], Vector2(2, 102))
 	var x := 250.0
 	for q in [["击倒", float(e.get("k", 0))], ["助攻", float(e.get("a", 0))], ["伤害", float(e.get("dmg", 0.0))]] + ([["治疗", float(e.get("heal", 0.0))]] if float(e.get("heal", 0.0)) >= 100.0 else []):
-		var l := P.text(c, "", 34, P.SUN, Vector2(x, 48), 130, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var l := P.text(c, "", 34, look["sun"], Vector2(x, 48), 130, HORIZONTAL_ALIGNMENT_LEFT, true)
 		M.roll(l, q[1], func(v: float) -> String: return str(int(v)), 0.95, 0.7)
-		P.text(c, str(q[0]), 14, P.SOFT, Vector2(x + 2, 100))
+		P.text(c, str(q[0]), 14, look["soft"], Vector2(x + 2, 100))
 		x += 74.0 if q[1] < 100.0 else 126.0
 	M.slide(c, 0, Vector2(-46, 0), 0.80)
 
@@ -251,7 +262,10 @@ func _mvp(s: Dictionary, m: Dictionary, hot: Color) -> void:
 func _table(s: Dictionary, m: Dictionary, mine: int) -> void:
 	var x := 848.0
 	var y := 44.0
-	var g := P.glass(root, Rect2(x - 20, y - 14, W - x - 12, 560))
+	var pane: Color = P.s("glass")
+	if bool(look["light"]) and not bool(P.skin()["light"]):       # a dark pane in front of a bright wall: keep it dark
+		pane.a = 0.90
+	var g := P.glass(root, Rect2(x - 20, y - 14, W - x - 12, 560), pane)
 	M.slide(g, 0, Vector2(50, 0), 0.62)
 	var top := 1.0
 	for pid in m.get("players", {}):
@@ -264,7 +278,7 @@ func _table(s: Dictionary, m: Dictionary, mine: int) -> void:
 		hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(hd)
 		P.text(hd, bc.lg._tname(Series.tid(s, side)), 24, col, Vector2(0, 0))
-		P.text(hd, str(int(m["score"][side])), 28, P.PALE, Vector2(330, -4), 60, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		P.text(hd, str(int(m["score"][side])), 28, P.TXT, Vector2(330, -4), 60, HORIZONTAL_ALIGNMENT_RIGHT, true)
 		M.slide(hd, n, Vector2(40, 0), 0.70)
 		y += 42.0
 		var rows := []
@@ -283,22 +297,22 @@ func _table(s: Dictionary, m: Dictionary, mine: int) -> void:
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			root.add_child(r)
 			var disc := P.Paint.new(func(c: Control) -> void:
-				c.draw_circle(Vector2(27, 27), 27.0, Color(col.darkened(0.55), 0.9))
+				c.draw_circle(Vector2(27, 27), 27.0, Color(col.darkened(0.55), 0.9) if not bool(P.skin()["light"]) else Color(col.lightened(0.55), 0.9))
 				if best:
-					c.draw_arc(Vector2(27, 27), 28.0, 0, TAU, 48, P.SUN, 2.5, true))
+					c.draw_arc(Vector2(27, 27), 28.0, 0, TAU, 48, P.KEY, 2.5, true))
 			disc.size = Vector2(54, 54)
 			r.add_child(disc)
 			if hid != "":
 				P.pic(r, face(hid), Rect2(2, -2, 50, 54))
-			P.text(r, Stories.player_name(bc.lg.season, pid), 18, P.SUN if best else P.PALE, Vector2(68, 1))
-			P.text(r, bc._hname(hid) if hid != "" else "", 14, P.DIM, Vector2(68, 29))
-			var kda := P.text(r, "", 20, P.PALE, Vector2(172, 2), 100, HORIZONTAL_ALIGNMENT_CENTER)
+			P.text(r, Stories.player_name(bc.lg.season, pid), 18, P.KEY if best else P.TXT, Vector2(68, 1))
+			P.text(r, bc._hname(hid) if hid != "" else "", 14, P.MUT, Vector2(68, 29))
+			var kda := P.text(r, "", 20, P.TXT, Vector2(172, 2), 100, HORIZONTAL_ALIGNMENT_CENTER)
 			var kk: int = int(e.get("k", 0))
 			var dd: int = int(e.get("d", 0))
 			var aa: int = int(e.get("a", 0))
 			M.roll(kda, 1.0, func(v: float) -> String: return "%d / %d / %d" % [int(round(kk * v)), int(round(dd * v)), int(round(aa * v))], 0.9 + 0.05 * n, 0.5)
 			var dmg: float = float(e.get("dmg", 0.0))
-			var dl := P.text(r, "", 16, P.PALE, Vector2(286, 4), 104, HORIZONTAL_ALIGNMENT_RIGHT)
+			var dl := P.text(r, "", 16, P.TXT, Vector2(286, 4), 104, HORIZONTAL_ALIGNMENT_RIGHT)
 			M.roll(dl, dmg, func(v: float) -> String: return str(int(v)), 0.9 + 0.05 * n, 0.6)
 			P.gauge(r, Rect2(286, 36, 104, 7), clampf(dmg / top, 0.02, 1.0), col, 0.9 + 0.05 * n)
 			if float(e.get("heal", 0.0)) >= 100.0:

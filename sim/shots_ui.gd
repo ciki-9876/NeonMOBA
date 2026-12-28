@@ -2,6 +2,7 @@ extends SceneTree
 ## Screenshots of every club page, the room, the phone, the pick page, a scene and the reward window, as the player sees
 ## them (HDR root converted to sRGB). Output: $SHOTS_OUT (default /tmp/ui). Needs a display and Vulkan:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver vulkan --fixed-fps 60 --path . --script res://sim/shots_ui.gd -- [names...]
+const St := preload("res://toy/stage.gd")
 const Season = preload("res://game/league/season.gd")
 const Growth = preload("res://game/league/growth.gd")
 const World = preload("res://game/league/world.gd")
@@ -26,22 +27,10 @@ func _initialize() -> void:
 		GameSettings.path = "user://settings_fine.cfg"
 		GameSettings.load_all()
 		GameSettings.fine_art = true
+		if OS.get_environment("SKIN") != "": GameSettings.fine_skin = OS.get_environment("SKIN")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	var sv := SubViewport.new()
-	sv.name = "tap"
-	sv.size = Vector2i(1280, 720)
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(sv)
-	var tr := TextureRect.new()
-	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tr.texture = root.get_texture()
-	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; void fragment() { vec3 c = max(texture(TEXTURE, UV).rgb, vec3(0.0)); COLOR = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)), 1.0); }"
-	var m := ShaderMaterial.new()
-	m.shader = sh
-	tr.material = m
-	sv.add_child(tr)
+	St.tap(root)
 
 func _season(weeks: int) -> Dictionary:
 	var s: Dictionary = Season.create(77, {"pick": "mute", "prologue": weeks < 0})
@@ -71,8 +60,7 @@ func _process(_d: float) -> bool:
 	if wait > 0:
 		wait -= 1
 		if wait == 0:
-			var im: Image = (root.get_node("tap") as SubViewport).get_texture().get_image()
-			im.convert(Image.FORMAT_RGB8)
+			var im: Image = St.grab(root)
 			im.save_jpg("%s/%02d_%s.jpg" % [out, i, plan[i - 1]], 0.9)
 			print("shot ", plan[i - 1])
 		return false

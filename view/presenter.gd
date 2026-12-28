@@ -1,4 +1,5 @@
 extends Node2D
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## World presentation: effects, audio, camera, world drawing. Optional: the match runs without it.
 ## (split out of the old monolithic main.gd — see docs/架构说明.md)
 
@@ -60,20 +61,21 @@ func _load_view_assets() -> void:
 	fade_grad = Gradient.new()
 	fade_grad.set_color(0, Color(1, 1, 1, 1))
 	fade_grad.set_color(1, Color(1, 1, 1, 0))
-	label_set = _ls(16, Tok.T1)
+	label_set = _ls(16, TokW.T1)
 	label_skill = _ls(24, Color(0.6, 1.0, 1.0))
 	label_big = _ls(32, Color(1.0, 0.9, 0.35))
 
 func _ls(size: int, col: Color) -> LabelSettings:
 	# design tokens: font size snaps to the 6 tiers, colour to the 12-token palette (HDR glow colours pass through)
 	size = Tok.snap_size(size)
-	col = Tok.snap_color(col)
+	if not Tok.owns(col):
+		col = TokW.snap_color(col)
 	var ls := LabelSettings.new()
 	ls.font = Tok.font_for(size) if Tok.sans != null else ui_font
 	ls.font_size = size
 	ls.font_color = col
 	ls.outline_size = maxi(4, size / 5)
-	ls.outline_color = Color(0.02, 0.0, 0.08, 0.95)
+	ls.outline_color = Tok.outline(col)
 	return ls
 
 func _build_env() -> void:
@@ -131,7 +133,7 @@ func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 var _role_labels := {}
 func _role_ls(role: String) -> LabelSettings:
 	if not _role_labels.has(role):
-		_role_labels[role] = _ls(20, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(role, Tok.CYAN))
+		_role_labels[role] = _ls(20, {"tank": TokW.TANK, "carry": TokW.CARRY, "support": TokW.SUPPORT}.get(role, TokW.CYAN))
 	return _role_labels[role]
 
 ## freeze frame: skill hits 0.05 s (at most every 0.2 s of real time, only on screen), knock-outs 0.12 s.
@@ -182,7 +184,7 @@ func swing_fx(h, dir: Vector2, strong: bool) -> void:
 func _draw_bolts(o: Node2D) -> void:
 	for b in gm.bolts:
 		var ow = b["owner"]
-		var col: Color = Tok.hdr(Tok.side(int(b["team"]), _viewer()))
+		var col: Color = Tok.hdr(TokW.side(int(b["team"]), _viewer()))
 		if ow != null and is_instance_valid(ow) and ow.is_player:
 			col = Color(0.6, 2.6, 2.8)
 		var p: Vector2 = b["pos"]
@@ -451,7 +453,7 @@ func ghost(h, p: Vector2, col: Color) -> void:
 var _crit_label: LabelSettings
 func _crit_ls() -> LabelSettings:
 	if _crit_label == null:
-		_crit_label = _ls(24, Tok.AMBER)
+		_crit_label = _ls(24, TokW.AMBER)
 	return _crit_label
 
 var _gold_label: LabelSettings
@@ -480,7 +482,7 @@ func forget() -> void:
 
 ## an opponent stops doing what he did the first time
 func memory_broke(h) -> void:
-	_ring(h.position, 20, 200, 0.5, Tok.MEMORY, 6)
+	_ring(h.position, 20, 200, 0.5, TokW.MEMORY, 6)
 	_popup(h.position + Vector2(0, -40), "变了", "memory", true)
 
 ## where the opponents went the first time, the next 2.6 s: [[points], hero]
@@ -508,14 +510,14 @@ func _draw_memory(o: Node2D) -> void:
 	for m in memory_paths():
 		var pts: PackedVector2Array = m[0]
 		if pts.size() > 1:
-			o.draw_polyline(pts, Color(Tok.MEMORY, 0.6), 8.0)
-			o.draw_arc(pts[mini(int(GHOST_AT / 0.05), pts.size() - 1)], m[1].radius, 0, TAU, 32, Tok.MEMORY, 5.0)
+			o.draw_polyline(pts, Color(TokW.MEMORY, 0.6), 8.0)
+			o.draw_arc(pts[mini(int(GHOST_AT / 0.05), pts.size() - 1)], m[1].radius, 0, TAU, 32, TokW.MEMORY, 5.0)
 	if gm.rewind != null and gm.rewind.again and gm.rounds.phase == "live":
 		for e in gm.rewind.casts_soon(CAST_AHEAD):
 			if str(e.get("kind", "")) in ["line", "dash"]:
-				o.draw_line(e["a"], e["b"], Color(Tok.MEMORY, 0.35), maxf(6.0, float(e["w"])))
+				o.draw_line(e["a"], e["b"], Color(TokW.MEMORY, 0.35), maxf(6.0, float(e["w"])))
 			elif float(e.get("r", 0.0)) > 0.0:
-				o.draw_arc(e["c"], float(e["r"]), 0, TAU, 48, Tok.MEMORY, 5.0)
+				o.draw_arc(e["c"], float(e["r"]), 0, TAU, 48, TokW.MEMORY, 5.0)
 const CAST_AHEAD := 2.0
 
 ## the bubble over this hero's head right now ("" = none)
@@ -534,13 +536,13 @@ func marked() -> Array:
 
 ## a speech bubble whose tail tip is at `at`: a light block, mint for 收到, yellow for 残了
 func draw_bubble(o: CanvasItem, at: Vector2, text: String) -> void:
-	var bg: Color = Tok.SUPPORT if text == "收到" else (Tok.WARN if text == "残了" else Tok.T1)
+	var bg: Color = TokW.SUPPORT if text == "收到" else (TokW.WARN if text == "残了" else TokW.T1)
 	if not _say_boxes.has(bg):
 		_say_boxes[bg] = UITheme.block(bg, Tok.edge(bg), 9, 0, 2)
 	var w: float = bubble_width(text)
 	o.draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -7), at + Vector2(5, -7), at]), Tok.edge(bg))
 	o.draw_style_box(_say_boxes[bg], Rect2(at + Vector2(-w / 2.0, -33), Vector2(w, 28)))
-	o.draw_string(ui_font, at + Vector2(-w / 2.0, -14), text, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Tok.BG0)
+	o.draw_string(ui_font, at + Vector2(-w / 2.0, -14), text, HORIZONTAL_ALIGNMENT_CENTER, w, 16, TokW.BG0)
 
 func bubble_width(text: String) -> float:
 	return ui_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 18.0
@@ -564,8 +566,8 @@ func lift_clear(box: Rect2, taken: Array, limit: float) -> float:
 ## the red downward corner over a focused opponent; its tip is at `at`
 func draw_focus_mark(o: CanvasItem, at: Vector2) -> void:
 	var pts := PackedVector2Array([at + Vector2(-11, -14), at + Vector2(11, -14), at])
-	o.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Tok.BG0, 5.0)
-	o.draw_colored_polygon(pts, Tok.LOSE)
+	o.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), TokW.BG0, 5.0)
+	o.draw_colored_polygon(pts, TokW.LOSE)
 
 ## the classic picture: marks and bubbles above the bars, at a constant size on screen
 func _draw_order_marks(o: Node2D, view: Rect2) -> void:
@@ -616,28 +618,28 @@ func _draw_minimap() -> void:
 	var k := 86.0 / C.ARENA_R
 	var painted: bool = hd.skin != null and hd.skin.minimap(m, c, k)
 	if not painted:
-		m.draw_circle(c + Vector2(0, 3), 92.0, Tok.LINE)
-		m.draw_circle(c, 91.0, Tok.LINE)
-		m.draw_circle(c, 88.0, Color(Tok.BG1, 0.96))
+		m.draw_circle(c + Vector2(0, 3), 92.0, TokW.LINE)
+		m.draw_circle(c, 91.0, TokW.LINE)
+		m.draw_circle(c, 88.0, Color(TokW.BG1, 0.96))
 	for tm in (0 if painted else 2):
-		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(Tok.side(tm, _viewer()), 0.35))
+		m.draw_circle(c + gm.home_pos(tm) * k, 170.0 * k, Color(TokW.side(tm, _viewer()), 0.35))
 	if gm.rounds != null:
 		if gm.rounds.obj.id == "cart":
 			var tp := PackedVector2Array()
 			for q in gm.rounds.obj.pts:
 				tp.append(c + q * k)
-			m.draw_polyline(tp, Color(Tok.WARN, 0.8), 2.0)
+			m.draw_polyline(tp, Color(TokW.WARN, 0.8), 2.0)
 			for tm in 2:
-				m.draw_circle(tp[0] if tm == 0 else tp[tp.size() - 1], 3.5, Tok.side(tm, _viewer()))
-			m.draw_circle(c + gm.rounds.obj.pos() * k, 4.0, Tok.WARN)
+				m.draw_circle(tp[0] if tm == 0 else tp[tp.size() - 1], 3.5, TokW.side(tm, _viewer()))
+			m.draw_circle(c + gm.rounds.obj.pos() * k, 4.0, TokW.WARN)
 		if gm.rounds.obj.id == "throne":
-			m.draw_circle(c, 5.0, Tok.WARN)
+			m.draw_circle(c, 5.0, TokW.WARN)
 			var dp: Dictionary = gm.rounds.obj.drop
 			if not dp.is_empty():
 				var at: Vector2 = c + dp["pos"] * k
 				var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-				m.draw_arc(at, 9.0 + 3.0 * beat, 0, TAU, 20, Color(Tok.WARN, 1.0 - 0.5 * beat), 2.0)
-				m.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), Tok.WARN)
+				m.draw_arc(at, 9.0 + 3.0 * beat, 0, TAU, 20, Color(TokW.WARN, 1.0 - 0.5 * beat), 2.0)
+				m.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), TokW.WARN)
 		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
@@ -658,16 +660,16 @@ func _draw_minimap() -> void:
 				continue
 			var lp: Vector2 = c + (ls[0] as Vector2) * k
 			if gm.hands != null and gm.hands.brush_hint and gm.terrain != null and gm.terrain.brush_at(ls[0]) >= 0:
-				m.draw_circle(lp, 9.0, Color(Tok.LOSE, 0.35))
-			m.draw_arc(lp, 4.0, 0, TAU, 14, Color(Tok.LOSE, 0.25 + 0.6 * a), 2.0)
+				m.draw_circle(lp, 9.0, Color(TokW.LOSE, 0.35))
+			m.draw_arc(lp, 4.0, 0, TAU, 14, Color(TokW.LOSE, 0.25 + 0.6 * a), 2.0)
 	for e in memory_paths():                 # 回合重来: the way they are about to take
 		var mp := PackedVector2Array()
 		for q in e[0]:
 			mp.append(c + q * k)
 		if mp.size() > 1:
-			m.draw_polyline(mp, Tok.MEMORY, 2.5)
+			m.draw_polyline(mp, TokW.MEMORY, 2.5)
 		if not mp.is_empty():
-			m.draw_arc(mp[mini(int(GHOST_AT / 0.05), mp.size() - 1)], 5.0, 0, TAU, 14, Tok.MEMORY, 2.0)
+			m.draw_arc(mp[mini(int(GHOST_AT / 0.05), mp.size() - 1)], 5.0, 0, TAU, 14, TokW.MEMORY, 2.0)
 	for h in gm.heroes:
 		if h.dead or not _seen(h): continue
 		var col: Color = h.team_color()
@@ -677,11 +679,11 @@ func _draw_minimap() -> void:
 	var mk := marked()
 	if mk[0] != null and _seen(mk[0]):
 		var fp: Vector2 = c + mk[0].position * k
-		m.draw_colored_polygon(PackedVector2Array([fp + Vector2(-6, -13), fp + Vector2(6, -13), fp + Vector2(0, -4)]), Tok.LOSE)
+		m.draw_colored_polygon(PackedVector2Array([fp + Vector2(-6, -13), fp + Vector2(6, -13), fp + Vector2(0, -4)]), TokW.LOSE)
 	if mk[1] != null:
 		var wp: Vector2 = c + mk[1].position * k
 		for i in 4:
-			m.draw_arc(wp, 9.5, TAU * i / 4.0, TAU * i / 4.0 + 0.9, 6, Tok.SUPPORT, 2.0)
+			m.draw_arc(wp, 9.5, TAU * i / 4.0, TAU * i / 4.0 + 0.9, 6, TokW.SUPPORT, 2.0)
 	var vr := Rect2(c + (cam.get_screen_center_position() - Vector2(640, 360) / cam.zoom.x) * k, Vector2(1280, 720) / cam.zoom.x * k).intersection(Rect2(c - Vector2(84, 84), Vector2(168, 168)))
 	m.draw_rect(vr, Color(1, 1, 1, 0.35), false, 1.0)
 
@@ -728,7 +730,7 @@ func _draw_under() -> void:
 	if ward != null and _seen(ward):          # 保护: a dashed mint ring round the feet
 		for i in 10:
 			var a0: float = TAU * i / 10.0 + tick * 0.8
-			o.draw_arc(ward.position, _foot(ward) + 16.0, a0, a0 + TAU / 17.0, 6, Tok.SUPPORT, 5.0)
+			o.draw_arc(ward.position, _foot(ward) + 16.0, a0, a0 + TAU / 17.0, 6, TokW.SUPPORT, 5.0)
 
 ## hero base: removed 2026-12-03 (the side is read from the health bar). Kept as a hook for the ground layer.
 func _draw_base(_o: Node2D, _h) -> void:
@@ -743,16 +745,16 @@ func _draw_badge(o: Node2D, h) -> void:
 	var pos: Vector2 = h.position
 	var r: float = _foot(h)
 	var bc: Vector2 = pos + Vector2(r * 0.74, r * 0.74)
-	o.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), Tok.BG0)
+	o.draw_rect(Rect2(bc - Vector2(7, 7), Vector2(14, 14)), TokW.BG0)
 	match h.role():
 		"tank":
-			o.draw_colored_polygon(PackedVector2Array([bc + Vector2(-5, -5), bc + Vector2(5, -5), bc + Vector2(5, 1), bc + Vector2(0, 6), bc + Vector2(-5, 1)]), Tok.TANK)
+			o.draw_colored_polygon(PackedVector2Array([bc + Vector2(-5, -5), bc + Vector2(5, -5), bc + Vector2(5, 1), bc + Vector2(0, 6), bc + Vector2(-5, 1)]), TokW.TANK)
 		"support":
-			o.draw_rect(Rect2(bc - Vector2(5, 1.5), Vector2(10, 3)), Tok.SUPPORT)
-			o.draw_rect(Rect2(bc - Vector2(1.5, 5), Vector2(3, 10)), Tok.SUPPORT)
+			o.draw_rect(Rect2(bc - Vector2(5, 1.5), Vector2(10, 3)), TokW.SUPPORT)
+			o.draw_rect(Rect2(bc - Vector2(1.5, 5), Vector2(3, 10)), TokW.SUPPORT)
 		_:
-			o.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), Tok.CARRY, 3.0)
-			o.draw_line(bc + Vector2(-5, 1), bc + Vector2(-1, 5), Tok.CARRY, 2.0)
+			o.draw_line(bc + Vector2(-5, 5), bc + Vector2(5, -5), TokW.CARRY, 3.0)
+			o.draw_line(bc + Vector2(-5, 1), bc + Vector2(-1, 5), TokW.CARRY, 2.0)
 
 func _draw_status(o: Node2D, u, top: Vector2, w: float, tick: float) -> void:
 	var x := w + 3.0
@@ -774,7 +776,7 @@ func _draw_status(o: Node2D, u, top: Vector2, w: float, tick: float) -> void:
 		o.draw_arc(u.position, u.radius + 14.0, tick * 2.0, tick * 2.0 + TAU, 32, Tok.fx(Color(2.0, 1.6, 2.8, 0.9)), 2.0)
 	# shields show as the white part of the health bar (no ring round the feet any more); damage reduction stays a faint arc
 	if u.has_buff("dr"):
-		o.draw_arc(u.position, u.radius + 16.0, 0, TAU, 32, Color(Tok.WARN, 0.3), 1.5)
+		o.draw_arc(u.position, u.radius + 16.0, 0, TAU, 32, Color(TokW.WARN, 0.3), 1.5)
 	if u.stun > 0.0:
 		for i in 3:
 			var a: float = tick * 6.0 + i * TAU / 3.0
@@ -809,7 +811,7 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 			o.draw_string(ui_font, pos + Vector2(-40, h.radius + 40.0), str(h.sdef[h.cast_skill]["name"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 13, Color(cc.r, cc.g, cc.b, 0.9))
 	var rad: Array = h.sp().get("radiance", [])
 	if not rad.is_empty():
-		o.draw_arc(pos, float(rad[1]), 0, TAU, 96, Color(Tok.AMBER, 0.18), 2.0)
+		o.draw_arc(pos, float(rad[1]), 0, TAU, 96, Color(TokW.AMBER, 0.18), 2.0)
 	# bars
 	var w := 70.0
 	_draw_badge(o, h)
@@ -817,13 +819,13 @@ func _draw_hero(o: Node2D, h, tick: float) -> void:
 	var head: float = 16.0 * h.spr.scale.y if h.spr.vframes == 2 else 0.0
 	var top: Vector2 = pos + Vector2(-w / 2.0, -maxf(_foot(h), head) - 16.0)
 	o.draw_rect(Rect2(top - Vector2(1, 1), Vector2(w + 2, 11)), Color(0, 0, 0, 0.8))
-	var hc: Color = Tok.hp_side(h.team, _viewer())
+	var hc: Color = TokW.hp_side(h.team, _viewer())
 	if h.is_player:
-		o.draw_rect(Rect2(top - Vector2(2, 2), Vector2(w + 4, 13)), Tok.T1, false, 1.0)
+		o.draw_rect(Rect2(top - Vector2(2, 2), Vector2(w + 4, 13)), TokW.T1, false, 1.0)
 	var hpw: float = w * clampf(h.hp / h.max_hp, 0.0, 1.0)
 	o.draw_rect(Rect2(top, Vector2(hpw, 6)), hc)
 	if h.barrier > 0.0:
-		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), Tok.T1)
+		o.draw_rect(Rect2(top + Vector2(hpw, 0), Vector2(minf(w - hpw + 8.0, w * h.barrier / h.max_hp), 6)), TokW.T1)
 	o.draw_rect(Rect2(top + Vector2(0, 7), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2)), Color(0.3, 0.5, 1.2))
 	Art.draw_role(o, top + Vector2(-9, 5), 5.0, h.role(), Tok.role_color(h.role()))
 	if hd.bc_watch or h.team != _viewer():
@@ -1002,9 +1004,9 @@ const BRUSH_EDGE := Color("#3F7F5C")
 
 func _draw_rounds_floor() -> void:
 	var o := floor_layer
-	o.draw_circle(Vector2.ZERO, C.ARENA_R, Color(Tok.BG0, 0.7))
-	o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, Tok.LINE, 6.0)
-	o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Color(Tok.LINE, 0.5), 2.0)
+	o.draw_circle(Vector2.ZERO, C.ARENA_R, Color(TokW.BG0, 0.7))
+	o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, TokW.LINE, 6.0)
+	o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Color(TokW.LINE, 0.5), 2.0)
 	if gm.terrain != null:
 		# shadows of the obstacles on the floor (the solid blocks are drawn in the overlay)
 		for pl in gm.terrain.circles:
@@ -1013,7 +1015,7 @@ func _draw_rounds_floor() -> void:
 			o.draw_rect(Rect2(rc.position + Vector2(10, 14), rc.size), Color(0, 0, 0, 0.45))
 	for tm in 2:
 		var hp := gm.home_pos(tm)
-		var c: Color = Tok.side(tm, _viewer())
+		var c: Color = TokW.side(tm, _viewer())
 		o.draw_circle(hp, 170.0, Color(c, 0.10))
 		o.draw_arc(hp, 170.0, 0, TAU, 64, Color(c, 0.35), 2.0)
 		o.draw_arc(hp, 40.0, 0, TAU, 32, Color(c, 0.8), 3.0)
@@ -1036,54 +1038,54 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 			o.draw_line(base, base + Vector2(sway, -14.0), Color(BRUSH_EDGE, 0.5), 2.0)
 	# pillars and walls: solid blocks with a neon rim
 	for pl in t.circles:
-		o.draw_circle(pl[0], float(pl[1]), Tok.BG1)
-		o.draw_circle(pl[0], float(pl[1]) * 0.6, Tok.BG2)
-		o.draw_arc(pl[0], float(pl[1]), 0, TAU, 48, Tok.T3, 3.0)
+		o.draw_circle(pl[0], float(pl[1]), TokW.BG1)
+		o.draw_circle(pl[0], float(pl[1]) * 0.6, TokW.BG2)
+		o.draw_arc(pl[0], float(pl[1]), 0, TAU, 48, TokW.T3, 3.0)
 	for rc in t.rects:
-		o.draw_rect(rc, Tok.BG1)
-		o.draw_rect((rc as Rect2).grow(-10.0), Tok.BG2)
-		o.draw_rect(rc, Tok.T3, false, 3.0)
+		o.draw_rect(rc, TokW.BG1)
+		o.draw_rect((rc as Rect2).grow(-10.0), TokW.BG2)
+		o.draw_rect(rc, TokW.T3, false, 3.0)
 
 ## 推车: the track, the gates and the cart (classic view)
 func _draw_cart2(o: Node2D, ob) -> void:
-	o.draw_polyline(PackedVector2Array(ob.pts), Color(Tok.T3, 0.7), 10.0)
+	o.draw_polyline(PackedVector2Array(ob.pts), Color(TokW.T3, 0.7), 10.0)
 	for tm in 2:
 		var e: float = -ob.length if tm == 0 else ob.length
 		var n: Vector2 = (ob.point(e) - ob.point(e * 0.98)).normalized().orthogonal()
-		o.draw_line(ob.point(e) - n * 90.0, ob.point(e) + n * 90.0, Tok.side(tm, _viewer()), 8.0)
-	var c: Color = Tok.WARN if ob.pushing in [-1, 2] else Tok.side(ob.pushing, _viewer())
+		o.draw_line(ob.point(e) - n * 90.0, ob.point(e) + n * 90.0, TokW.side(tm, _viewer()), 8.0)
+	var c: Color = TokW.WARN if ob.pushing in [-1, 2] else TokW.side(ob.pushing, _viewer())
 	o.draw_set_transform(ob.pos(), ob.heading().angle())
-	o.draw_rect(Rect2(-70, -42, 140, 84), Tok.BG1)
+	o.draw_rect(Rect2(-70, -42, 140, 84), TokW.BG1)
 	o.draw_rect(Rect2(-60, -34, 120, 68), c)
-	o.draw_rect(Rect2(-70, -42, 140, 84), Tok.T1, false, 3.0)
+	o.draw_rect(Rect2(-70, -42, 140, 84), TokW.T1, false, 3.0)
 	o.draw_set_transform(Vector2.ZERO)
 
 ## 乱战: the throne, the crown and the crate (classic view)
 func _draw_throne2(o: Node2D, ob, tick: float) -> void:
-	o.draw_rect(Rect2(-46, -46, 92, 92), Tok.BG1)
-	o.draw_rect(Rect2(-30, -40, 60, 50), Tok.CARRY)
-	o.draw_rect(Rect2(-40, -6, 80, 40), Tok.WARN)
-	o.draw_rect(Rect2(-46, -46, 92, 92), Tok.WARN, false, 4.0)
+	o.draw_rect(Rect2(-46, -46, 92, 92), TokW.BG1)
+	o.draw_rect(Rect2(-30, -40, 60, 50), TokW.CARRY)
+	o.draw_rect(Rect2(-40, -6, 80, 40), TokW.WARN)
+	o.draw_rect(Rect2(-46, -46, 92, 92), TokW.WARN, false, 4.0)
 	if ob.crown != null and not ob.crown.dead and _seen(ob.crown):
 		var q: Vector2 = ob.crown.position + Vector2(0, -78 + sin(tick * 3.0) * 3.0)
-		o.draw_colored_polygon(PackedVector2Array([q + Vector2(-22, 10), q + Vector2(-24, -12), q + Vector2(-10, -2), q + Vector2(0, -18), q + Vector2(10, -2), q + Vector2(24, -12), q + Vector2(22, 10)]), Tok.WARN)
+		o.draw_colored_polygon(PackedVector2Array([q + Vector2(-22, 10), q + Vector2(-24, -12), q + Vector2(-10, -2), q + Vector2(0, -18), q + Vector2(10, -2), q + Vector2(24, -12), q + Vector2(22, 10)]), TokW.WARN)
 	if not ob.drop.is_empty():
 		var p: Vector2 = ob.drop["pos"]
 		var k: float = clampf(float(ob.drop["t"]) / ob.DROP_FALL, 0.0, 1.0)
-		o.draw_circle(p, ob.DROP_R, Color(Tok.WARN, 0.12))
-		o.draw_arc(p, ob.DROP_R, -PI / 2, -PI / 2 + TAU * k, 48, Tok.WARN, 4.0)
+		o.draw_circle(p, ob.DROP_R, Color(TokW.WARN, 0.12))
+		o.draw_arc(p, ob.DROP_R, -PI / 2, -PI / 2 + TAU * k, 48, TokW.WARN, 4.0)
 		if ob.drop_landed():
-			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Tok.WARN)
-			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Tok.BG0, false, 4.0)
+			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), TokW.WARN)
+			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), TokW.BG0, false, 4.0)
 
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	var r = gm.rounds
 	if not r.orb.is_empty():
 		var ok: float = clampf(float(r.orb["t"]) / r.ORB_WARN, 0.0, 1.0)
-		var oc: Color = Tok.side(int(r.orb["team"]), _viewer())
+		var oc: Color = TokW.side(int(r.orb["team"]), _viewer())
 		o.draw_circle(r.orb["pos"], r.ORB_R, Color(oc, 0.15))
 		o.draw_arc(r.orb["pos"], r.ORB_R, -PI / 2, -PI / 2 + TAU * ok, 40, oc, 4.0)
-		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), Tok.WARN)
+		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), TokW.WARN)
 	var p: Vector2 = r.obj.pos()
 	var rad: float = r.obj.radius()
 	if r.obj.id == "cart":
@@ -1092,8 +1094,8 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		_draw_throne2(o, r.obj, tick)
 	if r.obj.is_open():
 		var pulse := 0.5 + 0.5 * sin(tick * 4.0)
-		o.draw_circle(p, rad, Color(Tok.T1, 0.06 + 0.04 * pulse))
-		o.draw_arc(p, rad, 0, TAU, 96, Color(Tok.T1, 0.7 + 0.3 * pulse), 3.0)
+		o.draw_circle(p, rad, Color(TokW.T1, 0.06 + 0.04 * pulse))
+		o.draw_arc(p, rad, 0, TAU, 96, Color(TokW.T1, 0.7 + 0.3 * pulse), 3.0)
 	else:
 		o.draw_circle(p, rad, Color(0.3, 0.3, 0.45, 0.08))
 		for i in 24:
@@ -1105,10 +1107,10 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 	for tm in 2:
 		var cap: float = r.obj.progress(tm)
 		if cap > 0.0:
-			var col: Color = Tok.side(tm, _viewer())
+			var col: Color = TokW.side(tm, _viewer())
 			o.draw_arc(p, rad + 10.0 + tm * 9.0, -PI / 2, -PI / 2 + TAU * cap, 96, col, 6.0)
 	if r.phase == "buy":
 		for tm in 2:
-			var c := Color(Tok.side(tm, _viewer()), 0.8)
+			var c := Color(TokW.side(tm, _viewer()), 0.8)
 			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, c, 3.0)
 

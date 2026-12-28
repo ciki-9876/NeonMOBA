@@ -8,7 +8,7 @@ uniform vec3 shade : source_color = vec3(0.56, 0.50, 0.86);
 uniform vec3 ally : source_color = vec3(0.31, 0.78, 1.0);
 uniform vec3 foe : source_color = vec3(1.0, 0.36, 0.46);
 uniform vec3 mid : source_color = vec3(0.72, 0.56, 1.0);
-uniform float bright = 0.50;
+uniform float bright = 0.46;
 uniform float t = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -24,7 +24,7 @@ void fragment() {
 	vec2 b = vec2(cos(t * 0.11 + 2.0) * 7.5, sin(t * 0.19 + 1.0) * 5.5);
 	float beam = smoothstep(3.4, 1.2, length(wp.xz - a)) + smoothstep(3.0, 1.0, length(wp.xz - b));
 	ALBEDO = c * (1.0 + 0.10 * beam);
-	EMISSION = nc * n * (0.55 + 1.15 * run);
+	EMISSION = nc * n * (0.42 + 0.80 * run);
 	ROUGHNESS = 1.0;
 }
 void light() {

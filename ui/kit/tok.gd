@@ -6,35 +6,29 @@ extends RefCounted
 ## Screens use ALIAS functions or the semantic consts; they never write Color(...) literals.
 
 # ---------------------------------------------------------------- global layer (12 colour tokens + roles)
-const BG0 := Color("#140F2E")      # base / wells
-const BG1 := Color("#231C4A")      # panel (toy block)
-const BG2 := Color("#332A68")      # raised / hover
-const LINE := Color("#4B4090")     # every border and divider
-const T1 := Color("#F6F2FF")       # primary text
-const T2 := Color("#C3BBE8")       # secondary text
-const T3 := Color("#958CC4")       # hints
-const AMBER := Color("#FF9F43")    # spark / primary action / this week's focus (one big use per screen)
-const CYAN := Color("#62D2FF")     # selected / interactive / high attribute
-const PINK := Color("#FF6FB0")     # neon accent, match + broadcast packaging only
-const WIN := Color("#6FE39A")
-const LOSE := Color("#FF6F7E")
-const WARN := Color("#FFD76A")
-const TANK := Color("#74AEFF")
-const CARRY := Color("#FF8F5E")
-const SUPPORT := Color("#6FE3C0")
-const MEMORY := Color("#D9B8FF")   # 前世记忆: what the player has seen before (回合重来), nothing else
+static var BG0 := Color("#140F2E")      # base / wells
+static var BG1 := Color("#231C4A")      # panel (toy block)
+static var BG2 := Color("#332A68")      # raised / hover
+static var LINE := Color("#4B4090")     # every border and divider
+static var T1 := Color("#F6F2FF")       # primary text
+static var T2 := Color("#C3BBE8")       # secondary text
+static var T3 := Color("#958CC4")       # hints
+static var AMBER := Color("#FF9F43")    # spark / primary action / this week's focus (one big use per screen)
+static var CYAN := Color("#62D2FF")     # selected / interactive / high attribute
+static var PINK := Color("#FF6FB0")     # neon accent, match + broadcast packaging only
+static var WIN := Color("#6FE39A")
+static var LOSE := Color("#FF6F7E")
+static var WARN := Color("#FFD76A")
+static var TANK := Color("#74AEFF")
+static var CARRY := Color("#FF8F5E")
+static var SUPPORT := Color("#6FE3C0")
+static var MEMORY := Color("#D9B8FF")   # 前世记忆: what the player has seen before (回合重来), nothing else
 
-# battlefield side colours (docs/design/对战美术评估与优化方案.md A1): the viewer's side is cyan, the opposing side red, nothing else.
-# Green is kept for healing only. All ground markings stay below 1.0 so they never enter the glow pass.
-const SIDE_ALLY := CYAN
-const SIDE_FOE := LOSE
-const SIDE_HEAL := SUPPORT
-# health bars over heroes (2026-12-03): the side is read from the bar, own side green, opposing side red;
-# the old disc under the feet is gone. Heal effects use SIDE_HEAL (mint), a bluer green than HP_ALLY.
-const HP_ALLY := WIN
-const HP_FOE := LOSE
-static func hp_side(team: int, viewer: int) -> Color:
-	return HP_ALLY if team == viewer else HP_FOE
+# more roles a colour scheme can set; the arena keeps its own fixed colours (ui/kit/tok_world.gd)
+static var SEL := Color("#62D2FE")          # what is selected, focused, under the mouse
+static var PANEL_EDGE := Color("#3B3178")    # the rim of a panel
+static var BTN := Color("#4A3E8E")           # secondary buttons: a lighter block
+static var BTN_EDGE := Color("#2B2260")
 
 # modulate multipliers (not palette colours: they tint a whole node, values above 1 brighten it)
 const MOD_SELECTED := Color(1.3, 1.2, 0.7)
@@ -66,15 +60,44 @@ const RADIUS := 12               # toy blocks: big soft corners
 const RADIUS_S := 8              # chips, bars, small wells
 const EDGE := 4                  # the thick lower edge that makes a block look solid
 
-const PALETTE := {
-	"bg0": BG0, "bg1": BG1, "bg2": BG2, "line": LINE, "t1": T1, "t2": T2, "t3": T3,
-	"amber": AMBER, "cyan": CYAN, "pink": PINK, "win": WIN, "lose": LOSE, "warn": WARN,
-	"tank": TANK, "carry": CARRY, "support": SUPPORT,
-}
+const NAMES := ["BG0", "BG1", "BG2", "LINE", "T1", "T2", "T3", "AMBER", "CYAN", "PINK", "WIN", "LOSE", "WARN", "TANK", "CARRY", "SUPPORT", "MEMORY", "SEL", "PANEL_EDGE", "BTN", "BTN_EDGE"]
+static var PALETTE := {}          # the first 16, for snap_color and the BBCode check
+static func _static_init() -> void:
+	_index()
+
+static func _index() -> void:
+	PALETTE = {
+		"bg0": BG0, "bg1": BG1, "bg2": BG2, "line": LINE, "t1": T1, "t2": T2, "t3": T3,
+		"amber": AMBER, "cyan": CYAN, "pink": PINK, "win": WIN, "lose": LOSE, "warn": WARN,
+		"tank": TANK, "carry": CARRY, "support": SUPPORT,
+	}
+
+## the line round words: dark, but light round the dark words of a light scheme
+static func outline(c: Color) -> Color:
+	return Color(1, 1, 1, 0.85) if BG1.get_luminance() > 0.5 and c.get_luminance() < 0.55 else Color(0.02, 0.0, 0.08, 0.95)
+
+## is this one of the colours of the interface as it is now?
+static func owns(c: Color) -> bool:
+	for v: Color in table().values():
+		if v.r == c.r and v.g == c.g and v.b == c.b:
+			return true
+	return false
+
+## all tokens by name, and back (ui/kit/skins.gd)
+static func table() -> Dictionary:
+	return {"BG0": BG0, "BG1": BG1, "BG2": BG2, "LINE": LINE, "T1": T1, "T2": T2, "T3": T3, "AMBER": AMBER, "CYAN": CYAN, "PINK": PINK, "WIN": WIN, "LOSE": LOSE, "WARN": WARN,
+		"TANK": TANK, "CARRY": CARRY, "SUPPORT": SUPPORT, "MEMORY": MEMORY, "SEL": SEL, "PANEL_EDGE": PANEL_EDGE, "BTN": BTN, "BTN_EDGE": BTN_EDGE}
+
+static func use(t: Dictionary) -> void:
+	BG0 = t["BG0"]; BG1 = t["BG1"]; BG2 = t["BG2"]; LINE = t["LINE"]; T1 = t["T1"]; T2 = t["T2"]; T3 = t["T3"]
+	AMBER = t["AMBER"]; CYAN = t["CYAN"]; PINK = t["PINK"]; WIN = t["WIN"]; LOSE = t["LOSE"]; WARN = t["WARN"]
+	TANK = t["TANK"]; CARRY = t["CARRY"]; SUPPORT = t["SUPPORT"]; MEMORY = t["MEMORY"]
+	SEL = t["SEL"]; PANEL_EDGE = t["PANEL_EDGE"]; BTN = t["BTN"]; BTN_EDGE = t["BTN_EDGE"]
+	_index()
 
 ## colour of a team as the viewer sees it: own side cyan, other side red
 static func side(team: int, viewer: int) -> Color:
-	return SIDE_ALLY if team == viewer else SIDE_FOE
+	return CYAN if team == viewer else LOSE
 
 ## the same colour pushed above 1.0 so a short effect (hit flash, burst) glows; ground markings must not use this
 static func hdr(c: Color, k: float = 2.0) -> Color:

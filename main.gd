@@ -22,6 +22,7 @@ const PlayerInput = preload("res://input/player_input.gd")
 const RewindUI = preload("res://ui/rewind_ui.gd")
 const LeagueUI = preload("res://ui/league_ui.gd")
 const GmPanel = preload("res://ui/gm_panel.gd")
+const Skins = preload("res://ui/kit/skins.gd")
 
 ## at most this many simulation steps per rendered frame (prevents a spiral after a hitch)
 const MAX_STEPS := 6
@@ -83,6 +84,7 @@ func _ready() -> void:
 	FxPrefs.load_prefs()
 	GameSettings.load_all()
 	GameSettings.apply()
+	Skins.use(GameSettings.fine_skin if GameSettings.fine_art else "")
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)

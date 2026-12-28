@@ -3,6 +3,8 @@ render_mode specular_disabled, cull_back;
 // a dark polished floor: the light of the wall lies on it, rings run round the middle, it fades into the dark in front
 uniform vec3 deep : source_color = vec3(0.095, 0.078, 0.24);
 uniform vec3 hot : source_color = vec3(1.0, 0.48, 0.18);
+uniform vec3 shade : source_color = vec3(0.62, 0.58, 0.81);
+uniform float lit = 1.0;          // 1 = light lies on a dark floor, 0 = a light floor only takes a tint
 uniform vec2 spot = vec2(0.0, 0.0);
 uniform float spot_r = 1.2;
 uniform float power = 1.0;
@@ -17,10 +19,10 @@ void fragment() {
 	e += mix(hot, vec3(1.0), 0.2) * ring * 0.22 * power;
 	float d = length(wp.xz - spot);
 	e += mix(hot, vec3(1.0, 0.9, 0.8), 0.5) * smoothstep(spot_r * 1.6, spot_r * 0.2, d) * 0.26;
-	ALBEDO = c; EMISSION = e; ROUGHNESS = 1.0;
+	ALBEDO = mix(mix(c, hot, clamp(dot(e, vec3(0.6)), 0.0, 0.5)), c, lit); EMISSION = e * lit; ROUGHNESS = 1.0;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(vec3(0.34, 0.30, 0.62), vec3(1.0), smoothstep(0.2, 0.8, ATTENUATION) * step(0.0, nl)) * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += mix(shade, vec3(1.0), smoothstep(0.2, 0.8, ATTENUATION) * step(0.0, nl)) * LIGHT_COLOR / PI;
 	else DIFFUSE_LIGHT += clamp(nl, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

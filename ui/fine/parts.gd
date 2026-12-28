@@ -2,11 +2,32 @@ extends RefCounted
 ## The pieces the pages of the new look are made of (ui/fine). No frames: size, light and distance do the ordering.
 const M := preload("res://ui/fine/motion.gd")
 const GLASS := preload("res://ui/fine/glass.gdshader")
-const FLAME := Color("ff7a30")
-const SUN := Color("ffcf5c")
-const PALE := Color("fff6ea")
-const SOFT := Color("cfc6ee")
-const DIM := Color("9a90c8")
+const Skins := preload("res://ui/kit/skins.gd")
+# colours of the scheme in use (ui/kit/skins.gd)
+static var FLAME: Color:                 # the accent: brush strokes, the big button; ON = words on it
+	get: return s("accent")
+static var ON: Color:
+	get: return s("on")
+static var PALE: Color:                  # words on the stage: strong, quiet, faint, highlighted
+	get: return s("pale")
+static var SOFT: Color:
+	get: return s("soft")
+static var DIM: Color:
+	get: return s("dim")
+static var SUN: Color:
+	get: return s("sun")
+static var TXT: Color:                   # words on a pane: strong, quiet, faint, highlighted
+	get: return s("txt")
+static var SUB: Color:
+	get: return s("sub")
+static var MUT: Color:
+	get: return s("mut")
+static var KEY: Color:
+	get: return s("key")
+static func skin() -> Dictionary:
+	return Skins.f if not Skins.f.is_empty() else Skins.get_skin("ember")
+static func s(k: String) -> Color:
+	return skin()[k]
 static var _lean: FontVariation
 static var _heavy: FontVariation
 
@@ -34,14 +55,15 @@ static func lean() -> Font:
 		_lean.variation_transform = Transform2D(Vector2(1, 0.0), Vector2(0.16, 1), Vector2.ZERO)
 	return _lean
 
-static func text(parent: Node, s: String, size: int, col := PALE, pos := Vector2.ZERO, w := 0.0, align := HORIZONTAL_ALIGNMENT_LEFT, big := false) -> Label:
+static func text(parent: Node, words: String, size: int, col := PALE, pos := Vector2.ZERO, w := 0.0, align := HORIZONTAL_ALIGNMENT_LEFT, big := false) -> Label:
 	var l := Label.new()
-	l.text = s
+	l.text = words
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	if big:
 		l.add_theme_font_override("font", lean())
-		l.add_theme_color_override("font_shadow_color", Color(0.05, 0.03, 0.14, 0.55))
+		if col.get_luminance() > 0.45:           # dark words on a light stage throw no shadow
+			l.add_theme_color_override("font_shadow_color", Color(s("shade").darkened(0.3), 0.50))
 		l.add_theme_constant_override("shadow_offset_x", 0)
 		l.add_theme_constant_override("shadow_offset_y", maxi(2, size / 18))
 	elif size >= 22 and Tok.pixel != null:
@@ -54,11 +76,12 @@ static func text(parent: Node, s: String, size: int, col := PALE, pos := Vector2
 	parent.add_child(l)
 	return l
 
-static func glass(parent: Node, r: Rect2, tint := Color(0.055, 0.042, 0.15, 0.66), radius := 24.0, lean_px := 0.0) -> ColorRect:
+static func glass(parent: Node, r: Rect2, tint := s("glass"), radius := 24.0, lean_px := 0.0) -> ColorRect:
 	var g := ColorRect.new()
 	var m := ShaderMaterial.new()
 	m.shader = GLASS
 	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("edge", s("edge"))
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("lean", lean_px)
 	g.material = m
@@ -92,7 +115,7 @@ static func role(parent: Node, pos: Vector2, r: float, role_id: String, back := 
 	var p := Paint.new(func(c: Control) -> void:
 		if back:
 			c.draw_circle(Vector2(r, r), r, col)
-			Art.draw_role(c, Vector2(r, r), r * 0.52, role_id, Color("1c1440"))
+			Art.draw_role(c, Vector2(r, r), r * 0.52, role_id, Color("1c1440") if col.get_luminance() > 0.4 else Color.WHITE)
 		else:
 			Art.draw_role(c, Vector2(r, r), r * 0.8, role_id, col))
 	p.position = pos
@@ -101,9 +124,9 @@ static func role(parent: Node, pos: Vector2, r: float, role_id: String, back := 
 	return p
 
 ## the one button that matters on a page
-static func cta(parent: Node, s: String, r: Rect2, cb: Callable, col := FLAME) -> Button:
+static func cta(parent: Node, words: String, r: Rect2, cb: Callable, col := FLAME, on := ON) -> Button:
 	var b := Button.new()
-	b.text = s
+	b.text = words
 	b.position = r.position
 	b.size = r.size
 	b.focus_mode = Control.FOCUS_ALL
@@ -116,7 +139,7 @@ static func cta(parent: Node, s: String, r: Rect2, cb: Callable, col := FLAME) -
 			sb.bg_color = col.darkened(0.12)
 		if st == "focus":
 			sb.bg_color = Color(0, 0, 0, 0)
-			sb.border_color = Color(1, 1, 1, 0.8)
+			sb.border_color = Color(PALE, 0.8)
 			sb.set_border_width_all(2)
 		sb.set_corner_radius_all(int(r.size.y * 0.5))
 		sb.shadow_color = Color(col.darkened(0.55), 0.55)
@@ -125,29 +148,29 @@ static func cta(parent: Node, s: String, r: Rect2, cb: Callable, col := FLAME) -
 		sb.anti_aliasing = true
 		b.add_theme_stylebox_override(st, sb)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Color("2a1206") if col.v > 0.8 and col.s > 0.3 else PALE)
+		b.add_theme_color_override(k, on)
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	M.press(b)
 	return b
 
 ## a quiet button: words on a dark pill
-static func pill(parent: Node, s: String, r: Rect2, cb: Callable, on := false) -> Button:
+static func pill(parent: Node, words: String, r: Rect2, cb: Callable, on := false, fg := TXT) -> Button:
 	var b := Button.new()
-	b.text = s
+	b.text = words
 	b.position = r.position
 	b.size = r.size
 	b.add_theme_font_size_override("font_size", 14)
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(FLAME, 0.95) if on else Color(1, 1, 1, 0.10 if st == "normal" else 0.20 if st == "hover" else 0.06)
+		sb.bg_color = Color(FLAME, 0.95) if on else Color(fg, 0.10 if st == "normal" else 0.20 if st == "hover" else 0.06)
 		if st == "focus":
 			sb.bg_color = Color(0, 0, 0, 0)
 		sb.set_corner_radius_all(int(r.size.y * 0.5))
 		sb.anti_aliasing = true
 		b.add_theme_stylebox_override(st, sb)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Color("2a1206") if on else PALE)
+		b.add_theme_color_override(k, ON if on else fg)
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	M.press(b)
@@ -158,7 +181,7 @@ static func gauge(parent: Node, r: Rect2, v: float, col: Color, delay := 0.0) ->
 	var st := {"k": 0.0}
 	var p := Paint.new(func(c: Control) -> void:
 		var h: float = c.size.y
-		c.draw_style_box(_round(Color(1, 1, 1, 0.12), int(h * 0.5)), Rect2(Vector2.ZERO, c.size))
+		c.draw_style_box(_round(Color(TXT, 0.14), int(h * 0.5)), Rect2(Vector2.ZERO, c.size))
 		var w: float = c.size.x * v * float(st["k"])
 		if w > h * 0.6:
 			c.draw_style_box(_round(col, int(h * 0.5)), Rect2(0, 0, maxf(w, h), h)))

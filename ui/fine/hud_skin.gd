@@ -5,7 +5,14 @@ extends RefCounted
 const P := preload("res://ui/fine/parts.gd")
 const M := preload("res://ui/fine/motion.gd")
 const Result := preload("res://ui/fine/result.gd")
-const INK := Color(0.055, 0.04, 0.15)
+const TokW := preload("res://ui/kit/tok_world.gd")
+const INK := Color(0.055, 0.04, 0.15)          # behind words that lie on the fight itself, in every colour scheme
+const OVER := Color("fff8f0")
+var plate: Color                               # the scheme in use: plates, the words on them, the empty part of a bar, the breath below
+var ink: Color
+var inks: Color
+var well: Color
+var shade: Color
 var hd                          # ui/hud.gd
 var gm
 var dock: P.Paint
@@ -19,9 +26,24 @@ var face: Texture2D
 var face_id := ""
 var tt := 0.0
 
+func recolor() -> void:
+	plate = P.s("plate")
+	ink = P.s("ink")
+	inks = P.s("inks")
+	well = P.s("well")
+	shade = P.s("shade")
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(plate, 0.90 if bool(P.skin()["light"]) else 0.62)
+	sb.set_corner_radius_all(24)
+	sb.set_content_margin_all(12)
+	hd.inv_panel.add_theme_stylebox_override("panel", sb)
+	if dock != null:
+		floor_shade.queue_redraw()
+
 func attach(hud) -> void:
 	hd = hud
 	gm = hd.gm
+	recolor()
 	floor_shade = P.Paint.new(_shade)
 	floor_shade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	floor_shade.offset_top = -190
@@ -38,11 +60,6 @@ func attach(hud) -> void:
 	hd.silence_icon.modulate.a = 0.0
 	hd._place(hd.buff_lbl, Control.PRESET_CENTER_BOTTOM, -262, -182, 524, 26)
 	hd.buff_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(INK, 0.55)
-	sb.set_corner_radius_all(24)
-	sb.set_content_margin_all(12)
-	hd.inv_panel.add_theme_stylebox_override("panel", sb)
 
 func detach() -> void:
 	dock.queue_free()
@@ -57,7 +74,7 @@ func detach() -> void:
 
 func _shade(c: Control) -> void:
 	var s: Vector2 = c.size
-	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([Color(INK, 0), Color(INK, 0), Color(INK, 0.80), Color(INK, 0.80)]))
+	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([Color(shade, 0), Color(shade, 0), shade, shade]))
 
 func step(d: float) -> void:
 	tt += d
@@ -111,19 +128,21 @@ func _dock(c: Control) -> void:
 	var at := Vector2(52, 82 + 3.0 * sin(hurt * PI))
 	var rc: Color = Tok.role_color(p.role())
 	c.draw_circle(at + Vector2(0, 3), 55.0, Color(INK, 0.6))
-	c.draw_circle(at, 54.0, rc.darkened(0.1).lerp(Color.WHITE, 0.6 * hurt))
+	c.draw_circle(at, 55.0, plate.lerp(Color.WHITE, 0.6 * hurt))
+	c.draw_circle(at, 52.0, rc.darkened(0.05).lerp(Color.WHITE, 0.6 * hurt))
 	c.draw_circle(at, 49.0, rc.darkened(0.62))
 	disc(c, at + Vector2(0, 0), 49.0, face, Vector2(0.02, 0.0), Vector2(0.98, 0.96))
-	c.draw_circle(at + Vector2(-38, 36), 15.0, INK)
+	c.draw_circle(at + Vector2(-38, 36), 15.0, plate)
 	c.draw_circle(at + Vector2(-38, 36), 12.5, rc)
-	Art.draw_role(c, at + Vector2(-38, 36), 7.0, p.role(), INK)
+	Art.draw_role(c, at + Vector2(-38, 36), 7.0, p.role(), INK if rc.get_luminance() > 0.4 else Color.WHITE)
 	# life and mana
 	var k: float = clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var bx := 112.0
 	var bw := 402.0
-	slab(c, Rect2(bx - 4, 8, bw + 8, 28), Color(INK, 0.85))
-	slab(c, Rect2(bx, 11, bw * chip, 22), Color("fff0d0"))
-	var hc: Color = Color("56dc86") if k > 0.35 else Color("ffb13d") if k > 0.2 else Color("ff5c62")
+	slab(c, Rect2(bx - 4, 8, bw + 8, 28), Color(plate, 0.94))
+	slab(c, Rect2(bx, 11, bw, 22), well)
+	slab(c, Rect2(bx, 11, bw * chip, 22), Color.WHITE)
+	var hc: Color = Color("56dc86") if k > 0.35 else Color("f5cf3a") if k > 0.2 else Color("ff5c62")
 	slab(c, Rect2(bx, 11, bw * k, 22), hc.darkened(0.10))
 	slab(c, Rect2(bx + 4.4, 11, maxf(0.0, bw * k - 4.4), 10), hc.lightened(0.20))
 	if p.barrier > 0.0:
@@ -131,9 +150,10 @@ func _dock(c: Control) -> void:
 		slab(c, Rect2(bx + minf(bw * k, bw - w), 11, w, 22), Color(0.92, 0.95, 1.0, 0.85))
 	var f: Font = Tok.pixel
 	c.draw_string_outline(f, Vector2(bx, 28), "%d / %d" % [int(p.hp), int(p.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, bw, 16, 5, Color(INK, 0.9))
-	c.draw_string(f, Vector2(bx, 28), "%d / %d" % [int(p.hp), int(p.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, bw, 16, P.PALE)
-	slab(c, Rect2(bx - 8, 37, bw + 4, 11), Color(INK, 0.85))
-	slab(c, Rect2(bx - 5, 39, (bw - 2) * clampf(p.mana / p.mana_max, 0.0, 1.0), 7), Color("5f9bff"))
+	c.draw_string(f, Vector2(bx, 28), "%d / %d" % [int(p.hp), int(p.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, bw, 16, OVER)
+	slab(c, Rect2(bx - 8, 37, bw + 4, 11), Color(plate, 0.94))
+	slab(c, Rect2(bx - 5, 39, bw - 2, 7), well)
+	slab(c, Rect2(bx - 5, 39, (bw - 2) * clampf(p.mana / p.mana_max, 0.0, 1.0), 7), Color("4f8dff"))
 	# skills: where the old tiles were, so their tooltips still answer
 	for i in 4:
 		var s: String = ["w", "q", "e", "r"][i]
@@ -150,10 +170,10 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 	if s == "r":
 		r.position.y -= 6.0
 	var tex: Texture2D = gm.TEX[p.def["icons"][s]]
-	c.draw_style_box(hd._dsb(Color(INK, 0.85), 18), r.grow(4))
+	c.draw_style_box(hd._dsb(Color(plate, 0.94), 18), r.grow(4))
 	if s == "r" and cd <= 0.0 and not poor:                      # the ultimate is ready: it breathes
 		var b: float = 0.5 + 0.5 * sin(tt * 3.4)
-		c.draw_style_box(hd._dsb(Color(P.SUN, snappedf(0.35 + 0.45 * b, 0.05)), 18), r.grow(5))
+		c.draw_style_box(hd._dsb(Color(P.FLAME, snappedf(0.45 + 0.55 * b, 0.05)), 18), r.grow(5))
 	var tint := Color.WHITE
 	if poor:
 		tint = Color(0.42, 0.50, 0.95)
@@ -173,7 +193,7 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 		c.draw_colored_polygon(pts, Color(0.05, 0.03, 0.14, 0.74))
 		var t: String = str(int(ceil(cd))) if cd >= 1.0 else "%.1f" % cd
 		c.draw_string_outline(Tok.pixel, Vector2(r.position.x, o.y + 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, 7, Color(INK, 0.95))
-		c.draw_string(Tok.pixel, Vector2(r.position.x, o.y + 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, P.PALE)
+		c.draw_string(Tok.pixel, Vector2(r.position.x, o.y + 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, OVER)
 	var rt: float = ready_t[s]
 	if rt > 0.0:
 		c.draw_style_box(hd._dsb(Color(1, 1, 1, snappedf(0.75 * rt, 0.05)), 14), r)
@@ -181,8 +201,8 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 	var kt: String = "被动" if not on else "右键" if s == "w" else s.to_upper()
 	var w: float = 40.0 if kt.length() > 1 else 26.0
 	var kr := Rect2(r.get_center().x - w / 2, r.end.y - 9, w, 20)
-	c.draw_style_box(hd._dsb(P.PALE if on else Color("8f86c9"), 10), kr)
-	c.draw_string(Tok.pixel, kr.position + Vector2(0, 15), kt, HORIZONTAL_ALIGNMENT_CENTER, w, 14, INK)
+	c.draw_style_box(hd._dsb(ink if on else inks.lerp(plate, 0.25), 10), kr)
+	c.draw_string(Tok.pixel, kr.position + Vector2(0, 15), kt, HORIZONTAL_ALIGNMENT_CENTER, w, 14, plate)
 
 # ============================================================ the score
 func top(o: Control) -> void:
@@ -191,33 +211,34 @@ func top(o: Control) -> void:
 	var cx: float = w / 2
 	var f: Font = P.lean()
 	for tm in 2:
-		var col: Color = Tok.side(tm, gm.viewer_team())
+		var col: Color = TokW.side(tm, gm.viewer_team())
 		var sg: float = -1.0 if tm == 0 else 1.0
 		var a := Vector2(cx + sg * 62.0, 4)
 		o.draw_polygon(PackedVector2Array([a, a + Vector2(sg * 262, 0), a + Vector2(sg * 238, 40), a + Vector2(sg * 14, 40)]), PackedColorArray([col, Color(col, 0.0), Color(col, 0.0), col.darkened(0.16)]))
 		o.draw_string_outline(f, Vector2(cx + sg * 150.0 - 80.0, 32), hd._short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_CENTER, 160, 21, 6, Color(INK, 0.55))
-		o.draw_string(f, Vector2(cx + sg * 150.0 - 80.0, 32), hd._short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_CENTER, 160, 21, P.PALE)
+		o.draw_string(f, Vector2(cx + sg * 150.0 - 80.0, 32), hd._short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_CENTER, 160, 21, OVER)
 		if r.obj.scored:
 			for i in r.history.size():
 				o.draw_string_outline(Tok.pixel, Vector2(cx + sg * (92.0 + i * 34.0) - 15.0, 60), str(int(r.history[i]["points"][tm])), HORIZONTAL_ALIGNMENT_CENTER, 30, 16, 5, INK)
-				o.draw_string(Tok.pixel, Vector2(cx + sg * (92.0 + i * 34.0) - 15.0, 60), str(int(r.history[i]["points"][tm])), HORIZONTAL_ALIGNMENT_CENTER, 30, 16, P.PALE)
+				o.draw_string(Tok.pixel, Vector2(cx + sg * (92.0 + i * 34.0) - 15.0, 60), str(int(r.history[i]["points"][tm])), HORIZONTAL_ALIGNMENT_CENTER, 30, 16, OVER)
 		else:
 			for i in int(r.to_win):
 				var q := Vector2(cx + sg * (112.0 + i * 20.0), 55)
 				var won: bool = i < int(r.score[tm])
 				for z in [[8.5, Color(INK, 0.9)], [6.0, col.lightened(0.25) if won else Color(1, 1, 1, 0.20)]]:
 					o.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -z[0]), q + Vector2(z[0], 0), q + Vector2(0, z[0]), q + Vector2(-z[0], 0)]), z[1])
-	o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx - 94, 56)]), Color(INK, 0.94))
+	o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx - 94, 56)]), Color(plate, 0.96))
+	o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 94, 56), Vector2(cx + 94, 56), Vector2(cx + 92, 59.5), Vector2(cx - 92, 59.5)]), P.FLAME)
 	for tm in 2:
 		var x: float = cx - 112.0 if tm == 0 else cx + 56.0
-		o.draw_string(f, Vector2(x, 41), str(int(r.score[tm])), HORIZONTAL_ALIGNMENT_CENTER, 56, 40, Tok.side(tm, gm.viewer_team()).lightened(0.15))
+		o.draw_string(f, Vector2(x, 41), str(int(r.score[tm])), HORIZONTAL_ALIGNMENT_CENTER, 56, 40, TokW.side(tm, gm.viewer_team()).lightened(0.10) if not bool(P.skin()["light"]) else [Color("1177D6"), Color("DE3F55")][0 if tm == gm.viewer_team() else 1])
 	var left: float = maxf(0.0, r.time_left())
 	var hot: bool = left < 10.5 and r.phase == "live"
-	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(4.0 * (left - floorf(left))) if hot else 0), Color("ff7d6a") if hot else P.PALE)
-	o.draw_string(Tok.sans, Vector2(cx - 60, 48), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 13, P.SOFT)
+	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(4.0 * (left - floorf(left))) if hot else 0), (Color("ff6a6a") if not bool(P.skin()["light"]) else Color("d9162f")) if hot else ink)
+	o.draw_string(Tok.sans, Vector2(cx - 60, 48), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 13, inks)
 	if r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
 		for tm in 2:
-			var c: Color = Tok.side(tm, gm.viewer_team())
+			var c: Color = TokW.side(tm, gm.viewer_team())
 			var k: float = clampf(r.obj.progress(tm), 0.0, 1.0)
 			var sg2: float = -1.0 if tm == 0 else 1.0
 			var bar := func(len: float, y0: float, h: float, cc: Color) -> void:
@@ -231,6 +252,9 @@ func top(o: Control) -> void:
 
 # ============================================================ words
 func announce(text: String, col: Color, dur: float) -> void:
+	col = P.Skins.now(TokW.snap_color(col))
+	if col == Tok.WARN or col == Tok.AMBER:
+		col = P.FLAME
 	for old in hd.banner_box.get_children():
 		old.queue_free()
 	var box := Control.new()
@@ -239,11 +263,12 @@ func announce(text: String, col: Color, dur: float) -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.banner_box.add_child(box)
 	var w: float = clampf(P.lean().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x + 130.0, 260.0, 600.0)
-	var dark: bool = col.get_luminance() < 0.45
+	var dark: bool = col.get_luminance() < 0.50
 	var band := P.brush(box, Rect2(300 - w / 2, 6, w, 70), col.darkened(0.12), "band")
-	var l := P.text(box, text, 38, P.PALE if dark or col.s > 0.35 else INK, Vector2(0, 14), 600, HORIZONTAL_ALIGNMENT_CENTER, true)
-	l.add_theme_constant_override("outline_size", 8)
-	l.add_theme_color_override("font_outline_color", Color(INK, 0.55))
+	var l := P.text(box, text, 38, P.ON if col == P.FLAME else OVER if dark else INK, Vector2(0, 14), 600, HORIZONTAL_ALIGNMENT_CENTER, true)
+	if l.get_theme_color("font_color").get_luminance() > 0.5:
+		l.add_theme_constant_override("outline_size", 8)
+		l.add_theme_color_override("font_outline_color", Color(col.darkened(0.6), 0.55))
 	box.pivot_offset = Vector2(300, 42)
 	if M.ok():
 		band.pivot_offset = Vector2(0, 35)
@@ -270,10 +295,10 @@ func ended(win: bool) -> void:
 	end_box.set_anchors_preset(Control.PRESET_CENTER)
 	end_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.end_dim.add_child(end_box)
-	var col: Color = P.FLAME if win else Color("6f86d8")
+	var col: Color = P.skin()["win" if win else "lose"]["band"]
 	var band := P.brush(end_box, Rect2(-330, -190, 660, 170), col, "band")
 	band.rotation = -0.03
-	var l := P.text(end_box, "胜利" if win else "惜败", 128, P.PALE, Vector2(-330, -196), 660, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var l := P.text(end_box, "胜利" if win else "惜败", 128, P.skin()["win" if win else "lose"]["band_on"], Vector2(-330, -196), 660, HORIZONTAL_ALIGNMENT_CENTER, true)
 	l.size = Vector2(660, 170)
 	if M.ok():
 		band.scale.x = 0.0
@@ -301,8 +326,8 @@ func minimap(m: Control, c: Vector2, k: float) -> bool:
 	if map_tex == null:
 		return false
 	m.draw_circle(c + Vector2(0, 3), 92.0, Color(INK, 0.6))
-	m.draw_circle(c, 91.0, Color("8f82d8"))
-	m.draw_circle(c, 88.0, INK)
+	m.draw_circle(c, 92.0, plate)
+	m.draw_circle(c, 88.5, INK)
 	var rr: float = 12.5 * 100.0 * k
 	var u: float = 12.5 / 13.0 * 0.5
 	disc(m, c, minf(rr, 88.0), map_tex, Vector2(0.5 - u, 0.5 - u), Vector2(0.5 + u, 0.5 + u), Color(0.60, 0.58, 0.78))

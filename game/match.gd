@@ -1,4 +1,5 @@
 extends Node2D
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## Simulation of one match: units, combat, rules, spawning. Runs without any view/UI (headless).
 ## (split out of the old monolithic main.gd — see docs/架构说明.md)
 
@@ -273,7 +274,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 		set_autopilot(true)
 	if bool(setup.get("league", false)):
 		return   # league matches: the rules are known, keep the screen clean
-	toast(rounds.obj.intro(), Tok.T2, 5.0)
+	toast(rounds.obj.intro(), TokW.T2, 5.0)
 
 # ------------------------------------------------------------ substitutions (league 4 选 3)
 var tut_recommend: Array = []     # item ids the shop marks instead of the plan (the tutorial matches: its first two goals)
@@ -876,12 +877,12 @@ func _announce_revive(h) -> void:
 ## the energy orb (game/rounds.gd): what = "spawn" | "taken" | "denied", tm = the side it is about
 func _announce_orb(what: String, tm: int, p: Vector2) -> void:
 	var mine: bool = tm == (player.team if player != null else 0)
-	var col: Color = Tok.hdr(Tok.WARN)
+	var col: Color = Tok.hdr(TokW.WARN)
 	_ring(p, 30, 240, 0.6, col, 8)
 	match what:
 		"spawn":
 			sfx("rune", 1.2)
-			toast("能量球出现在我们这一侧！捡起它，队友当场回到战场" if mine else "对手那侧出现了能量球，抢掉它！", Tok.WARN, 3.0)
+			toast("能量球出现在我们这一侧！捡起它，队友当场回到战场" if mine else "对手那侧出现了能量球，抢掉它！", TokW.WARN, 3.0)
 			_feed("能量球出现", col)
 		"taken":
 			sfx("levelup", 1.1)
@@ -893,7 +894,7 @@ func _announce_orb(what: String, tm: int, p: Vector2) -> void:
 
 ## 乱战 (game/objectives/throne.gd). what = "point" | "crown_down" | "crown" | "drop" | "opened" | "overtime"; tm = the side it is about
 func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> void:
-	var gold: Color = Tok.hdr(Tok.WARN)
+	var gold: Color = Tok.hdr(TokW.WARN)
 	var side: String = str(team_names[tm]).trim_suffix("队") if tm >= 0 else ""
 	match what:
 		"point", "crown_down":
@@ -907,12 +908,12 @@ func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> 
 			sfx("rune", 0.9)
 			_ring(h.position, 30, 240, 0.6, gold, 8)
 			var me: bool = h.is_player and not autopilot
-			toast("你戴上了王冠，对手击倒你得 2 分" if me else "%s 的 %s 戴上了王冠，击倒他得 2 分" % [side, h.display_name()], Tok.WARN, 3.0)
+			toast("你戴上了王冠，对手击倒你得 2 分" if me else "%s 的 %s 戴上了王冠，击倒他得 2 分" % [side, h.display_name()], TokW.WARN, 3.0)
 			if hd != null:
 				hd.comment("%s 领先不少，%s 戴上了王冠。" % [side, hd.cname(h)])
 		"drop":
 			sfx("warning", 1.1, -4.0)
-			toast("空投 %d 秒后落在%s通道" % [int(rounds.obj.DROP_FALL), "上方" if p.y < 0.0 else "下方"], Tok.WARN, 3.0)
+			toast("空投 %d 秒后落在%s通道" % [int(rounds.obj.DROP_FALL), "上方" if p.y < 0.0 else "下方"], TokW.WARN, 3.0)
 			if hd != null:
 				hd.comment("空投来了，落点在%s通道。" % ("上方" if p.y < 0.0 else "下方"))
 		"opened":
@@ -920,7 +921,7 @@ func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> 
 			_burst(p, gold, 26, 280.0)
 			_feed("%s 的 %s 打开空投：%s" % [side, h.display_name(), text], gold)
 			if h.is_player and not autopilot:
-				toast("空投：%s" % text, Tok.WARN, 3.5)
+				toast("空投：%s" % text, TokW.WARN, 3.5)
 		"overtime":
 			sfx("warning", 0.9)
 			_announce("加时！下一分决胜", Color(1.0, 0.85, 0.3), 2.0)

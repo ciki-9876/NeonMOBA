@@ -1,4 +1,5 @@
 extends CanvasLayer
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## 回合重来的界面 (rules: game/rewind.gd):
 ##   the question    after a lost round: 重来 (T) or 接受 (空格); the match waits
 ##   the memory      in the buy phase of the second try: a map that plays the first seconds of the first try again and again,
@@ -294,7 +295,7 @@ func _draw_mem() -> void:
 				pts.append(c + p * k)
 			s += 0.1
 		if pts.size() > 1:
-			o.draw_polyline(pts, Tok.a(Tok.MEMORY if foe else Tok.side(h.team, vt), 0.9 if foe else 0.45), 3.0 if foe else 1.5, true)
+			o.draw_polyline(pts, Tok.a(TokW.MEMORY if foe else TokW.side(h.team, vt), 0.9 if foe else 0.45), 3.0 if foe else 1.5, true)
 	for e in past["casts"]:
 		var age: float = t - float(e["t"])
 		if age < 0.0 or age > 1.6 or int(e["team"]) == vt:
@@ -309,12 +310,12 @@ func _draw_mem() -> void:
 		var p2: Vector2 = _rw.place(h.uid, t)
 		if p2 == Vector2.INF:
 			continue
-		_face(o, h, c + p2 * k, 13.0 if h.team != vt or h == gm.player else 10.0, Tok.side(h.team, vt) if h != gm.player else Tok.WIN)
+		_face(o, h, c + p2 * k, 13.0 if h.team != vt or h == gm.player else 10.0, TokW.side(h.team, vt) if h != gm.player else TokW.WIN)
 	for e in past["downs"]:
 		if float(e["t"]) > t:
 			continue
 		var q: Vector2 = c + (e["at"] as Vector2) * k
-		var dc: Color = Tok.side(int(e["team"]), vt)
+		var dc: Color = TokW.side(int(e["team"]), vt)
 		o.draw_line(q - Vector2(6, 6), q + Vector2(6, 6), dc, 3.0)
 		o.draw_line(q - Vector2(6, -6), q + Vector2(6, -6), dc, 3.0)
 	for e in past["casts"]:

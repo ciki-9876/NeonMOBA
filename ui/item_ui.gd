@@ -9,7 +9,8 @@ const STAT_NAMES := {"atk": "攻击力", "as": "% 攻速", "def": "物理防御"
 const LV_NAMES := ["", "1 级", "2 级", "3 级", "满级"]
 ## the colour of a level: the frame of the icon (toy/art_items.gd) and the dots under it use the same four
 const LV_COL := [Color("8f8ab8"), Color("8f8ab8"), Color("62d2ff"), Color("b98aff"), Color("ffc83a")]
-const KIND_COL := {"dmg": Tok.CARRY, "pow": Color("b98aff"), "def": Tok.TANK, "mob": Tok.SUPPORT}
+static var KIND_COL: Dictionary:          # follows the colour scheme
+	get: return {"dmg": Tok.CARRY, "pow": Color("b98aff") if Tok.CARRY == Color("FF8F5E") else Tok.PINK, "def": Tok.TANK, "mob": Tok.SUPPORT}
 
 static func num(v: float) -> String:
 	return str(int(roundf(v))) if absf(v - roundf(v)) < 0.01 else ("%.2f" % v).rstrip("0")

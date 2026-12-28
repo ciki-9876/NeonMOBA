@@ -30,7 +30,8 @@ static func _prop_mat(id: String) -> ShaderMaterial:
 	m.shader = PROP
 	m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
 	m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
-	m.set_shader_parameter("glow", 1.9)
+	m.set_shader_parameter("glow", 1.5)
+	m.set_shader_parameter("bright", 0.66)
 	m.set_shader_parameter("shade", Color(0.52, 0.45, 0.82))
 	return m
 
@@ -81,13 +82,13 @@ func build(view) -> void:
 
 ## the edge of the platform: pale stone, a dark step, a line of light in the colour of the side
 func _rim(R: float) -> void:
-	var stone := K.mat(Color("b9aede"), {"rim": 0.25, "line": 0.0, "shade": Color(0.55, 0.48, 0.84)})
+	var stone := K.mat(Color("8f83bd"), {"rim": 0.25, "line": 0.0, "shade": Color(0.55, 0.48, 0.84)})
 	var dark := K.mat(Color("453d86"), {"rim": 0.2, "line": 0.0})
 	K.part(arena, K.lathe([Vector2(R + 0.40, 0.0), Vector2(R + 0.44, 0.13), Vector2(R + 0.52, 0.17), Vector2(R + 0.98, 0.17), Vector2(R + 1.06, 0.11), Vector2(R + 1.06, -0.12)], 96), stone)
 	K.part(arena, K.lathe([Vector2(R + 1.06, -0.10), Vector2(R + 1.22, -0.16), Vector2(R + 1.10, -0.9), Vector2(R + 0.6, -2.4)], 96), dark)
 	for tm in 2:
 		var a0: float = PI * 0.53 if tm == 0 else -PI * 0.47
-		K.part(arena, K.torus(R + 0.75, 0.050, 90, 8, a0, a0 + PI * 0.94), K.glow(vw.side_col(tm), 1.9), Vector3(0, 0.185, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		K.part(arena, K.torus(R + 0.75, 0.050, 90, 8, a0, a0 + PI * 0.94), K.glow(vw.side_col(tm), 1.45), Vector3(0, 0.185, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# studs with a lamp every few metres
 	var stud := MultiMesh.new()
 	stud.transform_format = MultiMesh.TRANSFORM_3D
@@ -98,7 +99,7 @@ func _rim(R: float) -> void:
 		stud.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a + PI / 2), Vector3(cos(a) * (R + 0.75), 0.17, sin(a) * (R + 0.75))))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = stud
-	mi.material_override = K.mat(Color("f0b860"), {"rim": 0.4, "gloss": 0.6, "line": 0.0})
+	mi.material_override = K.mat(Color("c9964a"), {"rim": 0.2, "gloss": 0.5, "line": 0.0})
 	arena.add_child(mi)
 
 func _crowd(R: float) -> void:

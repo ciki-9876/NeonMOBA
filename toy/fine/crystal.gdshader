@@ -18,6 +18,6 @@ void fragment() {
 	c = mix(c, lightc, smoothstep(0.62, 0.95, u) * 0.8);
 	c += own * swirl * 0.28;
 	float beat = 0.75 + 0.25 * sin(t * 2.2);
-	ALBEDO = c * 0.6;
-	EMISSION = c * 0.55 + lightc * pow(f, 2.5) * 0.9 + own * smoothstep(0.55, 0.0, length(mp)) * 0.55 * beat;
+	ALBEDO = c * 0.55;
+	EMISSION = c * 0.26 + lightc * pow(f, 2.5) * 0.45 + own * smoothstep(0.55, 0.0, length(mp)) * 0.34 * beat;
 }

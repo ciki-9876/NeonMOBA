@@ -103,7 +103,7 @@ static func wrapl(l: Label, w := 0.0) -> Label:
 ## a toy block card. accent colours the border; on = selected
 static func card(parent: Node, accent = null, on := false, pad := Tok.SP_12, bg := Tok.BG1) -> PanelContainer:
 	var p := PanelContainer.new()
-	var line: Color = UITheme.PANEL_EDGE if accent == null else (accent as Color)
+	var line: Color = Tok.PANEL_EDGE if accent == null else (accent as Color)
 	p.add_theme_stylebox_override("panel", UITheme.block(Tok.BG2 if on else bg, line, 16, pad, Tok.EDGE, 3 if on else 2))
 	if parent != null:
 		parent.add_child(p)
@@ -126,7 +126,7 @@ static func chip(parent: Node, text: String, col: Color, tip := "") -> PanelCont
 	p.mouse_filter = Control.MOUSE_FILTER_PASS if tip != "" else Control.MOUSE_FILTER_IGNORE
 	p.tooltip_text = tip
 	p.add_child(Kit.label(text, "LabelHint", HORIZONTAL_ALIGNMENT_CENTER))
-	(p.get_child(0) as Label).add_theme_color_override("font_color", col.lightened(0.2))
+	(p.get_child(0) as Label).add_theme_color_override("font_color", col.lightened(0.2) if Tok.BG1.get_luminance() < 0.4 else col.darkened(0.2))
 	parent.add_child(p)
 	return p
 
@@ -580,7 +580,8 @@ func _pick_rival(tid: String) -> void:
 	lg.refresh()
 
 # ============================================================ 日历 · 日程
-const ACT_COL := {"train": Tok.AMBER, "rest": Tok.WIN, "scout": Tok.CYAN, "stream": Tok.PINK, "bond": Tok.WARN}
+static var ACT_COL: Dictionary:          # follows the colour scheme
+	get: return {"train": Tok.AMBER, "rest": Tok.WIN, "scout": Tok.CYAN, "stream": Tok.PINK, "bond": Tok.WARN}
 
 func calendar_page(body: Node) -> void:
 	var s: Dictionary = lg.season
@@ -1245,7 +1246,8 @@ func finance_page(body: Node) -> void:
 	wrapl(lab(v2, "赢一个系列赛：次级 +%d，职业 +%d。升级奖金 %d。" % [int(Finance.SERIES_WIN["sec"]), int(Finance.SERIES_WIN["pro"]), Finance.PROMOTION_BONUS], "LabelHint"))
 
 # ============================================================ 新闻
-const NEWS_KIND := {"upset": ["爆冷", Tok.CARRY], "sweep": ["横扫", Tok.CYAN], "comeback": ["逆转", Tok.WARN], "streak": ["连胜", Tok.PINK], "star": ["高光", Tok.WIN],
+static var NEWS_KIND: Dictionary:          # follows the colour scheme
+	get: return {"upset": ["爆冷", Tok.CARRY], "sweep": ["横扫", Tok.CYAN], "comeback": ["逆转", Tok.WARN], "streak": ["连胜", Tok.PINK], "star": ["高光", Tok.WIN],
 	"stage": ["战报", Tok.CYAN], "award": ["奖项", Tok.WARN], "intro": ["前瞻", Tok.T2], "story": ["人物", Tok.PINK]}
 
 func news_page(body: Node, narrow: bool) -> void:

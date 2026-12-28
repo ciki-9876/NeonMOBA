@@ -8,6 +8,7 @@ extends Node
 ## start menu, notification centre, toasts; extra keys "win", "icons", "clock", "task"); the phone is iOS-like
 ## (status bar, lock screen, home with widget + dock, app with a navigation bar). docs/design/外壳设计_2a.md
 
+const Skins := preload("res://ui/kit/skins.gd")
 const BASE := "res://art/m3/base_spark.png"
 ## hotspots of the base room as fractions of the 320x180 picture: [x0, y0, x1, y1, label]
 const BASE_HOT := {"pc": [0.288, 0.462, 0.558, 0.752, "电脑"], "phone": [0.642, 0.662, 0.702, 0.842, "手机"]}
@@ -216,7 +217,8 @@ func _make_desktop() -> Dictionary:
 	wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	screen.add_child(_fill(wall))
 	var dim := ColorRect.new()
-	dim.color = Tok.a(Tok.BG0, 0.55)       # the wallpaper is decoration: pressed back so windows read first
+	dim.color = Tok.a(Tok.BG0, 0.55 if Skins.id == "" else 0.88)
+	dim.add_to_group("skin_wall")          # the wallpaper is decoration: pressed back so windows read first
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(_fill(dim))
 	# desktop widget (like Windows 11 widgets): today, where the season stands, what comes next

@@ -1,4 +1,5 @@
 extends RefCounted
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## Round-based 3V3 rules (stage 1 core mode). Owned by game/match.gd while mode == C.M.ROUNDS.
 ##
 ## A map is won by the first team to win ROUNDS_TO_WIN rounds. Every round:

@@ -1,4 +1,5 @@
 extends "res://kit_base.gd"
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## Data-driven kit — the "skill effect assembly" system.
 ## A hero using this kit has NO hero-specific code: every skill is a list of effect blocks in
 ## heroes_db.gd, assembled from a small vocabulary. The same data also drives:
@@ -359,7 +360,7 @@ func _heals(effects: Array) -> bool:
 ## lingering areas = dashed outline, healing = mint. Everything stays below 1.0 so the glow pass never touches it.
 func _draw_area(o: Node2D, p: Vector2, r: float, k: float, z: Dictionary, tick: float) -> void:
 	var mine: bool = int(z["team"]) == g.viewer_team()
-	var base: Color = Tok.SIDE_HEAL if bool(z["heal"]) else Tok.side(int(z["team"]), g.viewer_team())
+	var base: Color = TokW.SIDE_HEAL if bool(z["heal"]) else TokW.side(int(z["team"]), g.viewer_team())
 	var faint: float = 0.6 if (mine and not bool(z["heal"])) else 1.0
 	if z["kind"] == "delay":
 		o.draw_circle(p, r, Color(base, 0.05 * faint))

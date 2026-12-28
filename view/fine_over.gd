@@ -30,9 +30,9 @@ func pop(pos: Vector2, text: String, style: String) -> void:
 	var col := Color.WHITE
 	var size := 21
 	match style:
-		"big": col = Color("ffd84a"); size = 33
+		"big": col = Color("ffe14a"); size = 33
 		"skill", "skill_tank", "skill_carry", "skill_support": col = Color("ffe9a8"); size = 27
-		"crit": col = Color("ff9a3c"); size = 32
+		"crit": col = Color("ff5f78"); size = 32
 		"heal": col = Color("7dffb0"); size = 25
 		"gold": col = Color("ffd84a"); size = 18
 		"memory": col = Tok.MEMORY; size = 26

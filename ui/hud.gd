@@ -104,6 +104,8 @@ var bc_core_said := false
 func _label(size: int, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
 	l.label_settings = vw._ls(size, col)
+	if not Tok.owns(col):
+		l.set_meta("arena", true)          # words over the fight: they keep their colour in every scheme
 	l.horizontal_alignment = align
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -116,6 +118,7 @@ func _place(c: Control, preset: int, l: float, tp: float, w: float, h: float) ->
 	c.offset_bottom = tp + h
 
 const UITheme := preload("res://ui/kit/ui_theme.gd")
+const Skins := preload("res://ui/kit/skins.gd")
 ## the same toy block as the rest of the UI: rounded, with a thick lower edge
 func _block(bg: Color, border: Color, radius := Tok.RADIUS, margin := Tok.SP_8) -> StyleBoxFlat:
 	return UITheme.block(bg, border, radius, margin)
@@ -404,6 +407,9 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 ## the HUD of the new look (ui/fine/hud_skin.gd), null = today's
 var skin = null
 func _skin() -> void:
+	Skins.use(GameSettings.fine_skin if GameSettings.fine_art else "", get_tree())
+	if skin != null:
+		skin.recolor()
 	if GameSettings.fine_art and skin == null:
 		skin = preload("res://ui/fine/hud_skin.gd").new()
 		skin.attach(self)
@@ -1035,8 +1041,6 @@ func _draw_orders() -> void:
 			o.draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 3), c + Vector2(5, -4)]), Tok.BG0, 2.5)
 
 # ============================================================ M4-5 转播 HUD
-const BC_CYAN := Tok.CYAN
-const BC_RED := Tok.LOSE
 
 func _build_broadcast() -> void:
 	bc_bug_bg = Panel.new()
@@ -1058,12 +1062,12 @@ func _build_broadcast() -> void:
 	_place(bc_eco, Control.PRESET_TOP_LEFT, 20, 12, 284, 60)
 	hud.add_child(bc_eco)
 	bc_lead_back = ColorRect.new()
-	bc_lead_back.color = BC_RED
+	bc_lead_back.color = Tok.LOSE
 	bc_lead_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(bc_lead_back, Control.PRESET_TOP_LEFT, 22, 70, 276, 6)
 	hud.add_child(bc_lead_back)
 	bc_lead_a = ColorRect.new()
-	bc_lead_a.color = BC_CYAN
+	bc_lead_a.color = Tok.CYAN
 	bc_lead_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc_lead_back.add_child(bc_lead_a)
 	bc_cmt_bg = Panel.new()
@@ -1203,7 +1207,7 @@ func _broadcast_map_end() -> void:
 	var w: int = int(gm.winner)
 	var wn: String = _short(gm.team_names[w]) if w in [0, 1] else "双方"
 	center_lbl.label_settings.font_size = 60
-	center_lbl.label_settings.font_color = BC_CYAN if w == 0 else BC_RED
+	center_lbl.label_settings.font_color = Tok.CYAN if w == 0 else Tok.LOSE
 	center_lbl.text = "%s 拿下第 %d 图" % [wn, int(bc_info.get("map_no", 1))]
 	sub_lbl.text = ("总分" if gm.rounds.obj.scored else "回合比分") + "  %s  %d : %d  %s     用时 %s\n\n%s\n\n[ 回车 继续 ]" % [gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], _fmt(gm.t),
 		Commentary.map_end(wn, int(gm.rounds.score[0]), int(gm.rounds.score[1]), "总分" if gm.rounds.obj.scored else "回合比分")]

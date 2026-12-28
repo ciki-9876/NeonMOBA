@@ -13,10 +13,6 @@ extends RefCounted
 const SANS_PATH := "res://art/fonts/RHRounded-Medium-subset.ttf"
 const PIXEL_PATH := "res://art/fonts/RHRounded-Heavy-subset.ttf"
 
-## secondary buttons: a lighter purple block
-const PANEL_EDGE := Color("#3B3178")
-const BTN := Color("#4A3E8E")
-const BTN_EDGE := Color("#2B2260")
 
 static func _box(bg: Color, border: Color, radius := Tok.RADIUS, margin := Tok.SP_8, bw := Tok.BORDER) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -51,7 +47,7 @@ static func _btn(th: Theme, type: String, base: String, bg: Color, border: Color
 	th.set_stylebox("normal", type, n)
 	th.set_stylebox("hover", type, h)
 	th.set_stylebox("pressed", type, p)
-	th.set_stylebox("focus", type, _box(Color(0, 0, 0, 0), Tok.CYAN, Tok.RADIUS, Tok.SP_8))
+	th.set_stylebox("focus", type, _box(Color(0, 0, 0, 0), Tok.SEL, Tok.RADIUS, Tok.SP_8))
 	# flat variants stay flat when disabled (a disabled 最大化 must not grow a box)
 	th.set_stylebox("disabled", type, n.duplicate() if flat else _box(Tok.a(Tok.BG0, 0.55), Tok.a(Tok.LINE, 0.6), Tok.RADIUS, Tok.SP_8))
 	th.set_color("font_color", type, fg)
@@ -106,7 +102,7 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 	_label(th, "LabelBig", Tok.PX_36, Tok.AMBER, pixel)
 
 	# Buttons: secondary (default) / primary / danger / text
-	_btn(th, "Button", "", BTN, BTN_EDGE, Tok.T1, BTN.lightened(0.12), Tok.CYAN)
+	_btn(th, "Button", "", Tok.BTN, Tok.BTN_EDGE, Tok.T1, Tok.BTN.lightened(0.12), Tok.SEL)
 	_btn(th, "ButtonPrimary", "Button", Tok.AMBER, Tok.edge(Tok.AMBER), Tok.BG0, Tok.AMBER.lightened(0.18), Tok.edge(Tok.AMBER))
 	if pixel != null:
 		th.set_font("font", "ButtonPrimary", pixel)
@@ -115,9 +111,9 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 
 	# Shell (2a): page tabs, taskbar icon buttons, the window's close button
 	_btn(th, "ButtonTab", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T2, Tok.BG2, Tok.BG2)
-	var on := _box(Tok.BG2, Tok.CYAN, Tok.RADIUS, Tok.SP_8, 0)
+	var on := _box(Tok.BG2, Tok.SEL, Tok.RADIUS, Tok.SP_8, 0)
 	on.border_width_bottom = Tok.BORDER
-	_btn(th, "ButtonTabOn", "Button", Tok.BG2, Tok.CYAN, Tok.T1, Tok.BG2, Tok.CYAN)
+	_btn(th, "ButtonTabOn", "Button", Tok.BG2, Tok.SEL, Tok.T1, Tok.BG2, Tok.SEL)
 	for st in ["normal", "hover", "pressed", "focus"]:
 		th.set_stylebox(st, "ButtonTabOn", on)
 	_btn(th, "ButtonTask", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), Tok.T1, Tok.a(Tok.T1, 0.08), Tok.a(Tok.T1, 0.08))
@@ -128,12 +124,12 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 	th.set_color("font_hover_color", "ButtonWinClose", Tok.T1)
 
 	# Panels: L1 (default) / L2 (flat, no border) / float (accent border + shadow) / bar (taskbar-like strip)
-	th.set_stylebox("panel", "PanelContainer", block(Tok.BG1, PANEL_EDGE, 16, Tok.SP_12))
-	th.set_stylebox("panel", "Panel", block(Tok.BG1, PANEL_EDGE, 16, Tok.SP_12))
+	th.set_stylebox("panel", "PanelContainer", block(Tok.BG1, Tok.PANEL_EDGE, 16, Tok.SP_12))
+	th.set_stylebox("panel", "Panel", block(Tok.BG1, Tok.PANEL_EDGE, 16, Tok.SP_12))
 	th.set_type_variation("PanelL2", "PanelContainer")
 	th.set_stylebox("panel", "PanelL2", _box(Tok.BG2, Tok.BG2))
 	th.set_type_variation("PanelFloat", "PanelContainer")
-	var fl := _box(Tok.BG1, Tok.CYAN, Tok.RADIUS, Tok.SP_12)
+	var fl := _box(Tok.BG1, Tok.SEL, Tok.RADIUS, Tok.SP_12)
 	fl.shadow_color = Color(0, 0, 0, 0.5)
 	fl.shadow_size = 8
 	th.set_stylebox("panel", "PanelFloat", fl)
@@ -162,25 +158,25 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 
 	# Bars
 	th.set_stylebox("background", "ProgressBar", _box(Tok.BG0, Tok.a(Tok.LINE, 0.7), 5, 0, 1))
-	th.set_stylebox("fill", "ProgressBar", _box(Tok.CYAN, Tok.CYAN, 5, 0, 0))
+	th.set_stylebox("fill", "ProgressBar", _box(Tok.SEL, Tok.SEL, 5, 0, 0))
 	_bar(th, "BarWarn", Tok.WARN)
 	_bar(th, "BarDanger", Tok.LOSE)
 	_bar(th, "BarFatigue", Tok.AMBER)
 
 	# Tooltips: every rule explanation lives here
-	th.set_stylebox("panel", "TooltipPanel", _box(Tok.BG2, Tok.CYAN, Tok.RADIUS, Tok.SP_8, 1))
+	th.set_stylebox("panel", "TooltipPanel", _box(Tok.BG2, Tok.SEL, Tok.RADIUS, Tok.SP_8, 1))
 	th.set_font_size("font_size", "TooltipLabel", Tok.TX_14)
 	th.set_color("font_color", "TooltipLabel", Tok.T1)
 
 	# Text input
 	th.set_stylebox("normal", "LineEdit", _box(Tok.BG0, Tok.LINE))
-	th.set_stylebox("focus", "LineEdit", _box(Tok.BG0, Tok.CYAN))
+	th.set_stylebox("focus", "LineEdit", _box(Tok.BG0, Tok.SEL))
 	th.set_color("font_color", "LineEdit", Tok.T1)
 
 	# drop-downs, popups, scroll bars
-	_btn(th, "OptionButton", "", Tok.BG0, Tok.LINE, Tok.T1, Tok.BG2, Tok.CYAN)
+	_btn(th, "OptionButton", "", Tok.BG0, Tok.LINE, Tok.T1, Tok.BG2, Tok.SEL)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var ob: StyleBoxFlat = _box(Tok.BG2 if st == "hover" else Tok.BG0, Tok.CYAN if st == "hover" else Tok.LINE, Tok.RADIUS_S, Tok.SP_8, 2)
+		var ob: StyleBoxFlat = _box(Tok.BG2 if st == "hover" else Tok.BG0, Tok.SEL if st == "hover" else Tok.LINE, Tok.RADIUS_S, Tok.SP_8, 2)
 		ob.content_margin_top = 4
 		ob.content_margin_bottom = 4
 		th.set_stylebox(st, "OptionButton", ob)
@@ -193,5 +189,5 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 		th.set_stylebox("scroll", sbt, _box(Tok.a(Tok.BG0, 0.6), Color(0, 0, 0, 0), 5, 3, 0))
 		th.set_stylebox("grabber", sbt, _box(Tok.LINE, Tok.LINE, 5, 3, 0))
 		th.set_stylebox("grabber_highlight", sbt, _box(Tok.T3, Tok.T3, 5, 3, 0))
-		th.set_stylebox("grabber_pressed", sbt, _box(Tok.CYAN, Tok.CYAN, 5, 3, 0))
+		th.set_stylebox("grabber_pressed", sbt, _box(Tok.SEL, Tok.SEL, 5, 3, 0))
 	return th

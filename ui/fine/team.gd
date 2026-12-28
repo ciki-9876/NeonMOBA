@@ -65,8 +65,11 @@ func build(body: Node) -> void:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rm := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item; uniform vec2 size = vec2(1200.0, 600.0); void fragment() { vec2 q = abs(UV * size - size * 0.5) - size * 0.5 + 24.0; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 24.0; vec4 c = texture(TEXTURE, UV); c.rgb *= 1.0 - 0.45 * smoothstep(0.20, 0.0, UV.y); c.rgb = mix(c.rgb, vec3(0.007, 0.005, 0.026), 0.80 * smoothstep(0.60, 0.96, UV.y + 0.10 * (0.5 - UV.x))); COLOR = vec4(c.rgb, smoothstep(0.8, -0.8, d)); }"
+	sh.code = "shader_type canvas_item; uniform vec2 size = vec2(1200.0, 600.0); uniform vec3 n : source_color = vec3(0.0); uniform float k = 0.8; uniform float top = 0.45; void fragment() { vec2 q = abs(UV * size - size * 0.5) - size * 0.5 + 24.0; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 24.0; vec4 c = texture(TEXTURE, UV); c.rgb = mix(c.rgb, n, top * smoothstep(0.20, 0.0, UV.y)); c.rgb = mix(c.rgb, n, k * smoothstep(0.60, 0.96, UV.y + 0.10 * (0.5 - UV.x))); COLOR = vec4(c.rgb, smoothstep(0.8, -0.8, d)); }"
 	rm.shader = sh
+	rm.set_shader_parameter("n", P.skin()["team"]["vig"])
+	rm.set_shader_parameter("k", P.skin()["team"]["vig_k"])
+	rm.set_shader_parameter("top", 0.12 if bool(P.skin()["light"]) else 0.45)
 	pic.material = rm
 	back.add_child(pic)
 	var b := back
@@ -97,8 +100,8 @@ func _stage(ids: Array) -> void:
 	if stage == null or not is_instance_valid(stage):
 		stage = S3.new()
 		lg.root.add_child(stage)
-		stage.tint(Color("ff7a30"), Color("3b2f92"), Color("130f34"))
 		who = []
+	stage.dress(P.skin()["team"])
 	if who == ids:
 		return
 	for f in figs.values():
@@ -177,7 +180,7 @@ func _head() -> void:
 	var at := Rect2(minf(392.0, page.size.x - PW - 220.0), page.size.y - 46, 188, 34)
 	var st := Coach.of(lg.season["world"], str(lg.season["human"]))
 	if st.is_empty():
-		var c := P.pill(page, "主教练空缺 · 去请一位", at, pg._go_coach)
+		var c := P.pill(page, "主教练空缺 · 去请一位", at, pg._go_coach, false, P.PALE)
 		c.tooltip_text = "没有主教练：比赛能力 -0.4，训练 ×0.85"
 	else:
 		var b: Dictionary = Coach.block(st)
@@ -186,7 +189,7 @@ func _head() -> void:
 			tip.append("%s %d" % [Coach.ATTR_NAMES[k], int(b.get(k, 10))])
 		for sk in b.get("skills", []):
 			tip.append("%s：%s" % [Coach.SKILLS[sk]["name"], Coach.SKILLS[sk]["desc"]])
-		var c2 := P.pill(page, "主教练 %s" % str(st["name"]), at, pg._go_coach)
+		var c2 := P.pill(page, "主教练 %s" % str(st["name"]), at, pg._go_coach, false, P.PALE)
 		c2.tooltip_text = "\n".join(PackedStringArray(tip))
 
 func _tags() -> void:
@@ -276,18 +279,18 @@ func _panel(anim: bool) -> void:
 	page.add_child(panel)
 	P.glass(panel, Rect2(Vector2.ZERO, panel.size))
 	# the number that sums him up
-	var num := P.text(panel, "", 58, P.PALE, Vector2(24, 4), 150, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var num := P.text(panel, "", 58, P.TXT, Vector2(24, 4), 150, HORIZONTAL_ALIGNMENT_LEFT, true)
 	M.roll(num, World.rating(p), func(v: float) -> String: return "%.1f" % v, 0.05, 0.55, World.rating(p) * 0.4 if anim else World.rating(p))
-	P.text(panel, "综合", 14, P.DIM, Vector2(26, 78))
+	P.text(panel, "综合", 14, P.MUT, Vector2(26, 78))
 	var f: float = float(p.get("fatigue", 0.0))
 	var sat: float = float(p.get("sat", 70.0))
 	var gx := 176.0
-	P.text(panel, "疲劳", 14, P.SOFT, Vector2(gx, 24))
+	P.text(panel, "疲劳", 14, P.SUB, Vector2(gx, 24))
 	P.gauge(panel, Rect2(gx + 40, 31, 110, 7), clampf(f / 100.0, 0.03, 1.0), Tok.WIN if f < 40.0 else (Tok.WARN if f < 70.0 else Tok.LOSE), 0.1)
-	P.text(panel, str(int(f)), 14, P.PALE, Vector2(gx + 160, 24), 40, HORIZONTAL_ALIGNMENT_RIGHT)
-	P.text(panel, "心情", 14, P.SOFT, Vector2(gx, 52))
+	P.text(panel, str(int(f)), 14, P.TXT, Vector2(gx + 160, 24), 40, HORIZONTAL_ALIGNMENT_RIGHT)
+	P.text(panel, "心情", 14, P.SUB, Vector2(gx, 52))
 	P.gauge(panel, Rect2(gx + 40, 59, 110, 7), sat / 100.0, Tok.WIN if sat >= 65.0 else (Tok.WARN if sat >= 40.0 else Tok.LOSE), 0.15)
-	P.text(panel, "满意" if sat >= 65.0 else ("一般" if sat >= 40.0 else "不满"), 14, P.PALE, Vector2(gx + 160, 52), 40, HORIZONTAL_ALIGNMENT_RIGHT)
+	P.text(panel, "满意" if sat >= 65.0 else ("一般" if sat >= 40.0 else "不满"), 14, P.TXT, Vector2(gx + 160, 52), 40, HORIZONTAL_ALIGNMENT_RIGHT)
 	# tabs: words, a brush stroke under the one that is open
 	var defs := [["attr", "能力"], ["grow", "成长"], ["rune", "符文"]]
 	for i in 3:
@@ -299,8 +302,8 @@ func _panel(anim: bool) -> void:
 		b.add_theme_font_override("font", Tok.pixel)
 		b.add_theme_font_size_override("font_size", 20)
 		for k in ["font_color", "font_focus_color"]:
-			b.add_theme_color_override(k, P.PALE if tab == defs[i][0] else P.DIM)
-		b.add_theme_color_override("font_hover_color", P.PALE)
+			b.add_theme_color_override(k, P.TXT if tab == defs[i][0] else P.MUT)
+		b.add_theme_color_override("font_hover_color", P.TXT)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.pressed.connect(_tab.bind(str(defs[i][0])))
@@ -333,19 +336,19 @@ func _attr(box: Control, p: Dictionary, anim: bool) -> void:
 			for i in 6:
 				ring.append(c0 + Vector2.from_angle(-PI / 2 + TAU * i / 6.0) * r * g)
 			if g == 1.0:
-				c.draw_colored_polygon(ring, Color(1, 1, 1, 0.05))
+				c.draw_colored_polygon(ring, Color(P.TXT, 0.05))
 			ring.append(ring[0])
-			c.draw_polyline(ring, Color(1, 1, 1, 0.13 if g < 1.0 else 0.28), 1.2, true)
+			c.draw_polyline(ring, Color(P.TXT, 0.13 if g < 1.0 else 0.28), 1.2, true)
 		var pts := PackedVector2Array()
 		for i in 6:
 			var a: int = int(p["attrs"][Profiles.ATTRS[i]])
 			pts.append(c0 + Vector2.from_angle(-PI / 2 + TAU * i / 6.0) * r * maxf(0.08, a / 20.0) * float(st["k"]))
-			c.draw_line(c0, c0 + Vector2.from_angle(-PI / 2 + TAU * i / 6.0) * r, Color(1, 1, 1, 0.10), 1.0, true)
+			c.draw_line(c0, c0 + Vector2.from_angle(-PI / 2 + TAU * i / 6.0) * r, Color(P.TXT, 0.10), 1.0, true)
 		c.draw_colored_polygon(pts, Color(P.FLAME, 0.42))
 		pts.append(pts[0])
-		c.draw_polyline(pts, P.SUN, 3.0, true)
+		c.draw_polyline(pts, P.KEY, 3.0, true)
 		for i in 6:
-			c.draw_circle(pts[i], 4.5, P.PALE if keys.has(Profiles.ATTRS[i]) else P.SUN))
+			c.draw_circle(pts[i], 4.5, P.TXT if keys.has(Profiles.ATTRS[i]) else P.KEY))
 	wheel.size = box.size
 	box.add_child(wheel)
 	if anim and M.ok():
@@ -363,8 +366,8 @@ func _attr(box: Control, p: Dictionary, anim: bool) -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_STOP
 		t.tooltip_text = "%s %d · 下一点 %d%%%s" % [Profiles.ATTR_NAMES[k], a, int(100.0 * float((p["xp"] as Dictionary).get(k, 0.0)) / Training.need(a)), "\n关键能力：到 14 / 16 / 18 时，全员能力各加一截" if key else ""]
 		box.add_child(t)
-		P.text(t, str(Profiles.ATTR_NAMES[k]), 14, P.SUN if key else P.SOFT, Vector2(8, 6))
-		P.text(t, str(a), 24, P.SUN if key else P.PALE, Vector2(44, -2))
+		P.text(t, str(Profiles.ATTR_NAMES[k]), 14, P.KEY if key else P.SUB, Vector2(8, 6))
+		P.text(t, str(a), 24, P.KEY if key else P.TXT, Vector2(44, -2))
 	var row := HBoxContainer.new()
 	row.position = Vector2(0, box.size.y - 38)
 	row.size = Vector2(box.size.x, 34)
@@ -385,7 +388,7 @@ func _grow(box: Control, p: Dictionary, anim: bool) -> void:
 			ks.append(str(Profiles.ATTR_NAMES[k]))
 		var b := P.pill(box, str(Growth.DIRS[ds[i]]["name"]), Rect2(i * 88, 0, 80, 32), pg._set_dir.bind(str(p["id"]), ds[i]) if not on else func() -> void: pass, on)
 		b.tooltip_text = "%s\n关键能力：%s%s" % [Growth.DIRS[ds[i]]["line"], "、".join(PackedStringArray(ks)), "" if on else "\n换方向：保留一半成长点"]
-	P.text(box, str(Growth.DIRS[cur]["line"]), 14, P.SOFT, Vector2(2, 40))
+	P.text(box, str(Growth.DIRS[cur]["line"]), 14, P.SUB, Vector2(2, 40))
 	var n := Growth.nodes(p)
 	var nd: Array = Growth.DIRS[cur]["nodes"]
 	var y0 := 82.0
@@ -394,12 +397,12 @@ func _grow(box: Control, p: Dictionary, anim: bool) -> void:
 		for i in nd.size():
 			var at := Vector2(18, y0 + dy * i + 10)
 			if i < nd.size() - 1:
-				c.draw_line(at, at + Vector2(0, dy), Color(1, 1, 1, 0.16), 4.0)
+				c.draw_line(at, at + Vector2(0, dy), Color(P.TXT, 0.16), 4.0)
 				var k: float = 1.0 if i + 1 < n else (Growth.node_progress(p) if i + 1 == n else 0.0)
 				if k > 0.0:
 					c.draw_line(at, at + Vector2(0, dy * k), P.FLAME, 4.0)
-			c.draw_circle(at, 15.0, P.FLAME if i < n else Color("3a2f78") if i > n else Color("6a4a3a"))
-			c.draw_circle(at, 11.5, P.FLAME.lightened(0.2) if i < n else Color("1d1645")))
+			c.draw_circle(at, 15.0, P.FLAME if i < n else P.s("well") if i > n else P.s("well").lerp(P.FLAME, 0.45))
+			c.draw_circle(at, 11.5, P.FLAME.lightened(0.12) if i < n else Tok.BG0))
 	road.size = box.size
 	box.add_child(road)
 	for i in nd.size():
@@ -408,20 +411,20 @@ func _grow(box: Control, p: Dictionary, anim: bool) -> void:
 		row.position = Vector2(0, y0 + dy * i - 6)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(row)
-		P.text(row, "✓" if got else str(i + 1), 16, Color("2a1206") if got else P.SOFT, Vector2(4, 5), 28, HORIZONTAL_ALIGNMENT_CENTER)
-		P.text(row, str(nd[i][1]), 20, P.PALE if got else (P.SUN if i == n else P.DIM), Vector2(48, -4))
-		var d := P.text(row, str(nd[i][2]), 14, P.SOFT if got or i == n else P.DIM, Vector2(48, 24))
+		P.text(row, "✓" if got else str(i + 1), 16, P.ON if got else P.SUB, Vector2(4, 5), 28, HORIZONTAL_ALIGNMENT_CENTER)
+		P.text(row, str(nd[i][1]), 20, P.TXT if got else (P.KEY if i == n else P.MUT), Vector2(48, -4))
+		var d := P.text(row, str(nd[i][2]), 14, P.SUB if got or i == n else P.MUT, Vector2(48, 24))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.size = Vector2(box.size.x - 52, 40)
 		if anim:
 			M.slide(row, i + 2, Vector2(24, 0))
 	var need: float = float(nd[mini(n, nd.size() - 1)][0])
-	P.text(box, "成长点 %d / %d" % [int(p.get("dirxp", 0.0)), int(need)] if n < nd.size() else "全部解锁", 14, P.SOFT, Vector2(0, box.size.y - 34)).tooltip_text = "训练日 +1，上场打一个系列赛 +2"
-	P.gauge(box, Rect2(130, box.size.y - 27, box.size.x - 130, 8), Growth.node_progress(p), P.SUN, 0.2)
+	P.text(box, "成长点 %d / %d" % [int(p.get("dirxp", 0.0)), int(need)] if n < nd.size() else "全部解锁", 14, P.SUB, Vector2(0, box.size.y - 34)).tooltip_text = "训练日 +1，上场打一个系列赛 +2"
+	P.gauge(box, Rect2(130, box.size.y - 27, box.size.x - 130, 8), Growth.node_progress(p), P.KEY, 0.2)
 
 # ------------------------------------------------------------ 符文: what he wears, what lies in the box, his hero
 func _gem(parent: Node, at: Vector2, px: float, rid: String, n: int, tip: String, cb: Callable) -> void:
-	var col: Color = Color(str(RunesDB.RUNES[rid]["col"])) if rid != "" else Color("6a5fb0")
+	var col: Color = Color(str(RunesDB.RUNES[rid]["col"])) if rid != "" else P.MUT
 	var b := Button.new()
 	b.flat = true
 	b.position = at
@@ -447,7 +450,7 @@ func _gem(parent: Node, at: Vector2, px: float, rid: String, n: int, tip: String
 	if rid != "":
 		P.pic(b, pg.RUNE_ICON % rid, Rect2(px * 0.2, px * 0.17, px * 0.6, px * 0.6))
 		if n > 1:
-			P.text(b, "×%d" % n, 14, P.PALE, Vector2(px * 0.62, px * 0.66))
+			P.text(b, "×%d" % n, 14, P.TXT, Vector2(px * 0.62, px * 0.66))
 		b.tooltip_text = "%s：%s\n点击%s" % [RunesDB.RUNES[rid]["name"], RunesDB.RUNES[rid]["desc"], tip]
 	if cb.is_valid():
 		b.pressed.connect(cb)
@@ -465,8 +468,8 @@ func _rune(box: Control, p: Dictionary, anim: bool) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(row)
 		_gem(row, Vector2(0, 0), 64.0, rid, 0, "卸下", pg._unequip.bind(pid, rid) if rid != "" else Callable())
-		P.text(row, str(RunesDB.RUNES[rid]["name"]) if rid != "" else "空位", 20, P.PALE if rid != "" else P.DIM, Vector2(78, 4))
-		var d := P.text(row, str(RunesDB.RUNES[rid]["desc"]) if rid != "" else "赢下系列赛，就能从三枚符文里挑一枚", 14, P.SOFT, Vector2(78, 31))
+		P.text(row, str(RunesDB.RUNES[rid]["name"]) if rid != "" else "空位", 20, P.TXT if rid != "" else P.MUT, Vector2(78, 4))
+		var d := P.text(row, str(RunesDB.RUNES[rid]["desc"]) if rid != "" else "赢下系列赛，就能从三枚符文里挑一枚", 14, P.SUB, Vector2(78, 31))
 		d.clip_text = true
 		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		d.size = Vector2(box.size.x - 80, 22)
@@ -478,7 +481,7 @@ func _rune(box: Control, p: Dictionary, anim: bool) -> void:
 	for rid in RunesDB.POOL:
 		if stk.has(rid) and Growth.rune_fits(str(rid), p):
 			fit.append(rid)
-	P.text(box, "仓库 · 点一下穿上" if not fit.is_empty() else "仓库里没有适合他的符文", 14, P.DIM, Vector2(0, y))
+	P.text(box, "仓库 · 点一下穿上" if not fit.is_empty() else "仓库里没有适合他的符文", 14, P.MUT, Vector2(0, y))
 	if not stk.is_empty():
 		P.pill(box, "全队自动穿戴", Rect2(box.size.x - 116, y - 6, 116, 28), pg._auto_runes)
 	for i in mini(fit.size(), 6):
@@ -495,7 +498,7 @@ func _rune(box: Control, p: Dictionary, anim: bool) -> void:
 		h.tooltip_text = "招牌能力「%s」：%s\n熟练度到 90（大师）后，他用%s时生效。" % [RunesDB.SIGNATURES[sg]["name"], RunesDB.SIGNATURES[sg]["desc"], HeroesDB.HEROES[hid]["name"]]
 		box.add_child(h)
 		P.pic(h, pg.HERO_FACE % hid, Rect2(0, 0, 52, 52))
-		P.text(h, "%s「%s」" % [HeroesDB.HEROES[hid]["short"], RunesDB.SIGNATURES[sg]["name"]], 16, P.SUN if on else P.SOFT, Vector2(64, 2))
-		P.gauge(h, Rect2(64, 34, box.size.x - 130, 8), pr / 90.0, P.SUN if on else Tok.CYAN, 0.2)
-		P.text(h, "已生效" if on else "%d / 90" % int(pr), 14, P.PALE, Vector2(box.size.x - 60, 27), 60, HORIZONTAL_ALIGNMENT_RIGHT)
+		P.text(h, "%s「%s」" % [HeroesDB.HEROES[hid]["short"], RunesDB.SIGNATURES[sg]["name"]], 16, P.KEY if on else P.SUB, Vector2(64, 2))
+		P.gauge(h, Rect2(64, 34, box.size.x - 130, 8), pr / 90.0, P.KEY if on else Tok.CYAN, 0.2)
+		P.text(h, "已生效" if on else "%d / 90" % int(pr), 14, P.TXT, Vector2(box.size.x - 60, 27), 60, HORIZONTAL_ALIGNMENT_RIGHT)
 		break

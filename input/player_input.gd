@@ -1,4 +1,5 @@
 extends Node2D
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## Player control (3C): WASD move, mouse aim, left button = basic attack (hold to keep firing),
 ## right button = the hero's signature skill, Q / E / R = skills toward the cursor.
 ## Every skill is hold-to-preview: key down shows what it would cover (game/preview.gd), key up casts it; the right button or
@@ -86,7 +87,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				hd.center_lbl.label_settings.font_color = Color(0.4, 1.0, 1.0)
 				hd.center_lbl.modulate.a = 1.0
 				hd.center_lbl.text = "暂停" if gm.paused else ""
-				hd.center_lbl.label_settings.font_color = Tok.T1
+				hd.center_lbl.label_settings.font_color = TokW.T1
 				hd.end_dim.visible = gm.paused
 				_pause_hint()
 			return

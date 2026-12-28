@@ -1,4 +1,5 @@
 extends "res://unit.gd"
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## A hero: attributes, levels, items, the virtual controller (3C: move / aim / fire / skills) and the attack state machine.
 ## Player input and the AI both drive heroes through the same controller (ctl_* + press()).
 
@@ -147,7 +148,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	reset_full()
 
 func team_color() -> Color:
-	return Tok.side(team, g.viewer_team())
+	return TokW.side(team, g.viewer_team())
 
 ## whole screen pixels per art pixel at camera zoom z: art drawn at a nominal size (def "spr_px", world units per
 ## art pixel) is rounded to the nearest whole number of screen pixels. Legacy 18 px art (5 units) is exact on every tier.

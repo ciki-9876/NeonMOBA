@@ -6,8 +6,13 @@ uniform sampler2D rays : filter_linear_mipmap, repeat_disable;
 uniform vec3 deep : source_color = vec3(0.075, 0.06, 0.20);
 uniform vec3 mid : source_color = vec3(0.24, 0.17, 0.50);
 uniform vec3 hot : source_color = vec3(1.0, 0.48, 0.18);
+uniform vec3 sign_hi : source_color = vec3(1.0, 0.5, 0.19);
+uniform vec3 sign_lo : source_color = vec3(0.78, 0.25, 0.10);
+uniform vec3 ray : source_color = vec3(1.0, 0.46, 0.15);
+uniform float gain = 1.0;        // a light wall has to stand up to the film curve
 uniform vec2 focus = vec2(0.466, 0.62);
 uniform float sign_on = 1.0;
+uniform float sign_k = 0.86;
 uniform float ray_on = 0.0;
 uniform float power = 1.0;
 uniform float t = 0.0;
@@ -21,15 +26,15 @@ void fragment() {
 	c = mix(c, hot * 0.62 + mid * 0.25, exp(-r * r * 0.16) * 0.42 * power);
 	if (ray_on > 0.0) {
 		float a = t * 0.06; vec2 p = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)) / 17.0 + 0.5;
-		c = mix(c, hot * vec3(1.0, 0.86, 0.72) + vec3(0.05, 0.02, 0.0), texture(rays, p).a * 0.52 * ray_on * smoothstep(9.0, 1.0, r));
+		c = mix(c, ray, texture(rays, p).a * 0.52 * ray_on * smoothstep(9.0, 1.0, r));
 	}
 	vec2 s = q / 3.5 + vec2(0.5, 0.52);
 	s.x += sin(s.y * 7.0 + t * 0.9) * 0.010 * (1.0 - s.y);
 	float f = texture(sign_tex, s).a * step(0.0, s.x) * step(s.x, 1.0) * step(0.0, s.y) * step(s.y, 1.0);
-	c = mix(c, mix(hot * vec3(0.78, 0.52, 0.55), hot * 1.05, smoothstep(0.1, 1.0, s.y)), f * sign_on * 0.80);
+	c = mix(c, mix(sign_lo, sign_hi, smoothstep(0.1, 1.0, s.y)) / gain, f * sign_on * sign_k);
 	// a fine raster of dots, denser towards the edges: print, not computer
 	vec2 g = UV * size * 4.2; g.x += step(1.0, mod(g.y, 2.0)) * 0.5; vec2 id = floor(g); vec2 w = fract(g) - 0.5;
 	float dot_r = 0.34 * smoothstep(2.0, 9.0, r + (h(id) - 0.5) * 1.2);
 	c += mid * 0.16 * smoothstep(dot_r, dot_r - 0.06, length(w));
-	ALBEDO = c;
+	ALBEDO = c * gain;
 }

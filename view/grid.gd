@@ -1,4 +1,5 @@
 extends Node2D
+const TokW := preload("res://ui/kit/tok_world.gd")
 ## (moved out of main.gd)
 
 var cam_pos := Vector2.ZERO
@@ -8,7 +9,7 @@ var tint := Color(0.2, 0.4, 1.0)
 func _draw() -> void:
 	var step := 64.0
 	# the floor steps back (A8): a quiet LINE-coloured grid, no pulsing, never above the glow threshold
-	var col := Color(Tok.LINE, 0.55)
+	var col := Color(TokW.LINE, 0.55)
 	var x := floorf((cam_pos.x - half.x) / step) * step
 	while x < cam_pos.x + half.x:
 		var major := posmod(int(roundf(x / step)), 4) == 0

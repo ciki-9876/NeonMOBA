@@ -15,6 +15,7 @@ extends CanvasLayer
 ##
 ## Only in the editor and in debug builds; a released build needs the start option --gm.
 
+const Skins := preload("res://ui/kit/skins.gd")
 const C = preload("res://game/consts.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Builds = preload("res://game/builds.gd")
@@ -488,6 +489,15 @@ func _look(on: bool) -> void:
 	else:
 		app.hd._skin()
 	refresh()
+
+## a colour scheme of the new look: at once, on whatever is open
+func _skin(sid: String) -> void:
+	GameSettings.fine_skin = sid
+	_look(true)
+	if app.lg != null and app.lg.bc != null and app.lg.bc.fine != null:
+		app.lg.bc.fine.again()
+	elif app.lg != null and app.lg.root != null and app.lg.root.visible:
+		app.lg.refresh()
 
 ## the pieces of the 样片 (docs/design/美术样片.md)
 func _sample(what: String) -> void:
@@ -1073,6 +1083,10 @@ func _tab_view() -> void:
 		FxPrefs.hitstop = not FxPrefs.hitstop
 		FxPrefs.save_prefs()
 		refresh())
+	f = _section("新画面的配色", "点一下马上换，对局里、战队页、结算页上都能直接换着看。只换颜色，造型不变。")
+	for sid in Skins.ORDER:
+		var on: bool = GameSettings.fine_art and GameSettings.fine_skin == sid
+		_add(f, ("✓ " if on else "") + str(Skins.ALL[sid]["name"]), _skin.bind(str(sid)), str(Skins.ALL[sid]["line"]))
 	f = _section("美术样片", "点进去会自动打开新画面。看完想对比，用上面的开关切回来。")
 	for q in [["fight", "团战 · 自己打"], ["watch", "团战 · 看 AI 打"], ["team", "战队页"], ["win", "单图结算 · 赢"], ["lose", "单图结算 · 输"]]:
 		_add(f, str(q[1]), _sample.bind(str(q[0])), "", not _own_career() or q[0] in ["fight", "watch"])

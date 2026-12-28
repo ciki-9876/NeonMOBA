@@ -11,7 +11,8 @@ const W := 1280.0
 const H := 720.0
 const STEP_DELAY := 0.9
 const ROLE_NAMES := {"tank": "坦克", "carry": "输出", "support": "辅助"}
-const ROLE_COL := {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}
+static var ROLE_COL: Dictionary:          # follows the colour scheme
+	get: return {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}
 
 var lg                       # ui/league_ui.gd (fonts, tree, the HUD helpers)
 var hints                    # game/story/hints.gd, shared with ui/tutorial_ui.gd
