@@ -964,22 +964,26 @@ func _kill_feed(v, k, kt: int) -> void:
 		_flash(Color(0.6, 0.0, 0.1, 0.35))
 		shake = 14.0
 
+## all pushes are worked out from where everybody stands and applied together: pair after pair, the result would depend on
+## the order of the list, and with it on the side a team plays on (sim/test_sides.gd)
 func _separate_heroes() -> void:
-	for i in heroes.size():
-		var a = heroes[i]
-		if a.dead or not a.dash.is_empty():
-			continue
-		for j in range(i + 1, heroes.size()):
-			var b = heroes[j]
-			if b.dead or not b.dash.is_empty():
-				continue
-			var dv: Vector2 = a.position - b.position
-			var dl := dv.length()
-			var minl: float = (a.radius + b.radius) * 0.85 * Tune.gap_k
-			if dl < minl and dl > 0.01:
-				var push := dv / dl * (minl - dl) * 0.5
-				a.position = clamp_pos(a.position + push, a.radius)
-				b.position = clamp_pos(b.position - push, b.radius)
+	var push := []
+	for a in heroes:
+		var v := Vector2.ZERO
+		if not a.dead and a.dash.is_empty():
+			for mates in [true, false]:            # friends first, then the others: the same sum for both teams, to the last bit
+				for b in heroes:
+					if b == a or (b.team == a.team) != mates or b.dead or not b.dash.is_empty():
+						continue
+					var dv: Vector2 = a.position - b.position
+					var dl := dv.length()
+					var minl: float = (a.radius + b.radius) * Tune.HERO_GAP * Tune.gap_k
+					if dl < minl and dl > 0.01:
+						v += dv / dl * (minl - dl) * 0.5
+		push.append(v)
+	for k in heroes.size():
+		if push[k] != Vector2.ZERO:
+			heroes[k].position = clamp_pos(heroes[k].position + push[k], heroes[k].radius)
 
 # ============================================================ survival timeline & spawning
 # ============================================================ creeps (survival)

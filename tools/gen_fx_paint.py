@@ -195,6 +195,51 @@ def main():
     c.brush(line(-.30, 0, .74, 0), lambda t: .105 * np.sin(np.pi * np.clip(t, 0, 1)) ** .65, 24, .04, 1590, 1.0, 60)
     g = c.get(); g = cv2.warpAffine(g, np.float32([[.86, 0, S * .07], [0, .86, S * .07]]), (S, S), flags=cv2.INTER_AREA); save("hawk", np.clip(g * (.70 + .40 * (X + 1) / 2), 0, 1), np.clip(.15 + .7 * (X + 1) / 2 + .3 * (fbm(S, 141) - .5), 0, 1))
 
+    # 19 iron filings over a magnet: every stroke lies along the field between two poles
+    c = Canvas(); r_ = np.random.default_rng(19); P_ = ((-.36, 0, 1), (.36, 0, -1))
+    def B(x, y): 
+        bx = by = 0.0
+        for px, py, s in P_: d3 = max(1e-3, ((x - px) ** 2 + (y - py) ** 2)); bx += s * (x - px) / d3; by += s * (y - py) / d3
+        l = math.hypot(bx, by) + 1e-9; return bx / l, by / l
+    for i in range(330):
+        a, q = r_.random() * 6.283, math.sqrt(r_.random()) * .88; x, y = q * math.cos(a), q * math.sin(a); L = r_.uniform(.09, .20); xs, ys = [x], [y]
+        for k in range(10): bx, by = B(x, y); x += bx * L / 10; y += by * L / 10; xs.append(x); ys.append(y)
+        T = np.linspace(0, 1, 11); near = min(math.hypot(xs[5] - .36, ys[5]), math.hypot(xs[5] + .36, ys[5]))
+        c.brush((lambda xs, ys, T: (lambda t: (np.interp(t, T, xs), np.interp(t, T, ys))))(xs, ys, T), spindle(.013 + .013 * math.exp(-near * 3), .4), 5, .10, 1600 + i, .95, 16)
+    for i in range(14): a = 2 * math.pi * i / 14; c.brush(arc(.955, a, a + .36), spindle(.024, .4), 8, .2, 1990 + i, .9, 24)
+    g = c.get(); pole = sm(.13, .05, np.minimum(np.hypot(X - .36, Y), np.hypot(X + .36, Y))); save("field", np.clip(g * 1.1 + pole, 0, 1), np.clip(1 - RR * .8 + .5 * (fbm(S, 151) - .5), 0, 1))
+
+    # 20 lightning over the ground: jagged arms that fork, thick at the root
+    c = Canvas(); r_ = np.random.default_rng(77)
+    def fork(x, y, a, L, w, d):
+        n = 5 if d == 0 else 3; px, py = [x], [y]
+        for i in range(n): a2 = a + r_.uniform(-.62, .62); x += L / n * math.cos(a2); y += L / n * math.sin(a2); px.append(x); py.append(y)
+        T = np.linspace(0, 1, n + 1); c.brush((lambda px, py, T: (lambda t: (np.interp(t, T, px), np.interp(t, T, py))))(px, py, T), (lambda w: (lambda t: w * (1 - .82 * t)))(w), 8, .06, int(r_.integers(1e6)), .95, 46)
+        if d < 2:
+            for i in range(1, n): 
+                if r_.random() < (.75 if d == 0 else .5): fork(px[i], py[i], a + r_.choice((-1, 1)) * r_.uniform(.5, 1.0), L * .42, w * .55 * (1 - i / n * .5), d + 1)
+    for i in range(9): fork(.05 * math.cos(i * .698), .05 * math.sin(i * .698), 2 * math.pi * i / 9 + r_.uniform(-.15, .15), .82, .036, 0)
+    g = c.get(); save("zap", np.clip(g * 1.1 + sm(.16, .03, RR), 0, 1), np.clip(1 - RR + .3 * (fbm(S, 161) - .5), 0, 1), np.clip(cv2.GaussianBlur(g, (0, 0), 9) * 1.5, 0, 1))
+
+    # 21 the star chart of 星语: rings of an astrolabe, a constellation across them, one big star in the middle
+    c = Canvas()
+    for r0, w0, n in ((.94, .024, 3), (.80, .010, 2), (.52, .014, 2)):
+        for j in range(n): a0 = 2 * math.pi * j / n + r0 * 5; c.brush(arc(r0, a0, a0 + 2 * math.pi / n * .93), spindle(w0, .2), 8, .16, 1700 + int(r0 * 100) + j, .95, 110)
+    for i in range(36): a = 2 * math.pi * i / 36; L = .085 if i % 3 == 0 else .045; c.brush(line(.90 * math.cos(a), .90 * math.sin(a), (.90 - L) * math.cos(a), (.90 - L) * math.sin(a)), lambda t: .008 + 0 * t, 3, .05, 1740 + i, .9, 10)
+    pts = [(-.62, -.22), (-.38, -.50), (-.05, -.62), (.30, -.44), (.62, -.30), (.52, .12), (.66, .38), (.20, .58), (-.22, .50), (-.50, .36), (-.62, -.22)]
+    for i in range(len(pts) - 1): c.brush(line(*pts[i], *pts[i + 1]), lambda t: .006 + 0 * t, 3, .12, 1780 + i, .75, 30)
+    g = c.get(); st_ = np.zeros((S, S), np.float32)
+    for (x0, y0), q in list(zip(pts[:-1], (.10, .07, .12, .07, .10, .06, .09, .12, .07, .08))) + [((0, 0), .34)]:
+        dx, dy = np.abs(X - x0), np.abs(Y - y0); st_ = np.maximum(st_, sm(1.0, .55, (dx ** .55 + dy ** .55) / q ** .55))
+    save("astral", np.clip(g + st_ + .10 * sm(.95, .3, RR) * fbm(S, 171, 9), 0, 1), np.clip(.15 + .7 * RR + .3 * (fbm(S, 176) - .5), 0, 1))
+
+    # 22 what turns round a black hole: thin arcs, brighter the nearer, and nothing at all in the middle
+    c = Canvas(); r_ = np.random.default_rng(31)
+    for i in range(62):
+        q = r_.random() ** .8; r0 = .24 + .72 * q; a0 = r_.random() * 6.283; L = r_.uniform(.7, 2.3) * (1.25 - .5 * q)
+        c.brush((lambda r0, a0, L: (lambda t: ((r0 - .10 * t) * np.cos(a0 + L * t), (r0 - .10 * t) * np.sin(a0 + L * t))))(r0, a0, L), taper(.022 + .030 * (1 - q)), 9, .22, 1800 + i, .75, 60)
+    g = c.get(); save("hole", np.clip((g * (1.25 - .55 * RR) + .9 * np.exp(-((RR - .225) / .020) ** 2)) * sm(.17, .215, RR), 0, 1), np.clip(1 - RR + .4 * (fbm(S, 181) - .5), 0, 1))
+
     # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
     sheet = np.zeros((S, S, 3), np.float32); q = S // 2
     for i in range(4):
@@ -205,8 +250,8 @@ def main():
         al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
         sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
     cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
-    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash", "sound", "chord", "hawk", "hit", "sun"]
+    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash", "sound", "chord", "hawk", "field", "zap", "astral", "hole", "hit", "sun", "wings"]
     T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
-    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:15]), np.hstack(T[15:20])]))
+    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:15]), np.hstack(T[15:20]), np.hstack(T[20:25])]))
 
 if __name__ == "__main__": main()

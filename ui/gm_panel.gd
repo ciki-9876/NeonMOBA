@@ -377,7 +377,7 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
-			"pace": _start_match({"map": 0, "mode": 0, "pace": 3})
+			"pace": _start_match({"map": 0, "mode": 0, "pace": 0})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
 			"shop": _start_match({"map": 0, "gear": 2})
 			"icons": _start_match({"map": 0, "gear": 1})
@@ -402,11 +402,10 @@ const OPTS := [
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
-	["pace", "比例和速度", ["现在的样子", "A 角色缩小", "B 镜头拉高", "C 角色缩小 + 移动快 15%", "D 角色缩小 + 移动快 30%"]],
+	["pace", "比例和速度", ["现在的样子", "改动前（角色大、移动慢）", "再快 15%"]],
 ]
-## D63: what the user tries by hand. body / head / far only change the picture (new look), ms / gap the rules
-const PACE := [{}, {"body": 0.85, "head": 0.90, "far": 1.10}, {"far": 1.25},
-	{"body": 0.85, "head": 0.90, "far": 1.10, "ms": 1.15, "gap": 1.5}, {"body": 0.85, "head": 0.90, "far": 1.10, "ms": 1.30, "gap": 1.5}]
+## to compare with how it was before D63: body / head / far only change the picture (new look), ms / gap the rules
+const PACE := [{}, {"body": 1.0, "head": 1.0, "far": 1.0, "ms": 0.87, "gap": 0.667}, {"ms": 1.13}]
 
 func _tab_match() -> void:
 	var v := VBoxContainer.new()
@@ -502,7 +501,7 @@ func _sample(what: String) -> void:
 		"fight", "watch":
 			var prof := []
 			var a := ["blade", "aegis", "lumen"]
-			var b := ["falcon", "anchor", "echo"]        # the second batch of new figures
+			var b := ["drift", "rail", "seer"]           # the third batch of new figures
 			for side in 2:
 				var l := []
 				for i in 3:

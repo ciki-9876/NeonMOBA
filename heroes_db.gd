@@ -137,7 +137,7 @@ const HEROES := {
 	"anchor": {
 		"name": "重锚", "short": "重锚", "role": "tank", "title": "坦克 · 近战 · 钩锁开团", "c3": true,
 		"blurb": "右键锚钩把后排拖进人堆，震地减速，深渊漩涡把一群人吸到一起晕住。",
-		"stats": {"hp": 1958, "atk": 111, "interval": 1.3, "def": 50, "res": 42, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
+		"stats": {"hp": 2055, "atk": 117, "interval": 1.3, "def": 50, "res": 42, "mana": 453, "hpr": 7.3, "mpr": 2.1, "ms": 295},
 		"range": 160.0, "arc": 100.0, "melee": true,
 		"atk_point": 0.35, "backswing": 0.4, "proj_speed": 0.0, "vision": 850.0, "radius": 21.0,
 		"sprite": "anchor", "art": "res://art/heroes_b/anchor.png", "spr_mode": "side", "spr_px": 3.333, "kit": "res://kit_data.gd", "col": Color(2.4, 1.3, 0.4),

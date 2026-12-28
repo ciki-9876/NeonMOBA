@@ -8,7 +8,7 @@ const TRAIL := preload("res://toy/fx/trail.gdshader")
 const UP := ["spine", "chest", "head", "upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l", "upperarm.r", "lowerarm.r", "wrist.r", "hand.r", "handslot.r"]
 const LEGS := ["root", "hips", "upperleg.l", "lowerleg.l", "foot.l", "toes.l", "upperleg.r", "lowerleg.r", "foot.r", "toes.r"]
 ## second of the clip in which the weapon arrives (tools/hero3d/moves.py impacts)
-const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73, "lumen_atk": 0.30, "ember_atk": 0.25, "tide_atk": 0.28, "falcon_atk": 0.22, "echo_atk": 0.26}
+const HIT := {"slash": 0.42, "chop": 0.58, "slash2": 0.27, "big_slash": 0.40, "big_chop": 0.83, "stab": 0.40, "spin": 0.73, "lumen_atk": 0.30, "ember_atk": 0.25, "tide_atk": 0.28, "falcon_atk": 0.22, "echo_atk": 0.26, "rail_atk": 0.32, "rail_atk2": 0.32, "drift_atk": 0.22, "seer_atk": 0.25}
 const MOVES := {
 	"aegis": {"idle": "aegis_idle", "run": "aegis_run", "atk": ["slash", "chop"], "stride": 2.5, "tip": 1.08, "base": 0.20, "trail": [Color("ffffff"), Color("8fc4ff")]},
 	"blade": {"idle": "blade_idle", "run": "blade_run", "atk": ["big_slash", "slash2", "slash"], "stride": 3.5, "tip": 1.62, "base": 0.45, "trail": [Color("ffe2e2"), Color("ff2f55")]},
@@ -18,6 +18,9 @@ const MOVES := {
 	"tide": {"idle": "tide_idle", "run": "tide_run", "atk": ["tide_atk"], "stride": 2.7, "tip": 1.5, "base": 1.0, "trail": []},
 	"anchor": {"idle": "anchor_idle", "run": "anchor_run", "atk": ["big_slash", "big_chop", "spin"], "stride": 2.4, "tip": 1.42, "base": 0.75, "trail": [Color("fff0d0"), Color("ff9d3c")]},
 	"falcon": {"idle": "falcon_idle", "run": "falcon_run", "atk": ["falcon_atk"], "stride": 3.0, "tip": 1.6, "base": 1.0, "trail": []},
+	"rail": {"idle": "rail_idle", "run": "rail_run", "atk": ["rail_atk", "rail_atk2"], "stride": 2.4, "tip": 0.40, "base": 0.05, "trail": []},
+	"drift": {"idle": "drift_idle", "run": "drift_run", "atk": ["drift_atk"], "stride": 3.1, "tip": 0.75, "base": 0.3, "trail": []},
+	"seer": {"idle": "seer_idle", "run": "seer_run", "atk": ["seer_atk"], "stride": 2.7, "tip": 0.7, "base": 0.3, "trail": []},
 	"echo": {"idle": "echo_idle", "run": "echo_run", "atk": ["echo_atk"], "stride": 2.8, "tip": 1.5, "base": 1.0, "trail": []},
 }
 const OPEN := 0.0
@@ -30,8 +33,10 @@ const WIDE := 6.0
 const DIZZY := 7.0
 
 ## how large he stands in the match: the whole body, and the head on top of that (a round head is most of what one sees from above)
-static var body := 1.0
-static var head := 1.0
+const BODY := 0.85
+const HEAD := 0.90
+static var body := BODY
+static var head := HEAD
 
 var h
 var vw
@@ -298,7 +303,7 @@ func sync(d: float, vis: bool) -> void:
 func _actions(d: float, moving: bool) -> void:
 	if act != "":
 		act_t -= d
-		if legs_in and moving and (not act.begins_with(id) or act == id + "_atk"):
+		if legs_in and moving and (not act.begins_with(id) or act.begins_with(id + "_atk")):
 			_p("leg/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 			legs_in = false
 		if act_t <= 0.05:
@@ -317,7 +322,11 @@ func _actions(d: float, moving: bool) -> void:
 		if rl > 0:
 			phase = 0
 			return
-	if h.stun > 0.05 or h.has_buff("banish"):
+	if h.has_buff("banish"):            # held among the stars: safe, not dizzy
+		if act != "":
+			stop()
+		return
+	if h.stun > 0.05:
 		if act != "stunned":
 			play("stunned", 1.0, 0.0, 0.10, 0.12)
 		act_t = 0.3
@@ -353,7 +362,7 @@ func _actions(d: float, moving: bool) -> void:
 		feel(ANGRY, 0.5)
 	elif h.atk_phase == 2 and phase == 1:
 		speed(1.25)
-	elif h.atk_phase == 0 and phase == 1 and act != "" and (not act.begins_with(id) or act == id + "_atk"):
+	elif h.atk_phase == 0 and phase == 1 and act != "" and (not act.begins_with(id) or act.begins_with(id + "_atk")):
 		stop()                       # broken off before it landed
 	phase = h.atk_phase
 	if mood == "lose" and act == "" and not moving:

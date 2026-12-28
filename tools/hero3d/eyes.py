@@ -81,6 +81,9 @@ if __name__ == "__main__":
     cells(visor(rgb("ffd76a"), rgb("fffbe0")), "anchor")
     cells(anime("c27a14", "ffe07a", "38210f"), "falcon")
     cells(anime("b02bd0", "ff9df0", "2c1258"), "echo")
+    cells(visor(rgb("6fe2ff"), rgb("f2fdff")), "rail")
+    cells(visor(rgb("4df2ff"), rgb("f0ffff")), "drift")
+    cells(anime("7a48e0", "ffd98a", "241260"), "seer")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
     import players

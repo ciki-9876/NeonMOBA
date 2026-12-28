@@ -6,6 +6,7 @@ const S = preload("res://toy/stage.gd")
 const LIST := [["aegis", "aegis_pose", 24.0, 1.18, 0.0], ["blade", "blade_pose", 18.0, 1.06, 3.0], ["lumen", "lumen_pose", 16.0, 1.10, 0.0],
 	["frost", "frost_idle", 20.0, 1.24, 0.0], ["ember", "ember_pose", 16.0, 1.20, 0.0], ["tide", "tide_pose", 16.0, 1.08, 0.0],
 	["anchor", "anchor_pose", 14.0, 1.18, 0.0], ["falcon", "falcon_pose", 16.0, 1.12, 0.0], ["echo", "echo_pose", 16.0, 1.10, 0.0],
+	["rail", "rail_pose", 16.0, 1.20, 0.0], ["drift", "drift_pose", 18.0, 1.14, 0.0], ["seer", "seer_pose", 16.0, 1.16, 0.0],
 	["p_hero_pc", "pl_ash", 16.0, 1.12, 0.0], ["p_bear", "pl_cross", 14.0, 1.10, 0.0], ["p_fish", "pl_shy", 16.0, 1.04, 0.0], ["p_rin", "pl_cool", 30.0, 1.06, 0.0], ["p_rock", "pl_cross", 14.0, 1.10, 0.0], ["p_mute", "pl_shy", 20.0, 1.04, 0.0]]
 var i := -1
 var f := 0

@@ -452,6 +452,104 @@ def add(arm):
     write(R, "echo_win", [(0, cs), (0.16, r0), (0.32, star_(0)), (0.54, star_(1)), (0.76, star_(-1)), (0.98, star_(1)), (1.28, v2), (1.52, v3), (1.76, v2), (2.4, v2)], {1: "out", 2: "snap", 6: "snap"})
     p2 = cp(v2); R.shift(p2, z=.012); R.turn(p2, "head", y=-8, x=3); write(R, "echo_pose", [(0, v2), (0.7, p2), (1.4, v2)])
 
+    # ================================================= 磁轨
+    def fists(P, ru, rf, lu, lf): R.arm_to(P, "r", ru, rf); R.arm_to(P, "l", lu, lf); return P                  # both hands are magnets: they point along the forearm
+    rst = fists(cp(idle[0]), (-.86, -.10, -.50), (.10, -.94, .20), (.86, -.10, -.50), (-.10, -.94, .20))
+    def rai(P, u):                                             # stands like a machine that is switched on: small, even, a servo twitch of the head
+        b = S(u * TAU); R.shift(P, z=-0.055 + 0.010 * b); R.turn(P, "spine", x=5 + b, z=-6 + 2 * S(u * TAU)); tw = 14 * max(0.0, min(1.0, 9 * (S(u * TAU + 2.0) - .6))); R.turn(P, "head", x=-4, z=6 - tw)
+        R.turn(P, "upperarm.r", x=3 * b); R.turn(P, "upperarm.l", x=-3 * b)
+    def rab(u): return mix(cp(idle[int(round(u * 12)) % 13]), rst, 1.0, BA)
+    layer(R, "rail_idle", at(idle), rab, 24, rai, 2.0)
+    def rar(P, u):                                             # stamps forward with both magnets before him
+        s_ = S(u * TAU); R.turn(P, "spine", x=16, z=8 * s_, y=5 * s_); R.turn(P, "head", x=-13, z=-8 * s_); R.shift(P, z=-0.04 + 0.055 * abs(s_)); fists(P, (-.80, .10 - .3 * s_, -.55), (.12, -.92, .10 + .2 * s_), (.80, .10 + .3 * s_, -.55), (-.12, -.92, .10 - .2 * s_))
+    layer(R, "rail_run", at(run), at(run), 19, rar, 0.88)
+    rs_ = cp(rab(0.0)); rai(rs_, 0.0)
+    def punch(s, reach):                                       # s = +1 left, -1 right; the whole barrel turns behind the fist
+        P = cp(rs_); q = s * 38 * reach; R.shift(P, y=-0.12 * max(0, reach), z=-0.05); R.turn(P, "spine", x=10 * reach + 4, z=-q); R.turn(P, "head", x=-8 * reach, z=q * .85)
+        me, ot = ("l", "r") if s > 0 else ("r", "l")
+        if reach > 0: R.arm_to(P, me, (s * .10, -.98, .10), (-s * .12, -.99, .02)); R.arm_to(P, ot, (-s * .80, .52, -.30), (-s * .10, -.70, .55))
+        else: R.arm_to(P, me, (s * .70, .68, -.15), (s * .10, -.60, .62)); R.arm_to(P, ot, (-s * .62, -.62, -.40), (s * .30, -.90, .20))
+        return P
+    for nm, s in (("rail_atk", -1), ("rail_atk2", 1)): write(R, nm, [(0, rs_), (0.20, punch(s, -.8)), (0.32, punch(s, 1.0)), (0.46, punch(s, .92)), (0.86, rs_)], {1: "out", 2: "in", 3: "out"})
+    def rch(u):                                                # the charge builds up: he leans in, the magnets spread and tremble
+        j = S(u * TAU * 4); P = cp(rs_); R.shift(P, y=0.10, z=-0.15 + .004 * j); R.turn(P, "spine", x=22 + .8 * j); R.turn(P, "head", x=-20); fists(P, (-.90, .36, -.10), (-.42, -.80, .38 + .03 * j), (.90, .36, -.10), (.42, -.80, .38 - .03 * j)); return P
+    write(R, "rail_charge", [(i / 8 * .5, rch(i / 8)) for i in range(9)])
+    def ram(leg, d=0):
+        P = cp(run[leg]); R.shift(P, z=-0.13, y=-0.10); R.turn(P, "hips", x=12); R.turn(P, "spine", x=26 + d); R.turn(P, "head", x=-30); fists(P, (-.42, -.88, .05), (.30, -.95, .05), (.42, -.88, .05), (-.30, -.95, .05)); return P
+    crash = ram(5, -22); R.shift(crash, y=.10, z=.05); fists(crash, (-.70, -.60, .35), (-.10, -.75, .62), (.70, -.60, .35), (.10, -.75, .62))
+    write(R, "rail_w", [(0, rch(0)), (0.05, ram(4)), (0.15, ram(13)), (0.25, ram(4)), (0.32, crash), (0.50, crash), (0.80, rs_)], {1: "snap", 4: "snap", 5: "lin"})
+    q0 = cp(rs_); R.shift(q0, z=0.05); R.turn(q0, "spine", x=-10); R.turn(q0, "head", x=-4); fists(q0, (-.96, .05, .28), (-.80, -.35, .48), (.96, .05, .28), (.80, -.35, .48))
+    q1 = cp(rs_); R.shift(q1, z=-0.14, y=0.05); R.turn(q1, "spine", x=16); R.turn(q1, "head", x=-14); fists(q1, (-.66, -.62, -.42), (.55, -.80, .22), (.66, -.62, -.42), (-.55, -.80, .22)); q2 = cp(q1); R.turn(q2, "spine", x=3); R.shift(q2, z=-.012)
+    write(R, "rail_q", [(0, rs_), (0.11, q0), (0.20, q0), (0.30, q1), (0.52, q2), (0.86, rs_)], {1: "out", 2: "lin", 3: "in", 4: "out"})
+    r0 = cp(rs_); R.shift(r0, z=-0.17); R.turn(r0, "spine", x=26); R.turn(r0, "head", x=12); fists(r0, (-.55, -.40, -.74), (.62, -.70, -.10), (.55, -.40, -.74), (-.62, -.70, -.10))
+    def field(k): P = cp(rs_); R.shift(P, z=0.08 + .015 * k); R.turn(P, "spine", x=-14 - k); R.turn(P, "head", x=-12, z=3 * k); fists(P, (-.84, -.05, .54), (-.30, -.10, .95), (.84, -.05, .54), (.30, -.10, .95)); return P
+    write(R, "rail_r", [(0, rs_), (0.13, r0), (0.26, field(0)), (0.44, field(1)), (0.62, field(-1)), (0.80, field(1)), (1.02, field(0)), (1.38, rs_)], {1: "out", 2: "snap"})
+    v0 = field(0); v1 = cp(v0); R.shift(v1, z=-0.14); clap = cp(rs_); R.turn(clap, "spine", x=-4); fists(clap, (-.62, -.70, -.20), (.86, -.42, .28), (.62, -.70, -.20), (-.86, -.42, .28)); v2 = cp(rs_); fists(v2, (-.86, .20, -.46), (.58, -.42, -.70), (.86, .20, -.46), (-.58, -.42, -.70)); R.turn(v2, "spine", x=-7); R.turn(v2, "head", x=-2, z=-12)
+    write(R, "rail_win", [(0, rs_), (0.16, r0), (0.32, v0), (0.54, v1), (0.76, v0), (1.02, clap), (1.14, clap), (1.45, v2), (1.80, v2), (2.4, v2)], {1: "out", 2: "snap", 5: "in", 7: "snap"})
+    p2 = cp(v2); R.shift(p2, z=.010); R.turn(p2, "head", z=22); write(R, "rail_pose", [(0, v2), (1.1, v2), (1.25, p2), (2.3, p2), (2.45, v2)], {2: "snap", 4: "snap"})
+
+    # ================================================= 漂移者
+    dst = cp(idle[0]); gun(dst, (-.72, .10, -.68), (.10, -.96, .02), (.18, -.88, -.44), 0); R.arm_to(dst, "l", (.74, .16, -.66), (.08, -.78, -.40))
+    def dri(P, u):                                             # loose knees, one shoulder forward, the head nods to a beat only he hears
+        b = abs(S(u * TAU)); s_ = S(u * TAU); R.shift(P, z=-0.045 + 0.020 * b, x=.014 * s_); R.turn(P, "spine", x=7 + 2 * b, z=-18, y=3 * s_); R.turn(P, "head", x=-7 + 5 * (1 - b), z=16, y=-3 * s_); R.turn(P, "upperarm.l", x=-6 * b)
+    def drb(u): return mix(cp(idle[int(round(u * 12)) % 13]), dst, 1.0, BA)
+    layer(R, "drift_idle", at(idle), drb, 24, dri, 1.3)
+    def drr(P, u):                                             # skates more than he runs: long strides, thrown from side to side
+        s_ = S(u * TAU); R.turn(P, "hips", y=7 * s_); R.turn(P, "spine", x=22, y=-9 * s_, z=-6 + 6 * s_); R.turn(P, "head", x=-20, y=4 * s_, z=6 - 6 * s_); R.shift(P, x=.030 * s_, z=-0.05 + 0.030 * abs(s_)); gun(P, (-.66, .50, -.55), (-.14, -.90, .10), (-.02, -.90, .30 + .1 * s_), 0); R.arm_to(P, "l", (.66, .55, -.45 - .2 * s_), (.40, .45, -.60))
+    layer(R, "drift_run", at(run), at(run), 19, drr, 0.68)
+    ds = cp(drb(0.0)); dri(ds, 0.0)
+    def shot(k=0.0, z=0.0, y=0.0, lean=0, two_=False):         # side on, one arm straight; k = how far the gun is thrown up
+        P = cp(ds); R.shift(P, z=z, y=y); R.turn(P, "spine", x=4 + lean, z=32 if not two_ else 12); R.turn(P, "head", x=-2 - lean * .6, z=-30 if not two_ else -10); gun(P, (-.12, -.97, .02 + .4 * k), (.05, -.98, .10 + .5 * k), (.0, -1.0, .02 + .9 * k), 0)
+        if two_: left_on(P, .20, (.4, -.1, -.3))
+        else: R.arm_to(P, "l", (.70, .60, -.20), (.45, .60, .30))
+        return P
+    write(R, "drift_atk", [(0, ds), (0.12, shot()), (0.22, shot()), (0.27, shot(.35, y=.04, lean=-4)), (0.40, shot(.06)), (0.70, ds)], {1: "out", 2: "lin", 3: "snap", 4: "out"})
+    def dch(u): j = S(u * TAU * 4); return shot(0.0, z=-.11 + .003 * j, y=.06, lean=6 + .6 * j, two_=True)
+    write(R, "drift_charge", [(i / 8 * .5, dch(i / 8)) for i in range(9)])
+    write(R, "drift_w", [(0, dch(0)), (0.05, shot(.75, z=-.06, y=.17, lean=-14, two_=True)), (0.20, shot(.45, z=-.08, y=.13, lean=-7, two_=True)), (0.40, shot(.05, z=-.05, y=.03, two_=False)), (0.70, ds)], {1: "snap", 2: "out"})
+    g0 = cp(ds); R.shift(g0, z=-.18); R.turn(g0, "hips", x=8); R.turn(g0, "spine", x=30, z=-26); R.turn(g0, "head", x=-20, z=22); gun(g0, (-.60, .70, -.38), (-.30, .70, -.30), (-.3, .8, -.3), 0); R.arm_to(g0, "l", (.50, .70, -.50), (.20, .85, .10))
+    g1 = cp(run[5]); R.shift(g1, z=.06, y=-.05); R.turn(g1, "spine", x=-8, z=30); R.turn(g1, "head", x=-2, z=-24); gun(g1, (-.80, -.30, .45), (-.40, -.55, .72), (-.35, -.60, .70), 0); R.arm_to(g1, "l", (.88, -.20, .35), (.60, -.60, .50))
+    g2 = cp(ds); R.shift(g2, z=-.20); R.turn(g2, "spine", x=24, z=10); R.turn(g2, "head", x=-18, z=-8); gun(g2, (-.80, .45, -.05), (-.55, .25, .60), (-.5, .2, .8), 0); R.arm_to(g2, "l", (.42, -.62, -.66), (.05, -.45, -.88))
+    write(R, "drift_q", [(0, ds), (0.05, g0), (0.12, g1), (0.20, g2), (0.42, g2), (0.72, ds)], {1: "snap", 2: "snap", 3: "in", 4: "lin"})
+    r0 = cp(ds); R.shift(r0, z=-.08); R.turn(r0, "spine", x=6, z=-30); R.turn(r0, "head", z=26); gun(r0, (-.74, .50, -.44), (-.20, -.80, -.30), (-.1, -.7, -.6), 0); R.arm_to(r0, "l", (.40, -.70, -.58), (-.45, -.60, .55))
+    def hole(k): P = cp(ds); R.shift(P, z=.05 + .012 * k, y=-.05); R.turn(P, "spine", x=-6, z=18); R.turn(P, "head", x=-6, z=-16, y=4 * k); gun(P, (-.80, .52, -.30), (-.35, -.60, .50), (-.3, -.6, .7), 0); R.arm_to(P, "l", (.30, -.92, .22), (.05, -.92, .38 + .04 * k)); return P
+    r2 = hole(0); R.shift(r2, z=-.12); R.turn(r2, "spine", x=12); R.arm_to(r2, "l", (.35, -.85, -.35), (-.10, -.78, -.60))
+    write(R, "drift_r", [(0, ds), (0.12, r0), (0.25, hole(0)), (0.45, hole(1)), (0.65, hole(-1)), (0.76, r2), (0.95, r2), (1.28, ds)], {1: "out", 2: "snap", 5: "snap", 6: "lin"})
+    s1 = shot(.9, z=.04); s2 = cp(s1); R.aim(s2, "wrist.r", (-.2, .6, .8), (0, -1, 0)); s3 = cp(s1); R.aim(s3, "wrist.r", (0, .3, -.95), (0, -1, 0))
+    v2 = cp(ds); R.shift(v2, x=-.03); R.turn(v2, "hips", y=-4); R.turn(v2, "spine", x=-9, y=6, z=18); R.turn(v2, "head", y=-6, z=-12, x=3); gun(v2, (-.70, -.30, -.60), (-.12, -.60, .80), (-.24, .42, .88), 0); R.arm_to(v2, "l", (.62, -.50, .20), (-.38, -.35, .85)); v3 = cp(v2); R.turn(v3, "head", x=-7, y=8); R.shift(v3, z=.012)
+    write(R, "drift_win", [(0, ds), (0.16, s1), (0.28, s2), (0.40, s3), (0.52, s1), (0.64, s2), (0.76, s3), (1.02, v2), (1.40, v3), (1.8, v2), (2.4, v2)], {1: "snap", 2: "lin", 3: "lin", 4: "lin", 5: "lin", 6: "lin", 7: "snap"})
+    write(R, "drift_pose", [(0, v2), (0.65, v3), (1.3, v2)])
+
+    # ================================================= 星语
+    sst = cp(idle[0]); R.arm_to(sst, "r", (-.84, -.22, -.50), (-.52, -.78, .36), (-.52, -.34, .78)); R.arm_to(sst, "l", (.56, -.30, -.77), (-.30, -.80, .52))
+    def sei(P, u):                                             # hardly touches the ground; both hands guide the sphere
+        b = S(u * TAU); c_ = math.cos(u * TAU); R.shift(P, z=0.022 + 0.022 * b); R.turn(P, "spine", x=-2 + b, y=2 * c_, z=5); R.turn(P, "head", x=5 - 2 * b, y=-4 * c_, z=-3); R.turn(P, "upperarm.r", x=-4 * b); R.turn(P, "upperarm.l", x=-4 * c_, y=-4 * b)
+    def seb(u): return mix(cp(idle[int(round(u * 12)) % 13]), sst, 1.0, BA)
+    layer(R, "seer_idle", at(idle), seb, 24, sei, 3.0)
+    def ser(P, u):                                             # a hurried glide, the sphere held up and away, a hand on the hat
+        s_ = S(u * TAU); R.turn(P, "spine", x=10, z=4 * s_); R.turn(P, "head", x=-8, z=-4 * s_); R.shift(P, z=.02 + .030 * abs(s_)); R.arm_to(P, "r", (-.74, -.30, -.58), (-.30, -.76, .52 + .06 * s_), (-.24, -.40, .88)); R.arm_to(P, "l", (.72, .30 + .1 * s_, -.62), (.40, -.10, -.80))
+    layer(R, "seer_run", at(run), at(run), 19, ser, 0.80)
+    ss_ = cp(seb(0.0)); sei(ss_, 0.0)
+    a0 = cp(ss_); R.shift(a0, y=.04); R.turn(a0, "spine", x=-6, z=-26); R.turn(a0, "head", z=24); R.arm_to(a0, "r", (-.76, .38, .30), (-.40, .05, .91), (-.3, .3, .9)); R.arm_to(a0, "l", (.40, -.80, -.35), (.05, -.90, .30))
+    a1 = cp(ss_); R.shift(a1, y=-.07, z=-.04); R.turn(a1, "spine", x=12, z=26); R.turn(a1, "head", x=-8, z=-24); R.arm_to(a1, "r", (-.16, -.96, .05), (.10, -.98, .05), (.05, -.90, .42)); R.arm_to(a1, "l", (.76, .42, -.20), (.60, .30, .40)); a2 = cp(a1); R.turn(a2, "wrist.r", x=12)
+    write(R, "seer_atk", [(0, ss_), (0.15, a0), (0.25, a1), (0.40, a2), (0.74, ss_)], {1: "out", 2: "in", 3: "out"})
+    # right click: she draws a star from the sphere and throws it like a thread
+    w0 = cp(ss_); R.shift(w0, z=-.05, y=.05); R.turn(w0, "spine", x=2, z=32); R.turn(w0, "head", x=4, z=-28); R.arm_to(w0, "r", (-.40, -.78, -.40), (.20, -.90, .30), (.15, -.45, .88)); R.arm_to(w0, "l", (.72, .55, -.20), (-.10, -.60, .72))
+    w1 = cp(ss_); R.shift(w1, z=-.05, y=-.07); R.turn(w1, "spine", x=10, z=-30); R.turn(w1, "head", x=-8, z=28); R.arm_to(w1, "l", (.14, -.98, .05), (-.05, -.99, .06)); R.arm_to(w1, "r", (-.72, .40, -.36), (-.35, -.40, .80), (-.3, -.1, .95)); w2 = cp(w1); R.turn(w2, "lowerarm.l", z=8)
+    write(R, "seer_w", [(0, ss_), (0.12, w0), (0.20, w1), (0.42, w2), (0.76, ss_)], {1: "out", 2: "in", 3: "lin"})
+    q0 = cp(ss_); R.shift(q0, z=-.06); R.turn(q0, "spine", x=10); R.turn(q0, "head", x=12); R.arm_to(q0, "r", (-.40, -.62, -.66), (.30, -.85, .20), (.25, -.55, .78)); R.arm_to(q0, "l", (.40, -.62, -.66), (-.30, -.85, .20))
+    q1 = cp(ss_); R.shift(q1, z=.07); R.turn(q1, "spine", x=-8); R.turn(q1, "head", x=-8); R.arm_to(q1, "r", (-.78, -.52, .20), (-.45, -.70, .55), (-.35, -.35, .87)); R.arm_to(q1, "l", (.78, -.52, .20), (.45, -.70, .55)); q2 = cp(q1); R.shift(q2, z=.012); R.turn(q2, "head", x=-3)
+    write(R, "seer_q", [(0, ss_), (0.08, q0), (0.17, q1), (0.46, q2), (0.80, ss_)], {1: "out", 2: "snap", 3: "lin"})
+    # R: the sphere goes up to the stars, she hangs in the air under it
+    def sky(k):
+        P = cp(ss_); R.shift(P, z=.20 + .03 * k); R.turn(P, "spine", x=-14 - 2 * k, y=3 * k); R.turn(P, "head", x=-18); R.arm_to(P, "r", (-.72, -.18, .67), (-.42, -.16, .89), (-.34, -.08, .94)); R.arm_to(P, "l", (.84, -.10, .42 + .08 * k), (.55, -.25, .78))
+        for s_ in "lr": R.turn(P, "foot." + s_, x=40)
+        return P
+    write(R, "seer_r", [(0, ss_), (0.07, q0), (0.16, sky(0)), (0.44, sky(1)), (0.72, sky(-1)), (0.98, sky(1)), (1.40, ss_)], {1: "out", 2: "snap"})
+    v0 = sky(0); v1 = cp(v0); R.shift(v1, z=-.17); v2 = cp(ss_); R.turn(v2, "head", y=9, x=-2); R.turn(v2, "hips", y=3); R.arm_to(v2, "l", (.72, -.35, .45), (-.52, -.05, .85)); v3 = cp(v2); R.turn(v3, "head", y=-16, x=6); R.turn(v3, "spine", y=3)
+    write(R, "seer_win", [(0, ss_), (0.14, q0), (0.30, v0), (0.52, v1), (0.72, v0), (0.94, v1), (1.24, v2), (1.60, v3), (2.0, v2), (2.5, v2)], {1: "out", 2: "snap", 6: "snap"})
+    p2 = cp(v2); R.shift(p2, z=.022); R.turn(p2, "head", y=-7); write(R, "seer_pose", [(0, v2), (1.5, p2), (3.0, v2)])
+
     # ================================================= the players (战队页): one way of standing for each kind of person, and one gesture
     HIP_R = ((-.86, .30, -.42), (.52, -.42, -.74)); HIP_L = ((.86, .30, -.42), (-.52, -.42, -.74))
     def stand_as(name, shape, period=2.6, amp=1.0):

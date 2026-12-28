@@ -54,7 +54,8 @@ var sticks: MultiMeshInstance3D
 var _built := false
 var arena_lights: Array = []
 var cam_pitch := 52.0
-static var far := 1.0        # new look: how much more of the field the camera shows
+const FAR := 1.10
+static var far := FAR        # new look: how much more of the field the camera shows
 var cam_fov := 27.0
 var cam_scale := 1.0
 
@@ -619,9 +620,9 @@ func _hero_node(h) -> Dictionary:
 ## a hero with a skeleton (view/rig_hero.gd), and the ring under him
 func _rig_node(h) -> Dictionary:
 	var pace: Dictionary = (gm.last_cfg.get("setup", {}) as Dictionary).get("pace", {})
-	RigHero.body = float(pace.get("body", 1.0))
-	RigHero.head = float(pace.get("head", 1.0))
-	far = float(pace.get("far", 1.0))
+	RigHero.body = float(pace.get("body", RigHero.BODY))
+	RigHero.head = float(pace.get("head", RigHero.HEAD))
+	far = float(pace.get("far", FAR))
 	var rh := RigHero.new()
 	rh.setup(h, self, w3)
 	var sc := Color(FOE if h.team != _viewer() else ALLY, 0.75)
@@ -999,7 +1000,7 @@ func _st(n: String) -> Texture2D:
 func tall(h) -> float:
 	return float(TALL.get(str(h.hid), 1.85)) * (RigHero.body if fine != null else 1.0)
 
-const TALL := {"seer": 2.15, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner": 2.15, "harborlight": 2.1, "aegis": 2.0, "rail": 1.95, "breakwater": 1.95, "bedrock": 2.0, "falcon": 2.1, "echo": 2.05}
+const TALL := {"seer": 2.35, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner": 2.15, "harborlight": 2.1, "aegis": 2.0, "rail": 1.95, "breakwater": 1.95, "bedrock": 2.0, "falcon": 2.1, "echo": 2.05, "drift": 2.05}
 const INK := Color(0.08, 0.05, 0.18, 0.94)
 
 func _draw_bars() -> void:

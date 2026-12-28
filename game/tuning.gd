@@ -19,8 +19,9 @@ static func hit_radius(body: float) -> float:
 ## curve and the hero balance stay); half = half the width / the radius of what is being thrown
 static func aim_scale(body: float, half: float) -> float:
 	return (hit_radius(body) + half) / (body + half)
-const MS_MULT := 0.616            # hero move speed: 0.88 × 0.7
-## Trial values of one match (setup "pace", set from the GM panel and sim_cli --pace): 1.0 = the game as it is
+const MS_MULT := 0.708            # hero move speed: 0.88 × 0.7 × 1.15 (D63)
+const HERO_GAP := 1.275           # heroes keep this × the sum of their collision radii apart (0.85 until D63)
+## Trial factors for one match (setup "pace", from the GM panel and sim_cli --pace): 1.0 = the game as it is
 static var ms_k := 1.0            # hero move speed
 static var gap_k := 1.0           # how far heroes keep from each other
 const ATTACK_SPEED_MULT := 4.0    # global hero basic-attack rate
