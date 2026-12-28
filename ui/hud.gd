@@ -588,7 +588,7 @@ func _draw_icon(c: Control, h, r: Rect2, side: Color, a := 1.0) -> void:
 	c.draw_style_box(_dsb(Tok.a(side.lerp(Tok.BG1, 0.72), snappedf(a, 0.1)), ra - 1), r.grow(-2))
 	var tex: Texture2D = h.portrait()
 	if tex != null:
-		c.draw_texture_rect(tex, r.grow(-2), false, Tok.a(Color.WHITE, a))
+		Art.draw_round(c, tex, r.grow(-2), ra - 2, Tok.a(Color.WHITE, a))
 
 ## player name of a hero (falls back to the hero name)
 func _pname(h) -> String:

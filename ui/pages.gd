@@ -62,8 +62,9 @@ static func avatar(path: String, px: int, ring := Tok.LINE) -> PanelContainer:
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
-	p.add_child(pic(path, px - 4))
+	var face := pic(path, px - 4)
+	Art.round_off(face, float(int(px * 0.28) - 2) / float(px - 4))      # the inner edge of the frame
+	p.add_child(face)
 	return p
 
 static func vb(parent: Node, sep := 4) -> VBoxContainer:

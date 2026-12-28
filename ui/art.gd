@@ -14,6 +14,11 @@ static func tex(path: String) -> Texture2D:
 static func hero(hid: String, full := false) -> Texture2D:
 	return tex("res://art/toy/%s_%s.png" % ["full" if full else "hero", hid])
 
+## the map seen from above, in the look that is on
+static func map(mid: String) -> Texture2D:
+	var t := tex("res://art/toy/map_fine_%s.png" % mid) if GameSettings.fine_art else null
+	return t if t != null else tex("res://art/toy/map_%s.png" % mid)
+
 static func status(id: String) -> Texture2D:
 	return tex("res://art/toy/status_%s.png" % id)
 
@@ -40,6 +45,31 @@ static func draw_role(ci: CanvasItem, c: Vector2, r: float, role: String, col: C
 			ci.draw_rect(Rect2(c - Vector2(r, r * 0.33), Vector2(r * 2.0, r * 0.66)), col)
 		_:
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 1.15), c + Vector2(r * 0.62, 0), c + Vector2(0, r * 1.15), c + Vector2(-r * 0.62, 0)]), col)
+
+static var _rm := {}
+
+## cuts a square picture to rounded corners, to sit inside a frame. share = corner radius / side of the picture
+static func round_off(t: CanvasItem, share: float) -> void:
+	var k: int = clampi(int(round(share * 100.0)), 1, 50)
+	if not _rm.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://ui/kit/round.gdshader")
+		m.set_shader_parameter("r", k / 100.0)
+		_rm[k] = m
+	t.material = _rm[k]
+
+## the same for a picture painted inside a _draw call (rad in pixels; rad >= half the side = a disc)
+static func draw_round(ci: CanvasItem, t: Texture2D, r: Rect2, rad: float, col := Color.WHITE) -> void:
+	rad = minf(rad, minf(r.size.x, r.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for q in 4:
+		var c := Vector2(r.end.x - rad if q == 0 or q == 3 else r.position.x + rad, r.end.y - rad if q < 2 else r.position.y + rad)
+		for i in 7:
+			var p := c + Vector2.from_angle(PI * 0.5 * (q + i / 6.0)) * rad
+			pts.append(p)
+			uv.append((p - r.position) / r.size)
+	ci.draw_polygon(pts, PackedColorArray([col]), uv, t)
 
 ## a picture box; the texture keeps its shape
 static func rect(t: Texture2D, size: Vector2) -> TextureRect:

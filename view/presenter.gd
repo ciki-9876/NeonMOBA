@@ -646,9 +646,9 @@ func _draw_minimap() -> void:
 		for b in gm.terrain.brush:
 			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(BRUSH_FILL, 0.5))
 		for pl in gm.terrain.circles:
-			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.7, 0.75, 1.0, 0.9))
+			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
 		for rc in gm.terrain.rects:
-			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), Color(0.7, 0.75, 1.0, 0.9))
+			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
 	# opponents out of sight: where they were last seen, fading (longer with the captain's 意识)
 	if not hd.bc_watch and gm.player != null:
 		var mem: float = float(gm.hands.memory) if gm.hands != null else 4.0

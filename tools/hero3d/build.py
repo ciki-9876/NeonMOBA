@@ -100,7 +100,8 @@ def hero(name):
 
 def prop(name):
     """a thing without bones, painted the same way"""
-    t0 = time.time(); import stage_props as mod
+    t0 = time.time(); import stage_props as mod, mode_props
+    if hasattr(mode_props, name) and not hasattr(mod, name): mod = mode_props
     H = getattr(mod, name)(); kit.cull(H)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob, part = kit.build_object(H, None)

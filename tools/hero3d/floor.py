@@ -18,6 +18,10 @@ def load(mid):
     W = [tuple(map(float, x)) for x in re.findall(rf"Rect2\({num}, {num}, {num}, {num}\)", b)]
     B = [tuple(map(float, x)) for x in re.findall(rf"Vector2\({num}, {num}\), {num}", c)]
     f = 0.01
+    global TRACK, DROPS
+    tk = re.search(r'"track": \[(.*?)\]', s, re.S); half = [tuple(float(v) * f for v in q) for q in re.findall(rf"Vector2\({num}, {num}\)", tk.group(1))] if tk else []
+    TRACK = [(-x, -y) for x, y in half[:0:-1]] + half                    # left gate -> middle -> right gate
+    dr = re.search(r'"drops": \[(.*?)\]', s, re.S); DROPS = [tuple(float(v) * f for v in q) for q in re.findall(rf"Vector2\({num}, {num}\)", dr.group(1))] if dr else []
     return [tuple(v * f for v in q) for q in P], [tuple(v * f for v in q) for q in W], [tuple(v * f for v in q) for q in B]
 
 def noise(f, oct=4, seed=0):
@@ -46,7 +50,7 @@ def main(mid):
     # ---- big square slabs outside, one plain disc in the middle where the fights are
     S = 2.6; cx, row = np.floor(X / S + .5), np.floor(Y / S + .5); fx, fy = np.abs(X / S + .5 - cx - .5) * S, np.abs(Y / S + .5 - row - .5) * S
     h = np.sin(cx * 127.1 + row * 311.7 + 1.0) * 43758.5453; h = h - np.floor(h); joint = 1 - ss(.010, .030, S / 2 - np.maximum(fx, fy))
-    inner = 1 - ss(4.60, 4.62, R); joint = joint * (1 - inner)
+    inner = (1 - ss(4.60, 4.62, R)) * (0 if TRACK else 1); joint = joint * (1 - inner)
     base, disc = hx("5b5c61"), hx("66676c")
     col = (base[None, None] * (1 + (h - .5) * .055)[..., None]) * (1 - inner[..., None]) + disc[None, None] * inner[..., None]; col = col.astype(np.float32)
     s = ss(5.0, 12.0, np.abs(X))[..., None] * .16; col = col * (1 - s) + np.where((X < 0)[..., None], hx("4f7fa8"), hx("a8596a")) * s      # a breath of the side one stands on
@@ -56,16 +60,41 @@ def main(mid):
     wear = 1.0
     # ---- court marks: few, thin, the ring of the middle and the way to it
     def lines(c):
-        c.set_line_width(.07); c.arc(0, 0, 4.62, 0, 7); c.stroke()
+        if not TRACK: c.set_line_width(.07); c.arc(0, 0, 4.62, 0, 7); c.stroke()
         c.set_line_width(.07); c.arc(0, 0, 11.75, 0, 7); c.stroke()
         for sg in (-1, 1): c.set_line_width(.05); c.move_to(0, sg * 4.9); c.line_to(0, sg * 11.6); c.stroke()
-        for q in range(4):                                       # corner brackets on the ring: the only ornament
+        for q in range(0 if TRACK else 4):                       # corner brackets on the ring: the only ornament
             a = math.pi / 4 + q * math.pi / 2; c.set_line_width(.13); c.arc(0, 0, 4.86, a - .16, a + .16); c.stroke()
         for sg in (-1, 1):
             for q in range(2): c.set_line_width(.11); x = sg * (6.6 + q * .45); c.move_to(x + sg * .28, -.44); c.line_to(x, 0); c.line_to(x + sg * .28, .44); c.stroke()
     ln = draw(lines); col = col * (1 - .42 * ln[..., None]) + hx("c9c5b8") * .42 * ln[..., None]
     def emblem(c): star(c, 0, 0, 3.75, .95); c.fill()
-    em = draw(emblem); col = col * (1 - .10 * em[..., None]) + hx("2f3034") * .10 * em[..., None]
+    em = draw(emblem) * (0 if TRACK else 1); col = col * (1 - .10 * em[..., None]) + hx("2f3034") * .10 * em[..., None]
+    if TRACK:                                                     # 推车: the bed of the track, sleepers, two rails, from gate to gate
+        T = np.array(TRACK); seg = np.diff(T, axis=0); at = np.concatenate([[0], np.cumsum(np.hypot(*seg.T))])
+        def side_line(k):                                         # the track moved sideways by k metres
+            d = np.gradient(T, axis=0); d /= np.hypot(*d.T)[:, None]; return T + np.stack([-d[:, 1], d[:, 0]], 1) * k
+        def poly(c, q): c.move_to(*q[0]); [c.line_to(*w) for w in q[1:]]
+        def bed(c): c.set_line_width(1.56); c.set_line_join(cairo.LINE_JOIN_ROUND); poly(c, T); c.stroke()
+        b = draw(bed); col = col * (1 - .62 * b[..., None]) + hx("3a3b40") * .62 * b[..., None]
+        def ties(c):
+            c.set_line_width(.17); m = int(at[-1] / .42)
+            for i in range(m + 1):
+                v = at[-1] * i / m; j = min(np.searchsorted(at, v, "right") - 1, len(seg) - 1); d = seg[j] / np.hypot(*seg[j]); p = T[j] + d * (v - at[j])
+                c.move_to(p[0] - d[1] * .66, p[1] + d[0] * .66); c.line_to(p[0] + d[1] * .66, p[1] - d[0] * .66); c.stroke()
+        b = draw(ties); col = col * (1 - .55 * b[..., None]) + hx("6d6a63") * .55 * b[..., None]
+        for wd, cc, kk in ((.115, "202126", .8), (.060, "b9bac0", .85)):
+            def rails(c, wd=wd):
+                c.set_line_width(wd)
+                for s_ in (-1, 1): poly(c, side_line(.50 * s_)); c.stroke()
+            b = draw(rails); col = col * (1 - kk * b[..., None]) + hx(cc) * kk * b[..., None]
+    for x, y in DROPS:                                            # 乱战: where the supply crate can land, brackets and a small star
+        def pad(c, x=x, y=y):
+            for q in (1, -1):
+                X0, Y0 = x * q, y * q; c.set_line_width(.10)
+                for i in range(4): a = math.pi / 4 + i * math.pi / 2; c.arc(X0, Y0, 1.16, a - .42, a + .42); c.stroke()
+                star(c, X0, Y0, .52, .15); c.fill()
+        b = draw(pad); col = col * (1 - .46 * b[..., None]) + hx("d9b945") * .46 * b[..., None]
     for sg, tc in ((-1, "3a6f9e"), (1, "a04558")):                # the bases: a ring and a star in the colour of the side
         def base_p(c, sg=sg): c.arc(sg * 10, 0, 1.95, 0, 7); c.fill()
         b = draw(base_p); col = col * (1 - .55 * b[..., None]) + hx(tc) * .55 * b[..., None]
@@ -85,7 +114,10 @@ def main(mid):
     occ = np.clip(occ, 0, 1)[..., None]; col = col * (hx("1c1d22") * (1 - occ) + occ)
     # ---- neon inlay
     def neon(c):
-        c.set_line_width(.05); c.arc(0, 0, 4.24, 0, 7); c.stroke()
+        c.set_line_width(.05)
+        if TRACK:
+            for s_ in (-1, 1): q = side_line(.86 * s_); c.move_to(*q[0]); [c.line_to(*w) for w in q[1:]]; c.stroke()
+        else: c.arc(0, 0, 4.24, 0, 7); c.stroke()
         for sg in (-1, 1): c.arc(sg * 10, 0, 2.12, 0, 7); c.stroke()
     ne = draw(neon)
     for x, y, r in P: ne *= ss(r + .05, r + .12, np.hypot(X - x, Y - y))

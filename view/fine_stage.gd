@@ -73,7 +73,10 @@ func build(view) -> void:
 		var ln: float = (rc.size.x if along else rc.size.y) * U
 		_prop("wall", vw.p3(rc.get_center()), 0.0 if along else PI / 2, Vector3(ln / 6.0, 1, (rc.size.y if along else rc.size.x) * U / 0.6), wm)
 	_bushes(t.brush)
-	_core()
+	match str(gm.rounds.obj.id):
+		"cart": vw._cart()
+		"throne": vw._throne()
+		_: _core()
 	_motes(R)
 	for tm in 2:
 		var c: Color = vw.side_col(tm)
@@ -198,6 +201,63 @@ func _core() -> void:
 	vw.core_light.light_cull_mask = 1
 	vw.arena_lights.append(vw.core_light)
 
+## a prop as a node of its own, not placed yet
+func _loose(id: String, glow := 1.5, bright := 0.62) -> Node3D:
+	var n: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	var m := _prop_mat(id)
+	m.set_shader_parameter("glow", glow)
+	m.set_shader_parameter("bright", bright)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = m
+	return n
+
+func _gem_mat() -> ShaderMaterial:
+	gem_m = ShaderMaterial.new()
+	gem_m.shader = preload("res://toy/fine/crystal.gdshader")
+	return gem_m
+
+## 推车: the same children as toy/cart_model.gd (wheel0..3, crystal, flag), so view3d.gd moves both the same way
+func cart() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(_loose("cart"))
+	var i := 0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var w := K.pivot(n, Vector3(0.50 * sx, 0.245, 0.50 * sz), Vector3.ZERO, "wheel%d" % i)
+			var g := _loose("cart_wheel")
+			g.rotation.y = 0.0 if sz < 0.0 else PI        # the flange runs on the inside of the rail
+			w.add_child(g)
+			i += 1
+	var c := K.pivot(n, Vector3(0, 1.22, 0), Vector3.ZERO, "crystal")
+	K.part(c, K.crystal(0.24, 0.44, 0.34, 7), _gem_mat())
+	var f := K.pivot(n, Vector3(-0.66, 1.80, 0), Vector3.ZERO, "flag")
+	K.part(f, K.plate([Vector2(0.0, 0.20), Vector2(-0.66, 0.14), Vector2(-0.48, 0.0), Vector2(-0.66, -0.14), Vector2(0.0, -0.20)], 0.05, 0.02), K.mat(Color.WHITE, {"emit": 0.2}))
+	return n
+
+func gate(col: Color) -> Node3D:
+	var n := Node3D.new()
+	for sz in [-1.0, 1.0]:
+		var p := _loose("gatepost", 1.5, 0.56)
+		p.position = Vector3(0, 0, 0.98 * sz)
+		n.add_child(p)
+		K.part(n, K.crystal(0.12, 0.24, 0.12, 6), K.glow(col, 1.25), Vector3(0, 1.38, 0.98 * sz))
+	K.part(n, K.rbox(Vector3(0.10, 0.03, 1.62), 0.012), K.glow(col, 1.4), Vector3(0, 0.03, 0))
+	for q in 3:
+		K.part(n, K.rbox(Vector3(0.09, 0.02, 1.2 - 0.3 * q), 0.008), K.glow(col, 0.8 - 0.15 * q), Vector3(0.24 + 0.22 * q, 0.025, 0))
+	return n
+
+func throne() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(_loose("throne", 1.2, 0.66))
+	var st := K.pivot(n, Vector3(0, 1.10, -0.235), Vector3.ZERO, "star")
+	K.part(st, K.plate(K.star_poly(5, 0.17, 0.075), 0.05, 0.015), K.glow(Color("fff0b0"), 1.15))
+	return n
+
+func crate() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(_loose("crate", 1.2, 0.66))
+	return n
+
 ## petals and sparks that drift through the light
 func _motes(R: float) -> void:
 	motes = GPUParticles3D.new()
@@ -260,7 +320,10 @@ func step(d: float) -> void:
 	for m in crowd_m:
 		m.set_shader_parameter("t", tt)
 		m.set_shader_parameter("hype", 0.22 + 0.78 * hype)
-	gem_m.set_shader_parameter("t", tt)
+	if gem_m != null:
+		gem_m.set_shader_parameter("t", tt)
+	if gem == null:                      # 推车、乱战: what stands in the middle is moved by view3d.gd
+		return
 	var ow: float = gm.rounds.obj.progress(0) - gm.rounds.obj.progress(1)
 	var own := Color("ffd23c")           # nobody's: the yellow of the interface = "here is something to do"
 	if absf(ow) > 0.02:

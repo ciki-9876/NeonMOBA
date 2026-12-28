@@ -944,6 +944,7 @@ func _build_cg() -> void:
 	cg_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cg_face.custom_minimum_size = Vector2(168, 168)
 	cg_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	Art.round_off(cg_face, 0.12)
 	h.add_child(cg_face)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1155,6 +1156,7 @@ func _chat_line(b: Dictionary) -> void:
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.custom_minimum_size = Vector2(40, 40)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		Art.round_off(face, 0.28)
 		if mine:
 			var pad := Control.new()
 			pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL

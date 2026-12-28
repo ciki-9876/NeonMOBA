@@ -15,6 +15,7 @@ mkdir -p art/m3 art/toy
 for s in faces scenes; do [ -d "$OUT/$s" ] && cp "$OUT/$s"/*.png art/m3/; done
 if [ -z "$*" ] || [[ " $* " == *" maps "* ]]; then
   eval $RUN ${GODOT:-godot} --rendering-driver vulkan --audio-driver Dummy --fixed-fps 60 --path . --script res://toy/shot_maps.gd -- --out "$OUT/maps" | grep -E "ERROR|^ok"
+  eval $RUN ${GODOT:-godot} --rendering-driver vulkan --audio-driver Dummy --fixed-fps 60 --path . --script res://toy/shot_maps.gd -- --fine --out "$OUT/maps" | grep -E "ERROR|^ok"
   cp "$OUT/maps"/*.png art/toy/
 fi
 for s in heroes icons; do [ -d "$OUT/$s/toy" ] && cp "$OUT/$s/toy"/*.png art/toy/; [ -d "$OUT/$s/m3" ] && cp "$OUT/$s/m3"/*.png art/m3/; done

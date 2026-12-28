@@ -356,7 +356,7 @@ func _cart() -> void:
 	q.material_override = core_mat
 	q.position.y = 0.024
 	core_node.add_child(q)
-	cart_n = CartModel.cart()
+	cart_n = fine.cart() if fine != null else CartModel.cart()
 	core_node.add_child(cart_n)
 	cart_flag = K.mat(Color.WHITE, {"emit": 0.35}).duplicate()
 	for mi in cart_n.get_node("flag").get_children():
@@ -369,7 +369,7 @@ func _cart() -> void:
 	cart_s = 0.0
 	# the bed of the track, then its lamps: they take the colour of the side that is ahead, up to the cart
 	var bed := K.mat(Color("4a4390"), {"rim": 0.0, "line": 0.0})
-	for i in range(1, o.pts.size()):
+	for i in range(1, o.pts.size() if fine == null else 1):      # painted on the ground in the new look
 		var a: Vector2 = o.pts[i - 1]
 		var b: Vector2 = o.pts[i]
 		var seg := K.part(arena, K.rbox(Vector3(a.distance_to(b) * U + 0.05, 0.02, 0.62), 0.008), bed, p3((a + b) * 0.5, 0.008))
@@ -378,13 +378,13 @@ func _cart() -> void:
 	cart_lamps = MultiMesh.new()
 	cart_lamps.transform_format = MultiMesh.TRANSFORM_3D
 	cart_lamps.use_colors = true
-	cart_lamps.mesh = K.rbox(Vector3(0.07, 0.035, 0.50), 0.015)
+	cart_lamps.mesh = K.rbox(Vector3(0.07, 0.035, 0.50) if fine == null else Vector3(0.06, 0.03, 0.30), 0.015)
 	cart_lamps.instance_count = LAMPS
 	for i in LAMPS:
 		var v: float = lerpf(-o.length, o.length, float(i) / float(LAMPS - 1))
 		var dv: Vector2 = o.point(v + 4.0) - o.point(v - 4.0)
 		cart_lamps.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -dv.angle()), p3(o.point(v), 0.03)))
-		cart_lamps.set_instance_color(i, Color(0.55, 0.50, 0.85))
+		cart_lamps.set_instance_color(i, _lamp_off())
 	var li := MultiMeshInstance3D.new()
 	li.multimesh = cart_lamps
 	li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -395,10 +395,13 @@ func _cart() -> void:
 	arena.add_child(li)
 	for tm in 2:
 		var e: float = -o.length if tm == 0 else o.length
-		var gt := CartModel.gate(side_col(tm))
+		var gt := fine.gate(side_col(tm)) if fine != null else CartModel.gate(side_col(tm))
 		gt.position = p3(o.point(e))
 		gt.rotation.y = -(o.point(0.99 * e) - o.point(e)).angle()
 		arena.add_child(gt)
+
+func _lamp_off() -> Color:
+	return Color(0.55, 0.50, 0.85) if fine == null else Color(0.30, 0.27, 0.17)
 
 func _sync_cart(d: float) -> void:
 	var o = gm.rounds.obj
@@ -412,10 +415,10 @@ func _sync_cart(d: float) -> void:
 		(cart_n.get_node("wheel%d" % i) as Node3D).rotation.z = -cart_way
 	var cr := cart_n.get_node("crystal") as Node3D
 	cr.rotation.y = tt * 0.9
-	cr.position.y = 1.12 + sin(tt * 1.7) * 0.05
+	cr.position.y = (1.12 if fine == null else 1.24) + sin(tt * 1.7) * 0.05
 	(cart_n.get_node("flag") as Node3D).rotation.y = sin(tt * 3.4) * 0.22
 	var who: int = o.pushing
-	var c := Color(0.80, 0.78, 1.0)
+	var c := Color(0.80, 0.78, 1.0) if fine == null else Color("ffd23c")      # nobody's = yellow, like the core
 	if who == 2:
 		c = TokW.WARN
 	elif who >= 0:
@@ -424,14 +427,16 @@ func _sync_cart(d: float) -> void:
 	core_mat.set_shader_parameter("t", tt if o.is_open() else 0.0)
 	core_mat.set_shader_parameter("k", (o.heading() * (1.0 if who == 0 else -1.0)).angle())
 	core_mat.set_shader_parameter("k2", 1.0 if who == 0 or who == 1 else 0.0)
-	core_mat.set_shader_parameter("boost", 1.5)
+	core_mat.set_shader_parameter("boost", 1.5 if fine == null else 1.05)
+	if fine != null:
+		fine.gem_m.set_shader_parameter("own", c)
 	cart_flag.set_shader_parameter("base", c)
 	cart_flag.set_shader_parameter("emit_col", c)
 	var lead: int = o.ahead()
 	for i in LAMPS:
 		var v: float = lerpf(-o.length, o.length, float(i) / float(LAMPS - 1))
 		var on: bool = lead >= 0 and v * o.s >= 0.0 and absf(v) <= absf(o.s)
-		cart_lamps.set_instance_color(i, side_col(lead).lightened(0.1) if on else Color(0.55, 0.50, 0.85))
+		cart_lamps.set_instance_color(i, side_col(lead).lightened(0.1) if on else _lamp_off())
 
 ## 乱战: the throne in its circle (the two arcs around it are the points, full at 30), the crown over the one who wears it,
 ## the supply crate with its parachute and the ring where it lands
@@ -456,14 +461,14 @@ func _throne() -> void:
 	q.material_override = core_mat
 	q.position.y = 0.022
 	core_node.add_child(q)
-	throne_n = ThroneModel.throne()
+	throne_n = fine.throne() if fine != null else ThroneModel.throne()
 	core_node.add_child(throne_n)
 	core_light = St.omni(w3, Vector3(0, 2.3, 0.9), Color("ffd98a"), 1.3, 5.0)
 	core_light.light_cull_mask = 1
 	arena_lights.append(core_light)
 	crown_n = ThroneModel.crown()
 	arena.add_child(crown_n)
-	crate_n = ThroneModel.crate()
+	crate_n = fine.crate() if fine != null else ThroneModel.crate()
 	arena.add_child(crate_n)
 	chute_n = ThroneModel.chute()
 	crate_n.add_child(chute_n)
@@ -485,7 +490,7 @@ func _sync_throne(d: float) -> void:
 	core_mat.set_shader_parameter("t", tt if o.is_open() else 0.0)
 	core_mat.set_shader_parameter("k", o.progress(_viewer()))
 	core_mat.set_shader_parameter("k2", o.progress(1 - _viewer()))
-	core_mat.set_shader_parameter("boost", 1.6 if o.is_open() else 0.9)
+	core_mat.set_shader_parameter("boost", (1.6 if o.is_open() else 0.9) * (1.0 if fine == null else 0.70))
 	(throne_n.get_node("star") as Node3D).rotation.z = sin(tt * 1.3) * 0.25
 	# the crown
 	var c = o.crown

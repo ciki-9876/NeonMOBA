@@ -130,6 +130,8 @@ static func hero_portrait(gm: Node, hid: String, box: float, row := 0) -> Contro
 	tr.size = Vector2(tw * k, th * k)
 	tr.position = Vector2(roundf((box - tw * k) * 0.5), roundf((box - th * k) * 0.5))
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if box < 100.0:
+		Art.round_off(tr, 0.18)
 	holder.add_child(tr)
 	return holder
 

@@ -252,7 +252,7 @@ func _slash(parent: Control, x: float, y: float, w: float, h: float) -> void:
 func _map_thumb(parent: Control, mid: String, x: float, y: float, w: float, h: float, dim := false) -> void:
 	var def: Dictionary = Maps.MAPS.get(mid, {})
 	_paint(parent, x, y, w, h, func(n: Control) -> void:
-		var pic: Texture2D = Art.tex("res://art/toy/map_%s.png" % mid)
+		var pic: Texture2D = Art.map(mid)
 		if pic != null:                  # the 3D arena from above (toy/shot_maps.gd); the drawing below is the fallback
 			var q: float = minf(w, h)
 			n.draw_texture_rect(pic, Rect2((w - q) * 0.5, (h - q) * 0.5, q, q), false)
@@ -336,6 +336,8 @@ func _portrait(parent: Control, hid: String, x: float, y: float, w: float, h: fl
 	tr.position = Vector2(roundf(x + (w - tw * k) * 0.5), roundf(y + (h - th * k) * 0.5))
 	tr.modulate = tint
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if minf(w, h) < 90.0:                               # a bust is cut off at the shoulders: follow the corners of its box
+		Art.round_off(tr, (minf(Tok.RADIUS, (w + 4.0) * 0.28) - 2.0) / w)
 	parent.add_child(tr)
 	return tr
 

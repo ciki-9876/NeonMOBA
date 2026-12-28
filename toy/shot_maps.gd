@@ -13,6 +13,7 @@ func _initialize() -> void:
 			out = a[k + 1]
 	DirAccess.make_dir_recursive_absolute(out)
 	GameSettings.path = "user://settings_maps.cfg"
+	GameSettings.fine_art = a.has("--fine")      # the new look: map_fine_<id>.png
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 
@@ -59,6 +60,6 @@ func _process(_d: float) -> bool:
 					var c := im.get_pixel(x, y)
 					c.a = clampf(137.5 - r, 0.0, 1.0)
 					im.set_pixel(x, y, c)
-		im.save_png(out.path_join("map_%s.png" % Maps.ORDER[i]))
+		im.save_png(out.path_join("map_%s%s.png" % ["fine_" if GameSettings.fine_art else "", Maps.ORDER[i]]))
 		print("ok ", Maps.ORDER[i])
 	return false

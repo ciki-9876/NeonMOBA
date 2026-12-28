@@ -253,7 +253,7 @@ func _face(o: Control, h, at: Vector2, r: float, ring: Color, a := 1.0) -> void:
 	o.draw_circle(at, r, Tok.a(ring.lerp(Tok.BG0, 0.7), a))
 	var tex: Texture2D = h.portrait()
 	if tex != null:
-		o.draw_texture_rect(tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, a))
+		Art.draw_round(o, tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), r, Color(1, 1, 1, a))
 
 func _draw_mem() -> void:
 	if _rw == null or _rw.past.is_empty():

@@ -521,7 +521,7 @@ func _rune(box: Control, p: Dictionary, anim: bool) -> void:
 		h.size = Vector2(box.size.x, 52)
 		h.tooltip_text = "招牌能力「%s」：%s\n熟练度到 90（大师）后，他用%s时生效。" % [RunesDB.SIGNATURES[sg]["name"], RunesDB.SIGNATURES[sg]["desc"], HeroesDB.HEROES[hid]["name"]]
 		box.add_child(h)
-		P.pic(h, pg.HERO_FACE % hid, Rect2(0, 0, 52, 52))
+		Art.round_off(P.pic(h, pg.HERO_FACE % hid, Rect2(0, 0, 52, 52)), 0.24)
 		P.text(h, "%s「%s」" % [HeroesDB.HEROES[hid]["short"], RunesDB.SIGNATURES[sg]["name"]], 16, P.KEY if on else P.SUB, Vector2(64, 2))
 		P.gauge(h, Rect2(64, 34, box.size.x - 130, 8), pr / 90.0, P.KEY if on else Tok.CYAN, 0.2)
 		P.text(h, "已生效" if on else "%d / 90" % int(pr), 14, P.TXT, Vector2(box.size.x - 60, 27), 60, HORIZONTAL_ALIGNMENT_RIGHT)

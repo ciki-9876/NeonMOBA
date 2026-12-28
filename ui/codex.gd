@@ -270,7 +270,7 @@ class MapThumb extends Control:
 	func _draw() -> void:
 		var w: float = size.x
 		var h: float = size.y
-		var pic: Texture2D = Art.tex("res://art/toy/map_%s.png" % mid)
+		var pic: Texture2D = Art.map(mid)
 		if pic != null:
 			var q: float = minf(w, h)
 			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -382,6 +382,7 @@ func _face(pid: String, box: float) -> Control:
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Art.round_off(tr, 0.18)
 	holder.add_child(tr)
 	return holder
 
