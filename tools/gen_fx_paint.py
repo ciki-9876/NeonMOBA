@@ -127,6 +127,48 @@ def main():
         wd = (.055 if i % 2 == 0 else .040) * np.clip(1 - q / L, 0, 1) ** 1.5; d = np.maximum(d, np.where((q > 0) & (q < L), sm(1.0, .45, np.abs(p) / np.maximum(wd, 1e-5)), 0))
     save("hit", np.clip(d + sm(.17, .08, RR), 0, 1), np.clip(1 - RR, 0, 1), np.clip(sm(.75, 0, RR) ** 2 * .9 + cv2.GaussianBlur(d, (0, 0), 9) * .6, 0, 1))
 
+    # 11 the ice of 霜铠: a snow crystal, six arms with branches, frost between them
+    c = Canvas()
+    for i in range(6):
+        a = i * math.pi / 3 + math.pi / 6; ca, sa = math.cos(a), math.sin(a)
+        c.brush(line(.06 * ca, .06 * sa, .96 * ca, .96 * sa), taper(.062), 16, .12, 700 + i, .95, 60)
+        for j, (r0, L) in enumerate(((.30, .24), (.50, .30), (.70, .18))):
+            for s in (-1, 1): b_ = a + s * math.pi / 3.2; c.brush(line(r0 * ca, r0 * sa, r0 * ca + L * math.cos(b_), r0 * sa + L * math.sin(b_)), taper(.042), 10, .16, 720 + i * 9 + j * 2 + s, .9, 30)
+        c.brush(arc(.955, a - .40, a + .40), spindle(.030, .4), 9, .30, 790 + i, .85, 40)
+    g = c.get(); ice = np.abs(np.sin(AA * 9 + 3 * fbm(S, 71, 5))) ** 8 * sm(.15, .5, RR) * (1 - sm(.80, .95, RR)); save("flake", np.clip(g * (1.15 - .30 * RR) + .26 * (1 - sm(.55, .96, RR)) * fbm(S, 72, 12) + .30 * ice + sm(.12, .05, RR), 0, 1), np.clip(1 - RR * .8 + .5 * (fbm(S, 76) - .5), 0, 1))
+
+    # 12 the fire of 烬星 on the ground: tongues that whirl outwards from a white heart
+    c = Canvas()
+    for ring, (n, r0, r1, w0) in enumerate(((13, .22, .97, .115), (11, .12, .66, .100), (8, .04, .40, .080))):
+        for i in range(n):
+            a = 2 * math.pi * (i + rng.random() * .5) / n; L = r1 * (.82 + .18 * rng.random()); tw = .75 + .35 * rng.random()
+            c.brush((lambda a, L, tw, r0: (lambda t: ((r0 + (L - r0) * t) * np.cos(a + tw * t ** 1.4), (r0 + (L - r0) * t) * np.sin(a + tw * t ** 1.4))))(a, L, tw, r0), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t * .90 + .10, 0, 1)) ** .8 * (1 - .4 * t)))(w0), 20, .20, 800 + ring * 40 + i, .72, 60)
+    g = c.get(); save("fire", np.clip(g * (1.25 - .75 * RR) + .75 * sm(.42, .06, RR + .16 * (fbm(S, 81) - .5)), 0, 1), np.clip(1 - RR * .75 + .6 * (fbm(S, 86) - .5), 0, 1))
+
+    # 13 a standing flame: tongues from one root
+    c = Canvas()
+    for i, (x0, h, w0, lean) in enumerate(((-.34, 1.05, .13, -.20), (.34, 1.10, .13, .22), (-.17, 1.50, .16, .10), (.20, 1.42, .16, -.12), (.0, 1.86, .20, .05), (-.48, .70, .09, -.16), (.50, .66, .09, .16))):
+        c.brush((lambda x0, h, lean: (lambda t: (x0 * (.30 + .95 * np.sin(np.pi * np.clip(t * .85, 0, 1))) + lean * np.sin(t * 5.0) * .7, .92 - h * t)))(x0, h, lean), (lambda q: (lambda t: q * np.sin(np.pi * np.clip(t * .80 + .20, 0, 1)) ** .9))(w0), 30, .12, 900 + i, .80, 70)
+    g = c.get(); save("flame", np.clip(g * (.62 + .50 * sm(-.7, .9, Y)) + .35 * sm(.5, 0, np.hypot(X * 1.5, (Y - .45))), 0, 1), np.clip(.1 + .8 * (1 - (Y + 1) / 2) * -1 + .8 + .4 * (fbm(S, 96) - .5), 0, 1))
+
+    # 14 the whirlpool of 潮歌: four arms that run in, foam on their backs
+    c = Canvas()
+    for i in range(5):
+        a = 2 * math.pi * i / 5
+        sp = lambda a, r1, tw: (lambda t: ((r1 * (1 - t) ** .85 + .05) * np.cos(a + tw * t), (r1 * (1 - t) ** .85 + .05) * np.sin(a + tw * t)))
+        c.brush(sp(a, .90, 3.3), lambda t: .120 * np.sin(np.pi * np.clip(t * .92 + .08, 0, 1)) ** .7 * (1 - .55 * t), 26, .28, 1000 + i, .62, 120)
+        c.brush(sp(a + .20, .93, 3.2), lambda t: .026 * np.sin(np.pi * np.clip(t + .02, 0, 1)) ** .5, 7, .20, 1020 + i, 1.0, 120)
+    g = c.get(); save("swirl", np.clip(g * (1.0 - .25 * RR) + np.exp(-((RR - .93) / .018) ** 2) * .55 * fbm(S, 101, 20) * 1.6, 0, 1), np.clip(.2 + .6 * RR + .5 * (fbm(S, 106) - .5), 0, 1))
+
+    # 15 water thrown up: a crown of splashes
+    c = Canvas()
+    for i in range(13):
+        x0 = -.62 + 1.24 * i / 12; h = (1.55 - 1.05 * abs(x0) * 1.2) * (1.0 if i % 2 == 0 else .72); out = x0 * .62
+        c.brush((lambda x0, h, out: (lambda t: (x0 * .72 + out * t ** 1.3, .80 - h * (1.9 * t - .9 * t * t) / 1.0)))(x0, h, out), (lambda q: (lambda t: q * (1 - t) ** .55 * (1 - .25 * np.sin(t * 9)) + .004))(.085), 14, .20, 1100 + i, .85, 50)
+        ex, ey = x0 * .72 + out, .80 - h; c.c.set_source_rgba(1, 1, 1, 1); c.c.arc(ex * 1.03, ey - .05, .028 + .014 * (i % 3), 0, 7); c.c.fill()
+    c.brush(arc(.60, math.pi, 0, 0, .80), lambda t: .0 * t + .001, 2, .9, 1130, .1, 10)
+    g = c.get(); save("splash", np.clip(g * (.75 + .35 * sm(.8, -.6, Y)), 0, 1), np.clip(.9 - .7 * (1 - (Y + 1) / 2) + .4 * (fbm(S, 116) - .5), 0, 1))
+
     # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
     sheet = np.zeros((S, S, 3), np.float32); q = S // 2
     for i in range(4):
@@ -137,8 +179,8 @@ def main():
         al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
         sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
     cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
-    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke"]
+    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash"]
     T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
-    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:])]))
+    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:])]))
 
 if __name__ == "__main__": main()

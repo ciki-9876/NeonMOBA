@@ -104,6 +104,7 @@ def add(arm):
     idle = [R.pose("idle", 24 * i / 12) for i in range(13)]
     run = [R.pose("run", 19 * i / 19) for i in range(20)]
     at = lambda seq: (lambda u: seq[int(round(u * (len(seq) - 1))) % len(seq)])
+    R_len = lambda a: bpy.data.actions[a].frame_range[1]
     guard = R.pose("block", 10); low = R.pose("big_idle", 6)
 
     # ================================================= 铁壁
@@ -230,6 +231,113 @@ def add(arm):
     write(R, "lumen_win", [(0, ls), (0.16, r0), (0.32, v0), (0.52, v1), (0.70, v0), (0.90, v1), (1.20, v2), (1.42, v3), (1.64, v2), (1.86, v3), (2.08, v2), (2.5, ls)], {1: "out", 2: "snap"})
     p1 = cp(ls); R.turn(p1, "head", y=-7, x=-3); p2 = cp(p1); R.shift(p2, z=0.012); R.turn(p2, "head", y=3, x=2); R.turn(p2, "upperarm.l", x=-5)
     write(R, "lumen_pose", [(0, p1), (1.2, p2), (2.4, p1)])
+
+
+    # ================================================= 霜铠
+    big = [R.pose("big_idle", i * R_len("big_idle") / 12) for i in range(13)]
+    def fi(P, u):                                              # wide stance, both hands on the hammer, slow heavy breath
+        b = S(u * TAU); R.shift(P, z=-0.050 + 0.012 * b); R.turn(P, "spine", x=5 + 1.8 * b, z=-6); R.turn(P, "head", x=-4 - 1.4 * b, z=8 + 2 * S(u * TAU * .5 + .4) * 0)
+    layer(R, "frost_idle", at(idle), at(big), 24, fi, 2.2)
+    def frn(P, u):                                             # a lumbering run: the hammer swings low beside him
+        s_ = S(u * TAU); R.turn(P, "spine", x=13, z=-10 + 7 * s_, y=6 * s_); R.turn(P, "head", x=-10, z=10 - 5 * s_); R.shift(P, z=-0.03 + 0.055 * abs(s_))
+    layer(R, "frost_run", at(run), at(big), 19, frn, 0.90)
+    fs = cp(big[0]); fi(fs, 0.0)
+    BA = LA + RA
+    def two(P, up, fore, tip):                                 # right arm leads, the left hand stays on the pole
+        R.arm_to(P, "r", up, fore, tip); M = R.mats(P); t = Vector(tip).normalized(); h = M["handslot.r"].to_translation() - t * 0.30; s_ = M["upperarm.l"].to_translation(); d = (h - s_); L_ = min(d.length, .50)
+        e = s_ + d * .5 + Vector((.25, .05, -.12)).normalized() * math.sqrt(max(0.004, .0676 - (L_ * .5) ** 2)); R.aim(P, "upperarm.l", e - s_)
+        M = R.mats(P); w = M["lowerarm.l"].to_translation(); R.aim(P, "lowerarm.l", h - w); return P
+    # right click: the hammer comes down in front and the ice runs away from it (0.20)
+    w0 = cp(fs); R.shift(w0, z=0.05, y=0.04); R.turn(w0, "spine", x=-16, z=-4); R.turn(w0, "head", x=-6, z=4); two(w0, (-.50, -.30, .82), (.20, .10, .97), (.10, .85, .52))
+    w1 = cp(fs); R.shift(w1, z=-0.17, y=-0.10); R.turn(w1, "hips", x=8); R.turn(w1, "spine", x=30, z=4); R.turn(w1, "head", x=-24, z=-2); two(w1, (-.35, -.72, -.60), (.25, -.72, -.64), (.10, -.93, -.24))
+    w2 = cp(w1); R.shift(w2, z=0.02); R.turn(w2, "spine", x=-4)
+    write(R, "frost_w", [(0, fs), (0.12, w0), (0.20, w1), (0.42, w2), (0.80, fs)], {1: "out", 2: "in", 3: "out", 4: "io"})
+    # Q: he sets the hammer upright before him and braces behind it
+    q0 = cp(fs); R.shift(q0, z=0.03); R.turn(q0, "spine", x=-8); two(q0, (-.55, -.60, .20), (.45, -.60, .55), (.02, -.05, 1.0))
+    q1 = cp(fs); R.shift(q1, z=-0.17, y=0.05); R.turn(q1, "spine", x=14); R.turn(q1, "head", x=-12, z=-4); two(q1, (-.55, -.62, -.42), (.55, -.70, .20), (.0, -.04, 1.0))
+    q2 = cp(q1); R.turn(q2, "head", x=-6); R.shift(q2, z=0.015)
+    write(R, "frost_q", [(0, fs), (0.08, q0), (0.16, q1), (0.52, q2), (0.85, fs)], {1: "out", 2: "snap", 3: "lin"})
+    # R: up on his toes, the hammer over his head, then everything into the ground (0.30)
+    r0 = cp(fs); R.shift(r0, z=-0.12); R.turn(r0, "spine", x=16, z=-30); R.turn(r0, "head", x=-8, z=26); two(r0, (-.75, .30, -.55), (-.20, .55, -.55), (-.30, .70, -.60))
+    r1 = cp(fs); R.shift(r1, z=0.16); R.turn(r1, "spine", x=-24); R.turn(r1, "head", x=-14); two(r1, (-.30, -.20, .93), (.20, .10, .97), (.05, .45, .89))
+    for s_ in "lr": R.turn(r1, "foot." + s_, x=34)
+    r2 = cp(fs); R.shift(r2, z=-0.24, y=-0.08); R.turn(r2, "hips", x=10); R.turn(r2, "spine", x=36); R.turn(r2, "head", x=-20); two(r2, (-.30, -.76, -.58), (.22, -.70, -.68), (.05, -.97, -.16))
+    r3 = cp(r2); R.shift(r3, z=0.03); R.turn(r3, "spine", x=-6); R.turn(r3, "head", x=-8)
+    write(R, "frost_r", [(0, fs), (0.09, r0), (0.21, r1), (0.30, r2), (0.72, r3), (1.20, fs)], {1: "out", 2: "out", 3: "in", 4: "out", 5: "io"})
+    # win: the hammer goes to the sky, comes down, he leans on it
+    v0 = cp(r1); v1 = cp(v0); R.shift(v1, z=-0.10); v2 = cp(q1); R.shift(v2, z=0.15); R.turn(v2, "spine", x=-12); R.turn(v2, "head", x=6); v3 = cp(v2); R.turn(v3, "head", x=-12)
+    write(R, "frost_win", [(0, fs), (0.18, r0), (0.36, v0), (0.56, v1), (0.76, v0), (1.10, v2), (1.45, v3), (1.75, v2), (2.3, fs)], {1: "out", 2: "snap"})
+    p1 = cp(v2); p2 = cp(p1); R.shift(p2, z=0.012); R.turn(p2, "head", z=8, x=-3); write(R, "frost_pose", [(0, p1), (1.3, p2), (2.6, p1)])
+
+    # ================================================= 烬星
+    est = cp(idle[0]); R.arm_to(est, "r", (-.62, -.30, -.72), (-.22, -.88, .42), (-.05, -.70, .72)); R.arm_to(est, "l", (.80, .28, -.52), (-.55, -.40, -.72))
+    def ei(P, u):                                              # hip out, the fire dancing over his open hand
+        b = S(u * TAU); R.shift(P, x=0.035, z=0.004 + 0.009 * b); R.turn(P, "hips", y=4); R.turn(P, "spine", x=-3 + 1.2 * b, y=-7, z=8); R.turn(P, "head", x=1 - 1.2 * b, y=6, z=-6); R.turn(P, "upperarm.r", x=-3 * S(u * TAU + .8))
+    def eib(u): return mix(cp(idle[int(round(u * 12)) % 13]), est, 1.0, BA)
+    layer(R, "ember_idle", at(idle), eib, 24, ei, 1.8)
+    def er(P, u):                                              # quick and leaning, the fire trails behind the hand
+        s_ = S(u * TAU); R.turn(P, "spine", x=18, z=5 * s_); R.turn(P, "head", x=-16, z=-5 * s_); R.shift(P, z=-0.01 + 0.035 * abs(s_))
+        R.arm_to(P, "r", (-.72, .42, -.50), (-.50, .52, -.45 + .15 * s_), (-.42, .72, .30)); R.arm_to(P, "l", (.45, .30 + .40 * s_, -.80), (.25, -.45, -.40 + .35 * s_))
+    layer(R, "ember_run", at(run), at(run), 19, er, 0.70)
+    es = cp(eib(0.0)); ei(es, 0.0)
+    a0 = cp(es); R.shift(a0, y=0.06, z=-0.03); R.turn(a0, "spine", x=-9, z=-34); R.turn(a0, "head", x=4, z=32); R.arm_to(a0, "r", (-.72, .62, .22), (-.35, .30, .88), (-.20, .35, .90)); R.arm_to(a0, "l", (.35, -.85, -.10), (.10, -.95, .12))
+    a1 = cp(es); R.shift(a1, y=-0.09, z=-0.07); R.turn(a1, "spine", x=16, z=34); R.turn(a1, "head", x=-12, z=-32); R.arm_to(a1, "r", (-.16, -.97, -.08), (.08, -.99, -.02), (.05, -.80, .55)); R.arm_to(a1, "l", (.72, .58, -.35), (.60, .55, -.40))
+    a2 = cp(a1); R.turn(a2, "spine", z=8, x=3); R.turn(a2, "lowerarm.r", x=10)
+    write(R, "ember_atk", [(0, es), (0.15, a0), (0.25, a1), (0.40, a2), (0.72, es)], {1: "out", 2: "in", 3: "out"})
+    def ch(u):                                                 # holds the fire back with both hands while it grows
+        j = 0.7 * S(u * TAU * 3); P = cp(es); R.shift(P, y=0.07, z=-0.11); R.turn(P, "spine", x=6 + j, z=-32); R.turn(P, "head", x=-6, z=30 - j)
+        R.arm_to(P, "r", (-.55, .52, -.55), (-.05, -.55, .42 + .02 * j), (.10, -.55, .80)); R.arm_to(P, "l", (.20, -.72, -.45), (-.72, -.20, .30), None); return P
+    write(R, "ember_charge", [(i / 8 * .6, ch(i / 8)) for i in range(9)])
+    f1 = cp(es); R.shift(f1, y=-0.16, z=-0.12); R.turn(f1, "hips", x=6); R.turn(f1, "spine", x=22, z=30); R.turn(f1, "head", x=-18, z=-28); R.arm_to(f1, "r", (-.12, -.98, -.02), (.04, -.99, .04), (.0, -.82, .55)); R.arm_to(f1, "l", (.10, -.96, -.10), (-.10, -.98, .05))
+    f2 = cp(f1); R.shift(f2, y=0.07, z=0.03); R.turn(f2, "spine", x=-12); R.turn(f2, "upperarm.r", x=-14); R.turn(f2, "upperarm.l", x=-14)
+    write(R, "ember_w", [(0, ch(0)), (0.06, f1), (0.16, f2), (0.36, f2), (0.66, es)], {1: "snap", 2: "out", 3: "lin"})
+    g0 = cp(es); R.shift(g0, z=-0.06); R.turn(g0, "spine", x=10, z=-14); R.turn(g0, "head", x=6, z=10); R.arm_to(g0, "r", (-.55, .10, -.80), (-.10, -.60, .10), (-.1, -.7, .6)); R.arm_to(g0, "l", (.55, .10, -.80), (.10, -.60, .10))
+    g1 = cp(es); R.shift(g1, z=0.09); R.turn(g1, "spine", x=-14); R.turn(g1, "head", x=-6); R.arm_to(g1, "r", (-.62, -.32, .72), (-.10, -.35, .92), (.0, -.45, .88)); R.arm_to(g1, "l", (.62, -.32, .72), (.10, -.35, .92))
+    g2 = cp(g1); R.turn(g2, "spine", x=6)
+    write(R, "ember_q", [(0, es), (0.13, g0), (0.25, g1), (0.48, g2), (0.82, es)], {1: "out", 2: "in", 3: "lin"})
+    # R: he points at the sky, takes hold of the star, and tears it down
+    m0 = cp(es); R.shift(m0, z=0.10); R.turn(m0, "spine", x=-20, z=-10); R.turn(m0, "head", x=-26); R.arm_to(m0, "r", (-.30, -.12, .95), (.05, -.08, .99), (.0, -.10, 1.0)); R.arm_to(m0, "l", (.80, .30, -.50), (.60, .10, -.70))
+    m1 = cp(m0); R.turn(m1, "head", x=-3); R.shift(m1, z=0.02)
+    m2 = cp(es); R.shift(m2, z=-0.17, y=-0.08); R.turn(m2, "hips", x=8); R.turn(m2, "spine", x=30, z=22); R.turn(m2, "head", x=-26, z=-20); R.arm_to(m2, "r", (-.22, -.82, -.52), (.15, -.72, -.65), (.1, -.72, -.60)); R.arm_to(m2, "l", (.72, .62, -.10), (.55, .70, .15))
+    write(R, "ember_r", [(0, es), (0.12, g0), (0.26, m0), (0.62, m1), (0.78, m2), (1.10, m2), (1.45, es)], {1: "out", 2: "snap", 3: "lin", 4: "in", 5: "lin"})
+    b0 = cp(m0); b1 = cp(b0); R.shift(b1, z=-0.09); b2 = cp(es); R.turn(b2, "spine", x=-6, z=6); R.arm_to(b2, "r", (-.60, -.55, .25), (-.05, -.55, .80), (.0, -.4, .9)); R.turn(b2, "head", x=-6, y=-6); b3 = cp(b2); R.turn(b3, "wrist.r", x=-16); R.turn(b3, "head", y=10)
+    write(R, "ember_win", [(0, es), (0.14, g0), (0.30, b0), (0.50, b1), (0.70, b0), (1.05, b2), (1.35, b3), (1.65, b2), (1.95, b3), (2.5, es)], {1: "out", 2: "snap"})
+    p1 = cp(b2); R.shift(p1, x=.03); p2 = cp(p1); R.shift(p2, z=0.012); R.turn(p2, "head", y=-5, x=3); R.turn(p2, "wrist.r", x=-8); write(R, "ember_pose", [(0, p1), (1.0, p2), (2.0, p1)])
+
+    # ================================================= 潮歌
+    tst = cp(idle[0]); st(tst, (-.80, -.12, -.58), (-.44, -.76, .14), (-.20, -.10, 1.0)); R.arm_to(tst, "l", (.62, -.10, -.78), (.30, -.62, .55))
+    def ti(P, u):                                              # sways like weed in slow water
+        b = S(u * TAU); c_ = math.cos(u * TAU); R.shift(P, x=0.022 * b, z=0.008 + 0.010 * c_); R.turn(P, "hips", y=3 * b); R.turn(P, "spine", x=-2, y=-4.5 * b, z=5); R.turn(P, "head", x=1.5 * c_, y=5 * b, z=-4); R.turn(P, "upperarm.l", y=-6 * b, x=-4 * c_)
+    def tib(u): return mix(cp(idle[int(round(u * 12)) % 13]), tst, 1.0, BA)
+    layer(R, "tide_idle", at(idle), tib, 24, ti, 2.8)
+    def trn(P, u):                                             # skips, arms open like a swimmer
+        s_ = S(u * TAU); R.turn(P, "spine", x=9, z=5 * s_, y=3 * s_); R.turn(P, "head", x=-8, z=-5 * s_); R.shift(P, z=0.045 * abs(s_) + .01)
+        st(P, (-.72, .10, -.66), (-.52, -.55, .0 + .10 * s_), (-.42, -.20, .88)); R.arm_to(P, "l", (.80, .22 * s_, -.42), (.62, -.30, -.10 + .25 * s_))
+    layer(R, "tide_run", at(run), at(run), 19, trn, 0.76)
+    ts = cp(tib(0.0)); ti(ts, 0.0)
+    a0 = cp(ts); R.shift(a0, y=0.05); R.turn(a0, "spine", x=-6, z=-28, y=-6); R.turn(a0, "head", z=26); st(a0, (-.80, .45, .05), (-.55, .10, .80), (-.55, .35, .74)); R.arm_to(a0, "l", (.35, -.80, -.30), (.05, -.90, .30))
+    a1 = cp(ts); R.shift(a1, y=-0.07, z=-0.05); R.turn(a1, "spine", x=12, z=28, y=4); R.turn(a1, "head", x=-8, z=-26); st(a1, (-.25, -.92, -.05), (.10, -.99, .04), (.22, -.78, .58)); R.arm_to(a1, "l", (.80, .45, -.20), (.70, .35, .20))
+    a2 = cp(a1); R.turn(a2, "spine", z=7)
+    write(R, "tide_atk", [(0, ts), (0.17, a0), (0.28, a1), (0.42, a2), (0.76, ts)], {1: "out", 2: "in", 3: "out"})
+    w0 = cp(ts); R.shift(w0, z=-0.08); R.turn(w0, "spine", x=14, z=14); R.turn(w0, "head", x=10, z=-8); R.arm_to(w0, "l", (.35, -.60, -.70), (-.10, -.80, -.45)); st(w0, (-.72, .10, -.68), (-.40, -.62, .10), (-.25, -.05, 1.0))
+    w1 = cp(ts); R.shift(w1, z=0.07, y=-0.03); R.turn(w1, "spine", x=-9, z=-14); R.turn(w1, "head", x=-12, z=10); R.arm_to(w1, "l", (.42, -.62, .66), (.10, -.35, .93)); st(w1, (-.80, .20, -.45), (-.50, -.40, .30), (-.40, .10, .92))
+    w2 = cp(w1); R.turn(w2, "lowerarm.l", x=-10, y=6); R.shift(w2, z=-.02)
+    write(R, "tide_w", [(0, ts), (0.08, w0), (0.17, w1), (0.46, w2), (0.80, ts)], {1: "out", 2: "snap", 3: "lin"})
+    # Q: the staff stirs the sea in front of her
+    def stir(a, dn):
+        P = cp(ts); R.shift(P, z=-0.05 * dn, y=-0.03 * dn); R.turn(P, "spine", x=12 * dn, z=12 * S(a)); R.turn(P, "head", x=-6 * dn, z=-10 * S(a)); st(P, (-.30 + .18 * S(a), -.78, -.35), (.05 + .25 * S(a), -.90, -.10 + .20 * math.cos(a)), (.32 * S(a), -.80, .20 + .42 * math.cos(a)))
+        R.arm_to(P, "l", (.70, -.35 * dn, .10), (.45, -.55, .55)); return P
+    write(R, "tide_q", [(0, ts), (0.09, stir(-1.2, .6))] + [(0.09 + .085 * (i + 1), stir(-1.2 + (i + 1) * 1.10, 1)) for i in range(6)] + [(0.95, ts)], {i: "lin" for i in range(2, 8)})
+    # R: she gathers the water low, turns once, and throws the wave out of both arms (0.30)
+    r0 = cp(ts); R.shift(r0, z=-0.17); R.turn(r0, "spine", x=24, z=30); R.turn(r0, "head", x=6, z=-20); R.arm_to(r0, "l", (.35, -.60, -.72), (-.45, -.70, -.40)); st(r0, (-.10, -.75, -.60), (.55, -.60, -.20), (.70, -.30, .62))
+    def wave(k):
+        P = cp(ts); R.shift(P, z=0.14 + .03 * k); R.turn(P, "spine", x=-16 - 2 * k, z=-6); R.turn(P, "head", x=-18, y=4 * k); R.arm_to(P, "l", (.86, -.10, .42 + .08 * k), (.70, -.10, .70)); st(P, (-.86, -.10, .42 + .08 * k), (-.62, -.05, .78), (-.55, .05, .83))
+        for s_ in "lr": R.turn(P, "foot." + s_, x=32)
+        return P
+    write(R, "tide_r", [(0, ts), (0.17, r0), (0.32, wave(0)), (0.58, wave(1)), (0.84, wave(0)), (1.06, wave(1)), (1.40, ts)], {1: "out", 2: "snap"})
+    v0 = wave(0); v1 = cp(v0); R.shift(v1, z=-0.16); v2 = cp(ts); R.arm_to(v2, "l", (.72, -.30, .35), (.25, -.30, .92)); R.turn(v2, "head", y=-10); v3 = cp(v2); R.arm_to(v3, "l", (.72, -.30, .35), (.75, -.20, .62)); R.turn(v3, "head", y=14); R.turn(v3, "hips", y=5)
+    write(R, "tide_win", [(0, ts), (0.16, r0), (0.32, v0), (0.52, v1), (0.70, v0), (0.90, v1), (1.20, v2), (1.44, v3), (1.68, v2), (1.92, v3), (2.4, ts)], {1: "out", 2: "snap"})
+    p1 = cp(ts); R.turn(p1, "head", y=-8, x=-3); R.turn(p1, "hips", y=3); p2 = cp(p1); R.shift(p2, z=0.012, x=-.012); R.turn(p2, "head", y=9); R.turn(p2, "spine", y=3); write(R, "tide_pose", [(0, p1), (1.4, p2), (2.8, p1)])
 
     # ================================================= the players (战队页): one way of standing for each kind of person, and one gesture
     HIP_R = ((-.86, .30, -.42), (.52, -.42, -.74)); HIP_L = ((.86, .30, -.42), (-.52, -.42, -.74))

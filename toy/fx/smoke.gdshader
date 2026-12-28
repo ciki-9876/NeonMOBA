@@ -30,7 +30,7 @@ void vertex() {
 	float an = yaw + (r.x - 0.5) * 2.0 * min(cone, 3.14159);
 	float rr = spread * mix(sqrt(r.y), 0.80 + 0.20 * r.y, hollow) * g;
 	float sz = size * mix(0.7, 1.25, r.z) * (0.45 + 0.75 * g) * on;
-	vec3 p = vec3(cos(an) * rr, sz * 0.30 + up * r.w * g + up * 0.4 * kk, sin(an) * rr);
+	vec3 p = vec3(cos(an) * rr, sz * 0.44 + up * r.w * g + up * 0.4 * kk, sin(an) * rr);
 	float q = r.z * 6.28 + (r.w - 0.5) * kk * 1.4;
 	q = (r.z - 0.5) * 0.9 + (r.w - 0.5) * kk * 0.9;
 	vec2 v = vec2(VERTEX.x * cos(q) - VERTEX.y * sin(q), VERTEX.x * sin(q) + VERTEX.y * cos(q)) * sz;
@@ -40,8 +40,8 @@ void vertex() {
 void fragment() {
 	vec3 s = texture(tex, (UV * 0.98 + 0.01 + cell) * 0.5).rgb;
 	float cut = smoothstep(0.15, 1.0, kk);
-	float al = s.b * smoothstep(cut - 0.05, cut + 0.18, s.g) * dens * (1.0 - smoothstep(0.7, 1.0, kk));
-	vec3 c = mix(c2, c1, smoothstep(0.15, 0.55, s.r));
-	c = mix(c, c0, smoothstep(0.55, 0.95, s.r) * 0.8);
+	float al = s.r * smoothstep(cut - 0.05, cut + 0.18, s.g) * dens * (1.0 - smoothstep(0.7, 1.0, kk));
+	vec3 c = mix(c2, c1, smoothstep(0.15, 0.55, s.b));
+	c = mix(c, c0, smoothstep(0.55, 0.95, s.b) * 0.8);
 	ALBEDO = c; ALPHA = al;
 }

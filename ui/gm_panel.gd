@@ -496,12 +496,13 @@ func _sample(what: String) -> void:
 		"fight", "watch":
 			var prof := []
 			var a := ["blade", "aegis", "lumen"]
+			var b := ["ember", "frost", "tide"]          # the other three with a new figure
 			for side in 2:
 				var l := []
 				for i in 3:
-					l.append(Profiles.make([["我", "队友甲", "队友乙"], ["对手甲", "对手乙", "对手丙"]][side][i], 14, {a[i]: 70.0}, {}))
+					l.append(Profiles.make([["我", "队友甲", "队友乙"], ["对手甲", "对手乙", "对手丙"]][side][i], 14, {(a if side == 0 else b)[i]: 70.0}, {}))
 				prof.append(l)
-			_launch(a, a.duplicate(), {"map": "core_pillars", "profiles": prof, "runes": [{}, {}]})
+			_launch(a, b, {"map": "core_pillars", "profiles": prof, "runes": [{}, {}]})
 			if what == "watch":
 				app.gm.set_autopilot(true)
 		"team":

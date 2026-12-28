@@ -492,7 +492,7 @@ func _feed(text: String, col: Color) -> void:
 	tw.tween_callback(l.queue_free)
 
 func _flash(c: Color) -> void:
-	flash_rect.color = c if skin == null else Color(c, c.a * 0.55)      # on the dark ground of the new look it counts double
+	flash_rect.color = c if skin == null else Color(c, c.a * 0.38)      # on the dark ground of the new look it counts double
 
 func toast(text: String, col := Color.WHITE, dur := 4.0) -> void:
 	var l := _label(16, col, HORIZONTAL_ALIGNMENT_LEFT)

@@ -75,6 +75,9 @@ def anime(iris, iris2, lash, white="fbf7ff"):
 
 if __name__ == "__main__":
     cells(visor(rgb("6fe6ff"), rgb("f2feff")), "aegis")
+    cells(visor(rgb("9ff0ff"), rgb("ffffff")), "frost")
+    cells(anime("e0541c", "ffc64a", "4a1a14"), "ember")
+    cells(anime("1386b8", "7ff0e4", "123a5c"), "tide")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
     import players

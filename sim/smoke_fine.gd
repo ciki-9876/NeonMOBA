@@ -33,7 +33,7 @@ func _process(_d: float) -> bool:
 	var gm = main.gm
 	if f == 3:
 		main.mnu.menu_root.visible = false
-		gm._start_rounds(["blade", "aegis", "lumen"], ["lumen", "blade", "aegis"], 1, 777, {"human": false, "map": "core_pillars"})
+		gm._start_rounds(["blade", "aegis", "lumen"], ["ember", "frost", "tide"], 1, 777, {"human": false, "map": "core_pillars"})
 		Engine.time_scale = 5.0
 	if f < 4:
 		return false
