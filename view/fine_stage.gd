@@ -31,8 +31,9 @@ static func _prop_mat(id: String) -> ShaderMaterial:
 	m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
 	m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
 	m.set_shader_parameter("glow", 1.5)
-	m.set_shader_parameter("bright", 0.66)
-	m.set_shader_parameter("shade", Color(0.52, 0.45, 0.82))
+	m.set_shader_parameter("bright", 0.56)
+	m.set_shader_parameter("stone", 1.0)
+	m.set_shader_parameter("shade", Color(0.50, 0.51, 0.58))
 	return m
 
 func _prop(id: String, p: Vector3, rot := 0.0, sc := Vector3.ONE, mat: ShaderMaterial = null) -> Node3D:
@@ -65,7 +66,7 @@ func build(view) -> void:
 	for i in t.circles.size():
 		var pl: Array = t.circles[i]
 		_prop("pillar", vw.p3(pl[0]), 0.4 * i, Vector3.ONE * (float(pl[1]) * U / 0.62), pm)
-		vw.arena_lights.append(St.omni(vw.w3, vw.p3(pl[0], 1.7), Color("b48cff"), 0.55, 2.6))
+		vw.arena_lights.append(St.omni(vw.w3, vw.p3(pl[0], 1.7), Color("ffe6b0"), 0.30, 2.4))
 	var wm := _prop_mat("wall")
 	for rc in t.rects:
 		var along: bool = rc.size.x >= rc.size.y
@@ -82,8 +83,8 @@ func build(view) -> void:
 
 ## the edge of the platform: pale stone, a dark step, a line of light in the colour of the side
 func _rim(R: float) -> void:
-	var stone := K.mat(Color("8f83bd"), {"rim": 0.25, "line": 0.0, "shade": Color(0.55, 0.48, 0.84)})
-	var dark := K.mat(Color("453d86"), {"rim": 0.2, "line": 0.0})
+	var stone := K.mat(Color("77787e"), {"rim": 0.15, "line": 0.0, "shade": Color(0.50, 0.51, 0.58)})
+	var dark := K.mat(Color("2a2b30"), {"rim": 0.1, "line": 0.0})
 	K.part(arena, K.lathe([Vector2(R + 0.40, 0.0), Vector2(R + 0.44, 0.13), Vector2(R + 0.52, 0.17), Vector2(R + 0.98, 0.17), Vector2(R + 1.06, 0.11), Vector2(R + 1.06, -0.12)], 96), stone)
 	K.part(arena, K.lathe([Vector2(R + 1.06, -0.10), Vector2(R + 1.22, -0.16), Vector2(R + 1.10, -0.9), Vector2(R + 0.6, -2.4)], 96), dark)
 	for tm in 2:
@@ -99,7 +100,7 @@ func _rim(R: float) -> void:
 		stud.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a + PI / 2), Vector3(cos(a) * (R + 0.75), 0.17, sin(a) * (R + 0.75))))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = stud
-	mi.material_override = K.mat(Color("c9964a"), {"rim": 0.2, "gloss": 0.5, "line": 0.0})
+	mi.material_override = K.mat(Color("b39a4e"), {"rim": 0.2, "gloss": 0.5, "line": 0.0})
 	arena.add_child(mi)
 
 func _crowd(R: float) -> void:
@@ -117,7 +118,7 @@ func _crowd(R: float) -> void:
 func _bushes(list: Array) -> void:
 	leaf_m = []
 	var blade := K.loft([Vector3(0, 0, 0), Vector3(0.02, 0.20, 0.03), Vector3(0.05, 0.42, 0.10), Vector3(0.12, 0.60, 0.24)], [Vector2(0.055, 0.012), Vector2(0.115, 0.014), Vector2(0.085, 0.010), Vector2(0.004, 0.004)], 4, Vector3(0, 0, 1), 3, false)
-	var pal := [[Color("145050"), Color("2f9c74"), Color("9fe07a")], [Color("17594f"), Color("43b57c"), Color("d2f08a")], [Color("123f4c"), Color("2a8a78"), Color("7cd69a")]]
+	var pal := [[Color("16302a"), Color("2c6e52"), Color("7fb064")], [Color("1a352c"), Color("38805a"), Color("9cbc6e")], [Color("142b2a"), Color("286354"), Color("68a47a")]]
 	for q in 3:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://toy/fine/leaf.gdshader")
@@ -152,14 +153,14 @@ func _bushes(list: Array) -> void:
 		var fm := MultiMesh.new()
 		fm.transform_format = MultiMesh.TRANSFORM_3D
 		fm.mesh = flower
-		fm.instance_count = int(r * 7.0)
+		fm.instance_count = int(r * 3.0)
 		for i in fm.instance_count:
 			var a2: float = rg.randf() * TAU
 			var d2: float = sqrt(rg.randf()) * r * 0.9
 			fm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rg.randf_range(0.8, 1.3)), p + Vector3(cos(a2) * d2, rg.randf_range(0.50, 0.68), sin(a2) * d2)))
 		var fi := MultiMeshInstance3D.new()
 		fi.multimesh = fm
-		fi.material_override = K.mat(Color("ffb3d1") if bi % 2 == 0 else Color("fff0a8"), {"rim": 0.3, "line": 0.0, "emit": 0.25})
+		fi.material_override = K.mat(Color("e8dfc0"), {"rim": 0.2, "line": 0.0, "emit": 0.10})
 		arena.add_child(fi)
 
 func _core() -> void:
@@ -170,7 +171,7 @@ func _core() -> void:
 	q.mesh = vw._quad(r * 2.0 * 1.06)
 	vw.core_mat = vw._area_mat(2, vw.side_col(0), r)
 	vw.core_mat.set_shader_parameter("col2", vw.side_col(1))
-	vw.core_mat.set_shader_parameter("boost", 1.35)
+	vw.core_mat.set_shader_parameter("boost", 1.10)
 	q.material_override = vw.core_mat
 	q.position.y = 0.032
 	cn.add_child(q)
@@ -188,19 +189,19 @@ func _core() -> void:
 	rings = []
 	for k in 2:
 		var rg := K.pivot(cn, Vector3(0, 1.75, 0))
-		var rm := K.part(rg, K.torus(0.86 + 0.16 * k, 0.026, 56, 8, 0.0, TAU * 0.82), K.mat(Color("ffcf7a"), {"gloss": 0.9, "emit": 0.35, "line": 0.0, "rim": 0.6}))
+		var rm := K.part(rg, K.torus(0.86 + 0.16 * k, 0.026, 56, 8, 0.0, TAU * 0.82), K.mat(Color("ffd84a"), {"gloss": 0.9, "emit": 0.35, "line": 0.0, "rim": 0.6}))
 		rm.layers = 2
 		rings.append(rg)
-	vw.core_beam = K.part(cn, K.lathe([Vector2(0.50, 6.0), Vector2(0.62, 0.0)], 32), K.add_glow(Color(0.62, 0.50, 1.0, 0.075), 1.0))
+	vw.core_beam = K.part(cn, K.lathe([Vector2(0.50, 6.0), Vector2(0.62, 0.0)], 32), K.add_glow(Color(1.0, 0.86, 0.42, 0.016), 1.0))
 	vw.core_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	vw.core_light = St.omni(vw.w3, vw.p3(gm.rounds.obj.pos(), 1.7), Color("b9a0ff"), 1.1, 4.6)
+	vw.core_light = St.omni(vw.w3, vw.p3(gm.rounds.obj.pos(), 1.7), Color("ffe08a"), 0.7, 4.6)
 	vw.core_light.light_cull_mask = 1
 	vw.arena_lights.append(vw.core_light)
 
 ## petals and sparks that drift through the light
 func _motes(R: float) -> void:
 	motes = GPUParticles3D.new()
-	motes.amount = 90
+	motes.amount = 36
 	motes.lifetime = 9.0
 	motes.preprocess = 9.0
 	motes.visibility_aabb = AABB(Vector3(-R, -1, -R), Vector3(R * 2, 6, R * 2))
@@ -234,7 +235,7 @@ func _motes(R: float) -> void:
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.vertex_color_use_as_albedo = true
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mm.albedo_color = Color("ffc9de")
+	mm.albedo_color = Color(0.86, 0.84, 0.78, 0.55)
 	mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	motes.material_override = mm
 	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -261,7 +262,7 @@ func step(d: float) -> void:
 		m.set_shader_parameter("hype", 0.22 + 0.78 * hype)
 	gem_m.set_shader_parameter("t", tt)
 	var ow: float = gm.rounds.obj.progress(0) - gm.rounds.obj.progress(1)
-	var own := Color("b88fff")
+	var own := Color("ffd23c")           # nobody's: the yellow of the interface = "here is something to do"
 	if absf(ow) > 0.02:
 		own = own.lerp(vw.side_col(0 if ow > 0 else 1), clampf(absf(ow) * 1.6, 0.0, 0.85))
 	gem_m.set_shader_parameter("own", own)

@@ -725,6 +725,8 @@ func refresh() -> void:
 		"finance": pg.finance_page(body)
 		"people": pg.people_page(body, on_phone)
 	_autosave()
+	if hd.app != null and hd.app.feel != null:
+		hd.app.feel.page(("phone/" if on_phone else "pc/") + tab, body, (shell.phone if on_phone else shell.pc)["win" if not on_phone else "root"])
 	if tab == "schedule":
 		_hub_actions()
 	if on_phone:

@@ -551,6 +551,8 @@ func set_desktop_info(date: String, stage: String, hint: String) -> void:
 ## tray: money (with the weekly net in the tooltip), pending count on the bell, the date
 func set_tray(money: int, net: int, pending: int, date: String) -> void:
 	tray_money.text = "资金 %s" % _thousands(money)
+	if hd.app != null and hd.app.feel != null:
+		hd.app.feel.cash(money, tray_money)
 	tray_money.add_theme_color_override("font_color", Tok.T1 if money >= 0 else Tok.LOSE)
 	tray_money.tooltip_text = "每周净收入 %+d" % net
 	bell_badge.text = str(pending)

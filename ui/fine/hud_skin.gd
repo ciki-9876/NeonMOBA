@@ -25,6 +25,22 @@ var press := {"w": 0.0, "q": 0.0, "e": 0.0, "r": 0.0}
 var face: Texture2D
 var face_id := ""
 var tt := 0.0
+var bits: Array = []             # sparks on the dock {p, v, t, life, s, col}
+var sheen := {"w": 9.0, "q": 9.0, "e": 9.0, "r": 9.0}      # seconds since the skill came back: a band of light runs over the tile
+var kick := {"w": 9.0, "q": 9.0, "e": 9.0, "r": 9.0}       # seconds since it was cast
+var no := {"w": 0.0, "q": 0.0, "e": 0.0, "r": 0.0}         # it was asked for and refused: red, shaking
+var jolt := 0.0                  # the bar shakes
+var was_hp := -1.0
+var mend := 0.0
+var was_gold := -1.0
+var was_ult := true
+var was_score := [0, 0]
+var score_t := [9.0, 9.0]
+var was_sec := -1
+var tick := 0.0
+var danger: ColorRect            # the red edge of the screen when life is low
+var stamp_box: Control
+var rng := RandomNumberGenerator.new()
 
 func recolor() -> void:
 	plate = P.s("plate")
@@ -53,6 +69,19 @@ func attach(hud) -> void:
 	hd._place(dock, Control.PRESET_CENTER_BOTTOM, -262, -150, 524, 140)
 	hd.hud.add_child(dock)
 	hd.hud.move_child(dock, hd.hero_bar.get_index() + 1)
+	danger = ColorRect.new()
+	danger.set_anchors_preset(Control.PRESET_FULL_RECT)
+	danger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	danger.material = hd.flash_rect.material
+	danger.color = Color(0.85, 0.02, 0.08, 0.0)
+	hd.hud.add_child(danger)
+	hd.hud.move_child(danger, 0)
+	stamp_box = Control.new()
+	stamp_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	stamp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hd.hud.add_child(stamp_box)
+	was_hp = -1.0
+	was_gold = -1.0
 	hd.hero_bar.self_modulate.a = 0.0
 	hd.hero_bar.get_child(0).modulate.a = 0.0
 	hd.hold_lbl.reparent(hd.hud)
@@ -63,6 +92,8 @@ func attach(hud) -> void:
 
 func detach() -> void:
 	dock.queue_free()
+	danger.queue_free()
+	stamp_box.queue_free()
 	floor_shade.queue_free()
 	hd.hero_bar.self_modulate.a = 1.0
 	hd.hero_bar.get_child(0).modulate.a = 1.0
@@ -81,11 +112,13 @@ func step(d: float) -> void:
 	var p = gm.player
 	if p == null:
 		return
+	var live: bool = gm.rounds == null or gm.rounds.phase == "live"
 	dock.visible = hd.hero_bar.visible
 	var k: float = clampf(p.hp / p.max_hp, 0.0, 1.0)
 	if chip > k + 0.002:
 		if chip - k > 0.01 and hurt <= 0.0:
 			hurt = 1.0
+			jolt = clampf((chip - k) * 5.0, 0.35, 1.0)
 		chip = maxf(k, chip - d * (0.15 + (chip - k) * 2.0))
 	else:
 		chip = k
@@ -95,12 +128,179 @@ func step(d: float) -> void:
 		var cd: float = float(p.cds.get(s, 0.0)) if on else 0.0
 		if cd <= 0.0 and float(cd_was.get(s, 0.0)) > 0.0:
 			ready_t[s] = 1.0
+			sheen[s] = 0.0
+			if live and s != "r":
+				_sfx("ui_ready", {"w": 0.94, "q": 1.0, "e": 1.12}[s], -17.0)
 		if cd > float(cd_was.get(s, 0.0)) + 0.5:
 			press[s] = 1.0
+			kick[s] = 0.0
+			_sparks(_tile_rect(s).get_center() + Vector2(0, -20), 22 if s == "r" else 11, 260.0 if s == "r" else 170.0)
 		cd_was[s] = cd
 		ready_t[s] = maxf(0.0, float(ready_t.get(s, 0.0)) - d * 2.2)
 		press[s] = maxf(0.0, float(press.get(s, 0.0)) - d * 5.0)
+		sheen[s] = float(sheen[s]) + d
+		kick[s] = float(kick[s]) + d
+		no[s] = maxf(0.0, float(no[s]) - d * 2.8)
+	jolt = maxf(0.0, jolt - d * 3.2)
+	mend = maxf(0.0, mend - d * 1.8)
+	# life came back in one go
+	if was_hp >= 0.0 and p.hp > was_hp + p.max_hp * 0.035:
+		mend = 1.0
+	was_hp = p.hp
+	# the ultimate: a burst when it comes back, embers while it waits
+	var ult: bool = p.sdef["r"]["type"] != "passive" and float(p.cds.get("r", 0.0)) <= 0.0 and p.mana >= p.sv("r", "mana") and not p.dead
+	if ult and not was_ult and live:
+		_sparks(_tile_rect("r").get_center(), 30, 300.0)
+		_sfx("ui_ult", 1.0, -8.0)
+		_pop("大招就绪", Vector2(_tile_rect("r").get_center().x, -8), P.FLAME, 20)
+	was_ult = ult
+	if ult and rng.randf() < d * 16.0:
+		var r := _tile_rect("r")
+		bits.append({"p": Vector2(rng.randf_range(r.position.x, r.end.x), r.end.y - 4.0), "v": Vector2(rng.randf_range(-12, 12), rng.randf_range(-120, -60)), "t": 0.0, "life": rng.randf_range(0.5, 1.0), "s": rng.randf_range(2.0, 4.0), "col": P.FLAME, "g": 0.0})
+	# money
+	if was_gold >= 0.0 and p.gold >= was_gold + 20.0 and live:
+		_coin(int(p.gold - was_gold))
+	was_gold = p.gold
+	for q in bits:
+		q["t"] += d
+		q["v"] = (q["v"] as Vector2) * exp(-3.4 * d) + Vector2(0, float(q["g"]) * d)
+		q["p"] += q["v"] * d
+	bits = bits.filter(func(q): return q["t"] < q["life"])
+	for q in pops:
+		q["t"] += d
+	pops = pops.filter(func(q): return q["t"] < 1.2)
+	# the clock of the last ten seconds, the score
+	var rd = gm.rounds
+	if rd != null:
+		var sec := int(ceil(rd.time_left()))
+		tick = maxf(0.0, tick - d * 3.0)
+		if sec != was_sec and sec <= 10 and sec > 0 and rd.phase == "live":
+			tick = 1.0
+			_sfx("ui_tick", 1.0 + (10 - sec) * 0.03, -9.0)
+		was_sec = sec
+		for tm in 2:
+			score_t[tm] = float(score_t[tm]) + d
+			if int(rd.score[tm]) != int(was_score[tm]):
+				if int(rd.score[tm]) > int(was_score[tm]):
+					score_t[tm] = 0.0
+				was_score[tm] = int(rd.score[tm])
+		hd.top_bar.queue_redraw()
+	# low life: the edge of the screen beats like a heart
+	var beat: float = pow(maxf(0.0, sin(tt * 6.6)), 6.0) + 0.6 * pow(maxf(0.0, sin(tt * 6.6 - 1.1)), 6.0)
+	danger.color.a = 0.0 if p.dead or k >= 0.32 or k <= 0.0 or not live else (0.32 - k) / 0.32 * 0.26 + 0.17 * beat
 	dock.queue_redraw()
+
+const TILES := {"w": 0, "q": 1, "e": 2, "r": 3}
+func _tile_rect(s: String) -> Rect2:
+	var i: int = TILES[s]
+	return Rect2(106 + i * 103 + (4 if s != "r" else -2), 56, 66 if s != "r" else 76, 66 if s != "r" else 76)
+
+func _sfx(n: String, pitch: float, vol: float) -> void:
+	if gm.vw != null and M.ok() and gm.vw.SND.has(n):
+		gm.sfx_origin = Vector2.INF
+		gm.vw.sfx(n, pitch, vol, 0.05)
+
+func _sparks(at: Vector2, n: int, v: float, col := Color.TRANSPARENT) -> void:
+	if not M.ok():
+		return
+	for i in n:
+		var a := rng.randf_range(-PI * 0.95, -PI * 0.05)
+		bits.append({"p": at + Vector2(rng.randf_range(-22, 22), 0), "v": Vector2.from_angle(a) * rng.randf_range(0.35, 1.0) * v, "t": 0.0, "life": rng.randf_range(0.28, 0.62), "s": rng.randf_range(3.0, 6.5),
+			"col": (P.FLAME if i % 3 else Color.WHITE) if col.a <= 0.0 else col, "g": 420.0})
+
+var pops: Array = []             # words on the dock {p, t, text, col, size}
+func _pop(text: String, at: Vector2, col: Color, size: int) -> void:
+	pops.append({"p": at, "t": 0.0, "text": text, "col": col, "size": size})
+
+## money: the sum jumps, what came in flies up from it
+func _coin(n: int) -> void:
+	var l: Label = hd.shp.gold_lbl
+	if l == null or not l.is_visible_in_tree() or not M.ok():
+		return
+	l.pivot_offset = l.size * 0.5
+	l.scale = Vector2.ONE * 1.35
+	l.create_tween().tween_property(l, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if hd.app != null and hd.app.feel != null:
+		var c := l.get_global_rect().get_center()
+		hd.app.feel.word(c + Vector2(0, -34), "+%d" % n, P.FLAME)
+		hd.app.feel.burst(c, false)
+	_sfx("ui_coin", 1.0, -13.0)
+
+## a key that cannot answer: its tile turns red and shakes its head
+func refuse(s: String) -> void:
+	if no.has(s):
+		no[s] = 1.0
+
+## somebody went down. By one's own hand: a stamp in the upper half of the screen, bigger with every one in a row
+func downed(k, v) -> void:
+	if gm.player == null or hd.bc_watch or not M.ok():
+		return
+	if k != gm.player:
+		if v == gm.player:
+			jolt = 1.0
+		return
+	for c in stamp_box.get_children():
+		c.queue_free()
+	var n: int = maxi(1, int(k.streak))
+	var big: float = minf(0.80 + 0.08 * (n - 1), 1.1)
+	var box := Control.new()
+	box.position = Vector2(0, 498)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp_box.add_child(box)
+	var cut := P.brush(box, Rect2(-260, -14, 520, 30), P.FLAME, "under")
+	cut.rotation = -0.10
+	cut.pivot_offset = Vector2(260, 15)
+	var band := P.brush(box, Rect2(-150, -44, 300, 86), Color(plate, 0.96), "band")
+	band.rotation = -0.05
+	band.pivot_offset = Vector2(150, 43)
+	var w := P.text(box, "击倒" if n < 2 else "%d 连击倒" % n, 46, P.FLAME, Vector2(-200, -37), 400, HORIZONTAL_ALIGNMENT_CENTER, true)
+	w.size = Vector2(400, 64)
+	var sub := P.text(box, str(v.display_name()), 16, OVER, Vector2(-200, 40), 400, HORIZONTAL_ALIGNMENT_CENTER)
+	sub.add_theme_constant_override("outline_size", 6)
+	sub.add_theme_color_override("font_outline_color", Color(INK, 0.9))
+	box.scale = Vector2.ONE * big
+	cut.scale.x = 0.0
+	cut.create_tween().tween_property(cut, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	band.scale = Vector2(1.5, 0.0)
+	band.create_tween().tween_property(band, "scale", Vector2.ONE, 0.16).set_delay(0.03).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	w.pivot_offset = Vector2(200, 32)
+	w.scale = Vector2.ONE * 2.6
+	w.modulate.a = 0.0
+	var tw := w.create_tween().set_parallel()
+	tw.tween_property(w, "modulate:a", 1.0, 0.06).set_delay(0.05)
+	tw.tween_property(w, "scale", Vector2.ONE, 0.15).set_delay(0.05).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	var at: Vector2 = box.get_global_transform().origin
+	stamp_box.get_tree().create_timer(0.20).timeout.connect(func() -> void:
+		if is_instance_valid(box) and hd.app != null and hd.app.feel != null:
+			hd.app.feel.burst(at, true)
+			_sfx("ui_stamp", minf(1.0 + 0.06 * (n - 1), 1.3), -6.0)
+			var q := box.create_tween()
+			for i in 5:
+				q.tween_property(box, "position", Vector2(rng.randf_range(-6, 6), 498 + rng.randf_range(-5, 5)) * Vector2(1.0 - i * 0.18, 1.0), 0.022)
+			q.tween_property(box, "position", Vector2(0, 498), 0.03))
+	var out := box.create_tween()
+	out.tween_interval(1.25)
+	out.tween_property(box, "modulate:a", 0.0, 0.18)
+	out.parallel().tween_property(box, "scale", Vector2(big * 1.25, big * 0.7), 0.18).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	out.tween_callback(box.queue_free)
+
+## slanted stripes that run inside a slanted bar
+static func stripes(c: CanvasItem, r: Rect2, col: Color, t: float, step_px := 16.0, lean := 0.35) -> void:
+	var o: float = r.size.y * lean
+	var x: float = r.position.x - step_px + fposmod(t, step_px)
+	while x < r.end.x - o:
+		var a: float = maxf(x, r.position.x)
+		var b: float = minf(x + step_px * 0.5, r.end.x - o)
+		if b > a + 0.5:
+			c.draw_colored_polygon(PackedVector2Array([Vector2(a + o, r.position.y), Vector2(b + o, r.position.y), Vector2(b, r.end.y), Vector2(a, r.end.y)]), col)
+		x += step_px
+
+## a plate of black metal: lighter above, a hair of light along the upper edge
+static func metal(c: CanvasItem, pts: PackedVector2Array, col: Color, y0: float, y1: float) -> void:
+	var cs := PackedColorArray()
+	for p in pts:
+		cs.append(col.lerp(Color(1, 1, 1, col.a), 0.13 * (1.0 - clampf((p.y - y0) / maxf(1.0, y1 - y0), 0.0, 1.0))))
+	c.draw_polygon(pts, cs)
 
 static func disc(c: CanvasItem, at: Vector2, r: float, tex: Texture2D, uv0 := Vector2.ZERO, uv1 := Vector2.ONE, col := Color.WHITE) -> void:
 	var pts := PackedVector2Array()
@@ -125,13 +325,18 @@ func _dock(c: Control) -> void:
 		face_id = str(p.hid)
 		face = load(Result.face(face_id))
 	# portrait
+	var sh := Vector2(sin(tt * 71.0), cos(tt * 93.0)) * 7.0 * jolt * jolt
+	c.draw_set_transform(sh)
 	var at := Vector2(52, 82 + 3.0 * sin(hurt * PI))
 	var rc: Color = Tok.role_color(p.role())
 	c.draw_circle(at + Vector2(0, 3), 55.0, Color(INK, 0.6))
 	c.draw_circle(at, 55.0, plate.lerp(Color.WHITE, 0.6 * hurt))
 	c.draw_circle(at, 52.0, rc.darkened(0.05).lerp(Color.WHITE, 0.6 * hurt))
 	c.draw_circle(at, 49.0, rc.darkened(0.62))
+	c.draw_arc(at, 55.5, -PI * 0.95, -PI * 0.05, 30, Color(1, 1, 1, 0.30), 1.6, true)
 	disc(c, at + Vector2(0, 0), 49.0, face, Vector2(0.02, 0.0), Vector2(0.98, 0.96))
+	if hurt > 0.0:
+		c.draw_circle(at, 49.0, Color(1.0, 0.12, 0.16, 0.55 * hurt))
 	c.draw_circle(at + Vector2(-38, 36), 15.0, plate)
 	c.draw_circle(at + Vector2(-38, 36), 12.5, rc)
 	Art.draw_role(c, at + Vector2(-38, 36), 7.0, p.role(), INK if rc.get_luminance() > 0.4 else Color.WHITE)
@@ -139,25 +344,43 @@ func _dock(c: Control) -> void:
 	var k: float = clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var bx := 112.0
 	var bw := 402.0
-	slab(c, Rect2(bx - 4, 8, bw + 8, 28), Color(plate, 0.94))
+	metal(c, PackedVector2Array([Vector2(bx - 4 + 9.8, 8), Vector2(bx + bw + 4, 8), Vector2(bx + bw + 4 - 9.8, 36), Vector2(bx - 4, 36)]), Color(plate, 0.94), 8, 36)
+	c.draw_line(Vector2(bx + 6, 8), Vector2(bx + bw + 4, 8), Color(1, 1, 1, 0.28), 1.2, true)
 	slab(c, Rect2(bx, 11, bw, 22), well)
 	slab(c, Rect2(bx, 11, bw * chip, 22), Color.WHITE)
-	var hc: Color = Color("56dc86") if k > 0.35 else Color("f5cf3a") if k > 0.2 else Color("ff5c62")
+	var hc: Color = Color("56dc86") if k > 0.35 else Color("f5cf3a") if k > 0.2 else Color("ff4a52").lerp(Color("ff9a9a"), 0.5 + 0.5 * sin(tt * 9.0))
 	slab(c, Rect2(bx, 11, bw * k, 22), hc.darkened(0.10))
 	slab(c, Rect2(bx + 4.4, 11, maxf(0.0, bw * k - 4.4), 10), hc.lightened(0.20))
+	stripes(c, Rect2(bx, 11, bw * k, 22), Color(1, 1, 1, 0.055), tt * 10.0, 26.0)
+	if mend > 0.0:
+		var mx: float = bw * k * (1.0 - mend)
+		slab(c, Rect2(bx + maxf(0.0, mx - 46.0), 11, minf(bw * k, 92.0), 22), Color(1, 1, 1, 0.55 * mend))
+	if hurt > 0.0:
+		slab(c, Rect2(bx, 11, bw, 22), Color(1, 1, 1, 0.45 * hurt * hurt))
 	if p.barrier > 0.0:
 		var w: float = minf(bw * 0.6, bw * p.barrier / p.max_hp)
 		slab(c, Rect2(bx + minf(bw * k, bw - w), 11, w, 22), Color(0.92, 0.95, 1.0, 0.85))
+		stripes(c, Rect2(bx + minf(bw * k, bw - w), 11, w, 22), Color(0.55, 0.66, 0.85, 0.45), tt * 26.0, 12.0)
 	var f: Font = Tok.pixel
 	c.draw_string_outline(f, Vector2(bx, 28), "%d / %d" % [int(p.hp), int(p.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, bw, 16, 5, Color(INK, 0.9))
 	c.draw_string(f, Vector2(bx, 28), "%d / %d" % [int(p.hp), int(p.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, bw, 16, OVER)
 	slab(c, Rect2(bx - 8, 37, bw + 4, 11), Color(plate, 0.94))
 	slab(c, Rect2(bx - 5, 39, bw - 2, 7), well)
 	slab(c, Rect2(bx - 5, 39, (bw - 2) * clampf(p.mana / p.mana_max, 0.0, 1.0), 7), Color("4f8dff"))
+	c.draw_set_transform(Vector2.ZERO)
 	# skills: where the old tiles were, so their tooltips still answer
-	for i in 4:
-		var s: String = ["w", "q", "e", "r"][i]
-		_tile(c, p, s, Rect2(106 + i * 103 + (4 if s != "r" else -2), 56, 66 if s != "r" else 76, 66 if s != "r" else 76))
+	for s in ["w", "q", "e", "r"]:
+		_tile(c, p, s, _tile_rect(s))
+	for q in bits:
+		var u: float = q["t"] / q["life"]
+		var v: Vector2 = (q["v"] as Vector2).normalized() * q["s"] * 1.8
+		var nn := v.orthogonal() * 0.28
+		var b: Vector2 = q["p"]
+		if v.length_squared() > 0.5:
+			c.draw_colored_polygon(PackedVector2Array([b - v, b + nn, b + v, b - nn]), Color(q["col"], 1.0 - u * u))
+	for q in pops:
+		var u: float = q["t"] / 1.2
+		preload("res://ui/fine/num.gd").draw(c, q["p"] + Vector2(0, -16.0 * (1.0 - pow(1.0 - u, 3.0))), q["text"], q["size"], q["col"], clampf((1.0 - u) * 3.5, 0.0, 1.0), 1.0 + 0.8 * pow(maxf(0.0, 1.0 - q["t"] / 0.14), 2.0))
 
 func _tile(c: Control, p, s: String, r: Rect2) -> void:
 	var on: bool = p.sdef[s]["type"] != "passive"
@@ -169,11 +392,21 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 	r = r.grow(g)
 	if s == "r":
 		r.position.y -= 6.0
+	var nay: float = no[s]
+	r.position.x += sin(tt * 62.0) * 5.0 * nay
+	r.position.y -= 7.0 * sin(clampf(float(kick[s]) / 0.24, 0.0, 1.0) * PI)
 	var tex: Texture2D = gm.TEX[p.def["icons"][s]]
-	c.draw_style_box(hd._dsb(Color(plate, 0.94), 18), r.grow(4))
+	c.draw_style_box(hd._dsb(Color(plate.lerp(Color.WHITE, 0.20), 0.94), 18), r.grow(4))
+	c.draw_style_box(hd._dsb(Color(plate, 0.96), 17), Rect2(r.position - Vector2(4, 2.4), r.size + Vector2(8, 6.4)))
+	if held:
+		c.draw_style_box(hd._dsb(P.FLAME, 18), r.grow(4))
 	if s == "r" and cd <= 0.0 and not poor:                      # the ultimate is ready: it breathes
 		var b: float = 0.5 + 0.5 * sin(tt * 3.4)
-		c.draw_style_box(hd._dsb(Color(P.FLAME, snappedf(0.45 + 0.55 * b, 0.05)), 18), r.grow(5))
+		for i in 3:
+			c.draw_style_box(hd._dsb(Color(P.FLAME, snappedf((0.10 + 0.08 * b) / (i + 1), 0.01)), 20 + i * 5), r.grow(8.0 + i * 5.0 + 3.0 * b))
+		c.draw_style_box(hd._dsb(P.FLAME.darkened(0.35), 18), r.grow(5))
+		for i in 2:                                               # two sparks of light chase each other round the frame
+			_runner(c, r.grow(3.5), fposmod(tt * 0.55 + 0.5 * i, 1.0), P.FLAME)
 	var tint := Color.WHITE
 	if poor:
 		tint = Color(0.42, 0.50, 0.95)
@@ -194,6 +427,25 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 		var t: String = str(int(ceil(cd))) if cd >= 1.0 else "%.1f" % cd
 		c.draw_string_outline(Tok.pixel, Vector2(r.position.x, o.y + 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, 7, Color(INK, 0.95))
 		c.draw_string(Tok.pixel, Vector2(r.position.x, o.y + 10), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, OVER)
+	var sg: float = float(sheen[s]) / 0.45                    # it is back: a band of light runs over it
+	if sg < 1.0:
+		var sx: float = r.position.x - 24.0 + (r.size.x + 48.0) * sg
+		for q in [[20.0, 0.30], [9.0, 0.60]]:
+			var x0: float = clampf(sx - q[0], r.position.x + 3.0, r.end.x - 3.0)
+			var x1: float = clampf(sx + q[0], r.position.x + 3.0, r.end.x - 3.0)
+			if x1 > x0 + 1.0:
+				c.draw_rect(Rect2(x0, r.position.y + 3.0, x1 - x0, r.size.y - 6.0), Color(1, 1, 1, q[1]))
+	var kt2: float = float(kick[s]) / 0.34                    # it was cast: the frame bursts outwards
+	if kt2 < 1.0:
+		for e in [[1.0, 3.0], [0.55, 2.0]]:
+			var gr: float = (34.0 if s == "r" else 22.0) * (1.0 - pow(1.0 - kt2, 3.0)) * e[0]
+			var rr := r.grow(gr + 4.0)
+			c.draw_polyline(_round_path(rr, 20.0), Color(P.FLAME, pow(1.0 - kt2, 1.4)), e[1], true)
+		if kt2 < 0.35:
+			c.draw_style_box(hd._dsb(Color(1, 1, 1, snappedf(0.8 * (1.0 - kt2 / 0.35), 0.05)), 14), r)
+	if nay > 0.0:
+		c.draw_style_box(hd._dsb(Color(1.0, 0.12, 0.18, snappedf(0.50 * nay, 0.05)), 14), r)
+		c.draw_polyline(_round_path(r.grow(3.0), 17.0), Color(1.0, 0.25, 0.30, nay), 3.0, true)
 	var rt: float = ready_t[s]
 	if rt > 0.0:
 		c.draw_style_box(hd._dsb(Color(1, 1, 1, snappedf(0.75 * rt, 0.05)), 14), r)
@@ -201,8 +453,38 @@ func _tile(c: Control, p, s: String, r: Rect2) -> void:
 	var kt: String = "被动" if not on else "右键" if s == "w" else s.to_upper()
 	var w: float = 40.0 if kt.length() > 1 else 26.0
 	var kr := Rect2(r.get_center().x - w / 2, r.end.y - 9, w, 20)
-	c.draw_style_box(hd._dsb(ink if on else inks.lerp(plate, 0.25), 10), kr)
+	c.draw_style_box(hd._dsb(P.FLAME if held or (s == "r" and on and cd <= 0.0 and not poor) else ink if on else inks.lerp(plate, 0.25), 10), kr)
 	c.draw_string(Tok.pixel, kr.position + Vector2(0, 15), kt, HORIZONTAL_ALIGNMENT_CENTER, w, 14, plate)
+
+static func _round_path(r: Rect2, rad: float) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	rad = minf(rad, minf(r.size.x, r.size.y) * 0.5)
+	for q in [[Vector2(r.end.x - rad, r.position.y + rad), -PI / 2], [r.end - Vector2(rad, rad), 0.0], [Vector2(r.position.x + rad, r.end.y - rad), PI / 2], [r.position + Vector2(rad, rad), PI]]:
+		for i in 7:
+			o.append((q[0] as Vector2) + Vector2.from_angle(float(q[1]) + PI / 2 * i / 6.0) * rad)
+	o.append(o[0])
+	return o
+
+## a piece of light that runs along the frame; u = where its head is, 0..1
+static func _runner(c: CanvasItem, r: Rect2, u: float, col: Color) -> void:
+	var path := _round_path(r, 17.0)
+	var len := 0.0
+	var acc := PackedFloat32Array([0.0])
+	for i in range(1, path.size()):
+		len += path[i].distance_to(path[i - 1])
+		acc.append(len)
+	var at := func(x: float) -> Vector2:
+		x = fposmod(x, len)
+		for i in range(1, acc.size()):
+			if x <= acc[i]:
+				return path[i - 1].lerp(path[i], (x - acc[i - 1]) / maxf(0.01, acc[i] - acc[i - 1]))
+		return path[0]
+	var pts := PackedVector2Array()
+	var cs := PackedColorArray()
+	for i in 14:
+		pts.append(at.call(u * len - len * 0.24 * (1.0 - i / 13.0)))
+		cs.append(Color(col.lerp(Color.WHITE, i / 13.0), i / 13.0))
+	c.draw_polyline_colors(pts, cs, 4.0, true)
 
 # ============================================================ the score
 func top(o: Control) -> void:
@@ -227,14 +509,33 @@ func top(o: Control) -> void:
 				var won: bool = i < int(r.score[tm])
 				for z in [[8.5, Color(INK, 0.9)], [6.0, col.lightened(0.25) if won else Color(1, 1, 1, 0.20)]]:
 					o.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -z[0]), q + Vector2(z[0], 0), q + Vector2(0, z[0]), q + Vector2(-z[0], 0)]), z[1])
-	o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx - 94, 56)]), Color(plate, 0.96))
-	o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 94, 56), Vector2(cx + 94, 56), Vector2(cx + 92, 59.5), Vector2(cx - 92, 59.5)]), P.FLAME)
+	metal(o, PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx - 94, 56)]), Color(plate, 0.96), 0, 70)
+	var secs: float = maxf(0.0, r.time_left())
+	var close: bool = secs < 10.5 and r.phase == "live"
+	if close:                                   # the last ten seconds: the foot of the plate becomes a warning tape that burns down
+		var red := Color("ff4a52")
+		o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx - 94, 56)]), Color(red, 0.30 * tick))
+		var ww: float = 190.0 * clampf(secs / 10.0, 0.0, 1.0)
+		slab(o, Rect2(cx - 95, 56, 190, 7), plate)
+		slab(o, Rect2(cx - ww * 0.5, 56, ww, 7), red)
+		stripes(o, Rect2(cx - ww * 0.5, 56, ww, 7), Color(plate, 0.9), tt * 30.0, 12.0)
+	else:
+		o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 94, 56), Vector2(cx + 94, 56), Vector2(cx + 92, 59.5), Vector2(cx - 92, 59.5)]), P.FLAME)
+		var gx: float = cx - 110.0 + 220.0 * fposmod(tt * 0.35, 1.0)
+		o.draw_line(Vector2(maxf(cx - 92, gx - 14), 57.6), Vector2(minf(cx + 92, gx + 14), 57.6), Color(1, 1, 1, 0.9 if absf(gx - cx) < 92 else 0.0), 2.4)
 	for tm in 2:
 		var x: float = cx - 112.0 if tm == 0 else cx + 56.0
+		var st: float = clampf(1.0 - float(score_t[tm]) / 0.6, 0.0, 1.0)          # a point: the figure jumps, its field flashes
+		if st > 0.0:
+			var cc: Color = TokW.side(tm, gm.viewer_team())
+			o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx - 52, 0), Vector2(cx - 52, 56), Vector2(cx - 94, 56)]) if tm == 0 else PackedVector2Array([Vector2(cx + 52, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx + 52, 56)]), Color(cc.lerp(Color.WHITE, st), 0.85 * st))
+			var z: float = 1.0 + 0.9 * st * st
+			o.draw_set_transform(Vector2(x + 28, 27) * (1.0 - z), 0.0, Vector2.ONE * z)
 		o.draw_string(f, Vector2(x, 41), str(int(r.score[tm])), HORIZONTAL_ALIGNMENT_CENTER, 56, 40, TokW.side(tm, gm.viewer_team()).lightened(0.10) if not bool(P.skin()["light"]) else [Color("1177D6"), Color("DE3F55")][0 if tm == gm.viewer_team() else 1])
+		o.draw_set_transform(Vector2.ZERO)
 	var left: float = maxf(0.0, r.time_left())
 	var hot: bool = left < 10.5 and r.phase == "live"
-	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(4.0 * (left - floorf(left))) if hot else 0), (Color("ff6a6a") if not bool(P.skin()["light"]) else Color("d9162f")) if hot else ink)
+	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(9.0 * tick) if hot else 0), (Color("ff6a6a") if not bool(P.skin()["light"]) else Color("d9162f")) if hot else ink)
 	o.draw_string(Tok.sans, Vector2(cx - 60, 48), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 13, inks)
 	if r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
 		for tm in 2:
@@ -246,7 +547,15 @@ func top(o: Control) -> void:
 				o.draw_colored_polygon(PackedVector2Array([q, q + Vector2(sg2 * len, 0), q + Vector2(sg2 * (len - h * 0.5), h), q + Vector2(-sg2 * h * 0.5 * 0.0, h)]), cc)
 			bar.call(176.0, 66.0, 14.0, Color(INK, 0.85))
 			if k > 0.02:
-				bar.call(maxf(10.0, 172.0 * k), 68.0, 10.0, c)
+				bar.call(maxf(10.0, 172.0 * k), 68.0, 10.0, c.lerp(Color.WHITE, 0.35 * (0.5 + 0.5 * sin(tt * 12.0)) if k > 0.7 else 0.0))
+				var ln: float = maxf(10.0, 172.0 * k)          # stripes run towards the goal while somebody holds it
+				var i0: float = fposmod(tt * 34.0, 14.0)
+				while i0 < ln - 12.0:
+					var x0: float = cx + sg2 * (5.0 + i0)
+					o.draw_colored_polygon(PackedVector2Array([Vector2(x0 + sg2 * 5.0, 68), Vector2(x0 + sg2 * 11.0, 68), Vector2(x0 + sg2 * 6.0, 78), Vector2(x0, 78)]), Color(0, 0, 0, 0.22))
+					i0 += 14.0
+				var head: float = cx + sg2 * (5.0 + ln)
+				o.draw_line(Vector2(head, 66), Vector2(head - sg2 * 5.0, 80), Color(1, 1, 1, 0.9), 3.0, true)
 	elif r.phase == "live" and r.obj.id == "cart" and r.obj.is_open():
 		hd._draw_cart_bar(o, cx, 68.0)
 
@@ -264,6 +573,15 @@ func announce(text: String, col: Color, dur: float) -> void:
 	hd.banner_box.add_child(box)
 	var w: float = clampf(P.lean().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x + 130.0, 260.0, 600.0)
 	var dark: bool = col.get_luminance() < 0.50
+	var tape := P.Paint.new(func(c: Control) -> void:          # two tapes of the theme cross behind it
+		var u: float = clampf(c.t / 0.26, 0.0, 1.0)
+		u = 1.0 - pow(1.0 - u, 3.0)
+		var ww: float = 760.0 * u
+		slab(c, Rect2(300 - ww * 0.5, 30, ww, 24), Color(plate, 0.80))
+		stripes(c, Rect2(300 - ww * 0.5, 30, ww, 4), Color(P.FLAME, 0.95), c.t * 60.0, 14.0)
+		stripes(c, Rect2(300 - ww * 0.5, 50, ww, 4), Color(P.FLAME, 0.95), -c.t * 60.0, 14.0), true)
+	tape.size = box.size
+	box.add_child(tape)
 	var band := P.brush(box, Rect2(300 - w / 2, 6, w, 70), col.darkened(0.12), "band")
 	var l := P.text(box, text, 38, P.ON if col == P.FLAME else OVER if dark else INK, Vector2(0, 14), 600, HORIZONTAL_ALIGNMENT_CENTER, true)
 	if l.get_theme_color("font_color").get_luminance() > 0.5:
@@ -275,11 +593,16 @@ func announce(text: String, col: Color, dur: float) -> void:
 		band.scale.x = 0.0
 		band.create_tween().tween_property(band, "scale:x", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		l.pivot_offset = Vector2(300, 27)
-		l.scale = Vector2.ONE * 1.6
+		l.scale = Vector2.ONE * 2.1
 		l.modulate.a = 0.0
 		var t2 := l.create_tween().set_parallel()
 		t2.tween_property(l, "modulate:a", 1.0, 0.08).set_delay(0.08)
-		t2.tween_property(l, "scale", Vector2.ONE, 0.22).set_delay(0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t2.tween_property(l, "scale", Vector2.ONE, 0.16).set_delay(0.08).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		_sfx("ui_swipe", 0.9, -12.0)
+		box.get_tree().create_timer(0.23).timeout.connect(func() -> void:
+			if is_instance_valid(box) and hd.app != null and hd.app.feel != null:
+				hd.app.feel.burst(box.get_global_transform() * Vector2(300 - w * 0.5 + 24, 42), false, col)
+				hd.app.feel.burst(box.get_global_transform() * Vector2(300 + w * 0.5 - 24, 42), false, col))
 	var tw := box.create_tween()
 	tw.tween_interval(maxf(dur, 1.4))
 	tw.tween_property(box, "modulate:a", 0.0, 0.25)
@@ -330,5 +653,5 @@ func minimap(m: Control, c: Vector2, k: float) -> bool:
 	m.draw_circle(c, 88.5, INK)
 	var rr: float = 12.5 * 100.0 * k
 	var u: float = 12.5 / 13.0 * 0.5
-	disc(m, c, minf(rr, 88.0), map_tex, Vector2(0.5 - u, 0.5 - u), Vector2(0.5 + u, 0.5 + u), Color(0.60, 0.58, 0.78))
+	disc(m, c, minf(rr, 88.0), map_tex, Vector2(0.5 - u, 0.5 - u), Vector2(0.5 + u, 0.5 + u), Color(0.72, 0.72, 0.74))
 	return true

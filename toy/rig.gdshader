@@ -8,6 +8,7 @@ uniform float glow = 1.6;
 uniform float bright = 0.78;          // paint keeps its own value under the lamp instead of burning out
 uniform vec3 far : source_color = vec3(0.045, 0.04, 0.10);     // what a figure fades into when it steps back (dim)
 uniform vec3 kit : source_color = vec3(1.0, 0.18, 0.03);
+uniform float stone = 0.0;                  // 1 = what is violet or blue in the paint turns into neutral grey (things that stand in the arena)
 uniform float kit_on = 0.0;                 // the orange of the club uniform becomes the accent of the colour scheme
 instance uniform float flash = 0.0;
 instance uniform vec4 side : source_color = vec4(0.0);
@@ -27,6 +28,7 @@ varying float gl;
 void fragment() {
 	vec3 c = dress(texture(tex, UV).rgb) * bright;
 	vec3 m = texture(mask, UV).rgb;
+	if (stone > 0.0) { float g = dot(c, vec3(0.30, 0.55, 0.15)); c = mix(c, g * vec3(1.02, 1.0, 0.96), stone * smoothstep(-0.02, 0.05, c.b - min(c.r, c.g))); }
 	float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float sky = clamp(dot(NORMAL, up) * 0.5 + 0.5, 0.0, 1.0);

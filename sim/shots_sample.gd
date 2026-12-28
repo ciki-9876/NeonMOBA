@@ -16,7 +16,6 @@ func _initialize() -> void:
 	GameSettings.path = "user://settings_sample.cfg"
 	GameSettings.load_all()
 	GameSettings.fine_art = o["old"] == "0"
-	if o.has("skin"): GameSettings.fine_skin = o["skin"]
 	DirAccess.make_dir_recursive_absolute(o["out"])
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

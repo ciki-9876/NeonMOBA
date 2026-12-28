@@ -37,6 +37,7 @@ var inp: PlayerInput
 var lg: LeagueUI
 var rwu: RewindUI             # ui/rewind_ui.gd (回合重来)
 var gmp                        # ui/gm_panel.gd (GM 测试台), null in a released build
+var feel                       # ui/fine/feel.gd: how every button and page answers (new look)
 var acc := 0.0
 
 func _ready() -> void:
@@ -84,7 +85,7 @@ func _ready() -> void:
 	FxPrefs.load_prefs()
 	GameSettings.load_all()
 	GameSettings.apply()
-	Skins.use(GameSettings.fine_skin if GameSettings.fine_art else "")
+	Skins.use(Skins.ORDER[0] if GameSettings.fine_art else "")
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)
@@ -117,6 +118,9 @@ func _ready() -> void:
 	lg.build()
 	vw._build_audio()
 	hd._load_best()
+	feel = preload("res://ui/fine/feel.gd").new()
+	feel.app = self
+	add_child(feel)
 	if GmPanel.enabled():
 		gmp = GmPanel.new()
 		gmp.setup(self)

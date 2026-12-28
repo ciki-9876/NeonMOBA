@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode specular_disabled, cull_back;
 // the core: facets, a bright heart that beats, colours that wander inside, an edge of light
-uniform vec3 deep : source_color = vec3(0.30, 0.16, 0.80);
-uniform vec3 lightc : source_color = vec3(0.86, 0.72, 1.0);
-uniform vec3 own : source_color = vec3(0.72, 0.56, 1.0);
+uniform vec3 deep : source_color = vec3(0.40, 0.31, 0.10);
+uniform vec3 lightc : source_color = vec3(1.0, 0.94, 0.72);
+uniform vec3 own : source_color = vec3(1.0, 0.82, 0.24);
 uniform float t = 0.0;
 varying vec3 mp;
 void vertex() { mp = VERTEX; }

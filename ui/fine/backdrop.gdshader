@@ -12,6 +12,7 @@ uniform vec3 ray : source_color = vec3(1.0, 0.46, 0.15);
 uniform float gain = 1.0;        // a light wall has to stand up to the film curve
 uniform vec2 focus = vec2(0.466, 0.62);
 uniform float sign_on = 1.0;
+uniform float streak = 0.7;
 uniform float sign_k = 0.86;
 uniform float ray_on = 0.0;
 uniform float power = 1.0;
@@ -32,6 +33,12 @@ void fragment() {
 	s.x += sin(s.y * 7.0 + t * 0.9) * 0.010 * (1.0 - s.y);
 	float f = texture(sign_tex, s).a * step(0.0, s.x) * step(s.x, 1.0) * step(0.0, s.y) * step(s.y, 1.0);
 	c = mix(c, mix(sign_lo, sign_hi, smoothstep(0.1, 1.0, s.y)) / gain, f * sign_on * sign_k);
+	// slanted bands of light drift over the wall, thin lines run in them
+	float sl = (q.x + q.y * 0.55) * 0.30 - t * 0.055;
+	float bd = smoothstep(0.55, 1.0, sin(sl * 6.2832) * 0.5 + 0.5) * smoothstep(11.0, 3.0, r);
+	c = mix(c, c + hot * 0.16, bd * streak);
+	float ln = smoothstep(0.985, 1.0, sin((q.x + q.y * 0.55) * 9.0 - t * 0.5));
+	c += hot * ln * bd * 0.22 * streak;
 	// a fine raster of dots, denser towards the edges: print, not computer
 	vec2 g = UV * size * 4.2; g.x += step(1.0, mod(g.y, 2.0)) * 0.5; vec2 id = floor(g); vec2 w = fract(g) - 0.5;
 	float dot_r = 0.34 * smoothstep(2.0, 9.0, r + (h(id) - 0.5) * 1.2);

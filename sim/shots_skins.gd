@@ -8,7 +8,7 @@ const Season = preload("res://game/league/season.gd")
 const Growth = preload("res://game/league/growth.gd")
 const Story = preload("res://game/story/story.gd")
 const Calendar = preload("res://game/league/calendar.gd")
-var o := {"out": "/tmp/sk", "skins": "", "what": "fight,team,win", "at": "8.6", "seed": "7", "old": "0", "round": "1"}
+var o := {"out": "/tmp/sk", "skins": "", "what": "fight,team,win", "at": "8.6", "seed": "7", "old": "0", "round": "1", "map": "core_pillars", "a": "aegis,blade,lumen", "b": "blade,aegis,lumen"}
 var main: Node
 var lg
 var plan := []
@@ -49,8 +49,7 @@ func _run() -> void:
 	var skins: Array = Array(str(o["skins"]).split(",")) if o["skins"] != "" else Skins.ORDER
 	for w in str(o["what"]).split(","):
 		for i in skins.size():
-			GameSettings.fine_skin = skins[i]
-			main.hd._skin()
+			Skins.use(skins[i], self)
 			match w:
 				"fight":
 					if i == 0:
@@ -87,7 +86,7 @@ func _run() -> void:
 
 func _fight() -> void:
 	var gm = main.gm
-	gm._start_rounds(["aegis", "blade", "lumen"], ["blade", "aegis", "lumen"], 1, int(o["seed"]), {"map": "core_pillars", "player_slot": 1, "orders": false})
+	gm._start_rounds(Array(o["a"].split(",")), Array(o["b"].split(",")), 1, int(o["seed"]), {"map": o["map"], "player_slot": 1, "orders": false})
 	gm.set_autopilot(true)
 	main.hd.toast_box.visible = false
 	await _wait(3)

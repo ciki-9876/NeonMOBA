@@ -211,20 +211,42 @@ func _tags() -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(t)
 		P.role(t, Vector2(20, 5), 8.0, str(p["role"]))
-		P.text(t, str(p["name"]), 16, P.PALE, Vector2(42, 1))
-		P.text(t, "%.1f" % World.rating(p), 16, P.SUN, Vector2(96, 1))
+		for l in [P.text(t, str(p["name"]), 16, P.PALE, Vector2(42, 1)), P.text(t, "%.1f" % World.rating(p), 16, P.SUN, Vector2(96, 1))]:
+			l.add_theme_constant_override("outline_size", 7)          # they pass in front of the big sign
+			l.add_theme_color_override("font_outline_color", Color(P.s("plate"), 0.92))
 
 func pick(pid: String) -> void:
 	if pid == pg.sel:
 		return
 	pg.sel = pid
 	if lg.gm != null and lg.gm.vw != null:
-		lg.gm.vw.sfx("select", 1.1, -8.0)
+		lg.gm.vw.sfx("ui_confirm", 1.12, -8.0)
 	_show(true)
+	stage.hit(0.55)
+	_cut()
+
+## a stroke of the accent shoots across behind the glass when somebody is picked
+func _cut() -> void:
+	if not M.ok():
+		return
+	var i: int = who.find(pg.sel)
+	var full: Control = back.get_child(0)
+	for q in 2:
+		var b := P.brush(back, Rect2(-200, full.size.y * (0.30 + 0.20 * q), full.size.x * 0.86, 90 - 40 * q), Color(P.FLAME if q == 0 else Color.WHITE, 0.85 - 0.25 * q), "band" if q == 0 else "under")
+		b.rotation = -0.22
+		b.pivot_offset = Vector2(0, 45)
+		b.scale = Vector2(0.0, 1.0)
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale:x", 1.0, 0.13).set_delay(0.03 * q).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "scale:y", 0.0, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(b, "position", b.position + Vector2(120, 0), 0.17)
+		tw.tween_callback(b.queue_free)
+	if i >= 0 and lg.hd.app != null and lg.hd.app.feel != null:
+		lg.hd.app.feel.burst(full.get_global_rect().position + stage.at_screen(figs[pg.sel].at + Vector3(0, 0.9, 0), full.size), true)
 
 func _tab(t: String) -> void:
 	tab = t
-	_panel(true)
+	_panel(true, true)
 
 func _show(anim: bool) -> void:
 	var i: int = who.find(pg.sel)
@@ -268,7 +290,7 @@ func _name(anim: bool) -> void:
 		br.create_tween().tween_property(br, "scale:x", 1.0, 0.34).set_delay(0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 const PW := 404.0
-func _panel(anim: bool) -> void:
+func _panel(anim: bool, only_tab := false) -> void:
 	if panel != null and is_instance_valid(panel):
 		panel.queue_free()
 	var p: Dictionary = lg.season["world"]["players"][pg.sel]
@@ -280,7 +302,7 @@ func _panel(anim: bool) -> void:
 	P.glass(panel, Rect2(Vector2.ZERO, panel.size))
 	# the number that sums him up
 	var num := P.text(panel, "", 58, P.TXT, Vector2(24, 4), 150, HORIZONTAL_ALIGNMENT_LEFT, true)
-	M.roll(num, World.rating(p), func(v: float) -> String: return "%.1f" % v, 0.05, 0.55, World.rating(p) * 0.4 if anim else World.rating(p))
+	M.roll(num, World.rating(p), func(v: float) -> String: return "%.1f" % v, 0.05, 0.55, World.rating(p) * 0.4 if anim and not only_tab else World.rating(p))
 	P.text(panel, "综合", 14, P.MUT, Vector2(26, 78))
 	var f: float = float(p.get("fatigue", 0.0))
 	var sat: float = float(p.get("sat", 70.0))
@@ -320,7 +342,9 @@ func _panel(anim: bool) -> void:
 		"grow": _grow(inner, p, anim)
 		"rune": _rune(inner, p, anim)
 		_: _attr(inner, p, anim)
-	if anim:
+	if anim and only_tab:                 # the pane stays, only what is on it changes
+		M.slide(inner, 0, Vector2(34, 0))
+	elif anim:
 		M.slide(panel, 1, Vector2(40, 0))
 
 # ------------------------------------------------------------ 能力: a wheel of six

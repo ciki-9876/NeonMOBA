@@ -25,7 +25,7 @@ static var MUT: Color:
 static var KEY: Color:
 	get: return s("key")
 static func skin() -> Dictionary:
-	return Skins.f if not Skins.f.is_empty() else Skins.get_skin("ember")
+	return Skins.f if not Skins.f.is_empty() else Skins.get_skin("night")
 static func s(k: String) -> Color:
 	return skin()[k]
 static var _lean: FontVariation
@@ -82,6 +82,8 @@ static func glass(parent: Node, r: Rect2, tint := s("glass"), radius := 24.0, le
 	m.shader = GLASS
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("edge", s("edge"))
+	m.set_shader_parameter("accent", FLAME)
+	m.set_shader_parameter("seed", fposmod(r.position.x * 0.0013 + r.size.x * 0.0007, 1.0))
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("lean", lean_px)
 	g.material = m
@@ -150,6 +152,7 @@ static func cta(parent: Node, words: String, r: Rect2, cb: Callable, col := FLAM
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, on)
 	b.pressed.connect(cb)
+	b.set_meta("cta", true)                 # the sheen and the thump (feel.gd)
 	parent.add_child(b)
 	M.press(b)
 	return b

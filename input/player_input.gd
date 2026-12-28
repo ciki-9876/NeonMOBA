@@ -185,7 +185,7 @@ func _begin(s: String) -> void:
 		return
 	var err: String = "正在蓄力" if p.charging != "" else p.ready_error(s)
 	if err != "":
-		_deny(err)
+		_deny(err, s)
 		return
 	targeting = s
 
@@ -219,7 +219,7 @@ func _press(s: String) -> void:
 	gm.player.ctl_aim = _aim(true)
 	var err: String = gm.player.press(s)
 	if err != "":
-		_deny(err)
+		_deny(err, s)
 
 # ------------------------------------------------------------ captain's orders (game/orders.gd)
 func _order(id: String, unit = null) -> void:
@@ -293,7 +293,9 @@ func _marker(p: Vector2, col: Color) -> void:
 	marker_t = 0.45
 	marker_col = col
 
-func _deny(msg: String) -> void:
+func _deny(msg: String, slot := "") -> void:
+	if hd.skin != null:
+		hd.skin.refuse(slot)
 	hd.deny_lbl.text = msg
 	hd.deny_lbl.modulate.a = 1.0
 	var tw := hd.deny_lbl.create_tween()

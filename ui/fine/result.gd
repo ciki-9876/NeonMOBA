@@ -1,6 +1,7 @@
 extends RefCounted
 ## 单图结算, new look (样片): the winners stand in the light, the word comes in with a brush, then the numbers count up.
 ## Shown by ui/broadcast.gd in place of the old table page; the same data, the same button.
+const Hud := preload("res://ui/fine/hud_skin.gd")
 const S3 := preload("res://ui/fine/stage3.gd")
 const P := preload("res://ui/fine/parts.gd")
 const M := preload("res://ui/fine/motion.gd")
@@ -77,9 +78,35 @@ func show(s: Dictionary, idx: int) -> void:
 	_table(s, m, mine)
 	var go := P.cta(root, "继续", Rect2(W - 236, H - 84, 196, 56), bc._ack_map, look["cta"], look["cta_on"])
 	M.pop(go, 0, 1.45)
-	_sound(0.26, "slam", 1.15 if won else 0.8, -5.0)
+	_sound(0.40, "ui_stamp", 1.0 if won else 0.8, -3.0)
+	_sound(0.86, "ui_ready", 0.8, -10.0)
+	if M.ok():
+		_impact(won)
 	if won:
-		_sound(0.46, "levelup", 1.0, -6.0)
+		_sound(0.52, "levelup", 1.0, -6.0)
+
+## the title lands: the stage shakes, light runs over the floor, sparks and a tape of the theme behind the word
+func _impact(won: bool) -> void:
+	var tape := P.Paint.new(func(c: Control) -> void:
+		var u: float = clampf((c.t - 0.05) / 0.32, 0.0, 1.0)
+		u = 1.0 - pow(1.0 - u, 3.0)
+		for q in [[14.0, 9.0, 1.0], [182.0, 9.0, -1.0]]:
+			Hud.slab(c, Rect2(0, q[0], 760.0 * u, q[1]), Color(P.s("plate"), 0.92))
+			Hud.stripes(c, Rect2(0, q[0], 760.0 * u, q[1]), look["band_on"] if won else look["score_s"], c.t * 46.0 * q[2], 20.0, 0.9), true)
+	tape.position = Vector2(-30, 40)
+	tape.size = Vector2(800, 200)
+	tape.rotation = -0.045
+	tape.modulate.a = 0.85
+	root.add_child(tape)
+	root.move_child(tape, 1)
+	var id := root.get_instance_id()
+	root.get_tree().create_timer(0.44).timeout.connect(func() -> void:
+		if root == null or not is_instance_id_valid(id) or stage == null or not is_instance_valid(stage):
+			return
+		stage.hit(1.0 if won else 0.5)
+		if bc.lg.hd.app != null and bc.lg.hd.app.feel != null:
+			bc.lg.hd.app.feel.burst(Vector2(120, 110), true, look["band_on"])
+			bc.lg.hd.app.feel.burst(Vector2(330, 90), won, look["band_on"]))
 
 func _sound(at: float, n: String, pitch: float, vol: float) -> void:
 	var id := root.get_instance_id()
@@ -230,11 +257,11 @@ func _title(s: Dictionary, idx: int, m: Dictionary, side: int, won: bool, hot: C
 		band.scale.x = 0.0
 		band.create_tween().tween_property(band, "scale:x", 1.0, 0.30).set_delay(0.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		word.pivot_offset = Vector2(110, 80)
-		word.scale = Vector2.ONE * 1.9
+		word.scale = Vector2.ONE * 2.8
 		word.modulate.a = 0.0
 		var tw := word.create_tween().set_parallel()
 		tw.tween_property(word, "modulate:a", 1.0, 0.08).set_delay(0.24)
-		tw.tween_property(word, "scale", Vector2.ONE, 0.26).set_delay(0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(word, "scale", Vector2.ONE, 0.20).set_delay(0.24).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	M.slide(sub, 0, Vector2(-30, 0), 0.48)
 
 func _mvp(s: Dictionary, m: Dictionary, hot: Color) -> void:
@@ -264,7 +291,7 @@ func _table(s: Dictionary, m: Dictionary, mine: int) -> void:
 	var y := 44.0
 	var pane: Color = P.s("glass")
 	if bool(look["light"]) and not bool(P.skin()["light"]):       # a dark pane in front of a bright wall: keep it dark
-		pane.a = 0.90
+		pane.a = 0.965
 	var g := P.glass(root, Rect2(x - 20, y - 14, W - x - 12, 560), pane)
 	M.slide(g, 0, Vector2(50, 0), 0.62)
 	var top := 1.0

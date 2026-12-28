@@ -407,7 +407,7 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 ## the HUD of the new look (ui/fine/hud_skin.gd), null = today's
 var skin = null
 func _skin() -> void:
-	Skins.use(GameSettings.fine_skin if GameSettings.fine_art else "", get_tree())
+	Skins.use(Skins.ORDER[0] if GameSettings.fine_art else "", get_tree())
 	if skin != null:
 		skin.recolor()
 	if GameSettings.fine_art and skin == null:
@@ -492,7 +492,7 @@ func _feed(text: String, col: Color) -> void:
 	tw.tween_callback(l.queue_free)
 
 func _flash(c: Color) -> void:
-	flash_rect.color = c
+	flash_rect.color = c if skin == null else Color(c, c.a * 0.55)      # on the dark ground of the new look it counts double
 
 func toast(text: String, col := Color.WHITE, dur := 4.0) -> void:
 	var l := _label(16, col, HORIZONTAL_ALIGNMENT_LEFT)
@@ -537,6 +537,8 @@ func _announce(text: String, col: Color, dur := 1.6) -> void:
 
 ## icon kill feed (A6): killer icon -> victim icon, in side colours, under the minimap
 func kill_entry(k, v) -> void:
+	if skin != null:
+		skin.downed(k, v)
 	kf_entries.append({"k": k, "v": v, "t": 6.0})
 	if kf_entries.size() > 5:
 		kf_entries.pop_front()
@@ -556,7 +558,15 @@ func _draw_kf() -> void:
 		var kw_: float = f.get_string_size(kn, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var w: float = 28.0 + 6.0 + kw_ + 22.0 + 28.0 + 6.0 + vw_ + 16.0
 		var x: float = x1 - w
-		kf_layer.draw_style_box(_dsb(Tok.a(Tok.BG1, snappedf(0.92 * a, 0.1)), 12), Rect2(x, y, w, 32))
+		if skin != null:
+			var u: float = clampf((6.0 - float(e["t"])) / 0.22, 0.0, 1.0)
+			x += (w + 30.0) * pow(1.0 - u, 3.0)
+			skin.slab(kf_layer, Rect2(x - 8, y, w + 24, 32), Tok.a(Tok.BG0, 0.86 * a))
+			skin.slab(kf_layer, Rect2(x - 12, y, 14, 32), Tok.a(Tok.AMBER if k != null and k.is_player else Tok.side(k.team, vt) if k != null else Tok.T3, a))
+			if u >= 1.0 and float(e["t"]) > 5.5:
+				skin.slab(kf_layer, Rect2(x - 8, y, w + 24, 32), Color(1, 1, 1, (float(e["t"]) - 5.5) * 0.9))
+		else:
+			kf_layer.draw_style_box(_dsb(Tok.a(Tok.BG1, snappedf(0.92 * a, 0.1)), 12), Rect2(x, y, w, 32))
 		var cx: float = x + 6.0
 		if k != null:
 			_draw_icon(kf_layer, k, Rect2(cx, y + 2, 28, 28), Tok.side(k.team, vt), a)

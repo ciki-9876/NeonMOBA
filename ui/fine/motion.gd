@@ -40,6 +40,7 @@ static func roll(l: Label, to: float, fmt: Callable, delay := 0.0, sec := 0.6, f
 
 ## every button gives in when pressed and lifts a little under the mouse
 static func press(b: BaseButton) -> void:
+	b.set_meta("press", true)
 	b.resized.connect(func() -> void: b.pivot_offset = b.size * 0.5)
 	b.pivot_offset = b.size * 0.5
 	var to := func(s: float, sec: float) -> void:

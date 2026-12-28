@@ -43,10 +43,8 @@ func _process(_d: float) -> bool:
 	if f == 200 and run == 1:
 		ok(main.vw.fine != null and main.vw.fover != null and main.hd.skin != null, "arena, bars and HUD of the new look are up")
 		ok(main.vw.hs.values().all(func(s): return s.has("rig")), "all six heroes have a skeleton")
-	if run == 1 and f in [300, 330, 360]:            # another colour scheme in the middle of a fight
-		GameSettings.fine_skin = {300: "sky", 330: "crimson", 360: "neon"}[f]
-		main.hd._skin()
-		ok(Skins.id == GameSettings.fine_skin and main.hd.skin.plate == Skins.f["plate"], "colours of the HUD: " + Skins.id)
+	if run == 1 and f == 300:
+		ok(Skins.id == "night" and main.hd.skin.plate == Skins.f["plate"], "the HUD wears 黑黄")
 	if f == 530 and run == 1:
 		ok(Tok.AMBER == Color("FF9F43"), "today's look has today's colours")
 		ok(main.vw.fine == null and main.hd.skin == null and main.vw.hs.values().all(func(s): return not s.has("rig")), "switched back to today's look in the middle of a match")
@@ -77,10 +75,7 @@ func _pages() -> bool:
 				t._tab(tab)
 			for pid in t.who:
 				t.pick(str(pid))
-			for sid in Skins.ORDER:                      # every colour scheme on the open page, from the GM panel
-				gp._skin(str(sid))
-				t = main.lg.pg.fine_team
-				ok(Tok.AMBER == Skins.f["tok"]["AMBER"] and t.stage.look == Skins.f["team"], "战队页 in " + str(sid))
+			ok(Tok.AMBER == Skins.f["tok"]["AMBER"] and t.stage.look == Skins.f["team"], "战队页 in 黑黄")
 		24:
 			var t = main.lg.pg.fine_team
 			ok(main.lg.pg.sel == str(t.who[-1]) and is_instance_valid(t.panel), "picking a player and the three tabs")
@@ -94,9 +89,7 @@ func _pages() -> bool:
 			gp._sample("lose")
 		90:
 			ok(main.lg.bc.fine.stage.figs.size() == 3, "单图结算, lost")
-			for sid in Skins.ORDER:
-				gp._skin(str(sid))
-				ok(main.lg.bc.fine.look == Skins.f["lose"] and main.lg.bc.fine.stage.figs.size() == 3, "单图结算 in " + str(sid))
+			ok(main.lg.bc.fine.look == Skins.f["lose"], "单图结算 in 黑黄")
 			main.lg.bc._ack_map()
 		100:
 			print("RESULT %s" % ("OK" if fails == 0 else "FAIL"))

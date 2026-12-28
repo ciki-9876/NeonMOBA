@@ -80,9 +80,61 @@ func _init() -> void:
 	floor_m.shader = preload("res://ui/fine/ground.gdshader")
 	fl.material_override = floor_m
 	w3.add_child(fl)
+	_dust()
 	cam = St.cam(w3, cam_p, cam_t, 26.0)
 	p0 = cam_p
 	t0 = cam_t
+
+## embers that rise through the light
+var dust: GPUParticles3D
+var dust_m: StandardMaterial3D
+func _dust() -> void:
+	dust = GPUParticles3D.new()
+	dust.amount = 46
+	dust.lifetime = 6.0
+	dust.preprocess = 6.0
+	dust.position = Vector3(0, 0.2, 0.2)
+	dust.visibility_aabb = AABB(Vector3(-7, -1, -4), Vector3(14, 7, 8))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(4.6, 0.6, 2.2)
+	pm.direction = Vector3(0.25, 1, 0)
+	pm.spread = 22.0
+	pm.initial_velocity_min = 0.18
+	pm.initial_velocity_max = 0.55
+	pm.gravity = Vector3(0, 0.02, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.6
+	pm.angle_max = 90.0
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.5
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.2, 0.7, 1.0])
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = gr
+	pm.color_ramp = gt
+	dust.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.022, 0.022)
+	dust.draw_pass_1 = q
+	dust_m = StandardMaterial3D.new()
+	dust_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust_m.vertex_color_use_as_albedo = true
+	dust_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dust.material_override = dust_m
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w3.add_child(dust)
+
+## something hits the stage: the camera jumps, a ring of light runs over the floor
+var shock := 0.0
+func hit(v := 1.0) -> void:
+	if FxPrefs.shake:
+		shock = maxf(shock, v)
+	floor_m.set_shader_parameter("pulse", 0.0)
+	pulse = 0.0
+var pulse := 9.0
 
 ## the colours of a page (ui/kit/skins.gd: team / win / lose)
 func dress(p: Dictionary) -> void:
@@ -90,6 +142,8 @@ func dress(p: Dictionary) -> void:
 	for k in ["hot", "mid", "deep", "ray", "sign_hi", "sign_lo", "gain"]:
 		wall_m.set_shader_parameter(k, p["sign"] if k == "sign_hi" else p["glow"] if k == "hot" else p[k])
 	floor_m.set_shader_parameter("hot", p["fglow"])
+	floor_m.set_shader_parameter("wave", p["sign"])
+	dust_m.albedo_color = Color((p["hot"] as Color) * 1.15, 0.9)
 	floor_m.set_shader_parameter("deep", p["floor"])
 	floor_m.set_shader_parameter("shade", p["fshade"])
 	floor_m.set_shader_parameter("lit", 0.0 if p["lit_floor"] else 1.0)
@@ -114,7 +168,7 @@ func _wear(f: Fig) -> void:
 		mat.set_shader_parameter("far", back)
 		if f.id.begins_with("p_"):
 			mat.set_shader_parameter("kit", P.FLAME)
-			mat.set_shader_parameter("kit_on", 0.0 if P.Skins.id == "ember" else 1.0)
+			mat.set_shader_parameter("kit_on", 1.0)
 
 ## a figure: a rigged one when it exists, the old toy otherwise
 func figure(id: String, at: Vector3, yaw := 0.0, idle := "", role := "carry", col := Color.WHITE) -> Fig:
@@ -164,7 +218,11 @@ func step(d: float) -> void:
 	p0 = p0.lerp(cam_p, k)
 	t0 = t0.lerp(cam_t, k)
 	var sway := Vector3(sin(tt * 0.35) * 0.06, sin(tt * 0.27) * 0.03, 0)
-	cam.look_at_from_position(p0 + sway, t0, Vector3.UP)
+	shock = maxf(0.0, shock - d * 3.0)
+	pulse += d
+	floor_m.set_shader_parameter("pulse", pulse)
+	var jump := Vector3(sin(tt * 83.0), cos(tt * 97.0), 0) * 0.055 * shock * shock
+	cam.look_at_from_position(p0 + sway + jump, t0 + jump * 0.6, Vector3.UP)
 	wall_m.set_shader_parameter("t", tt)
 	floor_m.set_shader_parameter("t", tt)
 	var sp: Vector2 = floor_m.get_shader_parameter("spot") if floor_m.get_shader_parameter("spot") != null else Vector2.ZERO

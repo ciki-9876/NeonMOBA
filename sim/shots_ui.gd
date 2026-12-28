@@ -27,7 +27,6 @@ func _initialize() -> void:
 		GameSettings.path = "user://settings_fine.cfg"
 		GameSettings.load_all()
 		GameSettings.fine_art = true
-		if OS.get_environment("SKIN") != "": GameSettings.fine_skin = OS.get_environment("SKIN")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	St.tap(root)

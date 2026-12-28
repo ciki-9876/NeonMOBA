@@ -188,14 +188,15 @@ var fine: FineStage = null    # the arena of the new look, null = the look of to
 
 ## light and colour of the whole picture: today's, or the ones of the new look
 func _grade(on: bool) -> void:
-	env3.ambient_light_color = Color("c9c6f6") if on else Color("b3a9f2")
+	env3.ambient_light_color = Color("d6d8e2") if on else Color("b3a9f2")
 	env3.ambient_light_energy = 0.31 if on else 0.70
 	env3.adjustment_color_correction = null if on else _curve3
+	env3.fog_light_color = Color("16171c") if on else Color("33256b")
 	env3.adjustment_saturation = 1.20 if on else 1.04
 	env3.adjustment_contrast = 1.10 if on else 1.03
 	env3.glow_intensity = 0.20 if on else 0.62
 	env3.fog_density = 0.0045 if on else 0.0105
-	env3.background_color = Color("1b1445") if on else Color("191337")
+	env3.background_color = Color("0d0e12") if on else Color("191337")
 	sun3.light_color = Color("fff0d8")
 	sun3.light_energy = 0.84 if on else 1.42
 	sun3.rotation_degrees = Vector3(-52, 36, 0) if on else Vector3(-58, 34, 0)
@@ -222,6 +223,9 @@ func _build_arena() -> void:
 	floor_mat = ShaderMaterial.new()
 	floor_mat.shader = FLOOR
 	floor_mat.set_shader_parameter("R", R)
+	if GameSettings.fine_art:              # maps without a painted ground yet (推车、乱战): the same quiet grey
+		for q in [["base", "35363b"], ["base2", "3b3c41"], ["seam", "6a675c"], ["shade", "7e8088"]]:
+			floor_mat.set_shader_parameter(q[0], Color(q[1]))
 	var fl := K.part(arena, K.disc(R + 0.55, 96), floor_mat)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# platform edge
@@ -520,7 +524,7 @@ func _sync_throne(d: float) -> void:
 func _stands(R: float) -> void:
 	var rg := RandomNumberGenerator.new()
 	rg.seed = 4
-	K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), K.mat(Color("1d1842"), {"line": 0.0, "rim": 0.0}))
+	K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), K.mat(Color("131418") if GameSettings.fine_art else Color("1d1842"), {"line": 0.0, "rim": 0.0}))
 	# thousands of them, a few pixels each: as few triangles as the shape allows (measured on an M1: the first version cost 3 ms)
 	var body := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.17, 0.13], 5, Vector3(0, 0, 1), 1)
 	var headm := K.ell(Vector3(0.14, 0.14, 0.14), 6, 4)
@@ -534,7 +538,8 @@ func _stands(R: float) -> void:
 			if rg.randf() < 0.86:
 				var a: float = TAU * i / n + rg.randf_range(-0.012, 0.012)
 				pts.append(Transform3D(Basis(Vector3.UP, -a + PI / 2).scaled(Vector3.ONE * rg.randf_range(0.80, 1.0)), Vector3(cos(a) * rr, y + 0.05, sin(a) * rr)))
-	var cols := [Color("4a3f8a"), Color("5a4596"), Color("3d3478")]
+	var dark: bool = GameSettings.fine_art          # the new look: a dark hall, so nothing at the edge asks for attention
+	var cols := [Color("34353c"), Color("3e3f47"), Color("2a2b31")] if dark else [Color("4a3f8a"), Color("5a4596"), Color("3d3478")]
 	for q in 3:
 		for part_i in 2:
 			var mm := MultiMesh.new()
@@ -550,7 +555,7 @@ func _stands(R: float) -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.material_override = K.mat(cols[q] if part_i == 0 else Color("c79a8a") if q == 0 else Color("a87c78") if q == 1 else Color("8c6a72"), {"line": 0.0, "rim": 0.5, "rim_col": Color("8f7dff")})
+			mi.material_override = K.mat(cols[q] if part_i == 0 else Color("c79a8a").darkened(0.35 if dark else 0.0) if q == 0 else Color("a87c78").darkened(0.35 if dark else 0.0) if q == 1 else Color("8c6a72").darkened(0.35 if dark else 0.0), {"line": 0.0, "rim": 0.2 if dark else 0.5, "rim_col": Color("8a8b94") if dark else Color("8f7dff")})
 			arena.add_child(mi)
 	var sc := [ALLY, FOE, Color("ffd36a"), Color("d08bff")]
 	for q in 4:
@@ -578,8 +583,8 @@ func _stands(R: float) -> void:
 		var n3 := K.pivot(arena, d * (R + 1.9) + Vector3(0, -0.4, 0))
 		n3.rotation.y = atan2(-d.x, -d.z)
 		var col: Color = ALLY if d.x < 0 else FOE
-		K.part(n3, K.rbox(Vector3(0.20, 3.2, 0.20), 0.05), K.mat(Color("3b3672")), Vector3(0, 1.2, 0))
-		K.part(n3, K.rbox(Vector3(1.9, 1.15, 0.14), 0.06), K.mat(Color("2b2658")), Vector3(0, 2.9, 0))
+		K.part(n3, K.rbox(Vector3(0.20, 3.2, 0.20), 0.05), K.mat(Color("2c2d33") if dark else Color("3b3672")), Vector3(0, 1.2, 0))
+		K.part(n3, K.rbox(Vector3(1.9, 1.15, 0.14), 0.06), K.mat(Color("1d1e23") if dark else Color("2b2658")), Vector3(0, 2.9, 0))
 		K.part(n3, K.rbox(Vector3(1.72, 0.97, 0.05), 0.03), K.glow(col.darkened(0.45), 1.0), Vector3(0, 2.9, 0.07))
 		K.part(n3, K.plate(K.star_poly(4, 0.40, 0.13), 0.05, 0.02), K.glow(col.lightened(0.35), 1.6), Vector3(0, 2.9, 0.11))
 
