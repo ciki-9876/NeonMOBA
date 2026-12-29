@@ -221,6 +221,7 @@ func _make_desktop() -> Dictionary:
 	dim.add_to_group("skin_wall")          # the wallpaper is decoration: pressed back so windows read first
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(_fill(dim))
+	preload("res://ui/fine/dress.gd").ground(dim, "desk")
 	# desktop widget (like Windows 11 widgets): today, where the season stands, what comes next
 	desk_widget = Kit.panel("PanelGlass")
 	hd._place(desk_widget, Control.PRESET_TOP_LEFT, 24, 24, 380, 0)
@@ -795,7 +796,7 @@ func _make_phone() -> Dictionary:
 	ph = {"wall": wall, "dim": dim, "app_bg": app_bg, "date": sdate, "batt": batt, "bpct": bpct, "lock": lock, "lk_week": lk_week,
 		"lk_date": lk_date, "lk_list": lk_list, "home": home, "hm_head": hm_head, "hm_main": hm_main, "hm_sub": hm_sub,
 		"dock": dock_row, "app": app}
-	return {"root": f, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions}
+	return {"root": f, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions, "ground": app_bg}
 
 func phone_show(view: String) -> void:
 	phone_view = view
@@ -1139,6 +1140,7 @@ func _chat_line(b: Dictionary) -> void:
 		row.add_child(txt)
 	else:
 		var bubble := PanelContainer.new()
+		bubble.set_meta("bare", true)              # a bubble is not equipment: no frame (ui/fine/dress.gd)
 		bubble.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.LINE, 0.95) if mine else Tok.a(Tok.BG2, 0.95), Tok.a(Tok.BG0, 0)))
 		var bv := VBoxContainer.new()
 		if not mine and str(b.get("name", "")) != "":

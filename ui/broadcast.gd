@@ -75,6 +75,12 @@ var _pt := 0.0
 var _roles: Array = []
 var _tex := {}
 
+const Dress = preload("res://ui/fine/dress.gd")
+var ground: ColorRect          # what lies under the page
+func _dress(kind: String) -> void:
+	Dress.page = kind
+	Dress.ground(ground, kind, [scol(0), scol(1)])
+
 func build(parent: Control) -> void:
 	root = Control.new()
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -87,6 +93,8 @@ func build(parent: Control) -> void:
 	bg.color = Tok.BG0
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg)
+	ground = bg
+	bg.set_meta("foot", H - FOOT_Y)
 	content = Control.new()
 	content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -382,6 +390,9 @@ func _role_of(hid: String) -> String:
 
 # ============================================================ frame: score bar on top, actions at the bottom
 func _header(s: Dictionary, sub: String) -> void:
+	if GameSettings.fine_art:
+		_fine_header(s, sub)
+		return
 	_rect(content, 0, 0, W, HEAD_H, Tok.BG1)
 	_rect(content, 0, HEAD_H - 1, W, 1, Tok.LINE)
 	_rect(content, 0, 0, W * 0.5, 3, scol(0))
@@ -406,6 +417,31 @@ func _header(s: Dictionary, sub: String) -> void:
 			_box(content, px, 30, 14, 14, col if on else Tok.BG0, col if on else Tok.LINE, 1)
 	_lbl(content, "%d  :  %d" % [int(s["score"][0]), int(s["score"][1])], 44, Tok.AMBER, W * 0.5 - 120, 2, 240, HORIZONTAL_ALIGNMENT_CENTER)
 	_lbl(content, "%s  ·  %s" % [lg._series_label(s), sub], Tok.TX_12, Tok.T2, W * 0.5 - 240, 54, 480, HORIZONTAL_ALIGNMENT_CENTER)
+
+## the same plates as on 禁选 and 对阵 (ui/fine/duel.gd), so that the whole match day is one programme
+func _fine_header(s: Dictionary, sub: String) -> void:
+	var P = preload("res://ui/fine/parts.gd")
+	var need: int = int(s.get("best_of", 3)) / 2 + 1
+	_paint(content, 0, 0, W, HEAD_H, func(c: Control) -> void:
+		for side in 2:
+			var col: Color = scol(side)
+			var f := func(x: float, y: float) -> Vector2: return Vector2(x if side == 0 else W - x, y)
+			var sl: float = 22.0 if side == 0 else -22.0
+			c.draw_polygon(PackedVector2Array([f.call(0, 0), f.call(470 + maxf(sl, 0.0), 0), f.call(470 + maxf(-sl, 0.0), 60), f.call(0, 60)]), PackedColorArray([col.darkened(0.58), Tok.a(col.darkened(0.88), 0.95), Tok.a(col.darkened(0.93), 0.95), col.darkened(0.78)]))
+			c.draw_line(f.call(0, 60), f.call(470 + maxf(-sl, 0.0), 60), col, 3.0, true)
+			for i in 5:                                              # strokes that fade towards the middle
+				var x: float = 400.0 - i * 13.0
+				c.draw_colored_polygon(PackedVector2Array([f.call(x + maxf(sl, 0.0) * 0.6, 8), f.call(x + 6 + maxf(sl, 0.0) * 0.6, 8), f.call(x + 6 + maxf(-sl, 0.0) * 0.6, 44), f.call(x + maxf(-sl, 0.0) * 0.6, 44)]), Tok.a(col, 0.10 - i * 0.018))
+			for i in need:
+				var x: float = 31.0 + i * 25.0 + (34.0 if side == 1 else 0.0)
+				preload("res://ui/fine/hud_skin.gd").slab(c, Rect2(f.call(x, 45) - Vector2(0 if side == 0 else 20, 0), Vector2(20, 7)), P.FLAME if i < int(s["score"][side]) else Tok.a(Color.WHITE, 0.16), 0.5))
+	for side in 2:
+		var right: bool = side == 1
+		P.text(content, lg._tname(Series.tid(s, side)), 30, P.PALE, Vector2(W - 62 - 300, 4) if right else Vector2(28, 4), 300, HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT, true)
+		P.text(content, str(int(s["score"][side])), 44, P.PALE, Vector2(W - 414 - 60, -4) if right else Vector2(414, -4), 60, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var two: PackedStringArray = sub.split(" · ")
+	P.text(content, two[two.size() - 1] if two.size() < 3 else "%s · %s" % [two[1], two[2]], 24, P.PALE, Vector2(W * 0.5 - 170, 6), 340, HORIZONTAL_ALIGNMENT_CENTER, true)
+	P.text(content, "%s%s" % [lg._series_label(s), "  ·  " + two[0] if two.size() > 1 else ""], 13, P.SOFT, Vector2(W * 0.5 - 170, 42), 340, HORIZONTAL_ALIGNMENT_CENTER)
 
 ## the bottom bar: the status line and the action buttons (right-aligned). btn = [text, callable, width, variant, disabled]
 func _footer(text: String, btns: Array) -> void:
@@ -455,6 +491,7 @@ func show_series() -> void:
 		stage = "result"
 		seen_maps[str(s["id"])] = n
 		t_active = false
+		_dress("result")
 		_show_result(s)
 		return
 	if n > int(seen_maps.get(str(s["id"]), 0)):
@@ -465,12 +502,14 @@ func show_series() -> void:
 	var v: Dictionary = s["veto"]
 	if Draft.veto_action(v) != "done":
 		stage = "veto"
+		_dress("veto")
 		_show_veto(s, v)
 		_series_hint("veto")
 		return
 	var d: Dictionary = s["draft"]
 	if d.is_empty():
 		stage = "lineup"
+		_dress("lineup")
 		t_active = false
 		_show_lineup(s)
 		_series_hint("lineup")

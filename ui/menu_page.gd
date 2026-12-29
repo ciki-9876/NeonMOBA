@@ -4,6 +4,8 @@ extends Control
 ## Subclasses fill `body` (build) and call `set_tabs` / `show_tab`.
 
 const Kit = preload("res://ui/kit/kit.gd")
+const Dress = preload("res://ui/fine/dress.gd")
+const DRESS := {"图鉴": "codex", "设置": "settings", "操作说明": "help", "读取存档": "meta"}
 
 var mnu: Node = null           # ui/menus.gd
 var page_title := ""
@@ -25,6 +27,8 @@ func setup(m: Node, title: String, root: Control) -> void:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
+	Dress.page = str(DRESS.get(title, "settings"))
+	Dress.ground(shade, Dress.page)
 	var mg := MarginContainer.new()
 	mg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]:
@@ -66,6 +70,7 @@ func on_open() -> void:
 
 func open() -> void:
 	visible = true
+	Dress.page = str(DRESS.get(page_title, "settings"))
 	on_open()
 
 func close() -> void:
@@ -86,6 +91,7 @@ func _draw_tabs() -> void:
 
 func show_tab(id: String) -> void:
 	tab_id = id
+	Dress.page = str(DRESS.get(page_title, "settings"))
 	_draw_tabs()
 	on_tab(id)
 

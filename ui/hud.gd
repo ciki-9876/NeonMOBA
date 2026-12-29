@@ -408,6 +408,8 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 var skin = null
 func _skin() -> void:
 	Skins.use(Skins.ORDER[0] if GameSettings.fine_art else "", get_tree())
+	if app != null and app.dress != null:
+		app.dress.again()
 	if skin != null:
 		skin.recolor()
 	if GameSettings.fine_art and skin == null:

@@ -8,6 +8,7 @@ extends Node
 
 const C = preload("res://game/consts.gd")
 const HeroesDB = preload("res://heroes_db.gd")
+const Dress = preload("res://ui/fine/dress.gd")
 const Maps = preload("res://game/maps.gd")
 const Profiles = preload("res://game/profiles.gd")
 const Season = preload("res://game/league/season.gd")
@@ -237,6 +238,8 @@ func refresh_pick() -> void:
 	_clear(body)
 	_clear(actions)
 	title.text = "新生涯 · 星火网咖"
+	Dress.page = "pick"
+	Dress.ground(shell.pc["win"], "pick")
 	status.text = "队里还缺一个人。前世记得的几个名字，现在还没人注意到他们。"
 	pg.pick_page(body, pick_world, meta_nodes.has("eye"))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
@@ -329,6 +332,8 @@ func refresh_meta() -> void:
 	_clear(body)
 	_clear(actions)
 	title.text = "记忆空间"
+	Dress.page = "meta"
+	Dress.ground(shell.pc["win"], "meta")
 	status.text = "前世记忆 %d 点 · 已走过 %d 世 · 结局 %d / %d" % [int(meta_arch["memory"]), int(meta_arch["lives"]), int(Meta.records(meta_arch)["endings_seen"]), Meta.ENDING_ORDER.size()]
 	if not meta_res.is_empty():
 		_btn_tab("settle", "本世结算")
@@ -708,6 +713,8 @@ func refresh() -> void:
 	_clear(body)
 	_clear(actions)
 	status.text = "" if on_phone else _stage_label()
+	Dress.page = tab
+	Dress.ground(shell.phone["ground"] if on_phone else shell.pc["win"], tab)
 	_goal_bar(on_phone)
 	match tab:
 		"schedule": pg.schedule_page(body)

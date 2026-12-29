@@ -74,6 +74,8 @@ static func _index() -> void:
 
 ## the line round words: dark, but light round the dark words of a light scheme
 static func outline(c: Color) -> Color:
+	if BG1.get_luminance() < 0.5 and c.get_luminance() < 0.12:       # dark words on a bright plate need none
+		return Color(0, 0, 0, 0)
 	return Color(1, 1, 1, 0.85) if BG1.get_luminance() > 0.5 and c.get_luminance() < 0.55 else Color(0.02, 0.0, 0.08, 0.95)
 
 ## is this one of the colours of the interface as it is now?

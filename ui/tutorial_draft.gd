@@ -37,6 +37,7 @@ func build(parent: Control) -> void:
 	bg.color = Tok.BG0
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg)
+	preload("res://ui/fine/dress.gd").ground(bg, "tutorial", [Tok.CYAN, Tok.LOSE])
 	content = Control.new()
 	content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -207,6 +208,7 @@ func _status_text() -> String:
 
 func _refresh() -> void:
 	_clear()
+	preload("res://ui/fine/dress.gd").page = "tutorial"
 	_lbl("校际赛 · 临江理工  vs  金桥学院", Tok.TX_20, Tok.T1, 24, 16, 700)
 	_lbl("禁选：9 个英雄，每队禁 1、选 3，不计时", Tok.TX_14, Tok.T2, 24, 46, 700)
 	_lbl(_status_text(), Tok.TX_16, Tok.AMBER, 0, 78, W, HORIZONTAL_ALIGNMENT_CENTER)
@@ -230,7 +232,8 @@ func _team_panel(side: int, x: float, y: float) -> void:
 		_box(x + 10, cy, 252, 72, Tok.a(Tok.BG0, 0.9), Tok.a(ROLE_COL[role], 0.5 if hid != "" else 0.2))
 		_lbl("%s · %s" % [ROLE_NAMES[role], (who0 if side == 0 else who1)[role]], Tok.TX_12, Tok.T2, x + 20, cy + 6, 232)
 		if hid != "":
-			_lbl(_hname(hid), Tok.TX_20, ROLE_COL[role], x + 20, cy + 28, 232)
+			_face(hid, Rect2(x + 180, cy + 5, 72, 62), 1.0)
+			_lbl(_hname(hid), Tok.TX_20, ROLE_COL[role], x + 20, cy + 28, 160)
 		else:
 			_lbl("……", Tok.TX_20, Tok.T3, x + 20, cy + 28, 232)
 		cy += 82.0
@@ -247,6 +250,11 @@ func _grid(x: float, y: float) -> void:
 			cx += 216.0
 		ry += 120.0
 
+func _face(hid: String, r: Rect2, a: float) -> void:
+	var tex: Texture2D = Art.hero(hid)
+	if tex != null:
+		preload("res://ui/fine/parts.gd").pic(content, tex.resource_path, r, Color.WHITE if a >= 1.0 else Color(0.5, 0.5, 0.55, a + 0.25))
+
 func _card(hid: String, role: String, x: float, y: float, avail: Array) -> void:
 	var banned: bool = (d["bans"][0] as Array).has(hid) or (d["bans"][1] as Array).has(hid)
 	var taken: bool = (d["taken"] as Dictionary).has(hid) and not banned
@@ -258,16 +266,18 @@ func _card(hid: String, role: String, x: float, y: float, avail: Array) -> void:
 		border = Tok.a(Tok.CYAN, 0.7)
 	_box(x, y, 204, 84, Tok.a(Tok.BG1 if (ok or sel == hid) else Tok.BG0, 0.95), border)
 	var dim: float = 1.0 if ok else 0.45
+	_face(hid, Rect2(x + 126, y + 6, 74, 72), dim if not banned else 0.22)
 	_rect(x + 8, y + 8, 6, 68, Tok.a(ROLE_COL[role], dim))
 	_lbl(str(HeroesDB.HEROES[hid]["name"]), Tok.TX_16, Tok.a(Tok.T1, dim), x + 22, y + 8, 176)
-	_lbl(str(HeroesDB.HEROES[hid]["title"]), Tok.TX_12, Tok.a(Tok.T2, dim), x + 22, y + 34, 176)
+	var tl: PackedStringArray = str(HeroesDB.HEROES[hid]["title"]).split(" · ")      # the role stands above the row
+	_lbl(" · ".join(tl.slice(1)) if tl.size() > 2 else str(HeroesDB.HEROES[hid]["title"]), Tok.TX_12, Tok.a(Tok.T2, dim), x + 22, y + 34, 108)
 	if banned:
 		_lbl("已禁用", Tok.TX_14, Tok.LOSE, x + 22, y + 56, 176)
 	elif taken:
 		var mine: bool = (d["picks"][0] as Dictionary).values().has(hid)
 		_lbl("临江理工" if mine else "金桥学院", Tok.TX_14, Tok.CYAN if mine else Tok.LOSE, x + 22, y + 56, 176)
 	elif ok:
-		_lbl("点击预览，再点一次确认" if sel != hid else "再点一次，或按右下角按钮", Tok.TX_12, Tok.T3, x + 22, y + 58, 176)
+		_lbl("点击预览" if sel != hid else "再点一次确认", Tok.TX_12, Tok.T3, x + 22, y + 58, 176)
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE

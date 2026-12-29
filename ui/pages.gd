@@ -194,7 +194,7 @@ static func _step_text(n: Dictionary) -> String:
 
 func _goal_cell(row: Node, kind: String, title: String, text: String, p: float, col: Color, reward: String, compact: bool) -> PanelContainer:
 	var c := PanelContainer.new()
-	var sb := UITheme.block(Tok.a(Tok.BG1, 0.96), Tok.a(col, 0.75), 14, 6, 3, 2)
+	var sb := UITheme.block(Tok.a(Tok.BG1, 0.96), Tok.a(col, 0.75 if not GameSettings.fine_art else 0.30), 14, 6, 3, 2)
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	c.add_theme_stylebox_override("panel", sb)
@@ -917,7 +917,7 @@ func notes_page(body: Node, narrow: bool) -> void:
 		if not bool(n["now"]) and str(n["status"]) not in ["changed", "fulfilled"]:
 			continue
 		var st: String = str(n["status"])
-		var col: Color = Tok.WIN if bool(n["won"]) else (Tok.T3 if st == "fulfilled" else (Tok.AMBER if int(n["by"]) == int(lg.season["no"]) else Tok.LINE))
+		var col: Color = Tok.WIN if bool(n["won"]) else (Tok.T3 if st == "fulfilled" else ((Tok.MEMORY if GameSettings.fine_art else Tok.AMBER) if int(n["by"]) == int(lg.season["no"]) else Tok.LINE))
 		var c := card(g, col, false, 12)
 		grow(c)
 		var v := vb(c, 5)
@@ -995,6 +995,7 @@ func reward_window(parent: Control, on_done: Callable) -> Control:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(shade)
+	preload("res://ui/fine/dress.gd").page = "reward"
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)

@@ -97,6 +97,11 @@ func _pages() -> bool:
 			gp._sample("draft")
 		102:
 			_draft()
+			for tab in ["calendar", "base", "rivals", "schedule", "table", "stats", "finance", "news", "notes", "people", "market"]:
+				ok(load("res://ui/fine/dress.gd").PAGES.has(tab), "%s has a pattern of its own" % tab)
+				main.lg._set_tab(tab)
+		112:
+			_dress()
 			print("RESULT %s" % ("OK" if fails == 0 else "FAIL"))
 			quit(0 if fails == 0 else 1)
 			return true
@@ -134,3 +139,27 @@ func _draft() -> void:
 	ok(not pg.alive() and vs != null and vs.alive() and vs.figs.size() == 6, "对阵页: six heroes stand opposite each other")
 	lg._back_to_hub()
 	ok(not vs.alive(), "the page is gone with the series")
+
+## 暗纹和边框: every kind of page has its ground, cards are dressed, and today's look takes all of it off again
+func _dress() -> void:
+	var lg = main.lg
+	var Dress = load("res://ui/fine/dress.gd")
+	var win: Control = lg.shell.pc["win"]
+	ok(win.material == Dress.mat and Dress.mat != null, "the window has its ground")
+	var n := [0, 0]
+	_count(win, Dress.mat, n)
+	ok(n[0] > 3, "%d cards are dressed" % n[0])
+	GameSettings.fine_art = false
+	main.vw.apply_look()
+	n = [0, 0]
+	_count(main, Dress.mat, n)
+	ok(n[0] == 0, "today's look has none of it (%d left)" % n[0])
+	GameSettings.fine_art = true
+	main.vw.apply_look()
+	ok(win.material == Dress.mat, "and back")
+
+func _count(n: Node, m: Material, out: Array) -> void:
+	if n is CanvasItem and (n as CanvasItem).material == m:
+		out[0] += 1
+	for c in n.get_children():
+		_count(c, m, out)
