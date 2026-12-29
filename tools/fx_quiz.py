@@ -16,7 +16,7 @@ for h in heroes:
     for s in range(3):
         # the moment with the most drawing in it (edges), not the one with the largest area of flat warning colour
         k = [detail(c[s, t]) for t in range(n)]; t = int(np.argmax(k)); cells.append((h, "右键 Q 大招".split()[s], c[s, t]))
-random.Random(seed).shuffle(cells); cols = 6; g = 8; f = ImageFont.truetype(fp, 30)
+random.Random(seed).shuffle(cells); cols = 6 if len(cells) <= 24 else 9; g = 8; f = ImageFont.truetype(fp, 30)
 sheet = Image.new("L", (cols * (W + g) + g, (len(cells) + cols - 1) // cols * (H + g) + g), 235); dr = ImageDraw.Draw(sheet); key = []
 for i, (h, s, c) in enumerate(cells):
     y = c @ np.array([.30, .59, .11]); y = np.clip((y / 255) ** .85 * 255 * 1.1, 0, 255).astype(np.uint8); p = (g + i % cols * (W + g), g + i // cols * (H + g))
