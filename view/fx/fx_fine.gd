@@ -9,7 +9,7 @@ extends "res://view/fx/fx_skills.gd"
 ##     One piece per skill is "main": it carries the message. Everything else is decoration and is dimmed by fx3d.gd
 ##   6 when an ultimate strikes, what was there before steps back for half a second (fx3d.gd _soft)
 ##   sim/fx_levels.gd measures all of it. (5 and 6 after Riot's guide for the effects of League of Legends, 2017)
-const MINE := ["aegis", "blade", "lumen", "frost", "ember", "tide", "anchor", "falcon", "echo", "rail", "drift", "seer", "breakwater", "cinderline", "harborlight"]
+const MINE := ["aegis", "blade", "lumen", "frost", "ember", "tide", "anchor", "falcon", "echo", "rail", "drift", "seer", "breakwater", "cinderline", "harborlight", "bedrock", "downpour", "banner"]
 const LV := {
 	"basic": {"rank": 1, "e": 0.80, "a": 0.80},        # attacks
 	"guard": {"rank": 2, "e": 0.66, "a": 0.60},        # heals, shields, what one does for oneself
@@ -21,7 +21,8 @@ const LEVEL := {"aegis_w": "change", "aegis_q": "guard", "blade_w": "strike", "b
 	"frost_w": "change", "frost_q": "guard", "ember_w": "strike", "ember_q": "strike", "tide_w": "guard", "tide_q": "field",
 	"anchor_w": "change", "anchor_q": "strike", "falcon_w": "strike", "falcon_q": "change", "echo_w": "guard", "echo_q": "change",
 	"rail_w": "change", "rail_q": "change", "drift_w": "strike", "drift_q": "change", "seer_w": "change", "seer_q": "guard",
-	"breakwater_w": "guard", "breakwater_q": "change", "cinderline_w": "strike", "cinderline_q": "change", "harborlight_w": "guard", "harborlight_q": "strike"}
+	"breakwater_w": "guard", "breakwater_q": "change", "cinderline_w": "strike", "cinderline_q": "change", "harborlight_w": "guard", "harborlight_q": "strike",
+	"bedrock_w": "change", "bedrock_q": "guard", "downpour_w": "strike", "downpour_q": "strike", "banner_w": "field", "banner_q": "change"}
 const PEARL := ["ffffff", "e6e0ff", "a99be6", "5a4fa0"]
 const EMBER := ["fff3d0", "ffb054", "f25a2a", "6b1f2c"]
 
@@ -30,7 +31,7 @@ func _init() -> void:
 		"lumen": hexes(["fffbe0", "ffd049", "ff8f1c", "a35a1c"]), "frost": hexes(["ffffff", "b4f0ff", "3fa9f2", "1b3a86"]), "ember": hexes(["fff8d8", "ffb52e", "f4481a", "64131f"]), "tide": hexes(["f6fffc", "7df0e2", "1ba2c8", "0d3a74"]),
 		"anchor": hexes(["fffbe8", "ffdc92", "c8893c", "26304e"]), "_deep": hexes(["f2fbff", "86c6f0", "2c62ae", "101c44"]), "falcon": hexes(["fffef4", "ffe88c", "eba21f", "1c4c50"]), "echo": hexes(["fff4ff", "ffa6f2", "b14cf2", "34187c"]),
 		"rail": hexes(["ffffff", "a8dcff", "3f7bf5", "1a2468"]), "drift": hexes(["f4ffff", "7af4ff", "e04cf0", "2c1270"]), "_void": hexes(["ffe6ff", "e86cff", "6a2ad8", "140630"]), "seer": hexes(["fffbe6", "e2c4ff", "8a5cf0", "261a72"]),
-		"breakwater": hexes(["f4feff", "8be4ff", "2a86d8", "152c62"]), "cinderline": hexes(["fff4c8", "ff9a3c", "e8283a", "4a0f2a"]), "harborlight": hexes(["fcfff0", "9af5c0", "1fae86", "0c4a4c"]), "_lamp": hexes(["fffdee", "ffe48a", "f7a83c", "6e4418"]),
+		"breakwater": hexes(["f4feff", "8be4ff", "2a86d8", "152c62"]), "cinderline": hexes(["fff4c8", "ff9a3c", "e8283a", "4a0f2a"]), "harborlight": hexes(["fcfff0", "9af5c0", "1fae86", "0c4a4c"]), "bedrock": hexes(["fff6d8", "ffc860", "e2822a", "4a2a22"]), "_rock": hexes(["ffe9c8", "d8a46c", "96684a", "4c3430"]), "downpour": hexes(["ffffff", "8fe6ff", "2f8ef5", "17307e"]), "banner": hexes(["fff2f6", "ff8fb4", "ee2f70", "5a1038"]), "_lamp": hexes(["fffdee", "ffe48a", "f7a83c", "6e4418"]),
 		"_ember": hexes(EMBER), "_gold": hexes(["fffbe6", "ffd86b", "f59a2c", "7a4420"])}
 
 func _level(id: String, s: String) -> Dictionary:
@@ -74,7 +75,7 @@ func _tap(p: Vector3, c: Array, size := 1.0, bits := "streak", n := 9) -> void:
 	f.sparks(p + Vector3(0, 0.7, 0), "needle", mini(n, 9), 0.30, c, {"speed": 6.0 * size, "up": 2.4, "size": 0.9})
 
 func swing(h, d: Vector2, strong: bool) -> void:
-	if not str(h.hid) in ["aegis", "blade", "frost", "anchor", "rail", "breakwater"]:
+	if not str(h.hid) in ["aegis", "blade", "frost", "anchor", "rail", "breakwater", "bedrock"]:
 		super(h, d, strong)
 		return
 	var c := pal(str(h.hid))
@@ -214,6 +215,9 @@ func _zone(h, z: Dictionary) -> Dictionary:
 		"rail_r_zone": return _rail_field(h, z)
 		"breakwater_q_delay": return _breakwater_wait(h, z)
 		"cinderline_q_delay": return _cinderline_wait(h, z)
+		"bedrock_r_delay": return _bedrock_wait(h, z)
+		"downpour_r_zone": return _downpour_rain(h, z)
+		"banner_w_zone": return _banner_field(h, z)
 	if str(h.hid) != "lumen" or str(z["kind"]) != "delay":
 		return super.zone_new(h, z)
 	# the judgement is announced: the sun draws itself on the ground, light trickles down, the edge closes
@@ -324,6 +328,17 @@ func shot_new(h, sh: Dictionary) -> Dictionary:
 			c3.erase(k)
 		s["cfg"] = c3
 		s["head"] = f.card("hit", P(sh["pos"], 0.75), 1.9, 1.0, s["c"], {"held": true, "from": 0.4, "grow": 0.06, "halo": 1.0, "e": 1.8, "spin": 5.0})
+	elif id == "bedrock_w":              # the rift is drawn once by the cast; only stones and dust run along with the head
+		var cb: Dictionary = (s["cfg"] as Dictionary).duplicate()
+		cb.erase("mark")
+		s["cfg"] = cb
+	elif id == "banner_q":               # the call of the bugle: bows of gold, as wide as they reach
+		f.drop(s["head"])
+		var ch: Dictionary = (s["cfg"] as Dictionary).duplicate()
+		for k in ["bits", "rings"]:
+			ch.erase(k)
+		s["cfg"] = ch
+		s["head"] = f.ground("chord", P(sh["pos"], 0.7), maxf(1.0, float(s["wide"]) * 1.1), 1.0, pal("_gold"), {"held": true, "from": 0.4, "grow": 0.16, "rot": -float(s["yaw"]), "e": 2.0, "body": 0.8, "halo": 0.7, "y": 0.7, "prio": 3, "main": true})
 	elif id == "echo_q":                 # three bows of sound, as wide as they reach
 		f.drop(s["head"])
 		var c2: Dictionary = (s["cfg"] as Dictionary).duplicate()
@@ -768,6 +783,164 @@ func _harborlight(e: Ev) -> bool:
 		_:
 			return false
 	return true
+
+# ============================================================ 裂岩: the ground itself, amber light in the gaps
+func _bedrock(e: Ev) -> bool:
+	var rock := pal("_rock")
+	match e.s + e.ev:
+		"wcast":                             # the crack runs from his fist; the shot only pushes the head of it along
+			var o := e.a + dir(e.yaw) * 0.6
+			f.stroke(o + Vector3(0, 0.07, 0), o + dir(e.yaw) * 6.6 + Vector3(0, 0.07, 0), 1.25, 0.95, e.c, {"pic": "rift", "wipe": 0.44, "hold": 0.35, "e": 1.6, "body": 0.75, "prio": -1, "main": true})
+			f.ground("quake", o, 0.95, 0.55, e.c, {"from": 0.5, "grow": 0.06, "hold": 0.3, "rot": f.rng.randf() * TAU, "e": 1.4, "body": 0.6})
+			f.card("hit", o + Vector3(0, 0.3, 0), 2.0, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0})
+			_dust(o, 1.2, 9, 0.30)
+		"whit":
+			f.card("hit", e.p + Vector3(0, 0.7, 0), 2.6, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			var q := f.ground("quake", e.p, 0.95, 1.05, e.c, {"from": 0.6, "grow": 0.07, "hold": 0.7, "rot": f.rng.randf() * TAU, "e": 1.6, "body": 0.9, "main": true})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "stone", 13, 0.7, rock, {"speed": 3.0, "up": 5.5, "grav": -15.0, "lit": 1.0, "face": 0.0, "size": 1.1})
+			if e.tgt != null and is_instance_valid(e.tgt):
+				_follow(q, e.tgt)
+				_follow(f.spikes(e.p, "ring", false, 6, 1.0, rock, {"place": Vector2.ONE * 0.55, "size": 0.55, "lean": -0.15}), e.tgt)
+		"qhit":
+			f.ground("blow", e.p, e.r, 0.42, e.c, {"from": 0.35, "grow": 0.07, "hold": 0.12, "rot": f.rng.randf() * TAU, "e": 1.3, "body": 0.5, "main": true})
+			_follow(f.dome(0, e.p + Vector3(0, 0.1, 0), 1.05, 1.2, e.c, {"al0": 0.45, "tall": 1.55, "grow": 0.10}), e.h)
+			_dust(e.p, e.r, 9, 0.30)
+			_line(e.p, e.r, e.side, 0.45)
+			var h = e.h
+			for i in 6:                      # the plates that turn round him last as long as the shield
+				var a0 := TAU * i / 6.0
+				var s := f.prop("boulder", Pr.boulder, e.p, 6.0, {"size": 0.9})
+				s.tick = func(x: Fx.El, _d: float) -> void:
+					var a := a0 + x.t * 1.9
+					x.n.position = P(h.position, 0.30 + 0.38 * (i % 3)) + dir(a) * lerpf(1.5, 0.74, Fx_ease(x.t / 0.25))
+					x.n.rotation += Vector3(0.02, 0.05, 0.01)
+					var on: float = 1.0 if h.barrier > 1.0 and not h.dead else 0.0
+					x.n.scale = Vector3.ONE * lerpf(x.n.scale.x, 0.9 * on, 0.22)
+					if on < 0.5 and x.n.scale.x < 0.06:
+						x.t = x.life
+		"rhit":                              # the floor drops: plates apart, light from below, stones in the air
+			f.ground("quake", e.p, e.r, 1.55, e.c, {"from": 0.92, "grow": 0.06, "hold": 0.60, "rot": float(e.h.uid), "e": 1.75, "body": 0.85, "main": true})
+			f.ground("wave", e.p, e.r, 0.45, e.c, {"from": 0.15, "grow": 0.20, "hold": 0.1, "e": 1.5, "body": 0.35, "rot": f.rng.randf() * TAU})
+			f.spikes(e.p, "ring", false, 18, 1.4, rock, {"place": Vector2.ONE * e.r * 0.94, "size": 0.80, "wave": 0.06, "lean": -0.12})
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 4.8, 0.20, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.2})
+			f.sparks(e.p + Vector3(0, 0.2, 0), "stone", 26, 0.95, rock, {"speed": 4.5, "up": 8.5, "grav": -16.0, "lit": 1.0, "face": 0.0, "size": 1.6})
+			_dust(e.p, e.r, 18, 0.42)
+			_line(e.p, e.r, e.side, 0.9)
+			f.lamp(e.p + Vector3(0, 1.2, 0), e.c[1], 4.0, 6.5, 0.45)
+		_:
+			return false
+	return true
+
+func _bedrock_wait(h, z: Dictionary) -> Dictionary:            # cracks spread from the middle while he leans on the ground
+	var c := pal("bedrock")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("quake", p, r, 1.0, c, {"held": true, "from": 0.12, "grow": float(z["dur"]) * 1.05, "rot": float(h.uid), "e": 1.0, "body": 0.45, "halo": 0.3, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p, "stone", 18, 0.45, pal("_rock"), {"held": true, "loop": 1.0, "speed": 0.2, "up": 3.0, "grav": -13.0, "r0": r * 0.92, "lit": 1.0, "face": 0.0, "size": 0.9})]}
+
+# ============================================================ 疾雨: water at speed
+func _downpour(e: Ev) -> bool:
+	var y := Vector3(0, 0.72, 0)
+	match e.s + e.ev:
+		"wdash":
+			f.stroke(e.a + Vector3(0, 0.30, 0) - dir(e.yaw) * 0.2, e.b + Vector3(0, 0.30, 0), 0.95, 0.40, e.c, {"wipe": 0.30, "hold": 0.25, "e": 1.4, "body": 0.45})
+			f.sparks(e.a + Vector3(0, 0.3, 0), "drop", 13, 0.55, e.c, {"speed": 3.2, "up": 3.4, "grav": -11.0, "yaw": e.yaw + PI, "cone": 0.9, "size": 1.2})
+		"whit":                              # shots to all sides at once
+			f.ground("blow", e.p, e.r, 0.38, e.c, {"from": 0.30, "grow": 0.07, "hold": 0.12, "rot": f.rng.randf() * TAU, "spin": 1.5, "e": 1.7, "body": 0.55, "main": true})
+			f.sparks(e.p + y, "needle", 26, 0.26, e.c, {"speed": 9.0, "up": 0.3, "grav": 0.0, "drag": 1.0, "size": 1.4, "r0": 0.4, "ring": 1.0, "stagger": 0.12})
+			_follow(f.ground("swirl", e.p, 1.05, 0.70, e.c, {"spin": 4.5, "from": 0.4, "grow": 0.12, "hold": 0.3, "e": 1.1, "body": 0.45}), e.h)
+			_line(e.p, e.r, e.side, 0.35)
+		"qcast":
+			var m := e.a + dir(e.yaw) * 0.85 + y
+			f.stroke(m, m + dir(e.yaw) * 7.4, 1.30, 0.46, e.c, {"pic": "volley", "wipe": 0.42, "hold": 0.20, "e": 1.9, "body": 0.75, "main": true})
+			for i in 4:
+				f.card("hit", m + dir(e.yaw + PI / 2) * (0.24 if i % 2 == 0 else -0.24), 1.35, 0.09, e.c, {"from": 0.5, "grow": 0.03, "halo": 0.9, "delay": 0.05 * i, "a0": f.rng.randf() * TAU})
+			f.sparks(m, "drop", 9, 0.5, e.c, {"speed": 2.6, "up": 2.2, "grav": -9.0, "yaw": e.yaw, "cone": 0.5, "size": 1.0})
+		"qhit":
+			f.card("hit", e.p + y, 2.0, 0.14, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
+			f.card("splash", e.p + Vector3(0, 0.95, 0), 1.7, 0.34, e.c, {"from": 0.4, "grow": 0.07, "hold": 0.2, "e": 1.5, "body": 0.55, "main": true})
+			f.sparks(e.p + y, "drop", 13, 0.5, e.c, {"speed": 3.6, "up": 3.4, "grav": -11.0, "yaw": e.yaw, "cone": 1.2, "size": 1.2})
+		"rcast":
+			for i in 6:
+				f.ribbon(Fx.TRACER, e.a + Vector3(0.16 * (i % 2 * 2 - 1), 1.3, 0), e.a + Vector3((f.rng.randf() - 0.5) * 2.0, 7.0, (f.rng.randf() - 0.5) * 2.0), 0.16, 0.18, e.c, {"delay": 0.05 * i})
+			_follow(f.card("hit", e.a + Vector3(0, 1.9, 0), 2.6, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0}), e.h)
+		_:
+			return false
+	return true
+
+func _downpour_rain(h, z: Dictionary) -> Dictionary:           # the floor is wet and rings with drops; bright lines fall into it
+	var c := pal("downpour")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var els := [f.ground("rain", p, r, 1.0, c, {"held": true, "spin": 0.25, "from": 0.4, "grow": 0.18, "e": 1.15, "body": 0.45, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team))]
+	var rn := []
+	for i in 18:
+		rn.append([f.ribbon(Fx.TRACER, p, p, 0.20, 1.0, c, {"held": true}), i / 18.0, Vector3.ZERO, true])
+		els.append(rn[i][0])
+	var s := {"z": z, "h": h, "acc": 0.0, "els": els}
+	s["tick"] = func(d: float) -> void:
+		f.lv = LV["field"]
+		for b in rn:
+			b[1] = float(b[1]) + d / 0.20
+			if float(b[1]) >= 1.0 or b[3]:
+				if not b[3]:
+					f.sparks((b[2] as Vector3) + Vector3(0, 0.05, 0), "drop", 4, 0.28, c, {"speed": 1.6, "up": 2.8, "grav": -12.0, "size": 1.0})
+				b[3] = false
+				b[1] = fmod(float(b[1]), 1.0)
+				b[2] = P(z["pos"]) + dir(f.rng.randf() * TAU) * r * 0.95 * sqrt(f.rng.randf())
+			var yy: float = lerpf(6.0, 0.0, float(b[1]))
+			var q: Vector3 = b[2]
+			f.span(b[0], q + Vector3(-0.12, 0.95, -0.12) * 1.5 + Vector3(-0.1 * yy, yy, -0.1 * yy), q + Vector3(-0.1 * yy, yy, -0.1 * yy))
+		s["acc"] = float(s["acc"]) + d
+		if float(s["acc"]) > 0.4:            # one ring on every beat of the damage
+			s["acc"] = 0.0
+			f.ground("wave", P(z["pos"]), r, 0.34, c, {"from": 0.45, "grow": 0.22, "hold": 0.05, "e": 0.9, "body": 0.2, "rot": f.rng.randf() * TAU})
+		f.lv = {}
+	return s
+
+# ============================================================ 旗语: the banner, the bugle, forward
+func _banner(e: Ev) -> bool:
+	var g := pal("_gold")
+	match e.s + e.ev:
+		"whit":
+			f.ground("blow", e.p, 1.5, 0.38, g, {"from": 0.35, "grow": 0.07, "hold": 0.12, "rot": f.rng.randf() * TAU, "e": 1.4, "body": 0.5, "main": true})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "petal", 13, 0.9, [g[0], g[1], e.c[1], e.c[2]], {"speed": 2.6, "up": 4.5, "grav": -5.0, "drag": 1.4, "face": 0.0, "size": 1.1})
+			_dust(e.p, 1.1, 9, 0.28)
+		"qcast":
+			var m := e.a + dir(e.yaw) * 0.8 + Vector3(0, 1.0, 0)
+			f.card("hit", m, 2.1, 0.15, g, {"from": 0.4, "grow": 0.04, "halo": 1.0})
+			f.smoke(e.a + dir(e.yaw) * 0.5, 6, 0.5, pal("_film"), {"spread": 1.0, "size": 0.55, "up": 0.2, "yaw": e.yaw, "cone": 0.6, "dens": 0.4})
+		"qhit":
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 3.0, 0.17, g, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			f.ground("sound", e.p, 1.40, 0.62, g, {"spin": 2.0, "from": 0.4, "grow": 0.10, "hold": 0.25, "e": 1.6, "body": 0.7, "main": true})
+			f.sparks(e.p + Vector3(0, 0.8, 0), "star5", 9, 0.9, g, {"speed": 3.0, "up": 3.6, "grav": -5.0, "face": 0.0, "size": 1.2})
+		"rhit":                              # it goes outward with the call; everybody who hears it carries a small flag of light
+			var R := e.r * 0.72
+			f.ground("rally", e.p, R, 1.20, e.c, {"from": 0.12, "grow": 0.45, "hold": 0.45, "e": 1.25, "body": 0.45, "halo": 0.35, "rot": -e.yaw, "main": true})
+			f.ground("wave", e.p, R, 0.80, g, {"from": 0.10, "grow": 0.45, "hold": 0.2, "e": 1.2, "body": 0.30, "rot": f.rng.randf() * TAU})
+			_follow(f.card("hit", e.p + Vector3(0, 1.7, 0), 4.2, 0.22, g, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2}), e.h)
+			f.sparks(e.p + Vector3(0, 1.2, 0), "petal", 26, 1.3, [g[0], g[1], e.c[1], e.c[2]], {"speed": 5.0, "up": 4.0, "grav": -4.0, "drag": 1.2, "face": 0.0, "size": 1.3})
+			f.lamp(e.p + Vector3(0, 1.8, 0), g[1], 4.0, 7.0, 0.5)
+			var was: Dictionary = f.lv
+			f.lv = LV["guard"]
+			_each_ally(e, 9.0, func(u) -> void:
+				var q := P(u.position)
+				_follow(f.ground("rally", q, 1.25, 1.15, e.c, {"spin": 0.8, "from": 0.3, "grow": 0.14, "hold": 0.5, "e": 1.5, "body": 0.6, "main": true}), u)
+				_follow(f.dome(0, q + Vector3(0, 0.1, 0), 1.0, 1.2, g, {"al0": 0.42, "tall": 1.55, "grow": 0.14}), u)
+				_follow(f.sparks(q, "arrow", 6, 0.9, [g[0], g[1], e.c[1], e.c[2]], {"speed": 0.2, "up": 3.0, "grav": 0.0, "r0": 0.7, "face": 2.0, "stagger": 0.4, "size": 1.3}), u))
+			f.lv = was
+		_:
+			return false
+	return true
+
+func _banner_field(h, z: Dictionary) -> Dictionary:            # the flag stands, its light walks round it
+	var c := pal("banner")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var fl := _plant_flag(p, 1.0, 0.0, 1.25)
+	fl.held = true
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [fl, f.ground("rally", p, r, 1.0, c, {"held": true, "spin": 0.35, "from": 0.2, "grow": 0.20, "e": 1.0, "body": 0.40, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p + Vector3(0, 0.1, 0), "needle", 13, 1.0, pal("_gold"), {"held": true, "loop": 1.0, "speed": 0.1, "up": 2.0, "grav": 0.0, "r0": r * 0.95, "ring": 1.0, "swirl": 0.8, "size": 0.9})]}
 
 # ============================================================ 烬星: fire that whirls out from a white heart
 func _ember(e: Ev) -> bool:

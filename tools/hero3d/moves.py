@@ -652,6 +652,108 @@ def add(arm):
     write(R, "harborlight_win", [(0, hs), (0.16, r0), (0.32, v0), (0.54, v1), (0.74, v0), (0.96, v1), (1.22, v2), (1.40, v3), (1.58, v2), (1.76, v3), (2.0, v2), (2.5, v2)], {1: "out", 2: "snap", 6: "snap"})
     write(R, "harborlight_pose", [(0, v2), (0.22, v3), (0.44, v2), (0.66, v3), (0.95, v2), (2.4, v2)])
 
+    # ================================================= 裂岩
+    bdst = fists(cp(idle[0]), (-.88, .05, -.47), (-.10, -.52, -.85), (.88, .05, -.47), (.10, -.52, -.85))
+    def bdi(P, u):                                             # a hill that breathes: slow, bent forward, the fists hang almost to the ground
+        b = S(u * TAU); R.shift(P, z=-0.075 + 0.014 * b); R.turn(P, "spine", x=13 + 1.8 * b, y=1.5 * S(u * TAU + 1)); R.turn(P, "head", x=-11 - b, z=5 * S(u * TAU + .7)); R.turn(P, "upperarm.r", y=-3 * b); R.turn(P, "upperarm.l", y=3 * b)
+    def bdb(u): return mix(cp(idle[int(round(u * 12)) % 13]), bdst, 1.0, BA)
+    layer(R, "bedrock_idle", at(idle), bdb, 24, bdi, 3.0)
+    def bdr(P, u):                                             # thunders along: every step throws the whole block from one side to the other
+        s_ = S(u * TAU); R.turn(P, "hips", y=8 * s_); R.turn(P, "spine", x=23, y=-6 * s_, z=11 * s_); R.turn(P, "head", x=-20, z=-9 * s_); R.shift(P, x=.020 * s_, z=-0.055 + 0.070 * abs(s_)); fists(P, (-.86, .25 - .5 * s_, -.42), (-.05, -.70, -.62 + .3 * s_), (.86, .25 + .5 * s_, -.42), (.05, -.70, -.62 - .3 * s_))
+    layer(R, "bedrock_run", at(run), at(run), 19, bdr, 0.98)
+    bds = cp(bdb(0.0)); bdi(bds, 0.0)
+    def haul(s, k):                                            # one fist comes over like a hammer
+        P = cp(bds); g = 1 if s == "l" else -1; me = lambda v: (g * v[0], v[1], v[2]); a = {}
+        if k < 0: R.shift(P, y=.09, z=.02); R.turn(P, "spine", x=-22, z=30 * g); R.turn(P, "head", x=6, z=-26 * g); a = {s: (me((.70, .10, .72)), me((.05, .35, .93)))}; o = (me((-.70, -.55, -.45)), me((.25, -.90, .10)))
+        else: R.shift(P, y=-.12 * k, z=-.13 * k); R.turn(P, "hips", x=8); R.turn(P, "spine", x=20 * k, z=-30 * g * k); R.turn(P, "head", x=-20, z=26 * g * k); a = {s: (me((.16, -.90, -.40)), me((-.12, -.88, -.46)))}; o = (me((-.84, .50, -.18)), me((-.20, -.60, -.70)))
+        R.arm_to(P, s, *a[s]); R.arm_to(P, "r" if s == "l" else "l", *o); return P
+    for nm, s in (("bedrock_atk", "r"), ("bedrock_atk2", "l")): write(R, nm, [(0, bds), (0.22, haul(s, -1)), (0.34, haul(s, 1.0)), (0.52, haul(s, .94)), (0.96, bds)], {1: "out", 2: "in", 3: "out"})
+    # right click: drives one fist into the ground and the crack runs away from it (0.20)
+    w0 = haul("r", -1); R.shift(w0, z=.05); w1 = cp(bds); R.shift(w1, y=-.14, z=-.33); R.turn(w1, "hips", x=12); R.turn(w1, "spine", x=34, z=26); R.turn(w1, "head", x=-40, z=-22); fists(w1, (-.10, -.72, -.68), (-.02, -.40, -.92), (.72, .66, .10), (.40, .30, .80))
+    R.aim(w1, "upperleg.l", (.30, -.80, -.45)); R.aim(w1, "lowerleg.l", (.05, .15, -.98)); R.aim(w1, "upperleg.r", (-.30, .40, -.85)); R.aim(w1, "lowerleg.r", (-.05, .85, -.45)); w2 = cp(w1); R.turn(w2, "spine", x=3); R.shift(w2, z=-.010)
+    write(R, "bedrock_w", [(0, bds), (0.12, w0), (0.21, w1), (0.27, w2), (0.34, w1), (0.56, w1), (0.96, bds)], {1: "out", 2: "in", 3: "snap", 5: "lin"})
+    # Q: folds up into a boulder, then bursts open (0.10)
+    q0 = cp(bds); R.shift(q0, z=-.17); R.turn(q0, "spine", x=22); R.turn(q0, "head", x=16); fists(q0, (-.50, -.82, -.28), (.72, -.45, .52), (.50, -.82, -.28), (-.72, -.45, .52))
+    q1 = cp(bds); R.shift(q1, z=.03); R.turn(q1, "spine", x=-24); R.turn(q1, "head", x=-12); fists(q1, (-.94, .10, .10), (-.42, -.30, .85), (.94, .10, .10), (.42, -.30, .85)); q2 = cp(q1); R.turn(q2, "spine", x=5)
+    write(R, "bedrock_q", [(0, bds), (0.07, q0), (0.13, q1), (0.26, q2), (0.46, q1), (0.90, bds)], {1: "snap", 2: "snap", 4: "lin"})
+    # R: both fists over his head, down, and he stays down and leans on the ground until it gives way (cast 0.25, the fall 0.6 later)
+    r0 = cp(bds); R.shift(r0, z=.10, y=.06); R.turn(r0, "spine", x=-30); R.turn(r0, "head", x=-4); fists(r0, (-.56, .12, .82), (.10, .25, .96), (.56, .12, .82), (-.10, .25, .96))
+    def press(k):
+        P = cp(bds); R.shift(P, y=-.12, z=-.33 - .012 * abs(k)); R.turn(P, "hips", x=14); R.turn(P, "spine", x=38 + 2 * abs(k), y=2 * k); R.turn(P, "head", x=-44, y=-3 * k); fists(P, (-.36, -.70, -.62), (.02, -.38, -.92), (.36, -.70, -.62), (-.02, -.38, -.92)); return P
+    write(R, "bedrock_r", [(0, bds), (0.18, r0), (0.27, press(0))] + [(0.27 + .06 * i, press(1 if i % 2 else -1)) for i in range(1, 10)] + [(0.87, press(2.5)), (1.10, press(0)), (1.55, bds)], {1: "out", 2: "in", 12: "snap"})
+    v0 = cp(q1); th = lambda s: fists(cp(q1), *(((-.62, -.66, -.30), (.62, -.40, .60), (.94, .20, .05), (.40, -.35, .82)) if s < 0 else ((-.94, .20, .05), (-.40, -.35, .82), (.62, -.66, -.30), (-.62, -.40, .60))))
+    v2 = cp(bds); R.shift(v2, z=.02); R.turn(v2, "spine", x=-9, y=-3); R.turn(v2, "head", x=5, y=5, z=-8); fists(v2, (-.86, .10, -.48), (.52, -.55, -.42), (.86, .05, -.48), (-.20, -.62, .74)); v3 = cp(v2); R.turn(v3, "head", x=-4, y=-9); R.shift(v3, z=.016)
+    write(R, "bedrock_win", [(0, bds), (0.18, q0), (0.32, v0), (0.46, th(-1)), (0.58, th(1)), (0.70, th(-1)), (0.82, th(1)), (1.00, v0), (1.35, v2), (1.90, v3), (2.6, v2)], {1: "out", 2: "snap"})
+    write(R, "bedrock_pose", [(0, v2), (1.4, v3), (2.8, v2)])
+
+    # ================================================= 疾雨
+    def duo(P, ru, rf, rt, lu, lf, lt):                        # a water gun in either hand: upper arm, forearm, where the muzzle points
+        R.arm_to(P, "r", ru, rf, rt); R.arm_to(P, "l", lu, lf, lt); return P
+    dpst = duo(cp(idle[0]), (-.76, .12, -.64), (.02, -.92, .34), (.12, -.82, .55), (.76, .12, -.64), (-.02, -.92, .34), (-.12, -.82, .55))
+    def dpi(P, u):                                             # cannot stand still: up and down on the toes, the hood nods along
+        b = abs(S(u * TAU)); s_ = S(u * TAU); R.shift(P, z=-0.025 + 0.040 * b); R.turn(P, "spine", x=4 + 2 * b, y=4 * s_, z=-7); R.turn(P, "head", x=-4 + 4 * (1 - b), y=-6 * s_, z=7); R.turn(P, "upperarm.r", x=5 * b); R.turn(P, "upperarm.l", x=-5 * b)
+        for f_ in "lr": R.turn(P, "foot." + f_, x=16 * b)
+    def dpb(u): return mix(cp(idle[int(round(u * 12)) % 13]), dpst, 1.0, BA)
+    layer(R, "downpour_idle", at(idle), dpb, 24, dpi, 1.2)
+    def dpr(P, u):                                             # runs through every puddle, both guns stretched out behind
+        s_ = S(u * TAU); R.turn(P, "spine", x=22, z=7 * s_, y=3 * s_); R.turn(P, "head", x=-20, z=-7 * s_); R.shift(P, z=-0.02 + 0.055 * abs(s_)); duo(P, (-.66, .66, -.36), (-.36, .70, -.60 + .2 * s_), (-.25, .55, -.80), (.66, .66, -.36), (.36, .70, -.60 - .2 * s_), (.25, .55, -.80))
+    layer(R, "downpour_run", at(run), at(run), 19, dpr, 0.62)
+    dp = cp(dpb(0.0)); dpi(dp, 0.0)
+    def pop(s, k=0.0, y=0.0, z=0.0, lean=0):                   # one arm out, the other cocked beside the face; k = kick
+        P = cp(dp); g = 1 if s == "l" else -1; me = lambda v: (g * v[0], v[1], v[2]); R.shift(P, y=y, z=-.04 + z); R.turn(P, "spine", x=5 + lean, z=-24 * g); R.turn(P, "head", x=-3 - lean * .6, z=22 * g)
+        R.arm_to(P, s, me((.14, -.96, .02 + .35 * k)), me((-.05, -.98, .08 + .45 * k)), me((0, -1, .02 + .7 * k))); R.arm_to(P, "r" if s == "l" else "l", me((-.74, -.25, -.40)), me((.10, -.45, .88)), me((.05, -.45, .88))); return P
+    for nm, s in (("downpour_atk", "r"), ("downpour_atk2", "l")): write(R, nm, [(0, dp), (0.10, pop(s)), (0.18, pop(s)), (0.22, pop(s, .5, .04, lean=-5)), (0.34, pop(s, .06)), (0.62, dp)], {1: "out", 2: "lin", 3: "snap", 4: "out"})
+    def both(k=0.0, l=0.0, y=0.0, z=0.0, lean=0):              # both forward; k, l = kick of the right and the left one
+        P = cp(dp); R.shift(P, y=y, z=-.10 + z); R.turn(P, "spine", x=8 + lean, z=5 * (k - l)); R.turn(P, "head", x=-6 - lean * .6, z=-5 * (k - l))
+        return duo(P, (-.30, -.92, -.06 + .3 * k), (.12, -.98, .06 + .4 * k), (.03, -1, .02 + .6 * k), (.30, -.92, -.06 + .3 * l), (-.12, -.98, .06 + .4 * l), (-.03, -1, .02 + .6 * l))
+    # right click: head over heels, and up again shooting to all sides (dash from 0.05 to 0.21)
+    def ball(deg, z):
+        P = cp(dp); R.turn(P, "hips", x=deg); R.shift(P, z=z); R.turn(P, "spine", x=26); R.turn(P, "head", x=26)
+        for f_, g in (("l", 1), ("r", -1)): R.turn(P, "upperleg." + f_, x=-88); R.turn(P, "lowerleg." + f_, x=96); R.turn(P, "upperarm." + f_, x=-20)
+        return P
+    burst = cp(dp); R.shift(burst, z=-.17); R.turn(burst, "spine", x=6); R.turn(burst, "head", x=-6); duo(burst, (-.95, -.25, .10), (-.93, -.36, .06), (-.90, -.42, .06), (.95, -.25, .10), (.93, -.36, .06), (.90, -.42, .06)); bu2 = cp(burst); R.turn(bu2, "spine", z=46); R.turn(bu2, "head", z=-40); bu3 = cp(burst); R.turn(bu3, "spine", z=-40); R.turn(bu3, "head", z=36)
+    lp = cp(dp); R.shift(lp, z=.06, y=-.08); R.turn(lp, "hips", x=30); R.turn(lp, "spine", x=20)
+    write(R, "downpour_w", [(0, lp), (0.05, ball(95, -.16)), (0.10, ball(185, -.10)), (0.15, ball(275, -.16)), (0.20, ball(352, -.22)), (0.25, bu2), (0.33, bu3), (0.42, bu2), (0.72, dp)], {1: "lin", 2: "lin", 3: "lin", 4: "lin", 5: "snap", 8: "io"})
+    write(R, "downpour_q", [(0, dp), (0.10, both(z=-.04, lean=3)), (0.15, both(z=-.04))] + [(0.15 + .045 * (i + 1), both(.5 * (i % 2), .5 * ((i + 1) % 2), y=.012 * i, z=-.04, lean=-1.2 * i)) for i in range(7)] + [(0.56, both(y=.05)), (0.84, dp)], {1: "out"})
+    # R: both muzzles at the clouds: it will come down again somewhere else (0.25)
+    r0 = cp(dp); R.shift(r0, z=-.17); R.turn(r0, "spine", x=20); R.turn(r0, "head", x=10); duo(r0, (-.55, -.45, -.70), (.25, -.90, -.10), (.2, -.9, -.3), (.55, -.45, -.70), (-.25, -.90, -.10), (-.2, -.9, -.3))
+    def sky_(k, l): P = cp(dp); R.shift(P, z=-.02 - .02 * (k + l)); R.turn(P, "spine", x=-17 - 3 * (k + l), y=4 * (k - l)); R.turn(P, "head", x=-20); return duo(P, (-.42, -.22, .88 - .15 * k), (-.02, -.18 + .2 * k, .98), (.02, -.14 + .35 * k, .98), (.42, -.22, .88 - .15 * l), (.02, -.18 + .2 * l, .98), (-.02, -.14 + .35 * l, .98))
+    write(R, "downpour_r", [(0, dp), (0.13, r0), (0.25, sky_(0, 0))] + [(0.25 + .07 * (i + 1), sky_(i % 2, (i + 1) % 2)) for i in range(8)] + [(0.92, sky_(0, 0)), (1.26, dp)], {1: "out", 2: "snap"})
+    v0 = sky_(0, 0); R.shift(v0, z=.14); v1 = sky_(0, 0); R.shift(v1, z=-.12); v2 = cp(dp); R.shift(v2, x=.02); R.turn(v2, "hips", y=5); R.turn(v2, "spine", y=-6, x=-4, z=8); R.turn(v2, "head", y=10, x=-2, z=-8); duo(v2, (-.64, -.52, -.44), (.34, -.25, .90), (.10, -.10, .99), (.88, .10, -.42), (-.30, -.80, -.45), (-.2, -.9, -.4)); v3 = cp(v2); R.turn(v3, "head", y=-20, x=4); R.shift(v3, z=.02)
+    write(R, "downpour_win", [(0, dp), (0.14, r0), (0.28, v0), (0.44, v1), (0.60, v0), (0.76, v1), (0.92, v0), (1.16, v2), (1.50, v3), (1.90, v2), (2.4, v2)], {1: "out", 2: "snap", 7: "snap"})
+    write(R, "downpour_pose", [(0, v2), (0.5, v3), (1.0, v2), (1.5, v3), (2.0, v2)])
+
+    # ================================================= 旗语
+    def fl(P, up, fore, tip, want=(-.45, .88, 0)): R.arm_to(P, "r", up, fore, tip); return roll(P, (1, 0, 0), want)          # the cloth flies behind him
+    bast = cp(idle[0]); fl(bast, (-.80, -.10, -.58), (-.50, -.72, .46), (-.26, .02, .96)); R.arm_to(bast, "l", (.86, .18, -.46), (-.62, -.32, -.70), (-.2, -.8, -.55))
+    def bai(P, u):                                             # at attention, chin up; the banner does the moving
+        b = S(u * TAU); R.shift(P, z=0.006 + 0.010 * b); R.turn(P, "spine", x=-4 + b, z=4); R.turn(P, "head", x=-1 - b, z=-3 + 6 * max(0., S(u * TAU + 2) - .4)); R.turn(P, "upperarm.r", y=-2.5 * S(u * TAU + .8))
+    def bab(u): return mix(cp(idle[int(round(u * 12)) % 13]), bast, 1.0, BA)
+    layer(R, "banner_idle", at(idle), bab, 24, bai, 2.4)
+    def bar_(P, u):                                            # a parade at the double: knees up, the banner streams back over the shoulder
+        s_ = S(u * TAU); R.turn(P, "spine", x=10, z=-5 + 5 * s_); R.turn(P, "head", x=-9, z=5 - 5 * s_); R.shift(P, z=.005 + .050 * abs(s_)); fl(P, (-.72, -.15, -.62), (-.30, -.80, .50), (-.16, -.36 + .04 * s_, .92), (-.15, .98, 0)); R.arm_to(P, "l", (.72, .45 * s_, -.55), (.12, -.88, .20 + .3 * s_), (0, -.8, .5))
+    layer(R, "banner_run", at(run), at(run), 19, bar_, 0.74)
+    bas = cp(bab(0.0)); bai(bas, 0.0)
+    a0 = cp(bas); R.shift(a0, y=.06); R.turn(a0, "spine", x=-6, z=-30); R.turn(a0, "head", z=28); fl(a0, (-.74, .58, .05), (-.25, -.20, .94), (-.20, -.10, .97), (-.5, .8, 0)); R.arm_to(a0, "l", (.45, -.80, -.30), (.05, -.92, .25), (0, -.8, .5))
+    a1 = cp(bas); R.shift(a1, y=-.10, z=-.06); R.turn(a1, "spine", x=12, z=28); R.turn(a1, "head", x=-8, z=-26); fl(a1, (-.16, -.97, .0), (.05, -.99, .08), (.04, -.86, .50), (-.95, .2, .2)); R.arm_to(a1, "l", (.76, .48, -.20), (.60, .10, .30), (.4, -.2, .8)); a2 = cp(a1); R.turn(a2, "wrist.r", x=10)
+    write(R, "banner_atk", [(0, bas), (0.16, a0), (0.26, a1), (0.42, a2), (0.78, bas)], {1: "out", 2: "in", 3: "out"})
+    # right click: lifts the banner and rams the foot of it into the ground (0.15)
+    w0 = cp(bas); R.shift(w0, z=.09); R.turn(w0, "spine", x=-9); R.turn(w0, "head", x=-6); fl(w0, (-.52, -.45, .70), (-.12, -.40, .90), (-.06, -.05, .99)); R.arm_to(w0, "l", (.80, .10, .35), (.45, -.20, .86), (.2, -.1, .97))
+    w1 = cp(bas); R.shift(w1, z=-.17, y=-.08); R.turn(w1, "spine", x=16, z=8); R.turn(w1, "head", x=-16, z=-6); fl(w1, (-.46, -.74, -.48), (-.04, -.98, -.06), (-.05, .03, .99)); R.arm_to(w1, "l", (.80, .52, -.20), (.55, .15, .60), (.4, .1, .9)); w2 = cp(w1); R.shift(w2, z=.02); R.turn(w2, "spine", x=-5)
+    write(R, "banner_w", [(0, bas), (0.08, w0), (0.15, w1), (0.24, w2), (0.50, w2), (0.86, bas)], {1: "out", 2: "in", 3: "snap", 4: "lin"})
+    # Q: the bugle at his mouth, one blast that he leans into (0.20)
+    def horn(P, k=0.0): R.arm_to(P, "l", (.42, -.84, .24 + .1 * k), (-.66, -.20, .74), (-.04, -.98, .12 + .4 * k)); return P
+    q0 = cp(bas); R.shift(q0, y=.06, z=-.01); R.turn(q0, "spine", x=-14, z=-10); R.turn(q0, "head", x=-10, z=10); horn(q0, .5)
+    q1 = cp(bas); R.shift(q1, y=-.08, z=-.11); R.turn(q1, "hips", x=5); R.turn(q1, "spine", x=15, z=-14); R.turn(q1, "head", x=-10, z=12); fl(q1, (-.84, .40, -.36), (-.55, -.10, .82), (-.42, .22, .88)); horn(q1); q2 = cp(q1); R.turn(q2, "spine", x=-3); R.shift(q2, z=.008)
+    write(R, "banner_q", [(0, bas), (0.11, q0), (0.20, q1), (0.28, q2), (0.36, q1), (0.46, q2), (0.86, bas)], {1: "out", 2: "in", 6: "io"})
+    # R: the charge. The banner sweeps over his head and points at them, the bugle never stops (0.20)
+    r0 = cp(bas); R.shift(r0, z=-.12, y=.05); R.turn(r0, "spine", x=8, z=-24); R.turn(r0, "head", z=20); fl(r0, (-.70, .62, -.30), (-.45, .40, .60), (-.55, .70, .45), (-.3, -.1, -.9)); horn(r0)
+    def onward(k): P = cp(bas); R.shift(P, z=.06 + .02 * k, y=-.05); R.turn(P, "spine", x=-9, z=12 + 5 * k, y=3 * k); R.turn(P, "head", x=-9, z=-10 - 5 * k); fl(P, (-.52, -.34, .78), (-.16 + .16 * k, -.22, .96), (-.12 + .30 * k, -.14, .96), (-.35 - .4 * k, .90, 0)); horn(P, .7); return P
+    write(R, "banner_r", [(0, bas), (0.12, r0), (0.22, onward(0))] + [(0.22 + .17 * (i + 1), onward(1 if i % 2 == 0 else -1)) for i in range(4)] + [(1.05, onward(0)), (1.45, bas)], {1: "out", 2: "snap"})
+    v0 = onward(0); v1 = cp(v0); R.shift(v1, z=-.15); v2 = cp(bas); R.turn(v2, "spine", x=-6); R.turn(v2, "head", x=-3, y=3); R.arm_to(v2, "l", (.84, .22, -.48), (-.66, -.42, -.40), (-.45, -.80, .42)); v3 = cp(v2); R.shift(v3, z=.014); R.turn(v3, "head", x=-4, y=-7)          # the bugle on his hip
+    write(R, "banner_win", [(0, bas), (0.14, r0), (0.30, v0), (0.48, onward(1)), (0.66, onward(-1)), (0.84, onward(1)), (1.06, v1), (1.30, v2), (1.80, v3), (2.4, v2)], {1: "out", 2: "snap", 7: "snap"})
+    write(R, "banner_pose", [(0, v2), (1.3, v3), (2.6, v2)])
+
     # ================================================= the players (战队页): one way of standing for each kind of person, and one gesture
     HIP_R = ((-.86, .30, -.42), (.52, -.42, -.74)); HIP_L = ((.86, .30, -.42), (-.52, -.42, -.74))
     def stand_as(name, shape, period=2.6, amp=1.0):

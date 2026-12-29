@@ -297,6 +297,48 @@ def main():
             b = a + (j + 1) * 2 * math.pi / 25; L = .52 + .13 * ((j * 7 + i * 3) % 4) / 3; c.brush((lambda b, L: (lambda t: ((.16 + (L - .16) * t) * np.cos(b + .22 * t), (.16 + (L - .16) * t) * np.sin(b + .22 * t))))(b, L), taper(.060), 12, .30, 2850 + i * 5 + j, .70, 40)
     g = c.get(); save("nova", np.clip(g * (1.2 - .5 * RR) + sm(.24, .08, RR), 0, 1), np.clip(1 - RR * .85 + .4 * (fbm(S, 241) - .5), 0, 1))
 
+    # 29 the ground splits: a jagged rift that runs forward, broken plates on both sides
+    def zig(n, amp, seed, y0=0.0): r = np.random.default_rng(seed); xs = np.linspace(-.97, .97, n); ys = y0 + r.uniform(-amp, amp, n); ys[0] = ys[-1] = y0; return lambda t: (np.interp(t * (n - 1), np.arange(n), xs), np.interp(t * (n - 1), np.arange(n), ys))
+    c = Canvas(1024, 1024); r_ = np.random.default_rng(51); k_ = 192 / 1024
+    c.brush(zig(16, .035, 1), lambda t: .046 * (.35 + .65 * t) * (1 - sm(.93, 1, t)) + .004, 22, .08, 3000, 1.0, 260)
+    for i in range(46):
+        x0 = r_.uniform(-.90, .90); s = 1 if i % 2 else -1; L = r_.uniform(.45, .98) * k_ * (.55 + .45 * (x0 + 1) / 2); bx = r_.uniform(.01, .09); m1 = r_.uniform(-.02, .02)
+        c.brush((lambda x0, s, L, bx, m1: (lambda t: (x0 + bx * t + m1 * (np.abs((t * 1.5) % 1 - .5) - .5), s * (.015 + L * t))))(x0, s, L, bx, m1), taper(.017), 6, .10, 3010 + i, .95, 20)
+    g = c.get()[416:608]; h, w = g.shape; u = np.linspace(0, 1, w)[None]; v = np.linspace(-1, 1, h)[:, None]
+    save("rift", np.clip(g * (1.0 - .35 * np.abs(v)) + .16 * sm(.95, .2, np.abs(v)) * sm(0, .1, u) * (1 - sm(.9, 1, u)) * fbm(1024, 251, 14)[:h, :w], 0, 1), np.clip(.1 + .7 * u + .35 * (fbm(1024, 252, 9)[:h, :w] - .5), 0, 1), blur=9)
+
+    # 30 the place that gives way: slabs of ground seen from above, light in the gaps, broken edge
+    c = Canvas(); r_ = np.random.default_rng(53); pts = [(0., 0.)] + [(q * math.cos(a), q * math.sin(a)) for q, n in ((.30, 6), (.60, 11), (.88, 17)) for a in [2 * math.pi * (i + r_.uniform(-.28, .28)) / n + q for i in range(n)]]
+    D = np.stack([np.hypot(X + .035 * (fbm(S, 260) - .5) - px, Y + .035 * (fbm(S, 261) - .5) - py) for px, py in pts]); so = np.sort(D, 0); gap = so[1] - so[0]; who = D.argmin(0); lum = np.random.default_rng(3).uniform(.10, .34, len(pts))[who]
+    R1 = .955 + .05 * (np.random.default_rng(4).random(len(pts))[who] - .5); crack = (1 - sm(.012, .052 - .018 * RR, gap)); inside = 1 - sm(R1 - .015, R1, RR); tilt = np.clip(.5 + 2.2 * (gap - .10), 0, 1)
+    save("quake", np.clip((crack * (1.15 - .45 * RR) + (1 - crack) * lum * (.55 + .6 * tilt)) * inside + .7 * np.exp(-((RR - .945) / .016) ** 2) * (fbm(S, 262, 24) > .42), 0, 1), np.clip(1 - RR * .8 + .3 * (np.random.default_rng(5).random(len(pts))[who] - .5), 0, 1), np.clip(cv2.GaussianBlur((crack * inside).astype(np.float32), (0, 0), 10) * 1.1, 0, 1))
+
+    # 31 a volley: a sheaf of short bright tracers, all the same way
+    c = Canvas(1024, 192); r_ = np.random.default_rng(55)
+    for i in range(34):
+        y0 = -.82 + 1.64 * ((i * 7) % 34) / 33; x0 = r_.uniform(-.95, .45); L = r_.uniform(.28, .62); c.brush(line(x0, y0, min(.97, x0 + L), y0), lambda t: .040 * sm(0, .75, t) * (1 - sm(.95, 1, t)) + .003, 5, .06, 3100 + i, 1.0, 40)
+    g = c.get(); h, w = g.shape; u = np.linspace(0, 1, w)[None]; v = np.linspace(-1, 1, h)[:, None]; save("volley", np.clip(g, 0, 1), np.clip(.1 + .75 * u + .3 * (fbm(1024, 271, 9)[:h, :w] - .5), 0, 1), blur=7)
+
+    # 32 rain on water: rings of many sizes, crowns where a drop has just struck
+    c = Canvas(); r_ = np.random.default_rng(57); P_ = []
+    for i in range(400):
+        q, a = .90 * math.sqrt(r_.random()), r_.random() * 6.283; r0 = r_.uniform(.045, .150); x0, y0 = q * math.cos(a), q * math.sin(a)
+        if q + r0 < .96 and all(math.hypot(x0 - x1, y0 - y1) > (r0 + r1) * .86 for x1, y1, r1 in P_): P_.append((x0, y0, r0))
+    for i, (x0, y0, r0) in enumerate(P_):
+        for j, (f_, w_) in enumerate(((1, .008), (.66, .007), (.34, .006))): c.brush(arc(r0 * f_, i + j, i + j + 6.4, x0, y0), lambda t: w_ + r0 * .02 + 0 * t, 5, .22, 3200 + 3 * i + j, 1.0 - .22 * j, 44)
+        c.c.set_source_rgba(1, 1, 1, 1); c.c.arc(x0, y0, .008 + r0 * .06, 0, 6.3); c.c.fill()
+    g = c.get(); save("rain", np.clip(g * 1.05 + .10 * sm(.96, .90, RR) * fbm(S, 281, 9) + .45 * np.exp(-((RR - .945) / .013) ** 2) * (.4 + fbm(S, 282, 20)), 0, 1), np.clip(fbm(S, 283, 7), 0, 1))
+
+    # 33 onward: chevrons that run outward from the middle, a laurel round the rim
+    c = Canvas()
+    for i in range(12):
+        a = 2 * math.pi * i / 12; ca, sa = math.cos(a), math.sin(a)
+        for j, (q, w_) in enumerate(((.42, .085), (.60, .105), (.78, .125)) if i % 2 == 0 else ((.51, .080), (.69, .100))):
+            for s in (-1, 1): c.brush((lambda q, w_, s, ca, sa: (lambda t: ((q - w_ * .85 * t) * ca - s * w_ * t * sa, (q - w_ * .85 * t) * sa + s * w_ * t * ca)))(q, w_, s, ca, sa), lambda t: .036 * (1 - .60 * t), 12, .14, 3400 + i * 10 + j * 2 + (s > 0), .95, 24)
+    for i in range(40): a = 2 * math.pi * i / 40; c.brush((lambda a: (lambda t: ((.90 + .055 * np.sin(np.pi * t)) * np.cos(a + .17 * t), (.90 + .055 * np.sin(np.pi * t)) * np.sin(a + .17 * t))))(a), spindle(.020), 7, .12, 3600 + i, .9, 20)
+    pt_ = 1 - sm(.80, 1.05, (np.abs(X) ** .6 + np.abs(Y) ** .6) / .235 ** .6)
+    g = c.get(); save("rally", np.clip(g * (1.1 - .25 * RR) + pt_, 0, 1), np.clip(RR * .85 + .3 * (fbm(S, 291) - .5), 0, 1))
+
     # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
     sheet = np.zeros((S, S, 3), np.float32); q = S // 2
     for i in range(4):

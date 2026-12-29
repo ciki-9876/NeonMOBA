@@ -5,7 +5,7 @@ const DIR := "res://art/hero3d/"
 const BODY := preload("res://toy/rig.gdshader")
 const LINE := preload("res://toy/rig_line.gdshader")
 const EYES := preload("res://toy/rig_eyes.gdshader")
-const LOOPS := ["breakwater_idle", "breakwater_run", "breakwater_pose", "cinderline_idle", "cinderline_run", "cinderline_pose", "cinderline_charge", "harborlight_idle", "harborlight_run", "harborlight_pose", "stunned", "sad", "aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "lumen_idle", "lumen_run", "lumen_pose", "frost_idle", "frost_run", "frost_pose", "ember_idle", "ember_run", "ember_pose", "ember_charge", "tide_idle", "tide_run", "tide_pose", "anchor_idle", "anchor_run", "anchor_pose", "falcon_idle", "falcon_run", "falcon_pose", "falcon_charge", "echo_idle", "echo_run", "echo_pose", "rail_idle", "rail_run", "rail_pose", "rail_charge", "drift_idle", "drift_run", "drift_pose", "drift_charge", "seer_idle", "seer_run", "seer_pose", "pl_ash", "pl_cross", "pl_ear", "pl_shy", "pl_cool", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
+const LOOPS := ["bedrock_idle", "bedrock_run", "bedrock_pose", "downpour_idle", "downpour_run", "downpour_pose", "banner_idle", "banner_run", "banner_pose", "breakwater_idle", "breakwater_run", "breakwater_pose", "cinderline_idle", "cinderline_run", "cinderline_pose", "cinderline_charge", "harborlight_idle", "harborlight_run", "harborlight_pose", "stunned", "sad", "aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "lumen_idle", "lumen_run", "lumen_pose", "frost_idle", "frost_run", "frost_pose", "ember_idle", "ember_run", "ember_pose", "ember_charge", "tide_idle", "tide_run", "tide_pose", "anchor_idle", "anchor_run", "anchor_pose", "falcon_idle", "falcon_run", "falcon_pose", "falcon_charge", "echo_idle", "echo_run", "echo_pose", "rail_idle", "rail_run", "rail_pose", "rail_charge", "drift_idle", "drift_run", "drift_pose", "drift_charge", "seer_idle", "seer_run", "seer_pose", "pl_ash", "pl_cross", "pl_ear", "pl_shy", "pl_cool", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
 ## game size of the model (the KayKit skeleton is 2.4 units tall) and what hangs from springs: [first bone, last bone, stiffness, drag, gravity]
 const DEF := {
 	"aegis": {"scale": 0.72, "glow": 1.5, "eye_glow": 1.5, "springs": [["cape1", "cape3", 1.1, 0.35, 0.55], ["plume2", "plume4", 2.2, 0.35, 0.1]]},
@@ -25,6 +25,9 @@ const DEF := {
 	"breakwater": {"scale": 0.72, "glow": 1.6, "eye_glow": 1.0, "springs": []},
 	"cinderline": {"scale": 0.67, "glow": 1.7, "eye_glow": 1.0, "springs": [["tail1", "tail2", 1.2, 0.35, 0.5]]},
 	"harborlight": {"scale": 0.64, "glow": 1.8, "eye_glow": 1.0, "springs": [["lant1", "lant2", 0.35, 0.18, 1.6], ["scarf1", "scarf3", 0.6, 0.3, 0.4]]},
+	"bedrock": {"scale": 0.74, "glow": 1.7, "eye_glow": 1.9, "springs": [["sprout1", "sprout2", 2.6, 0.22, -0.3]]},
+	"downpour": {"scale": 0.64, "glow": 1.5, "eye_glow": 1.0, "springs": [["tuft1", "tuft2", 2.0, 0.22, 0.0]]},
+	"banner": {"scale": 0.66, "glow": 1.4, "eye_glow": 1.0, "springs": [["flag1", "flag4", 1.0, 0.30, 0.22], ["tailc1", "tailc2", 1.2, 0.35, 0.5], ["pony1", "pony3", 1.0, 0.3, 0.45]]},
 }
 static var line_px := 1.7
 static var _lib: AnimationLibrary

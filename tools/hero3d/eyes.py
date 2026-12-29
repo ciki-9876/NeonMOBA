@@ -92,6 +92,9 @@ if __name__ == "__main__":
     cells(anime("2270c8", "8fe4ff", "14284e", old=True), "breakwater")
     cells(anime("c8501c", "ffc65a", "3a1410"), "cinderline")
     cells(anime("1a9a72", "b4ffc4", "0c3c3a"), "harborlight")
+    cells(visor(rgb("ffb02e"), rgb("fff6cc")), "bedrock")
+    cells(anime("1f7ae8", "8ff0ff", "18255e"), "downpour")
+    cells(anime("b8246a", "ffa0b8", "33183e"), "banner")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
     import players
