@@ -501,7 +501,7 @@ func _sample(what: String) -> void:
 		"fight", "watch":
 			var prof := []
 			var a := ["blade", "aegis", "lumen"]
-			var b := ["drift", "rail", "seer"]           # the third batch of new figures
+			var b := ["cinderline", "breakwater", "harborlight"]           # the fourth batch of new figures
 			for side in 2:
 				var l := []
 				for i in 3:

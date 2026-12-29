@@ -240,6 +240,63 @@ def main():
         c.brush((lambda r0, a0, L: (lambda t: ((r0 - .10 * t) * np.cos(a0 + L * t), (r0 - .10 * t) * np.sin(a0 + L * t))))(r0, a0, L), taper(.022 + .030 * (1 - q)), 9, .22, 1800 + i, .75, 60)
     g = c.get(); save("hole", np.clip((g * (1.25 - .55 * RR) + .9 * np.exp(-((RR - .225) / .020) ** 2)) * sm(.17, .215, RR), 0, 1), np.clip(1 - RR + .4 * (fbm(S, 181) - .5), 0, 1))
 
+    # 23 surf seen from above: crests that roll outward and curl over, foam in between
+    c = Canvas(); r_ = np.random.default_rng(41); n = 13
+    for i in range(n):
+        a0 = 2 * math.pi * (i + .25 * r_.random()) / n; r1 = r_.uniform(.84, .95); w_ = r_.uniform(.62, .86)
+        def crest(t, a0=a0, r1=r1, w_=w_): r = .34 + (r1 - .34) * np.sin(np.clip(t * 1.45, 0, 1.72) * np.pi / 2) ** .9 - .10 * sm(.74, 1, t); a = a0 + w_ * t ** 1.5; return r * np.cos(a), r * np.sin(a)
+        c.brush(crest, lambda t: .115 * sm(0, .45, t) * (1 - t ** 3) ** .7 + .004, 26, .20, 2000 + i, .95, 60)
+    for i in range(70):
+        a = r_.random() * 6.283; r0 = r_.uniform(.74, .97); c.c.set_source_rgba(1, 1, 1, r_.uniform(.5, 1)); c.c.arc(r0 * np.cos(a), r0 * np.sin(a), r_.uniform(.006, .022), 0, 6.3); c.c.fill()
+    g = c.get(); save("surf", np.clip(g * (.45 + .70 * sm(.45, .9, RR)), 0, 1), np.clip(.1 + .75 * (1 - RR) + .4 * (fbm(S, 191) - .5), 0, 1))
+
+    # 24 a floodgate, shut: two leaves with bars, light in the slit
+    c = Canvas()
+    for s in (-1, 1):
+        for x0, x1, y0, y1, w_ in ((.07, .07, -.86, .80, .035), (.80, .74, -.60, .80, .060), (.05, .80, -.86, -.62, .050), (.05, .76, .78, .78, .055), (.09, .75, -.36, -.28, .040), (.09, .75, .06, .10, .040), (.09, .75, .45, .47, .040)):
+            c.brush(line(s * x0, y0, s * x1, y1), (lambda w_: (lambda t: w_ * (.85 + .15 * np.sin(np.pi * t))))(w_), 12, .14, 2100 + int(1000 * abs(x0 + y0 + s)), .95, 40)
+        for k in range(9): c.brush(line(s * (.13 + .072 * k), -.72 + .022 * k, s * (.13 + .068 * k), .74), lambda t: .028 + 0 * t, 7, .50, 2200 + k + 20 * (s > 0), .42, 40)
+    g = c.get(); slit = np.exp(-(X / .030) ** 2) * sm(-.95, -.75, Y) * (1 - sm(.70, .86, Y)); save("gate", np.clip(g * .92 + slit, 0, 1), np.clip(.15 + .8 * np.abs(X) + .35 * (fbm(S, 201) - .5), 0, 1))
+
+    # 25 a burning rope: three strands laid round each other, tongues of fire on both sides
+    def strands(cv, a, b, w_, turns, seed, sg=150):
+        (x0, y0), (x1, y1) = a, b; d = np.array([x1 - x0, y1 - y0]); L = np.hypot(*d); d = d / L; m = np.array([-d[1], d[0]])
+        for q in range(3):
+            ph = q * 2.094
+            def pos(t, ph=ph): o = w_ * np.sin(t * turns * 6.283 + ph) * (.55 + .45 * np.minimum(1, np.minimum(t, 1 - t) * 8)); return x0 + d[0] * L * t + m[0] * o, y0 + d[1] * L * t + m[1] * o
+            cv.brush(pos, lambda t: w_ * .50 * np.minimum(1, np.minimum(t, 1 - t) * 14 + .1), 10, .12, seed + q, .95, sg)
+    c = Canvas(1024, 1024); strands(c, (-.96, 0), (.96, 0), .052, 8, 2300, 300); r_ = np.random.default_rng(43); k_ = 192 / 1024        # drawn on a square, a strip of it is kept
+    for i in range(60):
+        x0 = r_.uniform(-.86, .90); s = 1 if i % 2 else -1; L = r_.uniform(.30, .60) * k_; bx = r_.uniform(.04, .11)
+        c.brush((lambda x0, s, L, bx: (lambda t: (x0 - bx * t ** 1.5, s * (.045 + L * t))))(x0, s, L, bx), taper(.020), 7, .2, 2320 + i, .70, 24)
+    g = c.get()[416:608]; h, w = g.shape; u = np.linspace(0, 1, w)[None]; v = np.linspace(-1, 1, h)[:, None]
+    save("rope", np.clip(g * (1.1 - .55 * np.abs(v)) + .35 * np.exp(-(v / .34) ** 2) * sm(0, .1, u) * (1 - sm(.92, 1, u)), 0, 1), np.clip(.1 + .6 * u + .4 * (fbm(1024, 211, 9)[:h, :w] - .5), 0, 1), blur=10)
+
+    # 26 the alley is shut: two such ropes crossed
+    c = Canvas(); q_ = .675
+    for k, (a, b) in enumerate((((-q_, -q_), (q_, q_)), ((-q_, q_), (q_, -q_)))): strands(c, a, b, .085, 3.5, 2400 + 10 * k); c.brush(line(*a, *b), lambda t: .052 * np.minimum(1, np.minimum(t, 1 - t) * 12 + .1), 16, .10, 2408 + 10 * k, .9, 90)
+    for i in range(64):
+        k = i % 4; a = math.pi / 4 + k * math.pi / 2; r0 = r_.uniform(.12, .86); s = 1 if (i // 4) % 2 else -1; L = r_.uniform(.10, .26); ux, uy = math.cos(a), math.sin(a)
+        c.brush((lambda r0, s, L, ux, uy: (lambda t: (ux * (r0 + .10 * t) - uy * s * (.07 + L * t), uy * (r0 + .10 * t) + ux * s * (.07 + L * t))))(r0, s, L, ux, uy), taper(.030), 7, .2, 2430 + i, .75, 24)
+    for k in range(4): c.brush(arc(.93, k * math.pi / 2 + math.pi / 4 + .16, (k + 1) * math.pi / 2 + math.pi / 4 - .16), spindle(.030), 10, .28, 2500 + k, .85, 60)
+    g = c.get(); save("cross", np.clip(g * (1.15 - .30 * RR) + sm(.22, .05, RR), 0, 1), np.clip(.95 - .75 * RR + .4 * (fbm(S, 221) - .5), 0, 1))
+
+    # 27 the light of a lighthouse seen from above: two beams, and the ring they sweep over
+    c = Canvas()
+    for s in (0, math.pi):
+        for i in range(9):
+            a = s + (i - 4) * .052; L = .97 - .012 * abs(i - 4) ** 2; c.brush(line(.13 * math.cos(a), .13 * math.sin(a), L * math.cos(a), L * math.sin(a)), lambda t: .010 + .036 * t, 9, .26, 2600 + i + int(20 * s), .85, 60)
+    for i in range(24): a = math.pi * i / 12; L = .055 if i % 6 else .10; c.brush(line(.93 * math.cos(a), .93 * math.sin(a), (.93 - L) * math.cos(a), (.93 - L) * math.sin(a)), lambda t: .010 + 0 * t, 4, .05, 2700 + i, .75, 8)
+    g = c.get(); g = np.clip(.40 * g + .75 * cv2.GaussianBlur(g, (0, 0), 7), 0, 1); save("beacon", np.clip(g * (1.05 - .45 * RR) + sm(.17, .10, RR) + .55 * np.exp(-((RR - .945) / .013) ** 2) * (.5 + fbm(S, 231, 20)) + .35 * np.exp(-((RR - .20) / .016) ** 2), 0, 1), np.clip(.15 + .7 * RR + .3 * (fbm(S, 236) - .5), 0, 1))
+
+    # 28 a star that has struck: five long points, the gaps full of torn fire
+    c = Canvas()
+    for i in range(5):
+        a = -math.pi / 2 + i * 2 * math.pi / 5; c.brush(line(0, 0, .97 * math.cos(a), .97 * math.sin(a)), lambda t: .150 * (1 - t) ** 1.15 + .003, 30, .16, 2800 + i, .95, 60)
+        for j in range(4):
+            b = a + (j + 1) * 2 * math.pi / 25; L = .52 + .13 * ((j * 7 + i * 3) % 4) / 3; c.brush((lambda b, L: (lambda t: ((.16 + (L - .16) * t) * np.cos(b + .22 * t), (.16 + (L - .16) * t) * np.sin(b + .22 * t))))(b, L), taper(.060), 12, .30, 2850 + i * 5 + j, .70, 40)
+    g = c.get(); save("nova", np.clip(g * (1.2 - .5 * RR) + sm(.24, .08, RR), 0, 1), np.clip(1 - RR * .85 + .4 * (fbm(S, 241) - .5), 0, 1))
+
     # 10 a puff of smoke, lit from above, four different ones in a 2 x 2 sheet: R soft body, G dissolve, B light
     sheet = np.zeros((S, S, 3), np.float32); q = S // 2
     for i in range(4):
@@ -250,8 +307,8 @@ def main():
         al = cv2.GaussianBlur((hgt > .05).astype(np.float32), (0, 0), 3.0); yy0, xx0 = (i // 2) * q, (i % 2) * q
         sheet[yy0:yy0 + q, xx0:xx0 + q] = np.stack([lit, np.clip(.25 + .75 * hs / hs.max() + .3 * (fbm(q, 80 + i) - .5), 0, 1), al], -1)
     cv2.imwrite(f"{OUT}/paint_smoke.png", (np.clip(sheet, 0, 1) * 255).astype(np.uint8))
-    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash", "sound", "chord", "hawk", "field", "zap", "astral", "hole", "hit", "sun", "wings"]
+    names = ["cut", "stroke", "blow", "wave", "sun", "moon", "crest", "wings", "hit", "smoke", "flake", "fire", "flame", "swirl", "splash", "sound", "chord", "hawk", "field", "zap", "astral", "hole", "surf", "gate", "rope", "cross", "beacon", "nova", "sun", "wings"]
     T = [cv2.copyMakeBorder(cv2.resize(im, (380, int(380 * im.shape[0] / im.shape[1]))), 0, 380 - int(380 * im.shape[0] / im.shape[1]), 0, 0, cv2.BORDER_CONSTANT) for im in [cv2.imread(f"{OUT}/paint_{n}.png")[..., 2 if n != "smoke" else 2] for n in names]]
-    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:15]), np.hstack(T[15:20]), np.hstack(T[20:25])]))
+    cv2.imwrite("/tmp/paint.png", np.vstack([np.hstack(T[:5]), np.hstack(T[5:10]), np.hstack(T[10:15]), np.hstack(T[15:20]), np.hstack(T[20:25]), np.hstack((T[25:30] + T[:5])[:5])]))
 
 if __name__ == "__main__": main()

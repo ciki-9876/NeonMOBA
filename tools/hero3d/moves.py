@@ -550,6 +550,108 @@ def add(arm):
     write(R, "seer_win", [(0, ss_), (0.14, q0), (0.30, v0), (0.52, v1), (0.72, v0), (0.94, v1), (1.24, v2), (1.60, v3), (2.0, v2), (2.5, v2)], {1: "out", 2: "snap", 6: "snap"})
     p2 = cp(v2); R.shift(p2, z=.022); R.turn(p2, "head", y=-7); write(R, "seer_pose", [(0, v2), (1.5, p2), (3.0, v2)])
 
+    # ================================================= 岸垒
+    def gate(P, s, up, fore, face):                            # a floodgate on the forearm: the arm says where, `face` which way its front looks
+        R.arm_to(P, s, up, fore); b = "lowerarm." + s; M = R.mats(P); q = M[b].to_quaternion() @ arm.data.bones[b].matrix_local.to_quaternion().inverted()
+        t = (q @ Vector((1 if s == "l" else -1, 0, 0))).normalized(); x = q @ Vector((0, 1, 0)); w = Vector(face); w = (w - t * w.dot(t)).normalized(); x = (x - t * x.dot(t)).normalized()
+        d = Quaternion(t, math.atan2(x.cross(w).dot(t), x.dot(w))); base = (M[R.par[b]] @ R.rest[b]).to_quaternion(); P[b] = (P[b][0], base.inverted() @ d @ M[b].to_quaternion()); return P
+    def gates(P, up, fore, face):                              # both the same way, written for his left one
+        gate(P, "l", up, fore, face); m = lambda v: (-v[0], v[1], v[2]); return gate(P, "r", m(up), m(fore), m(face))
+    bst = gates(cp(idle[0]), (.93, -.02, -.36), (-.46, -.88, -.06), (.88, -.46, .05))
+    def bwi(P, u):                                             # an old foreman: planted, breathing through the beard, now and then a look to the side
+        b = S(u * TAU); R.shift(P, z=-0.050 + 0.012 * b, x=.010 * S(u * TAU + 1)); R.turn(P, "spine", x=2 + 1.6 * b); tw = 14 * max(0.0, min(1.0, 7 * (S(u * TAU + 2.4) - .55))); R.turn(P, "head", x=-2 - b, z=-5 + tw)
+        R.turn(P, "upperarm.r", y=-2.5 * b); R.turn(P, "upperarm.l", y=2.5 * b)
+    def bwb(u): return mix(cp(idle[int(round(u * 12)) % 13]), bst, 1.0, BA)
+    layer(R, "breakwater_idle", at(idle), bwb, 24, bwi, 2.6)
+    def bwr(P, u):                                             # wades: the gates half closed before him, the body rolls from boot to boot
+        s_ = S(u * TAU); R.turn(P, "hips", y=5 * s_); R.turn(P, "spine", x=14, y=-7 * s_, z=5 * s_); R.turn(P, "head", x=-12, z=-5 * s_); R.shift(P, z=-0.03 + 0.050 * abs(s_))
+        gates(P, (.78, -.35, -.52), (-.42, -.90, .05), (.42, -.90, .05)); R.turn(P, "upperarm.l", x=9 * s_); R.turn(P, "upperarm.r", x=-9 * s_)
+    layer(R, "breakwater_run", at(run), at(run), 19, bwr, 0.92)
+    bs = cp(bwb(0.0)); bwi(bs, 0.0)
+    def bash(s, k):                                            # one gate comes round like a door that is thrown shut
+        P = cp(bs); g = 1 if s == "l" else -1; o = "r" if s == "l" else "l"
+        if k < 0: R.shift(P, y=.08, z=-.06); R.turn(P, "spine", x=-2, z=36 * g); R.turn(P, "head", z=-30 * g); gate(P, s, (g * .82, .55, -.10), (g * .50, -.60, .30), (g * .9, -.3, 0)); gate(P, o, (-g * .55, -.75, -.30), (g * .70, -.70, 0), (0, -1, 0))
+        else: R.shift(P, y=-.13 * k, z=-.08); R.turn(P, "hips", x=6); R.turn(P, "spine", x=12, z=-38 * g * k); R.turn(P, "head", x=-10, z=32 * g * k); gate(P, s, (g * .20, -.97, .05), (-g * .55, -.83, .0), (g * .25, -.97, 0)); gate(P, o, (-g * .86, .45, -.20), (-g * .10, -.90, .20), (-g * .9, -.3, 0))
+        return P
+    for nm, s in (("breakwater_atk", "r"), ("breakwater_atk2", "l")): write(R, nm, [(0, bs), (0.21, bash(s, -1)), (0.33, bash(s, 1.0)), (0.48, bash(s, .9)), (0.90, bs)], {1: "out", 2: "in", 3: "out"})
+    # right click: the gates are thrown shut in front of him, once, with a bang (0.15)
+    w0 = cp(bs); R.shift(w0, y=.05, z=.03); R.turn(w0, "spine", x=-12); R.turn(w0, "head", x=-6); gates(w0, (.92, .35, .10), (.50, -.70, .35), (.8, .5, 0))
+    w1 = cp(bs); R.shift(w1, y=-.09, z=-.16); R.turn(w1, "spine", x=5); R.turn(w1, "head", x=3); gates(w1, (.40, -.90, -.18), (-.66, -.75, .0), (.60, -.80, .06)); w2 = cp(w1); R.shift(w2, y=.05, z=.015); R.turn(w2, "spine", x=-5)
+    write(R, "breakwater_w", [(0, bs), (0.07, w0), (0.15, w1), (0.22, w2), (0.30, w1), (0.55, w1), (0.92, bs)], {1: "out", 2: "in", 3: "snap", 5: "lin"})
+    # Q: both gates up over the hat and down on the ground, edge first (cast 0.20, the wave 0.25 later)
+    q0 = cp(bs); R.shift(q0, z=.10, y=.05); R.turn(q0, "spine", x=-20); R.turn(q0, "head", x=-4); gates(q0, (.62, -.10, .78), (.10, -.45, .90), (.75, -.5, .3))
+    q1 = cp(bs); R.shift(q1, z=-.24, y=-.08); R.turn(q1, "hips", x=8); R.turn(q1, "spine", x=30); R.turn(q1, "head", x=-30); gates(q1, (.52, -.72, -.46), (.12, -.92, -.34), (.98, -.10, 0)); q2 = cp(q1); R.turn(q2, "spine", x=4); R.shift(q2, z=-.012)
+    write(R, "breakwater_q", [(0, bs), (0.18, q0), (0.27, q1), (0.40, q2), (0.60, q1), (0.98, bs)], {1: "out", 2: "in", 3: "snap", 4: "lin"})
+    # R: he opens the sea and shuts it again: arms flung back, a long push forward, held (0.30)
+    r0 = cp(bs); R.shift(r0, z=-.15, y=.10); R.turn(r0, "spine", x=-14); R.turn(r0, "head", x=10); gates(r0, (.80, .58, -.12), (.62, -.05, -.60), (.9, .3, 0))
+    def tideup(k): P = cp(bs); R.shift(P, z=.02 + .015 * k, y=-.14); R.turn(P, "hips", x=6); R.turn(P, "spine", x=2 + 1.5 * k); R.turn(P, "head", x=-14); gates(P, (.66, -.62, .42 + .02 * k), (-.18, -.62, .76), (.42, -.86, .28)); return P
+    write(R, "breakwater_r", [(0, bs), (0.18, r0), (0.31, tideup(0)), (0.46, tideup(1)), (0.62, tideup(-1)), (0.78, tideup(1)), (1.02, tideup(0)), (1.42, bs)], {1: "out", 2: "snap"})
+    v0 = q0; v1 = cp(q0); R.shift(v1, z=-.17); v2 = cp(bs); R.turn(v2, "spine", x=-8, z=-8); R.turn(v2, "head", x=-3, z=6); gates(v2, (.80, .20, -.56), (.05, -.86, -.50), (.86, -.50, .1)); v3 = cp(v2); R.turn(v3, "head", x=-7, y=6); R.shift(v3, z=.016)
+    write(R, "breakwater_win", [(0, bs), (0.16, q1), (0.32, v0), (0.52, v1), (0.72, v0), (0.92, w1), (1.10, w1), (1.45, v2), (1.90, v3), (2.4, v2)], {1: "out", 2: "snap", 5: "in", 7: "snap"})
+    write(R, "breakwater_pose", [(0, v2), (1.2, v3), (2.4, v2)])
+
+    # ================================================= 焰缆
+    fst_ = cp(idle[0]); gun(fst_, (-.74, .32, -.59), (.22, -.96, -.10), (.34, -.92, -.10), .34, (.35, .05, -.5))
+    def cii(P, u):                                             # weight forward, the lance at the hip: the thing pulls and he holds it back
+        b = S(u * TAU); R.shift(P, z=-0.040 + 0.012 * b); R.turn(P, "spine", x=7 + 1.5 * b, z=-16); R.turn(P, "head", x=-6 - b, z=14 + 2 * S(u * TAU + 1)); R.turn(P, "chest", y=1.5 * S(u * TAU * 2))
+    def cib(u): return mix(cp(idle[int(round(u * 12)) % 13]), fst_, 1.0, BA)
+    layer(R, "cinderline_idle", at(idle), cib, 24, cii, 1.8)
+    def cir(P, u):                                             # runs like someone late to a fire, the lance carried across
+        s_ = S(u * TAU); R.turn(P, "spine", x=17, z=-10 + 7 * s_, y=3 * s_); R.turn(P, "head", x=-15, z=9 - 6 * s_); R.shift(P, z=-0.02 + 0.045 * abs(s_)); gun(P, (-.66, .46, -.58), (.36, -.92, .08), (.62, -.76, .16 + .06 * s_), .34, (.4, .1, -.4))
+    layer(R, "cinderline_run", at(run), at(run), 19, cir, 0.70)
+    cs_ = cp(cib(0.0)); cii(cs_, 0.0)
+    def spray(y=0, z=0, lean=0, kick=0.0, up=0.0, tw=-20):     # wide stance, the lance straight ahead at the ribs
+        P = cp(cs_); R.shift(P, y=y, z=-.05 + z); R.turn(P, "spine", x=3 + lean, z=-6 + tw * .5); R.turn(P, "head", x=-3 - lean * .7, z=4 - tw * .5)
+        gun(P, (-.66, .30 + .5 * kick, -.60), (.40, -.90, .06 + up * .4), (.03, -1.0, .04 + up + .35 * kick), .36, (.45, .0, -.5)); return P
+    write(R, "cinderline_atk", [(0, cs_), (0.14, spray(z=-.02)), (0.22, spray(z=-.02)), (0.27, spray(y=.06, z=-.03, lean=-8, kick=.40)), (0.42, spray(z=-.02, kick=.05)), (0.74, cs_)], {1: "out", 2: "lin", 3: "snap"})
+    def cch(u): j = S(u * TAU * 5); return spray(y=.10 + .004 * j, z=-.10, lean=12 + .8 * j, kick=.10 + .02 * j, tw=-34)
+    write(R, "cinderline_charge", [(i / 10 * .5, cch(i / 10)) for i in range(11)])
+    lash = spray(y=-.14, z=-.12, lean=20, tw=10); back = spray(y=.12, z=-.08, lean=-14, kick=.75, up=.10)
+    write(R, "cinderline_w", [(0, cch(0)), (0.05, lash), (0.12, back), (0.26, spray(y=.09, z=-.09, lean=-8, kick=.42)), (0.44, spray(z=-.04, kick=.05)), (0.76, cs_)], {1: "snap", 2: "out", 3: "out"})
+    # Q: one shell of fire, high over the wall (0.20)
+    q0 = spray(y=.06, z=-.14, lean=2, up=.25); q1 = spray(y=.02, z=-.03, lean=-16, up=.95); q2 = spray(y=.12, z=-.10, lean=-24, up=1.15, kick=.4)
+    write(R, "cinderline_q", [(0, cs_), (0.09, q0), (0.18, q1), (0.24, q2), (0.44, spray(y=.05, z=-.06, lean=-10, up=.7)), (0.80, cs_)], {1: "out", 2: "out", 3: "snap", 4: "out"})
+    # R: kneels into it, everything the bottle has in one star (0.32)
+    def brace(lean=0, kick=0.0, y=0.0, j=0.0):
+        P = spray(y=.04 + y, z=-.24, lean=10 + lean + j, kick=kick, up=.06, tw=-30); R.aim(P, "upperleg.r", (-.24, .34, -.91)); R.aim(P, "lowerleg.r", (-.05, .95, -.30)); R.aim(P, "upperleg.l", (.32, -.84, -.42)); R.aim(P, "lowerleg.l", (.05, .10, -.99)); R.aim(P, "foot.l", (.05, -.95, -.30), (0, -1, 0)); return P
+    write(R, "cinderline_r", [(0, cs_), (0.13, brace(-6)), (0.20, brace(2, j=1.5)), (0.26, brace(3, j=-1.5)), (0.33, brace(4)), (0.38, brace(-28, 1.1, .16)), (0.66, brace(-16, .6, .11)), (0.96, brace(-3, .1)), (1.36, cs_)], {1: "out", 5: "snap", 6: "out"})
+    v0 = spray(z=.10, lean=-16, up=1.6); v1 = cp(v0); R.shift(v1, z=-.15)
+    v2 = cp(cs_); R.shift(v2, x=.03); R.turn(v2, "hips", y=5); R.turn(v2, "spine", x=-9, y=-7, z=18); R.turn(v2, "head", y=6, z=-12, x=2); gun(v2, (-.72, -.28, -.62), (-.10, -.55, .82), (-.26, .60, .74), 0); R.arm_to(v2, "l", (.86, .20, -.46), (-.55, -.42, -.70))
+    v3 = cp(v2); R.turn(v3, "head", x=-6, y=-9); R.shift(v3, z=.014); R.arm_to(v3, "l", (.62, -.45, .20), (-.40, -.30, .86))                # tips the helmet
+    write(R, "cinderline_win", [(0, cs_), (0.14, q0), (0.30, v0), (0.50, v1), (0.70, v0), (1.02, v2), (1.36, v3), (1.70, v3), (2.4, v2)], {1: "out", 2: "snap", 5: "snap", 6: "snap"})
+    write(R, "cinderline_pose", [(0, v2), (0.9, v2), (1.15, v3), (1.8, v3), (2.1, v2)], {2: "snap", 4: "snap"})
+
+    # ================================================= 归灯
+    def cr(P, up, fore, tip, want=(-.35, -.94, 0)): R.arm_to(P, "r", up, fore, tip); return roll(P, (1, 0, 0), want)      # the crook and its lantern look where he goes
+    hst = cp(idle[0]); cr(hst, (-.78, -.14, -.60), (-.34, -.84, .20), (-.14, -.10, .98)); R.arm_to(hst, "l", (.66, .02, -.75), (-.05, -.86, .10))
+    def hli(P, u):                                             # upright on both feet like a watchman; the lantern swings by itself
+        b = S(u * TAU); R.shift(P, z=0.004 + 0.012 * b, x=.012 * S(u * TAU)); R.turn(P, "spine", x=-1 + b, y=2 * S(u * TAU), z=7); R.turn(P, "head", x=1 - b, y=-4 * S(u * TAU + .6), z=-6); R.turn(P, "upperarm.r", x=2.5 * S(u * TAU + 1.2)); R.turn(P, "upperarm.l", x=-3 * b)
+    def hlb(u): return mix(cp(idle[int(round(u * 12)) % 13]), hst, 1.0, BA)
+    layer(R, "harborlight_idle", at(idle), hlb, 24, hli, 2.4)
+    def hlr(P, u):                                             # quick small steps in heavy boots, the lantern held out ahead
+        s_ = S(u * TAU); R.turn(P, "spine", x=11, z=6 * s_, y=2 * s_); R.turn(P, "head", x=-9, z=-6 * s_); R.shift(P, z=.005 + .045 * abs(s_)); cr(P, (-.60, -.40, -.68), (-.22, -.88, .36), (-.08, -.40, .90)); R.arm_to(P, "l", (.70, .35 * s_, -.62), (.30, -.72, .20 + .2 * s_))
+    layer(R, "harborlight_run", at(run), at(run), 19, hlr, 0.74)
+    hs = cp(hlb(0.0)); hli(hs, 0.0)
+    a0 = cp(hs); R.shift(a0, y=.05); R.turn(a0, "spine", x=-7, z=-24); R.turn(a0, "head", z=22); cr(a0, (-.74, .42, .28), (-.35, .10, .93), (-.25, .42, .87)); R.arm_to(a0, "l", (.40, -.82, -.30), (.05, -.92, .25))
+    a1 = cp(hs); R.shift(a1, y=-.08, z=-.05); R.turn(a1, "spine", x=13, z=24); R.turn(a1, "head", x=-9, z=-22); cr(a1, (-.22, -.95, .02), (.06, -.99, .06), (.04, -.84, .54), (0, -.5, -.86)); R.arm_to(a1, "l", (.76, .44, -.20), (.60, .20, .42)); a2 = cp(a1); R.turn(a2, "wrist.r", x=10)
+    write(R, "harborlight_atk", [(0, hs), (0.16, a0), (0.26, a1), (0.41, a2), (0.76, hs)], {1: "out", 2: "in", 3: "out"})
+    # right click: she lifts the light as high as she can, so that he finds the way (0.15)
+    w0 = cp(hs); R.shift(w0, z=-.07); R.turn(w0, "spine", x=8, z=-8); R.turn(w0, "head", x=6); cr(w0, (-.55, -.40, -.74), (-.10, -.90, -.10), (-.05, -.45, .89))
+    w1 = cp(hs); R.shift(w1, z=.10, y=-.03); R.turn(w1, "spine", x=-7, z=12); R.turn(w1, "head", x=-10, z=-8); cr(w1, (-.76, -.26, .60), (-.34, -.22, .91), (-.26, -.16, .95), (-.8, -.6, 0)); R.arm_to(w1, "l", (.62, -.70, .10), (.30, -.80, .45)); w2 = cp(w1); R.turn(w2, "spine", y=4); R.shift(w2, z=.012)
+    for s_ in "lr": R.turn(w1, "foot." + s_, x=24); R.turn(w2, "foot." + s_, x=24)
+    write(R, "harborlight_w", [(0, hs), (0.07, w0), (0.15, w1), (0.46, w2), (0.80, hs)], {1: "out", 2: "snap", 3: "lin"})
+    # Q: casts the light like a line from a quay (0.20)
+    q0 = cp(hs); R.shift(q0, y=.10, z=-.06); R.turn(q0, "spine", x=-12, z=-38); R.turn(q0, "head", z=34); cr(q0, (-.66, .62, .30), (-.30, .55, .75), (-.18, .86, .46), (0, .4, .9)); R.arm_to(q0, "l", (.42, -.86, -.10), (.0, -.96, .22))
+    q1 = cp(hs); R.shift(q1, y=-.12, z=-.13); R.turn(q1, "hips", x=6); R.turn(q1, "spine", x=20, z=22); R.turn(q1, "head", x=-16, z=-20); cr(q1, (-.16, -.96, .15), (.05, -.99, .02), (.02, -.97, .22), (0, -.2, -.98)); R.arm_to(q1, "l", (.80, .52, .10), (.70, .40, .45)); q2 = cp(q1); R.turn(q2, "spine", x=-4); R.turn(q2, "wrist.r", x=-8)
+    write(R, "harborlight_q", [(0, hs), (0.11, q0), (0.20, q1), (0.42, q2), (0.82, hs)], {1: "out", 2: "in", 3: "lin"})
+    # R: the crook planted, both hands up: the whole harbour lights up (0.30)
+    r0 = cp(hs); R.shift(r0, z=-.18); R.turn(r0, "spine", x=20, z=-6); R.turn(r0, "head", x=12); cr(r0, (-.42, -.55, -.72), (.12, -.92, -.05), (.05, -.20, .98)); left_on(r0, .14, (.4, .1, -.3))
+    def shine(k): P = cp(hs); R.shift(P, z=.13 + .02 * k); R.turn(P, "spine", x=-13 - k, y=3 * k); R.turn(P, "head", x=-15, y=-3 * k); cr(P, (-.74, -.20, .64), (-.26, -.16, .95), (-.20 + .06 * k, -.06, .98), (-.8, -.6, 0)); R.arm_to(P, "l", (.82, -.14, .46 + .08 * k), (.36, -.24, .90)); [R.turn(P, "foot." + s_, x=28) for s_ in "lr"]; return P
+    write(R, "harborlight_r", [(0, hs), (0.17, r0), (0.31, shine(0)), (0.50, shine(1)), (0.70, shine(-1)), (0.90, shine(1)), (1.08, shine(0)), (1.46, hs)], {1: "out", 2: "snap"})
+    v0 = shine(0); v1 = cp(v0); R.shift(v1, z=-.17); v2 = cp(hs); R.shift(v2, x=.02); R.turn(v2, "hips", y=4); R.turn(v2, "spine", y=-5, x=-3); R.turn(v2, "head", y=8, x=-2); R.arm_to(v2, "l", (.72, -.30, .55), (.20, -.25, .95)); v3 = cp(v2); R.arm_to(v3, "l", (.72, -.30, .55), (-.32, -.25, .92)); R.turn(v3, "head", y=-5)
+    write(R, "harborlight_win", [(0, hs), (0.16, r0), (0.32, v0), (0.54, v1), (0.74, v0), (0.96, v1), (1.22, v2), (1.40, v3), (1.58, v2), (1.76, v3), (2.0, v2), (2.5, v2)], {1: "out", 2: "snap", 6: "snap"})
+    write(R, "harborlight_pose", [(0, v2), (0.22, v3), (0.44, v2), (0.66, v3), (0.95, v2), (2.4, v2)])
+
     # ================================================= the players (战队页): one way of standing for each kind of person, and one gesture
     HIP_R = ((-.86, .30, -.42), (.52, -.42, -.74)); HIP_L = ((.86, .30, -.42), (-.52, -.42, -.74))
     def stand_as(name, shape, period=2.6, amp=1.0):

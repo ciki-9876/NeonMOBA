@@ -39,7 +39,7 @@ def visor(col, core):
             stroke(c, 0.24, col); body(); stroke(c, 0.09, core)
     return f
 
-def anime(iris, iris2, lash, white="fbf7ff"):
+def anime(iris, iris2, lash, white="fbf7ff", old=False):
     """big stylised eye: thick upper lash with a flick, two-tone iris, two lights"""
     I1, I2, L, W = rgb(iris), rgb(iris2), rgb(lash), rgb(white)
     def f(c, k):
@@ -52,7 +52,7 @@ def anime(iris, iris2, lash, white="fbf7ff"):
                     a = i / 59 * 4.4 * math.pi; r = 0.05 + 0.58 * i / 59
                     (c.move_to if i == 0 else c.line_to)(r * math.cos(a), r * math.sin(a))
             stroke(c, 0.17, L); return
-        top = {"open": -0.66, "half": -0.10, "angry": -0.52, "wide": -0.82}[k]
+        top = {"open": -0.66, "half": -0.10, "angry": -0.52, "wide": -0.82}[k] * (0.74 if old else 1.0)
         inner = {"angry": 0.34}.get(k, 0.0)
         def shape():
             c.move_to(-0.60, 0.10 + inner * 0.2)
@@ -66,6 +66,11 @@ def anime(iris, iris2, lash, white="fbf7ff"):
         c.save(); c.translate(-0.14, -0.20); c.scale(0.15, 0.20); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgb(1, 1, 1); c.fill()
         c.save(); c.translate(0.20, 0.42); c.scale(0.08, 0.10); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgba(1, 1, 1, 0.85); c.fill()
         c.restore()
+        if old:                                                      # an old man: a plain lid, crow's feet
+            c.move_to(-0.62, 0.12 + inner * 0.2); c.curve_to(-0.52, top + inner * 1.5, 0.28, top - 0.12, 0.72, top * 0.32 + 0.02); stroke(c, 0.13, L)
+            for a_, b_ in ((-0.10, -0.22), (0.10, 0.10), (0.28, 0.40)): c.move_to(0.80, a_); c.line_to(0.97, b_); stroke(c, 0.045, (0.66, 0.38, 0.30))
+            c.move_to(-0.30, 0.86); c.curve_to(-0.10, 0.95, 0.24, 0.94, 0.42, 0.82); stroke(c, 0.045, (0.66, 0.38, 0.30))
+            return
         # upper lash: thick in the middle, a flick at the outer corner
         c.move_to(-0.68, 0.16 + inner * 0.2); c.curve_to(-0.56, top - 0.10 + inner * 1.5, 0.28, top - 0.26, 0.92, top * 0.32 - 0.24)
         c.curve_to(0.84, top * 0.32 + 0.02, 0.74, top * 0.32 + 0.06, 0.66, top * 0.32 + 0.04); c.curve_to(0.28, top + 0.06, -0.44, top + 0.12 + inner * 1.5, -0.56, 0.16 + inner * 0.2); c.close_path()
@@ -84,6 +89,9 @@ if __name__ == "__main__":
     cells(visor(rgb("6fe2ff"), rgb("f2fdff")), "rail")
     cells(visor(rgb("4df2ff"), rgb("f0ffff")), "drift")
     cells(anime("7a48e0", "ffd98a", "241260"), "seer")
+    cells(anime("2270c8", "8fe4ff", "14284e", old=True), "breakwater")
+    cells(anime("c8501c", "ffc65a", "3a1410"), "cinderline")
+    cells(anime("1a9a72", "b4ffc4", "0c3c3a"), "harborlight")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
     import players

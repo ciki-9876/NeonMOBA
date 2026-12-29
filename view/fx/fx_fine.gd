@@ -9,7 +9,7 @@ extends "res://view/fx/fx_skills.gd"
 ##     One piece per skill is "main": it carries the message. Everything else is decoration and is dimmed by fx3d.gd
 ##   6 when an ultimate strikes, what was there before steps back for half a second (fx3d.gd _soft)
 ##   sim/fx_levels.gd measures all of it. (5 and 6 after Riot's guide for the effects of League of Legends, 2017)
-const MINE := ["aegis", "blade", "lumen", "frost", "ember", "tide", "anchor", "falcon", "echo", "rail", "drift", "seer"]
+const MINE := ["aegis", "blade", "lumen", "frost", "ember", "tide", "anchor", "falcon", "echo", "rail", "drift", "seer", "breakwater", "cinderline", "harborlight"]
 const LV := {
 	"basic": {"rank": 1, "e": 0.80, "a": 0.80},        # attacks
 	"guard": {"rank": 2, "e": 0.66, "a": 0.60},        # heals, shields, what one does for oneself
@@ -20,7 +20,8 @@ const LV := {
 const LEVEL := {"aegis_w": "change", "aegis_q": "guard", "blade_w": "strike", "blade_q": "guard", "lumen_w": "guard", "lumen_q": "strike",
 	"frost_w": "change", "frost_q": "guard", "ember_w": "strike", "ember_q": "strike", "tide_w": "guard", "tide_q": "field",
 	"anchor_w": "change", "anchor_q": "strike", "falcon_w": "strike", "falcon_q": "change", "echo_w": "guard", "echo_q": "change",
-	"rail_w": "change", "rail_q": "change", "drift_w": "strike", "drift_q": "change", "seer_w": "change", "seer_q": "guard"}
+	"rail_w": "change", "rail_q": "change", "drift_w": "strike", "drift_q": "change", "seer_w": "change", "seer_q": "guard",
+	"breakwater_w": "guard", "breakwater_q": "change", "cinderline_w": "strike", "cinderline_q": "change", "harborlight_w": "guard", "harborlight_q": "strike"}
 const PEARL := ["ffffff", "e6e0ff", "a99be6", "5a4fa0"]
 const EMBER := ["fff3d0", "ffb054", "f25a2a", "6b1f2c"]
 
@@ -29,6 +30,7 @@ func _init() -> void:
 		"lumen": hexes(["fffbe0", "ffd049", "ff8f1c", "a35a1c"]), "frost": hexes(["ffffff", "b4f0ff", "3fa9f2", "1b3a86"]), "ember": hexes(["fff8d8", "ffb52e", "f4481a", "64131f"]), "tide": hexes(["f6fffc", "7df0e2", "1ba2c8", "0d3a74"]),
 		"anchor": hexes(["fffbe8", "ffdc92", "c8893c", "26304e"]), "_deep": hexes(["f2fbff", "86c6f0", "2c62ae", "101c44"]), "falcon": hexes(["fffef4", "ffe88c", "eba21f", "1c4c50"]), "echo": hexes(["fff4ff", "ffa6f2", "b14cf2", "34187c"]),
 		"rail": hexes(["ffffff", "a8dcff", "3f7bf5", "1a2468"]), "drift": hexes(["f4ffff", "7af4ff", "e04cf0", "2c1270"]), "_void": hexes(["ffe6ff", "e86cff", "6a2ad8", "140630"]), "seer": hexes(["fffbe6", "e2c4ff", "8a5cf0", "261a72"]),
+		"breakwater": hexes(["f4feff", "8be4ff", "2a86d8", "152c62"]), "cinderline": hexes(["fff4c8", "ff9a3c", "e8283a", "4a0f2a"]), "harborlight": hexes(["fcfff0", "9af5c0", "1fae86", "0c4a4c"]), "_lamp": hexes(["fffdee", "ffe48a", "f7a83c", "6e4418"]),
 		"_ember": hexes(EMBER), "_gold": hexes(["fffbe6", "ffd86b", "f59a2c", "7a4420"])}
 
 func _level(id: String, s: String) -> Dictionary:
@@ -72,7 +74,7 @@ func _tap(p: Vector3, c: Array, size := 1.0, bits := "streak", n := 9) -> void:
 	f.sparks(p + Vector3(0, 0.7, 0), "needle", mini(n, 9), 0.30, c, {"speed": 6.0 * size, "up": 2.4, "size": 0.9})
 
 func swing(h, d: Vector2, strong: bool) -> void:
-	if not str(h.hid) in ["aegis", "blade", "frost", "anchor", "rail"]:
+	if not str(h.hid) in ["aegis", "blade", "frost", "anchor", "rail", "breakwater"]:
 		super(h, d, strong)
 		return
 	var c := pal(str(h.hid))
@@ -210,6 +212,8 @@ func _zone(h, z: Dictionary) -> Dictionary:
 		"falcon_q_delay": return _falcon_wait(h, z)
 		"echo_r_zone": return _echo_stage(h, z)
 		"rail_r_zone": return _rail_field(h, z)
+		"breakwater_q_delay": return _breakwater_wait(h, z)
+		"cinderline_q_delay": return _cinderline_wait(h, z)
 	if str(h.hid) != "lumen" or str(z["kind"]) != "delay":
 		return super.zone_new(h, z)
 	# the judgement is announced: the sun draws itself on the ground, light trickles down, the edge closes
@@ -618,6 +622,149 @@ func _seer(e: Ev) -> bool:
 			_follow(f.wall(0, e.p, 0.85, 5.5, 0.70, e.c, {"al0": 0.45, "grow": 0.08}), t2)
 			_follow(f.sparks(e.p, "star", 13, 2.8, e.c, {"speed": 0.15, "up": 1.3, "grav": 0.0, "r0": 1.5, "swirl": 1.2, "face": 2.0, "stagger": 1.5, "size": 1.1}), t2)
 			f.lamp(e.p + Vector3(0, 1.8, 0), e.c[1], 3.0, 5.0, 0.5)
+		_:
+			return false
+	return true
+
+# ============================================================ 岸垒: gates that shut, and the sea they hold back
+func _breakwater(e: Ev) -> bool:
+	match e.s + e.ev:
+		"whit":                              # one gate falls shut in front of him; everybody behind it gets a coat of water
+			var fw := dir(float(e.h.face))
+			_follow(f.card("gate", e.p + Vector3(0, 1.10, 0) + fw * 1.15, 2.2, 0.55, e.c, {"from": 1.6, "grow": 0.10, "hold": 0.35, "e": 1.4, "body": 0.5, "main": true}), e.h)
+			f.ground("surf", e.p, e.r, 0.55, e.c, {"from": 0.45, "grow": 0.14, "hold": 0.15, "rot": f.rng.randf() * TAU, "e": 1.0, "body": 0.35})
+			_dust(e.p, 1.4, 9, 0.30)
+			_line(e.p, e.r, e.side, 0.5)
+			var c: Array = e.c
+			_each_ally(e, 4.6, func(u) -> void:
+				var q := P(u.position)
+				_follow(f.dome(0, q + Vector3(0, 0.1, 0), 1.0, 1.1, c, {"al0": 0.48, "tall": 1.55, "grow": 0.14}), u)
+				_follow(f.sparks(q, "drop", 9, 0.6, c, {"speed": 0.3, "up": 3.4, "grav": -4.0, "r0": 0.75, "ring": 1.0, "stagger": 0.15, "size": 1.1}), u))
+		"qhit":
+			f.ground("surf", e.p, e.r, 0.62, e.c, {"from": 0.18, "grow": 0.12, "hold": 0.28, "rot": f.rng.randf() * TAU, "spin": 0.5, "e": 1.7, "body": 0.8, "main": true})
+			f.wall(1, e.p, e.r * 0.92, 0.80, 0.50, e.c, {"grow": 0.12, "al0": 0.60})
+			f.decal(Fx.CRACK, e.p, e.r * 0.85, 0.9, e.c, {"grow": 0.08, "y": 0.035, "prio": -4, "pw": 1.2})
+			f.card("splash", e.p + Vector3(0, 0.95, 0), 2.5, 0.42, e.c, {"from": 0.35, "grow": 0.09, "hold": 0.2, "e": 1.5, "body": 0.5})
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.2, 0.17, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			_dust(e.p, e.r, 13, 0.32)
+			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 26, 0.8, e.c, {"speed": 3.0 + e.r, "up": 6.0, "grav": -13.0, "size": 1.5})
+			_line(e.p, e.r, e.side, 0.6)
+			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.0, 4.5, 0.25)
+		"rhit":                              # the ring shuts from four sides and the flood stands up inside it
+			f.ground("surf", e.p, e.r, 0.95, e.c, {"from": 1.25, "grow": 0.22, "hold": 0.42, "rot": f.rng.randf() * TAU, "spin": -0.6, "e": 1.1, "body": 0.32, "halo": 0.2, "main": true})
+			f.ground("wave", e.p, e.r, 0.55, e.c, {"from": 0.12, "grow": 0.24, "hold": 0.12, "e": 1.6, "body": 0.4, "rot": f.rng.randf() * TAU})
+			f.wall(1, e.p, e.r * 0.96, 1.15, 0.85, e.c, {"grow": 0.16, "al0": 0.38})
+			for i in 4:
+				var a := TAU * i / 4.0 + PI / 4
+				f.card("gate", e.p + dir(a) * e.r * 0.93 + Vector3(0, 0.95, 0), 2.0, 1.05, e.c, {"from": 1.5, "grow": 0.12, "hold": 0.6, "e": 1.2, "body": 0.45, "delay": 0.03 * i})
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 4.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 36, 0.95, e.c, {"speed": 7.0, "up": 7.0, "grav": -13.0, "size": 1.7})
+			_dust(e.p, e.r * 0.9, 18, 0.38)
+			_line(e.p, e.r, e.side, 1.0)
+			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 3.5, 6.0, 0.4)
+		_:
+			return false
+	return true
+
+func _breakwater_wait(h, z: Dictionary) -> Dictionary:         # the water draws back before it comes
+	var c := pal("breakwater")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("surf", p, r, 1.0, c, {"held": true, "spin": -2.2, "from": 1.05, "grow": float(z["dur"]), "e": 0.9, "body": 0.4, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p + Vector3(0, 0.2, 0), "drop", 18, 0.30, c, {"held": true, "loop": 1.0, "speed": -5.0, "up": 0.5, "grav": 0.0, "drag": 0.0, "r0": r, "ring": 1.0, "size": 1.1})]}
+
+# ============================================================ 焰缆: ropes that burn
+func _cinderline(e: Ev) -> bool:
+	var y := Vector3(0, 0.72, 0)
+	match e.s + e.ev:
+		"wcast":
+			var m := e.a + dir(e.yaw) * 1.0 + y
+			f.card("hit", m, 1.9 + 1.6 * e.chg, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": -e.yaw, "e": 2.0})
+			f.stroke(m, e.a + y + dir(e.yaw) * 9.0, 0.85 + 0.45 * e.chg, 0.42, e.c, {"pic": "rope", "wipe": 0.36, "hold": 0.30, "e": 1.5, "body": 0.55, "main": true})
+			f.smoke(e.a + dir(e.yaw) * 0.8, 6, 0.5, pal("_film"), {"spread": 0.8, "size": 0.55, "up": 0.25, "yaw": e.yaw + PI, "cone": 0.6, "dens": 0.45})
+		"whit":
+			f.card("hit", e.p + y, 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
+			f.card("fire", e.p + y, 1.5, 0.28, e.c, {"from": 0.4, "grow": 0.07, "spin": 6.0, "hold": 0.2, "e": 1.8, "a0": f.rng.randf() * TAU, "main": true})
+			f.sparks(e.p + y, "needle", 13, 0.5, e.c, {"speed": 5.0, "up": 2.8, "size": 1.1, "yaw": e.yaw, "cone": 1.2})
+		"qhit":                              # the X stays for as long as nobody gets out
+			f.ground("cross", e.p, e.r, 1.0, e.c, {"from": 0.30, "grow": 0.10, "hold": 0.50, "rot": -e.yaw, "e": 2.0, "body": 1.0, "main": true})
+			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.1, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.4, 0.18, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.1})
+			f.smoke(e.p, 9, 0.75, pal("_film"), {"spread": e.r * 0.9, "hollow": 0.85, "size": 0.75, "up": 0.5, "dens": 0.45})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 18, 0.6, e.c, {"speed": 5.5, "up": 4.6, "size": 1.2})
+			_line(e.p, e.r, e.side, 0.9)
+			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.5, 4.5, 0.3)
+		"rcast":
+			var m2 := e.a + dir(e.yaw) * 1.1 + y
+			f.card("nova", m2, 3.6, 0.24, e.c, {"from": 0.4, "grow": 0.05, "hold": 0.2, "halo": 1.0, "e": 2.2, "a0": f.rng.randf() * TAU})
+			f.stroke(m2 - dir(e.yaw) * 0.3, m2 + dir(e.yaw) * 12.0, 1.10, 0.46, e.c, {"wipe": 0.30, "hold": 0.25, "e": 1.6, "body": 0.40, "main": true})
+			f.smoke(e.a - dir(e.yaw) * 0.5, 13, 0.75, pal("_film"), {"spread": 1.6, "size": 0.85, "up": 0.35, "yaw": e.yaw + PI, "cone": 0.8, "dens": 0.5})
+			_dust(e.a, 1.4, 13, 0.32)
+			f.lamp(m2 + Vector3(0, 0.6, 0), e.c[1], 4.0, 5.0, 0.3)
+		"rhit":
+			f.ground("nova", e.p, e.r, 0.75, e.c, {"from": 0.25, "grow": 0.08, "hold": 0.35, "rot": f.rng.randf() * TAU, "e": 1.9, "body": 0.85, "main": true})
+			f.card("nova", e.p + Vector3(0, 0.95, 0), 4.2, 0.30, e.c, {"from": 0.35, "grow": 0.06, "hold": 0.2, "spin": 1.2, "e": 1.7, "body": 0.4})
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 5.0, 0.20, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.4})
+			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.2, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
+			f.smoke(e.p, 13, 0.85, pal("_film"), {"spread": e.r, "hollow": 0.85, "size": 0.85, "up": 0.5, "dens": 0.5})
+			f.sparks(e.p + Vector3(0, 0.6, 0), "star5", 13, 0.95, e.c, {"speed": 5.0, "up": 5.5, "face": 0.0, "size": 1.4})
+			f.sparks(e.p + Vector3(0, 0.4, 0), "needle", 26, 0.7, e.c, {"speed": 8.0, "up": 5.0, "size": 1.4})
+			_line(e.p, e.r, e.side, 0.6)
+			f.lamp(e.p + Vector3(0, 1.4, 0), e.c[1], 4.5, 6.0, 0.35)
+		_:
+			return false
+	return true
+
+func _cinderline_wait(h, z: Dictionary) -> Dictionary:         # a ball of fire comes over the wall; the ropes already glow where it will land
+	var c := pal("cinderline")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var dur: float = float(z["dur"])
+	var a0 := P(h.position, 1.1)
+	var g := f.flash(Fx.ORB, a0, 0.80, 1.0, c, {"held": true})
+	g.tick = func(x: Fx.El, _d: float) -> void:
+		var k: float = clampf(float(z["t"]) / dur, 0.0, 1.0)
+		x.n.position = a0.lerp(p + Vector3(0, 0.15, 0), k) + Vector3(0, 6.0 * k * (1.0 - k), 0)
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [g, f.ground("cross", p, r, 1.0, c, {"held": true, "from": 0.45, "grow": dur, "rot": -(p - P(h.position)).signed_angle_to(Vector3.RIGHT, Vector3.UP), "e": 1.5, "body": 0.7, "halo": 0.35, "main": true}), _edge(p, r, vw.side_col(h.team))]}
+
+# ============================================================ 归灯: the light that turns, and what it finds
+func _harborlight(e: Ev) -> bool:
+	var g := pal("_lamp")
+	match e.s + e.ev:
+		"wcast":
+			if e.tgt != null and e.tgt != e.h:
+				f.stroke(e.a + Vector3(0, 1.9, 0) + dir(e.yaw) * 0.4, e.b + Vector3(0, 0.8, 0), 0.62, 0.42, g, {"wipe": 0.30, "hold": 0.35, "e": 1.4, "body": 0.35, "main": true})
+		"whit":
+			if e.tgt == null or not is_instance_valid(e.tgt):
+				return true
+			var t = e.tgt
+			_heal_on(t, e.c, true)
+			_follow(f.ground("beacon", e.p, 1.55, 0.95, g, {"spin": 5.0, "from": 0.2, "grow": 0.16, "hold": 0.45, "e": 1.5, "body": 0.5}), t)
+			_follow(f.dome(0, e.p + Vector3(0, 0.1, 0), 1.0, 1.2, g, {"al0": 0.42, "tall": 1.55, "grow": 0.14}), t)
+			f.lamp(e.p + Vector3(0, 1.6, 0), g[1], 2.0, 3.0, 0.5)
+		"qcast":
+			f.card("hit", e.a + dir(e.yaw) * 1.0 + Vector3(0, 0.8, 0), 2.0, 0.15, g, {"from": 0.4, "grow": 0.04, "halo": 1.0})
+			f.stroke(e.a + dir(e.yaw) * 0.8 + Vector3(0, 0.7, 0), e.a + dir(e.yaw) * 8.8 + Vector3(0, 0.7, 0), 0.95, 0.55, g, {"wipe": 0.48, "hold": 0.25, "e": 1.4, "body": 0.35, "main": true})
+		"qhit":
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 2.2, 0.15, g, {"from": 0.4, "grow": 0.04, "halo": 1.0})
+			var b := f.ground("beacon", e.p, 1.15, 0.85, e.c, {"spin": 3.0, "from": 0.4, "grow": 0.10, "hold": 0.4, "e": 1.5, "body": 0.7, "main": true})
+			f.sparks(e.p + Vector3(0, 0.7, 0), "star", 9, 0.6, g, {"speed": 3.4, "up": 2.8, "grav": -4.0, "face": 2.0, "size": 1.1})
+			if e.tgt != null and is_instance_valid(e.tgt):
+				_follow(b, e.tgt)
+		"rhit":                              # one turn of the great light over the whole harbour, and the tide with it
+			f.ground("beacon", e.p, e.r, 1.45, g, {"spin": 4.2, "from": 0.10, "grow": 0.30, "hold": 0.45, "e": 0.85, "body": 0.18, "halo": 0.30, "rot": f.rng.randf() * TAU, "main": true})
+			f.ground("wave", e.p, e.r, 0.90, e.c, {"from": 0.08, "grow": 0.60, "hold": 0.30, "e": 1.2, "body": 0.35, "halo": 0.35, "rot": f.rng.randf() * TAU})
+			_follow(f.wall(0, e.p, 0.75, 6.5, 0.90, g, {"al0": 0.45, "grow": 0.08}), e.h)
+			_follow(f.card("hit", e.p + Vector3(0, 2.0, 0), 3.8, 0.20, g, {"from": 0.4, "grow": 0.06, "halo": 1.0, "e": 2.0}), e.h)
+			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 26, 0.95, e.c, {"speed": 9.0, "up": 4.5, "grav": -10.0, "size": 1.5})
+			_each_ally(e, e.r, func(u) -> void:
+				_heal_on(u, e.c, true)
+				var was: Dictionary = f.lv
+				f.lv = LV["guard"]
+				_follow(f.dome(0, P(u.position, 0.1), 1.0, 1.3, g, {"al0": 0.42, "tall": 1.55, "grow": 0.14}), u)
+				f.lv = was)
+			_line(e.p, e.r, e.side, 1.1)
+			f.lamp(e.p + Vector3(0, 2.2, 0), g[1], 4.0, 9.0, 0.7)
 		_:
 			return false
 	return true

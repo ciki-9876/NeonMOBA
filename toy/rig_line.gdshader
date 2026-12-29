@@ -17,6 +17,7 @@ void vertex() {
 void fragment() {
 	if (melt > 0.02) discard;
 	vec3 c = texture(tex, UV).rgb;
-	c = c * c * 0.30 + vec3(0.020, 0.012, 0.05);
+	c = c * c * 0.30;
+	c = c / (1.0 + 14.0 * dot(c, vec3(0.30, 0.59, 0.11))) + vec3(0.020, 0.012, 0.05);     // white cloth gets a dark line too, not one as grey as the ground
 	ALBEDO = (1.0 - 0.6 * dim) * mix(mix(c, side.rgb * 0.45, side.a * 0.65), vec3(1.0), flash);
 }

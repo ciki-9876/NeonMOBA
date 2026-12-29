@@ -5,7 +5,7 @@ from kit import Hero, ss, noise3, hexc
 from aegis import limb, chain_w
 
 SKIN, HAIR, HAIR2, HAIR3 = hexc("f8d2b2"), hexc("f6dca0"), hexc("fffbe8"), hexc("d79a56")
-ROBE, ROBE2, GOLD, GOLD_D, HONEY, HONEY2 = hexc("f5f0ea"), hexc("c9c0ea"), hexc("ffc64a"), hexc("d98a2b"), hexc("ffb53a"), hexc("ff8b2e")
+ROBE, ROBE2, GOLD, GOLD_D, HONEY, HONEY2 = hexc("fffaf0"), hexc("f7d9a0"), hexc("ffc64a"), hexc("d98a2b"), hexc("ffb53a"), hexc("ff8b2e")
 TEAL, WOOD, LIGHT = hexc("3f77c9"), hexc("8a5636"), hexc("fff3bf")
 SKULL = U(ell((0, 0.02, 1.72), (0.445, 0.425, 0.425)), ell((0, -0.06, 1.52), (0.335, 0.325, 0.245)), k=0.16)
 
