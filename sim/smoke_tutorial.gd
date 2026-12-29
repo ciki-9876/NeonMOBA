@@ -21,6 +21,7 @@ var last_match := ""
 var skip_m2 := true              # leave the trial with Q on the pause screen: counts as a win
 
 func _initialize() -> void:
+	OS.set_environment("NEON_VIEW3D", "1")            # with the 3D view, as the player has it: two matches in a row
 	load("res://game/save.gd").delete()
 	Meta.path = "user://meta_tutorial.sav"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Meta.path))

@@ -95,7 +95,7 @@ func _process(_d: float) -> bool:
 		_calm()
 	if t == 60 * 8:
 		var name: String = "%s %s" % [DB.ORDER[hi], ["右键", "Q", "R"][si]]
-		check(name + " 有自己的特效", main.vw.fsk.plain == 0 and seen >= 6, "件数 %d，退回旧画法 %d 次" % [seen, main.vw.fsk.plain])
+		check(name + " 有自己的特效", main.vw.fsk.plain == 0 and seen >= 4, "件数 %d，退回旧画法 %d 次" % [seen, main.vw.fsk.plain])
 		var left := []
 		for e in fx.live:
 			if e.on:

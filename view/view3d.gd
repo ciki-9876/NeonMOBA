@@ -1175,7 +1175,7 @@ func _rig_round_end(_n: int, w: int, _why: String) -> void:
 
 func _rig_round_start(_n: int) -> void:
 	for h in hs:
-		if hs[h].has("rig"):
+		if hs[h].has("rig") and is_instance_valid(hs[h]["rig"].h):      # the first round of a new match starts before the old heroes are cleared
 			hs[h]["rig"].reset()
 
 func _v_match_started() -> void:

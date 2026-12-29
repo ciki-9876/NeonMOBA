@@ -1082,7 +1082,7 @@ func _tab_view() -> void:
 		FxPrefs.hitstop = not FxPrefs.hitstop
 		FxPrefs.save_prefs()
 		refresh())
-	f = _section("美术样片", "点进去会自动打开新画面。看完想对比，用上面的开关切回来。")
+	f = _section("新画面", "点进去会自动打开新画面（默认就是开的）。想和旧画面对比，用上面的开关。")
 	for q in [["fight", "团战 · 自己打"], ["watch", "团战 · 看 AI 打"], ["draft", "英雄禁选"], ["versus", "对阵"], ["team", "战队页"], ["win", "单图结算 · 赢"], ["lose", "单图结算 · 输"]]:
 		_add(f, str(q[1]), _sample.bind(str(q[0])), "", not _own_career() or q[0] in ["fight", "watch"])
 	f = _section("声音", "点一下就播。")

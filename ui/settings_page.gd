@@ -27,7 +27,7 @@ func build() -> void:
 	_toggle(col, "classic", "经典像素画面", "对战画面换回 2D 像素风；3D 画面在你的电脑上不流畅时可以打开", func() -> bool: return GameSettings.classic_view, func(v: bool) -> void:
 		GameSettings.classic_view = v
 		_apply_view())
-	_toggle(col, "fine", "新画面（样片）", "正在试的新美术：立柱地图、铁壁 / 绯刃 / 圣光、对战界面、战队页和单图结算；别的内容还是现在的样子", func() -> bool: return GameSettings.fine_art, func(v: bool) -> void:
+	_toggle(col, "fine", "新画面", "默认打开。在你的电脑上不流畅时可以关掉，换回简单一些的 3D 画面", func() -> bool: return GameSettings.fine_art, func(v: bool) -> void:
 		GameSettings.fine_art = v
 		if mnu.vw.has_method("apply_look"):
 			mnu.vw.apply_look())

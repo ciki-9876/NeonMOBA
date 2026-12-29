@@ -497,8 +497,14 @@ func top(o: Control) -> void:
 		var sg: float = -1.0 if tm == 0 else 1.0
 		var a := Vector2(cx + sg * 62.0, 4)
 		o.draw_polygon(PackedVector2Array([a, a + Vector2(sg * 262, 0), a + Vector2(sg * 238, 40), a + Vector2(sg * 14, 40)]), PackedColorArray([col, Color(col, 0.0), Color(col, 0.0), col.darkened(0.16)]))
-		o.draw_string_outline(f, Vector2(cx + sg * 150.0 - 80.0, 32), hd._short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_CENTER, 160, 21, 6, Color(INK, 0.55))
-		o.draw_string(f, Vector2(cx + sg * 150.0 - 80.0, 32), hd._short(gm.team_names[tm]), HORIZONTAL_ALIGNMENT_CENTER, 160, 21, OVER)
+		var nm: String = hd._short(gm.team_names[tm])
+		var fs := 21
+		while fs > 14 and f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 150.0:
+			fs -= 1
+		var nw: float = f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var mid: float = cx + sg * maxf(154.0, 132.0 + nw * 0.5)          # a long name grows outwards, never under the score
+		o.draw_string_outline(f, Vector2(mid - nw * 0.5, 32), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(INK, 0.55))
+		o.draw_string(f, Vector2(mid - nw * 0.5, 32), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, OVER)
 		if r.obj.scored:
 			for i in r.history.size():
 				o.draw_string_outline(Tok.pixel, Vector2(cx + sg * (92.0 + i * 34.0) - 15.0, 60), str(int(r.history[i]["points"][tm])), HORIZONTAL_ALIGNMENT_CENTER, 30, 16, 5, INK)
