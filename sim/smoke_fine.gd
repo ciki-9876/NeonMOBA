@@ -1,6 +1,8 @@
 extends SceneTree
 ## 新画面（样片，GameSettings.fine_art）的无画面冒烟：同一个种子用现在的画面和新画面各跑完一张图，结果必须完全一样；中途来回切换不出错；
 ## 战队页的三个标签、单图结算的赢和输都能打开。godot --headless --fixed-fps 60 --script res://sim/smoke_fine.gd
+const Draft := preload("res://game/league/draft.gd")
+const HeroesDB := preload("res://heroes_db.gd")
 const C = preload("res://game/consts.gd")
 const Skins := preload("res://ui/kit/skins.gd")
 var main: Node
@@ -92,7 +94,43 @@ func _pages() -> bool:
 			ok(main.lg.bc.fine.look == Skins.f["lose"], "单图结算 in 黑黄")
 			main.lg.bc._ack_map()
 		100:
+			gp._sample("draft")
+		102:
+			_draft()
 			print("RESULT %s" % ("OK" if fails == 0 else "FAIL"))
 			quit(0 if fails == 0 else 1)
 			return true
 	return false
+
+## 禁选 and 对阵: the page follows the draft step by step, a click chooses, the button locks, and the last pick opens 对阵
+func _draft() -> void:
+	var lg = main.lg
+	var bc = lg.bc
+	var pg = bc.pages.get("draft")
+	ok(bc.stage == "draft" and pg != null and pg.alive() and pg.tiles.size() == HeroesDB.ORDER.size(), "禁选页: all heroes stand in the row")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var n := 0
+	while not Draft.done(lg.cur["draft"]) and n < 40:
+		n += 1
+		var d: Dictionary = lg.cur["draft"]
+		if int(Draft.current(d)[1]) != lg.human_side:
+			lg._ai_step()
+			continue
+		var before: int = int(d["step"])
+		ok(bc.t_active and bc.t_left > 0.0, "step %d: the clock runs for us" % before)
+		var free: Array = Draft.available(d, lg.human_side, str(Draft.current(d)[0]))
+		for h in pg.state["gone"]:                                  # what is gone cannot be chosen
+			pg._click(str(h))
+			ok(bc.sel != str(h), "%s is gone" % h)
+		var id := str(free[rng.randi() % free.size()])
+		pg._over(id)
+		pg._click(id)
+		ok(bc.sel == id and pg.go.visible, "%s is chosen" % id)
+		pg._out(id)
+		bc._lock()
+		ok(int(lg.cur["draft"]["step"]) == before + 1 and (not pg.alive() or pg.state["gone"].has(id)), "%s is locked" % id)
+	var vs = bc.pages.get("versus")
+	ok(not pg.alive() and vs != null and vs.alive() and vs.figs.size() == 6, "对阵页: six heroes stand opposite each other")
+	lg._back_to_hub()
+	ok(not vs.alive(), "the page is gone with the series")

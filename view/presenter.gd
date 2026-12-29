@@ -57,7 +57,7 @@ func _load_view_assets() -> void:
 			"falcon_w", "falcon_q", "falcon_r", "downpour_w", "downpour_q", "downpour_r", "drift_w", "drift_q", "drift_r1", "drift_r", "blade_w", "blade_q", "blade_r", "blade_r2", "blade_e",
 			"lumen_w", "lumen_q", "lumen_r", "seer_w", "seer_q", "seer_r", "tide_w", "tide_q", "tide_r", "echo_w", "echo_q", "echo_r", "harborlight_w", "harborlight_q", "harborlight_r",
 			"banner_w", "banner_q", "banner_r", "hit_fire", "hit_ice", "hit_stone", "hit_bullet", "hit_star", "hit_sound", "hit_horn", "shield_up", "shield_break", "swing",
-			"ui_hover", "ui_click", "ui_confirm", "ui_swipe", "ui_ready", "ui_ult", "ui_stamp", "ui_coin", "ui_tick", "ui_hurt"]:
+			"ui_hover", "ui_click", "ui_confirm", "ui_swipe", "ui_ready", "ui_ult", "ui_stamp", "ui_coin", "ui_tick", "ui_hurt", "ui_lock", "ui_ban", "ui_swap", "ui_slam"]:
 		SND[n] = load("res://sfx/%s.wav" % n)
 	fade_grad = Gradient.new()
 	fade_grad.set_color(0, Color(1, 1, 1, 1))

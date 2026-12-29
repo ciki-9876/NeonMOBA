@@ -21,6 +21,7 @@ func _initialize() -> void:
 	GameSettings.path = "user://settings_feel.cfg"
 	GameSettings.load_all()
 	GameSettings.fine_art = true
+	load("res://view/view3d.gd").adapt = false
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	_run()

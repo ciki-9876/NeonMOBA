@@ -18,6 +18,11 @@ static func hero_path(hid: String, full := false) -> String:
 			return p
 	return "res://art/toy/%s_%s.png" % ["full" if full else "hero", hid]
 
+## only the head, for small places (a health bar, a list, the feed of knock-outs); where there is none, the portrait
+static func head(hid: String) -> Texture2D:
+	var p := "res://art/ui/head_%s.png" % hid
+	return tex(p) if ResourceLoader.exists(p) else hero(hid)
+
 static func hero(hid: String, full := false) -> Texture2D:
 	return tex(hero_path(hid, full))
 
@@ -29,12 +34,16 @@ static func map(mid: String) -> Texture2D:
 static func status(id: String) -> Texture2D:
 	return tex("res://art/toy/status_%s.png" % id)
 
+static func skill_path(hid: String, slot: String) -> String:
+	var p := "res://art/ui/skill_%s_%s.png" % [hid, slot]
+	return p if GameSettings.fine_art and ResourceLoader.exists(p) else "res://art/toy/skill_%s_%s.png" % [hid, slot]
+
 ## the match texture table: skill and item icons replaced by the rendered ones (same keys, so no screen has to know)
 static func patch(TEX: Dictionary, heroes: Dictionary, items: Array) -> void:
 	for hid in heroes:
 		var icons: Dictionary = (heroes[hid] as Dictionary).get("icons", {})
 		for slot in icons:
-			var t := tex("res://art/toy/skill_%s_%s.png" % [hid, slot])
+			var t := tex(skill_path(hid, slot))
 			if t != null:
 				TEX[str(icons[slot])] = t
 	for id in items:

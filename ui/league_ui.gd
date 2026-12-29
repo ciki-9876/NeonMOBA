@@ -1208,12 +1208,12 @@ func _kick_ai() -> void:
 	var v: Dictionary = cur["veto"]
 	if Draft.veto_action(v) != "done":
 		if Draft.veto_side(v) != human_side:
-			_step_timer.start()
+			_step_timer.start(0.35)
 		return
 	if (cur["draft"] as Dictionary).is_empty():
 		return
 	if not Draft.done(cur["draft"]) and int(Draft.current(cur["draft"])[1]) != human_side:
-		_step_timer.start()
+		_step_timer.start(1.15 if GameSettings.fine_art and DisplayServer.get_name() != "headless" else 0.35)      # the new page plays every step
 
 func _ai_step() -> void:
 	if view != "series" or cur.is_empty():

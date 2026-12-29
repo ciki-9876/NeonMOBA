@@ -31,6 +31,7 @@ func build() -> void:
 		GameSettings.fine_art = v
 		if mnu.vw.has_method("apply_look"):
 			mnu.vw.apply_look())
+	_choice(col, "bar", "血条标记", "新画面里，血条左边显示什么", ["头像", "头像和名字", "职业图标"], func() -> int: return GameSettings.bar_mark, func(v: int) -> void: GameSettings.bar_mark = v)
 	_toggle(col, "reticle", "准星圈", "生涯里亲自上场时，显示主角「操作」能力带来的出手偏差；圈越小越准", func() -> bool: return GameSettings.reticle, func(v: bool) -> void: GameSettings.reticle = v)
 	_toggle(col, "shake", "屏幕震动", "受击、击倒、大招时镜头抖动；容易头晕可以关掉", func() -> bool: return FxPrefs.shake, func(v: bool) -> void: FxPrefs.shake = v)
 	_toggle(col, "hitstop", "命中顿帧", "技能命中和击倒时的短暂停顿；暂停界面里按 S / H 也能切换", func() -> bool: return FxPrefs.hitstop, func(v: bool) -> void: FxPrefs.hitstop = v)
@@ -102,6 +103,23 @@ func _toggle(col: VBoxContainer, key: String, label: String, hint: String, get_v
 	b.set_meta("get", get_v)
 	_toggles[key] = b
 
+## one of several: a click takes the next
+func _choice(col: VBoxContainer, key: String, label: String, hint: String, names: Array, get_v: Callable, set_v: Callable) -> void:
+	var row := _row(col, label, hint)
+	var b := Kit.button("", "")
+	b.custom_minimum_size = Vector2(130, 34)
+	b.pressed.connect(func() -> void:
+		set_v.call((int(get_v.call()) + 1) % names.size())
+		_save()
+		_sync())
+	row.add_child(b)
+	var h := Kit.label(hint, "LabelHint")
+	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(h)
+	b.set_meta("get", get_v)
+	b.set_meta("names", names)
+	_toggles[key] = b
+
 func _slider(col: VBoxContainer, key: String, label: String, get_v: Callable, set_v: Callable) -> void:
 	var row := _row(col, label, "")
 	var s := HSlider.new()
@@ -144,6 +162,9 @@ func _bar(bg: Color, border: Color) -> StyleBoxFlat:
 func _sync() -> void:
 	for key in _toggles:
 		var b: Button = _toggles[key]
+		if b.has_meta("names"):
+			b.text = b.get_meta("names")[int((b.get_meta("get") as Callable).call())]
+			continue
 		var on: bool = bool((b.get_meta("get") as Callable).call())
 		b.text = "开" if on else "关"
 		b.theme_type_variation = "ButtonPrimary" if on else ""

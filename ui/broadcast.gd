@@ -95,7 +95,22 @@ func build(parent: Control) -> void:
 func visible() -> bool:
 	return root != null and root.visible
 
+## the pages of the new look that stay up while the state changes: 禁选 and 对阵 (ui/fine/draft.gd, versus.gd)
+var pages := {}
+var _hold := 0.0               # seconds the draft page stays after the last pick, so that one sees it land
+func _page(id: String):
+	if not pages.has(id):
+		pages[id] = load("res://ui/fine/%s.gd" % id).new()
+		pages[id].bc = self
+	return pages[id]
+
+func _pages_off(but := "") -> void:
+	for id in pages:
+		if id != but:
+			pages[id].close()
+
 func hide_all() -> void:
+	_pages_off()
 	if root != null:
 		root.visible = false
 	_leave_hint()
@@ -111,6 +126,12 @@ func tick(delta: float) -> void:
 	_pt += delta
 	if fine != null:
 		fine.step(delta)
+	for id in pages:
+		pages[id].step(delta)
+	if _hold > 0.0:
+		_hold -= delta
+		if _hold <= 0.0 and stage == "draft":
+			show_series()
 	var a: float = 0.55 + 0.45 * absf(sin(_pt * 3.2))
 	for c in pulse:
 		if is_instance_valid(c):
@@ -425,6 +446,8 @@ func show_series() -> void:
 		return
 	root.visible = true
 	_clear()
+	if not GameSettings.fine_art or (s["draft"] as Dictionary).is_empty() or Series.done(s) or (s["maps"] as Array).size() > int(seen_maps.get(str(s["id"]), 0)):
+		_pages_off()
 	var n: int = (s["maps"] as Array).size()
 	if Series.done(s) or n > int(seen_maps.get(str(s["id"]), 0)):
 		_leave_hint()
@@ -474,6 +497,9 @@ func _series_hint(id: String) -> void:
 	if text == "":
 		return
 	hint_id = id
+	if GameSettings.fine_art and stage == "draft" and pages.has("draft") and pages["draft"].alive():
+		pages["draft"].tell(text)
+		return
 	var y: float = FOOT_Y - 30.0
 	_rect(content, 0, y, W, 28, Tok.BG2)
 	_rect(content, 0, y, W, 1, Tok.a(Tok.AMBER, 0.5))
@@ -870,12 +896,25 @@ func _show_draft(s: Dictionary, d: Dictionary) -> void:
 		t_active = false
 		t_key = ""
 		sel = ""
+		if GameSettings.fine_art:
+			var dp = _page("draft")
+			if dp.alive() and int(dp.was) >= 0 and int(dp.was) < Draft.ORDER.size() and DisplayServer.get_name() != "headless":
+				suggest = ""
+				dp.show(s, d)
+				_hold = 1.25
+				return
+			if _hold > 0.0:
+				return
+			_pages_off("versus")
+			_page("versus").show(s, d)
+			return
 		_show_versus(s, d)
 		return
 	var wd: Dictionary = lg.season["world"]
 	var no: int = (s["maps"] as Array).size() + 1
 	var mname: String = lg._map_name(Series.next_map(s))
-	_header(s, "第 %d 图 · %s · 英雄禁选" % [no, mname])
+	if not GameSettings.fine_art:
+		_header(s, "第 %d 图 · %s · 英雄禁选" % [no, mname])
 	_roles = [Series.roles_of(s, wd, 0), Series.roles_of(s, wd, 1)]
 	var hs: int = lg.human_side
 	var cur_step: Array = Draft.current(d)
@@ -894,6 +933,9 @@ func _show_draft(s: Dictionary, d: Dictionary) -> void:
 		var tmp := RandomNumberGenerator.new()
 		tmp.seed = hash("%s_%d_%d" % [str(s["id"]), no, step])
 		suggest = Draft.ai_choice(d, hs, _roles[hs], _roles[1 - hs], tmp, 0.0)
+	if GameSettings.fine_art:
+		_page("draft").show(s, d)
+		return
 	# phase area: bans at both ends, timer and the ten steps in the middle
 	for side in 2:
 		_ban_row(d, side, action, dside, human_turn)

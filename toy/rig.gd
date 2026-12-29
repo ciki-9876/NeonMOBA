@@ -5,6 +5,12 @@ const DIR := "res://art/hero3d/"
 const BODY := preload("res://toy/rig.gdshader")
 const LINE := preload("res://toy/rig_line.gdshader")
 const EYES := preload("res://toy/rig_eyes.gdshader")
+## the same three for a match: over the flat effects, and seen through what hides them
+const F_BODY := preload("res://toy/rig_front.gdshader")
+const F_LINE := preload("res://toy/rig_front_line.gdshader")
+const F_EYES := preload("res://toy/rig_front_eyes.gdshader")
+const F_GHOST := preload("res://toy/rig_ghost.gdshader")
+const FRONT := 40                     # their place in the drawing order; the flash of a blow (fx3d.gd) comes after them
 const LOOPS := ["bedrock_idle", "bedrock_run", "bedrock_pose", "downpour_idle", "downpour_run", "downpour_pose", "banner_idle", "banner_run", "banner_pose", "breakwater_idle", "breakwater_run", "breakwater_pose", "cinderline_idle", "cinderline_run", "cinderline_pose", "cinderline_charge", "harborlight_idle", "harborlight_run", "harborlight_pose", "stunned", "sad", "aegis_idle", "aegis_run", "blade_idle", "blade_run", "blade_pose", "aegis_pose", "lumen_idle", "lumen_run", "lumen_pose", "frost_idle", "frost_run", "frost_pose", "ember_idle", "ember_run", "ember_pose", "ember_charge", "tide_idle", "tide_run", "tide_pose", "anchor_idle", "anchor_run", "anchor_pose", "falcon_idle", "falcon_run", "falcon_pose", "falcon_charge", "echo_idle", "echo_run", "echo_pose", "rail_idle", "rail_run", "rail_pose", "rail_charge", "drift_idle", "drift_run", "drift_pose", "drift_charge", "seer_idle", "seer_run", "seer_pose", "pl_ash", "pl_cross", "pl_ear", "pl_shy", "pl_cool", "idle", "run", "run_l", "run_r", "back", "block", "big_idle", "whirl", "channel", "sit"]
 ## game size of the model (the KayKit skeleton is 2.4 units tall) and what hangs from springs: [first bone, last bone, stiffness, drag, gravity]
 const DEF := {
@@ -50,34 +56,42 @@ static func library() -> AnimationLibrary:
 		n.free()
 	return _lib
 
-static func _mat(id: String, kind: String) -> ShaderMaterial:
-	var key := "%s %s %.2f" % [id, kind, line_px]
+static func _mat(id: String, kind: String, front := false) -> ShaderMaterial:
+	var key := "%s %s %.2f %s" % [id, kind, line_px, front]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		if kind == "eyes":
-			m.shader = EYES
+			m.shader = F_EYES if front else EYES
 			m.set_shader_parameter("tex", load(DIR + id + "_eyes.png"))
 			m.set_shader_parameter("glow", DEF[id]["eye_glow"])
 		else:
-			m.shader = BODY
+			m.shader = F_BODY if front else BODY
 			m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
 			m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
 			m.set_shader_parameter("glow", DEF[id]["glow"])
 			var l := ShaderMaterial.new()
-			l.shader = LINE
+			l.shader = F_LINE if front else LINE
 			l.set_shader_parameter("tex", load(DIR + id + "_col.png"))
-			l.set_shader_parameter("px", line_px)
+			l.set_shader_parameter("px", line_px * (1.4 if front else 1.0))
 			m.next_pass = l
+			if front:
+				var g := ShaderMaterial.new()
+				g.shader = F_GHOST
+				g.render_priority = FRONT + 1
+				l.render_priority = FRONT - 1
+				l.next_pass = g
+		if front:
+			m.render_priority = FRONT
 		_mats[key] = m
 	return _mats[key]
 
-static func make(id: String) -> Node3D:
+static func make(id: String, front := false) -> Node3D:
 	var n: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
 	n.scale = Vector3.ONE * float(DEF[id]["scale"])
 	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var eye: bool = str(mi.name).begins_with("eyes")
-		(mi as MeshInstance3D).material_override = _mat(id, "eyes" if eye else "body")
+		(mi as MeshInstance3D).material_override = _mat(id, "eyes" if eye else "body", front)
 		(mi as MeshInstance3D).extra_cull_margin = 1.5
 		if eye:
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

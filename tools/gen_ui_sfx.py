@@ -23,3 +23,8 @@ t = T(.50); n = len(t); save("stamp", 1.2 * tone(t, 170, 46, 22) * env(t, .001, 
 t = T(.26); save("coin", metal(t, 2093, .06) + at(metal(T(.2), 2794, .09), .055, len(t)), .40)
 t = T(.07); save("tick", tone(t, 1500, 1100, 50) * env(t, .0005, .012) + .5 * noise(len(t), 2000, 7000) * env(t, .0005, .004), .5)
 t = T(.18); save("hurt", tone(t, 210, 80, 24) * env(t, .001, .05) + .5 * noise(len(t), 500, 2500) * env(t, .0005, .02), .5)
+# 禁选、对阵 (ui/fine/draft.gd, versus.gd): a hero is locked in, taken out, looked at; the two teams meet
+t = T(.62); n = len(t); save("lock", 1.1 * tone(t, 150, 52, 24) * env(t, .001, .10) + .7 * noise(n, 900, 6500) * env(t, .0005, .010) + at(.8 * noise(int(SR * .03), 2000, 8000) * env(T(.03), .0005, .006), .055, n) + sum(at(metal(T(.5), f, .20) * .36, .06 + .012 * i, n) for i, f in enumerate((494, 740, 988))), .80)
+t = T(.50); n = len(t); save("ban", .9 * noise(n, 1500, 7000) * np.clip(t / .035, 0, 1) ** 2 * np.exp(-np.maximum(t - .035, 0) / .030) + at(1.1 * tone(T(.42), 128, 40, 18) * env(T(.42), .001, .10), .05, n) + at(.4 * metal(T(.4), 311, .13) + .3 * metal(T(.4), 329, .13), .05, n), .78)
+t = T(.16); save("swap", noise(len(t), 700, 3000) * np.sin(np.pi * t / .16) ** 2 + .35 * tone(t, 240, 620, 9) * env(t, .02, .04), .30)
+t = T(1.25); n = len(t); save("slam", .6 * noise(n, 250, 2600) * np.clip(t / .30, 0, 1) ** 3 * np.exp(-np.maximum(t - .30, 0) / .03) + at(1.5 * tone(T(.9), 120, 34, 12) * env(T(.9), .001, .24) + .9 * noise(int(SR * .9), 200, 4000) * env(T(.9), .0005, .06), .30, n) + sum(at(metal(T(.9), f, .34) * .34, .30 + .01 * i, n) for i, f in enumerate((330, 494, 659, 988))), .88)

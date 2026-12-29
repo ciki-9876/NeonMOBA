@@ -150,6 +150,8 @@ func apply_style() -> void:
 
 ## the new look or today's (GameSettings.fine_art, 样片): can be switched in the middle of a match
 func apply_look() -> void:
+	if not gm.TEX.is_empty() and DisplayServer.get_name() != "headless":
+		Art.patch(gm.TEX, preload("res://heroes_db.gd").HEROES, [])          # the skill icons of this look
 	if gm.rounds != null and gm.state == C.S.PLAY and toy:
 		_reset3()
 	if hd != null:
@@ -639,7 +641,22 @@ func _rig_node(h) -> Dictionary:
 	bm.set_shader_parameter("boost", 1.25)
 	base.material_override = bm
 	w3.add_child(base)
-	return {"n": rh.n, "base": base, "bm": bm, "rig": rh, "fade": 0.0}
+	var calm := MeshInstance3D.new()                     # quiet ground round his feet: takes the light out of the effects he stands in
+	calm.mesh = _quad(1.0)
+	calm.material_override = _calm_mat()
+	calm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	calm.scale = Vector3.ONE * 1.25
+	w3.add_child(calm)
+	return {"n": rh.n, "base": base, "bm": bm, "rig": rh, "fade": 0.0, "calm": calm}
+
+var _calm: ShaderMaterial
+func _calm_mat() -> ShaderMaterial:
+	if _calm == null:
+		_calm = ShaderMaterial.new()
+		_calm.shader = Shader.new()
+		_calm.shader.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, shadows_disabled;\nvoid fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.035, 0.036, 0.045); ALPHA = 0.62 * smoothstep(1.0, 0.30, d); }"
+		_calm.render_priority = 30                         # after everything that lies on the ground, before the heroes (rig.gd)
+	return _calm
 
 func _sync_rig(h, s: Dictionary, d: float) -> void:
 	var rh: RigHero = s["rig"]
@@ -654,6 +671,9 @@ func _sync_rig(h, s: Dictionary, d: float) -> void:
 	b.visible = vis
 	b.position = p3(h.position, 0.03)
 	b.scale = Vector3.ONE * (h.hit_r * U / 0.40)
+	var cm: MeshInstance3D = s["calm"]
+	cm.visible = vis
+	cm.position = p3(h.position, 0.075)
 	(s["bm"] as ShaderMaterial).set_shader_parameter("k", h.face)
 
 func _sync_heroes(d: float) -> void:
@@ -859,12 +879,15 @@ func ground_at(mp: Vector2) -> Vector2:
 ## keeps the frame rate: when the average frame of 1.5 s is slower than 60 a second, the 3D picture is drawn a little
 ## smaller (never below 60 %) and scaled up; the HUD keeps its full resolution. If that does not help (the processor is the
 ## limit, not the graphics), the size goes back up and stays.
+static var adapt := true          # pictures and films (sim/) turn it off
 var _q_t := 0.0
 var _q_n := 0
 var _q_prev := 0.0
 var _q_fail := 0
 var _q_skip := 2.0             # the first seconds of a match load things: they say nothing about the speed of the computer
 func _adapt(delta: float) -> void:
+	if OS.has_feature("movie") or not adapt:         # a film is written frame by frame: slow, but nobody waits for it
+		return
 	var d: float = delta / maxf(Engine.time_scale, 0.01)
 	_q_skip = maxf(0.0, _q_skip - d)
 	if d > 0.1 or _q_skip > 0.0 or _q_fail >= 2:            # a hitch (loading, window moved) is not a slow computer
@@ -1062,7 +1085,7 @@ func _draw_bars() -> void:
 	var taken: Array = []     # every bar with its level badge and name
 	for h in gm.heroes:
 		if not h.dead and _seen(h) and hs.has(h):
-			taken.append(Rect2(_bar_at(h, w) + Vector2(-18, -20), Vector2(w + 24, 34)))
+			taken.append(Rect2(_bar_at(h, w) + Vector2(-18 if fover == null else -30, -20), Vector2(w + (24 if fover == null else 36), 34)))
 	if focus != null and not focus.dead and _seen(focus) and hs.has(focus):
 		var tip: Vector2 = _bar_at(focus, w) + Vector2(w / 2.0, -22.0)
 		draw_focus_mark(bars, tip)
@@ -1096,8 +1119,11 @@ func _draw_bars() -> void:
 		bars.draw_string_outline(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, 7, Color(0.05, 0.03, 0.13, al))
 		bars.draw_string(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, Color(q["col"], al))
 
-## top left corner of a hero's health bar on the canvas
+## top left corner of a hero's health bar on the canvas; in the new look it has made room for the bars below it (fine_over.gd)
 func _bar_at(h, w: float) -> Vector2:
+	return _bar_raw(h, w) - Vector2(0, float(fover.lift.get(h, 0.0)) if fover != null else 0.0)
+
+func _bar_raw(h, w: float) -> Vector2:
 	var c: Vector2 = cam3.unproject_position(p3(h.position, tall(h))) / _s2()
 	return c + Vector2(-w / 2 + 7, -8)
 
@@ -1445,6 +1471,12 @@ func frame(delta: float) -> void:
 	else:
 		floor_mat.set_shader_parameter("t", tt)
 	_sync_heroes(maxf(delta, 0.0001))
+	if fine != null:
+		var men: Array = []
+		for h in gm.heroes:
+			if not h.dead and hs.has(h) and _seen(h):
+				men.append(p3(h.position))
+		FxT.tell(men)
 	_sync_shots(delta)
 	_sync_marks()
 	_sync_memory()

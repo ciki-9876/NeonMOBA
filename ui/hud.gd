@@ -586,7 +586,7 @@ func _draw_icon(c: Control, h, r: Rect2, side: Color, a := 1.0) -> void:
 	var ra: int = int(r.size.x * 0.28)
 	c.draw_style_box(_dsb(Tok.a(side, snappedf(a, 0.1)), ra), r)
 	c.draw_style_box(_dsb(Tok.a(side.lerp(Tok.BG1, 0.72), snappedf(a, 0.1)), ra - 1), r.grow(-2))
-	var tex: Texture2D = h.portrait()
+	var tex: Texture2D = Art.head(str(h.hid)) if skin != null else h.portrait()
 	if tex != null:
 		Art.draw_round(c, tex, r.grow(-2), ra - 2, Tok.a(Color.WHITE, a))
 

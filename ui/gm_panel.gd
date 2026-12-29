@@ -374,6 +374,7 @@ func _go(what: String) -> void:
 	else:
 		match what:
 			"look": _sample("fight")
+			"duel": _sample("draft")
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
@@ -515,6 +516,8 @@ func _sample(what: String) -> void:
 			app.lg.shell.set_device("pc")
 			app.lg._open_app("team")
 			app.lg._set_tab("teams")
+		"draft", "versus":
+			_series_at(what)
 		"win", "lose":
 			_series_at("map_result")
 			preload("res://ui/fine/result.gd").demo(app.lg.cur["maps"][0], app.lg.human_side, what == "win")
@@ -1080,7 +1083,7 @@ func _tab_view() -> void:
 		FxPrefs.save_prefs()
 		refresh())
 	f = _section("美术样片", "点进去会自动打开新画面。看完想对比，用上面的开关切回来。")
-	for q in [["fight", "团战 · 自己打"], ["watch", "团战 · 看 AI 打"], ["team", "战队页"], ["win", "单图结算 · 赢"], ["lose", "单图结算 · 输"]]:
+	for q in [["fight", "团战 · 自己打"], ["watch", "团战 · 看 AI 打"], ["draft", "英雄禁选"], ["versus", "对阵"], ["team", "战队页"], ["win", "单图结算 · 赢"], ["lose", "单图结算 · 输"]]:
 		_add(f, str(q[1]), _sample.bind(str(q[0])), "", not _own_career() or q[0] in ["fight", "watch"])
 	f = _section("声音", "点一下就播。")
 	for n in app.vw.SND:

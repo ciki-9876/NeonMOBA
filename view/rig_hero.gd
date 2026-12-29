@@ -97,7 +97,7 @@ func setup(hero, view, parent: Node3D) -> void:
 	id = str(h.hid)
 	def = MOVES[id]
 	rng.seed = 77 + int(h.uid)
-	n = Rig.make(id)
+	n = Rig.make(id, true)
 	parent.add_child(n)
 	n.scale *= 1.12                 # a little larger than the old figures: they are read from above
 	base_scale = n.scale.x

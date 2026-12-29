@@ -26,6 +26,8 @@ const LEVEL := {"aegis_w": "change", "aegis_q": "guard", "blade_w": "strike", "b
 const PEARL := ["ffffff", "e6e0ff", "a99be6", "5a4fa0"]
 const EMBER := ["fff3d0", "ffb054", "f25a2a", "6b1f2c"]
 
+## pieces that fly off and lie about: fewer than one would like, and gone sooner, the heroes stand among them
+const LITTER := 0.6
 func _init() -> void:
 	_pal = {"_film": hexes(["f4f2ee", "cfcbc4", "9a968f", "5f5d5a"]), "aegis": hexes(["fffdf0", "8fd2ff", "2f78f0", "1c2b6b"]), "blade": hexes(["fff4ee", "ff5a68", "d01238", "3c0a22"]),
 		"lumen": hexes(["fffbe0", "ffd049", "ff8f1c", "a35a1c"]), "frost": hexes(["ffffff", "b4f0ff", "3fa9f2", "1b3a86"]), "ember": hexes(["fff8d8", "ffb52e", "f4481a", "64131f"]), "tide": hexes(["f6fffc", "7df0e2", "1ba2c8", "0d3a74"]),
@@ -757,6 +759,8 @@ func _shatter(p: Vector3, r: float, n: int, size: float, yaw: float, cone: float
 
 ## pieces of anything. high = how high they fly, soft > 0 = they float down like leaves
 func _toss(name: String, p: Vector3, r: float, n: int, size: float, yaw := 0.0, cone := PI, sec := 0.95, high := 1.5, soft := 0.0) -> void:
+	n = maxi(3, int(ceil(n * LITTER)))
+	sec *= 0.72
 	var w := range(n).map(func(i): return [yaw + (2.0 * (i + f.rng.randf()) / n - 1.0) * cone, f.rng.randf_range(0.45, 1.0), f.rng.randf_range(0.7, 1.25), f.rng.randf() * TAU])
 	f.flock(name, n, sec, func(i: int, t: float) -> Transform3D:
 		var q: Array = w[i]
@@ -1517,6 +1521,8 @@ func _ghost(p: Vector3, yaw: float) -> void:                   # he stands there
 			return Transform3D(Basis.from_scale(Vector3.ONE * maxf(0.001, 1.40 * (1.0 - k))), p + turn * g + off + (_grid(fly) if k > 0.0 else Vector3.ZERO)), {"shadow": false})
 
 func _burst(p: Vector3, r: float, n: int, size: float, sec := 0.75) -> void:      # it does not go round: it goes out in a square
+	n = maxi(6, int(ceil(n * LITTER)))
+	sec *= 0.8
 	for half in 2:
 		f.flock("pixel" if half == 0 else "pixel2", n, sec, func(i: int, t: float) -> Transform3D:
 			var u: float = (i + 0.5 * half) / n * 4.0

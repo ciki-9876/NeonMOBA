@@ -77,6 +77,7 @@ var _mesh := {}
 var made := 0
 ## levels of loudness (the new look): while lv is set, every new piece is scaled to it. {"rank", "e": light, "a": cover}
 var lv := {}
+const CALM := 0.80              # all that is painted, so that the heroes are the strongest thing on the screen
 const SIDE_E := 0.62
 const SIDE_A := 0.55
 var now := 0.0
@@ -123,7 +124,7 @@ func step(d: float) -> void:
 			e.m.set_shader_parameter("t", e.t)
 			e.m.set_shader_parameter("k", k)
 			if e.paint:
-				e.m.set_shader_parameter("soft", _soft(e, crowd, ults))
+				e.m.set_shader_parameter("soft", _soft(e, crowd, ults) * CALM)
 		if e.tick.is_valid():
 			e.tick.call(e, d)
 		keep.append(e)
@@ -451,8 +452,8 @@ func _paint(name: String, mode: int, key: String, mesh: Callable, prio: int, lif
 		_ult_at = now
 	e.m.set_shader_parameter("tex", pic(name))
 	e.m.set_shader_parameter("mode", mode)
-	e.m.set_shader_parameter("soft", _soft(e, 0, 0))
-	e.m.render_priority = int(o.get("prio", prio))
+	e.m.set_shader_parameter("soft", _soft(e, 0, 0) * (1.0 if name == "hit" else CALM))
+	e.m.render_priority = 60 if name == "hit" else int(o.get("prio", prio))       # the flash of a blow is seen on the hero it hits
 	return e
 
 ## painted on the ground, r = its real radius
@@ -494,22 +495,38 @@ func smoke(p: Vector3, n: int, life: float, pal: Array, o := {}) -> El:
 
 ## a small model (fx_props.gd). tick(el, delta) moves it
 # ============================================================ the things (tools/hero3d/fx_things.py): what a hero's skills are made of
-const T_BODY := preload("res://toy/rig.gdshader")
+const T_BODY := preload("res://toy/rig_thing.gdshader")
 const T_LINE := preload("res://toy/rig_line.gdshader")
 const T_DIR := "res://art/hero3d/fx_%s"
 static var _tm := {}
+## Things are quieter than heroes: darker, less light of their own, a thin line instead of the heavy one that says "somebody".
+const T_BRIGHT := 0.62
+const T_GLOW := 0.80
+const T_PX := 0.75
+static var _men: Image
+static var _men_t: ImageTexture
+## where the heroes are, for rig_thing.gdshader. list: Array of Vector3 (their feet)
+static func tell(list: Array) -> void:
+	if _men == null:
+		_men = Image.create(8, 1, false, Image.FORMAT_RGBAF)
+		_men_t = ImageTexture.create_from_image(_men)
+		T_BODY.set_default_texture_parameter("men", _men_t)
+	for i in 8:
+		_men.set_pixel(i, 0, Color(list[i].x, list[i].y, list[i].z, 1.0) if i < list.size() else Color(0, 0, 0, 0))
+	_men_t.update(_men)
+
 static func thing_mat(name: String) -> ShaderMaterial:
 	if not _tm.has(name):
 		var m := ShaderMaterial.new()
 		m.shader = T_BODY
 		m.set_shader_parameter("tex", load(T_DIR % name + "_col.png"))
 		m.set_shader_parameter("mask", load(T_DIR % name + "_mask.png"))
-		m.set_shader_parameter("glow", 1.15)
-		m.set_shader_parameter("bright", 0.80)
+		m.set_shader_parameter("glow", T_GLOW)
+		m.set_shader_parameter("bright", T_BRIGHT)
 		var l := ShaderMaterial.new()
 		l.shader = T_LINE
 		l.set_shader_parameter("tex", load(T_DIR % name + "_col.png"))
-		l.set_shader_parameter("px", 1.5)
+		l.set_shader_parameter("px", T_PX)
 		m.next_pass = l
 		_tm[name] = m
 	return _tm[name]
@@ -537,6 +554,7 @@ func thing(name: String, p: Vector3, life: float, o := {}) -> El:
 	e.n.visible = e.delay <= 0.0
 	g.set_instance_shader_parameter("melt", 0.0)
 	g.set_instance_shader_parameter("flash", 0.0)
+	g.set_instance_shader_parameter("worn", 1.0 if bool(o.get("worn", false)) else 0.0)
 	var size: float = float(o.get("size", 1.0))
 	var how: String = str(o.get("how", "pop"))
 	var tin: float = float(o.get("in", 0.12))
@@ -597,6 +615,7 @@ func flock(name: String, n: int, life: float, at: Callable, o := {}) -> El:
 		return [g, null])
 	var g: MultiMeshInstance3D = e.n
 	g.set_instance_shader_parameter("melt", 0.0)
+	g.set_instance_shader_parameter("worn", 1.0 if bool(o.get("worn", false)) else 0.0)
 	g.position = Vector3.ZERO
 	g.rotation = Vector3.ZERO
 	g.scale = Vector3.ONE

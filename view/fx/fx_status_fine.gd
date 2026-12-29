@@ -32,10 +32,10 @@ func _orbit(h, name: String, n: int, o := {}) -> Fx.El:
 		var a: float = float(o.get("turn", 0.0)) + TAU * i / n + t * spin
 		var k: float = _k(t - 0.02 * i, 0.20)
 		var sz: float = size * k * (1.0 + big * (1.0 - smoothstep(0.7, 1.3, t)))
-		return Transform3D(sk._basis(a, maxf(sz, 0.001)) * Basis(Vector3.RIGHT, lean), Sk.P(h.position, y + spread * ((i % 3) - 1) - low * maxf(0.0, sin(a)) + 0.04 * sin(t * 5.0 + i * 1.9)) + Sk.dir_of(a) * R * (1.5 - 0.5 * k)), {"held": true, "shadow": false})
+		return Transform3D(sk._basis(a, maxf(sz, 0.001)) * Basis(Vector3.RIGHT, lean), Sk.P(h.position, y + spread * ((i % 3) - 1) - low * maxf(0.0, sin(a)) + 0.04 * sin(t * 5.0 + i * 1.9)) + Sk.dir_of(a) * R * (1.5 - 0.5 * k)), {"held": true, "worn": true, "shadow": false})
 
 func _worn(h, name: String, size: float, move: Callable) -> Fx.El:
-	return f.thing(name, Sk.P(h.position), 1.0, {"held": true, "how": "pop", "in": 0.16, "size": size, "move": move})
+	return f.thing(name, Sk.P(h.position), 1.0, {"held": true, "worn": true, "how": "pop", "in": 0.16, "size": size, "move": move})
 
 ## stars joined by a line, held. at(i, t) -> where
 func _stars(n: int, order: Array, size: float, at: Callable) -> Array:
@@ -47,9 +47,9 @@ func _stars(n: int, order: Array, size: float, at: Callable) -> Array:
 					out.append(at.call(order[i], t))
 				elif i - m < 1.0:
 					out.append((at.call(order[i - 1], t) as Vector3).lerp(at.call(order[i], t), 1.0 - (i - m)))
-			return out if out.size() > 1 else PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), {"held": true, "most": 48, "shadow": false}),
+			return out if out.size() > 1 else PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), {"held": true, "most": 48, "worn": true, "shadow": false}),
 		f.flock("star", n, 1.0, func(i: int, t: float) -> Transform3D:
-			return Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis(Vector3(0, 0, 1), 0.4 * sin(t * 3.0 + i)) * Basis.from_scale(Vector3.ONE * maxf(size * _k(t - 0.018 * i, 0.12) * (1.0 + 0.10 * sin(t * 8.0 + i * 1.7)), 0.001)), at.call(i, t)), {"held": true, "shadow": false})]
+			return Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis(Vector3(0, 0, 1), 0.4 * sin(t * 3.0 + i)) * Basis.from_scale(Vector3.ONE * maxf(size * _k(t - 0.018 * i, 0.12) * (1.0 + 0.10 * sin(t * 8.0 + i * 1.7)), 0.001)), at.call(i, t)), {"held": true, "worn": true, "shadow": false})]
 
 func _shield(h, by: String, sc: Color) -> Array:
 	match by:
@@ -100,7 +100,7 @@ func _bound(h, by: String) -> Array:                            # rooted: his fe
 				var k: float = _k(t, 0.14)
 				for i in int(30 * k) + 2:
 					out.append(Sk.P(h.position, 0.35 + 0.42 * i / 31.0) + Sk.dir_of(i / 31.0 * TAU * 2.0 + 0.6) * (0.56 + 0.9 * (1.0 - k)))
-				return out, {"held": true, "most": 26, "shadow": false})]
+				return out, {"held": true, "most": 26, "worn": true, "shadow": false})]
 	return [_over("st_shackle", shackle, 0.22, 1.2, h)]
 
 func _gather(h, n: int, R: float, speed: float) -> Fx.El:       # his own things are drawn in, again and again
@@ -109,7 +109,7 @@ func _gather(h, n: int, R: float, speed: float) -> Fx.El:       # his own things
 		var u: float = fposmod(t * speed + float(i) / n, 1.0)
 		var a: float = TAU * i / n * 3.0 + t * 2.5 + 1.6 * u
 		var s: float = float(g[1]) * smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.75, 1.0, u)) * _k(t, 0.12)
-		return Transform3D(sk._basis(a + PI / 2, maxf(s, 0.001)) * Basis(Vector3(0, 0, 1), t * 4.0 + i), Sk.P(h.position, 0.18 + 0.75 * u * u) + Sk.dir_of(a) * R * (1.0 - 0.62 * u)), {"held": true, "shadow": false})
+		return Transform3D(sk._basis(a + PI / 2, maxf(s, 0.001)) * Basis(Vector3(0, 0, 1), t * 4.0 + i), Sk.P(h.position, 0.18 + 0.75 * u * u) + Sk.dir_of(a) * R * (1.0 - 0.62 * u)), {"held": true, "worn": true, "shadow": false})
 
 func _lit(e, v: float) -> void:
 	if e is Fx.El and e.on:
@@ -183,7 +183,7 @@ func sync(h, vis: bool, top: float) -> void:
 		return f.flock("pixel", 5, 1.0, func(i: int, t: float) -> Transform3D:
 			var n: float = floorf(t * 9.0 + i * 0.37)
 			var a: float = 43.7 * absf(sin(n * 12.9 + i * 7.1))
-			return Transform3D(Basis.from_scale(Vector3.ONE * (0.6 + 1.1 * absf(sin(n * 3.1 + i)))), Sk.P(h.position, snappedf(0.2 + 1.1 * absf(sin(n * 5.3 + i * 2.0)), 0.15)) + sk._grid(Sk.dir_of(a) * 0.58, 0.12)), {"held": true, "shadow": false}))
+			return Transform3D(Basis.from_scale(Vector3.ONE * (0.6 + 1.1 * absf(sin(n * 3.1 + i)))), Sk.P(h.position, snappedf(0.2 + 1.1 * absf(sin(n * 5.3 + i * 2.0)), 0.15)) + sk._grid(Sk.dir_of(a) * 0.58, 0.12)), {"held": true, "worn": true, "shadow": false}))
 	# ---- he is about to do something
 	var chg: bool = vis and h.charging != ""
 	_want(h, "charge", chg, func() -> Array: return [f.flash(Fx.ORB, p, 0.4, 1.0, c, held), _gather(h, 5, 0.95, 1.5)], 0.08)

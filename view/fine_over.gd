@@ -1,12 +1,16 @@
 extends RefCounted
 ## What is drawn over the fight in the new look (样片): health bars with a trailing chip, numbers that pop and add up.
-## Less than today on purpose: no names in one's own match (the figure, the colour and the badge say it), a skill is only named when it is an ultimate.
+## On a bar stands the head of the hero (GameSettings.bar_mark: the head, head and name, or the sign of his role). Bars never cover each other:
+## the lowest on the screen keeps its place, the others move up. A skill is only named when it is an ultimate.
 const INK := Color(0.09, 0.06, 0.20, 0.92)
 const NUM := preload("res://ui/fine/num.gd")
 var vw
 var chip := {}                 # hero -> share of the bar the white chip still covers
 var pops: Array = []           # {p, t, v, text, col, size, dx, key}
 var hurt := {}                 # hero -> 0..1, the bar jumps when he is hit
+var lift := {}                 # hero -> pixels his bar has moved up to clear the others
+const W := 76.0
+const FACE := 14.0             # radius of the disc with the head
 
 func step(d: float) -> void:
 	for h in vw.gm.heroes:
@@ -22,9 +26,70 @@ func step(d: float) -> void:
 			hu = 0.0
 		chip[h] = c
 		hurt[h] = maxf(0.001, hu - d * 5.0) if hu > 0.0 else 0.0
+	_spread(d)
 	for q in pops:
 		q["t"] = float(q["t"]) + d
 	pops = pops.filter(func(q): return float(q["t"]) < float(q["life"]))
+
+## the place a bar takes up, seen from its upper left corner
+func _box(h, at: Vector2) -> Rect2:
+	var top := 5.0
+	var left := 20.0
+	if GameSettings.bar_mark < 2:
+		left = 30.0
+		top = FACE - 2.0
+	if shout(h) != "":
+		top = 27.0
+	elif named():
+		top = 23.0
+	return Rect2(at - Vector2(left, top), Vector2(W + left + 4.0, top + 17.0))
+
+func named() -> bool:
+	return GameSettings.bar_mark == 1 or vw.hd.bc_watch
+
+## the ultimate he is winding up, "" = none
+static func shout(h) -> String:
+	return str(h.sdef["r"]["name"]) if h.casting() and h.cast_t > 0.0 and h.cast_skill == "r" and h.sdef.has("r") else ""
+
+func _spread(d: float) -> void:
+	var list: Array = []
+	for h in vw.gm.heroes:
+		if not h.dead and vw._seen(h) and vw.hs.has(h):
+			list.append([h, _box(h, vw._bar_raw(h, W))])
+		else:
+			lift.erase(h)
+	list.sort_custom(func(a, b) -> bool: return a[1].end.y > b[1].end.y if a[1].end.y != b[1].end.y else int(a[0].uid) < int(b[0].uid))
+	var done: Array = []
+	for q in list:
+		var r: Rect2 = q[1]
+		var up := 0.0
+		for _k in 8:
+			var hit := false
+			for x: Rect2 in done:
+				if x.intersects(Rect2(r.position - Vector2(0, up), r.size)):
+					up = r.end.y - x.position.y + 1.0
+					hit = true
+			if not hit:
+				break
+		up = minf(up, 120.0)
+		done.append(Rect2(r.position - Vector2(0, up), r.size))
+		lift[q[0]] = up if not lift.has(q[0]) or d <= 0.0 else lerpf(float(lift[q[0]]), up, 1.0 - exp(-d * 16.0))
+
+## a number does not land on a face: it moves up until the discs are free
+func _free(at: Vector2, size: float, w: float) -> float:
+	var up := 0.0
+	for _k in 6:
+		var hit := false
+		for h in lift:
+			if not is_instance_valid(h) or not vw.hs.has(h):
+				continue
+			var c: Vector2 = vw._bar_at(h, W) + Vector2(-FACE + 1.0, 4.0)
+			if absf(c.x - at.x) < w * 0.5 + FACE and absf(c.y - (at.y - up)) < size * 0.5 + FACE:
+				up += (at.y - up) - (c.y - size * 0.5 - FACE) + 1.0
+				hit = true
+		if not hit:
+			break
+	return minf(up, 90.0)
 
 func pop(pos: Vector2, text: String, style: String) -> void:
 	var col := Color.WHITE
@@ -68,6 +133,9 @@ func draw_pops(o: CanvasItem) -> void:
 		var u: float = minf(t / 0.55, 1.0)
 		var at: Vector2 = vw.cam3.unproject_position(q["p"]) / vw._s2()
 		at += Vector2(float(q["dx"]) * (1.0 - pow(1.0 - u, 2.0)), -46.0 * (1.0 - pow(1.0 - u, 3.0)) + 18.0 * u * u)
+		if not q.has("up"):
+			q["up"] = _free(at, float(q["size"]), float(q["size"]) * 0.62 * str(q["text"]).length()) if GameSettings.bar_mark < 2 else 0.0
+		at.y -= float(q["up"])
 		var s: float = 1.0 + 0.75 * pow(maxf(0.0, 1.0 - t / 0.11), 2.0)
 		var al: float = clampf((float(q["life"]) - t) / 0.25, 0.0, 1.0)
 		NUM.draw(o, at, str(q["text"]), int(q["size"]), q["col"], al, s)
@@ -96,11 +164,20 @@ func bar(o: CanvasItem, h, w: float) -> void:
 		o.draw_rect(Rect2(at + Vector2(w * i * step_hp / h.max_hp - 0.5, 0), Vector2(1, hh * (1.0 if i % 4 == 0 else 0.55))), Color(INK, 0.75))
 		i += 1
 	o.draw_rect(Rect2(at + Vector2(0, hh + 1.5), Vector2(w * clampf(h.mana / h.mana_max, 0.0, 1.0), 2.5)), Color(0.42, 0.64, 1.0))
-	var bc: Vector2 = at + Vector2(-7, hh * 0.5 + 1)
-	o.draw_circle(bc, 10.5, INK)
-	o.draw_circle(bc, 8.5, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(h.role(), Tok.T2))
-	Art.draw_role(o, bc, 5.2, h.role(), INK)
-	if vw.hd.bc_watch:
+	if GameSettings.bar_mark < 2:
+		var fc: Vector2 = at + Vector2(-FACE + 1.0, hh * 0.5 - 0.5)
+		o.draw_circle(fc, FACE + 2.0, INK, true, -1.0, true)
+		o.draw_circle(fc, FACE, col, true, -1.0, true)
+		o.draw_circle(fc, FACE - 2.0, col.darkened(0.72), true, -1.0, true)
+		var hd: Texture2D = Art.head(str(h.hid))
+		if hd != null:
+			o.draw_texture_rect(hd, Rect2(fc - Vector2(FACE + 2.5, FACE + 4.0), Vector2.ONE * (FACE * 2.0 + 5.0)), false)
+	else:
+		var bc: Vector2 = at + Vector2(-7, hh * 0.5 + 1)
+		o.draw_circle(bc, 10.5, INK)
+		o.draw_circle(bc, 8.5, {"tank": Tok.TANK, "carry": Tok.CARRY, "support": Tok.SUPPORT}.get(h.role(), Tok.T2))
+		Art.draw_role(o, bc, 5.2, h.role(), INK)
+	if named() and shout(h) == "":
 		vw._label(at + Vector2(-20, -8), str(h.display_name()), w + 40, 13, col.lightened(0.45))
 	var kc := -1.0
 	if h.charging != "":
