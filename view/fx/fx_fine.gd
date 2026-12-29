@@ -122,14 +122,81 @@ func _tap(p: Vector3, c: Array, size := 1.0, bits := "streak", n := 9) -> void:
 	f.sparks(p + Vector3(0, 0.7, 0), "needle", mini(n, 9), 0.30, c, {"speed": 6.0 * size, "up": 2.4, "size": 0.9})
 
 func swing(h, d: Vector2, strong: bool) -> void:
-	if not str(h.hid) in ["aegis", "blade", "frost", "anchor", "rail", "breakwater", "bedrock"]:
+	var id: String = str(h.hid)
+	if not id in ["aegis", "blade", "frost", "anchor", "rail", "breakwater", "bedrock"]:
 		super(h, d, strong)
 		return
-	var c := pal(str(h.hid))
-	var fl: float = 1.0 if int(h.stats.get("atk_fired", 0)) % 2 == 0 else 0.0
+	var c := pal(id)
+	var left: bool = int(h.stats.get("atk_fired", 0)) % 2 == 0
+	var sg: float = 1.0 if left else -1.0
+	var y0: float = d.angle()
+	var R: float = h.melee_reach() * 0.01
+	var arc: float = h.melee_arc()
+	var sec: float = 0.24 if not strong else 0.34
+	var k0: float = 1.0 if not strong else 1.35
 	f.lv = LV["basic"]
-	f.cut(P(h.position, 0.50), d.angle(), h.melee_reach() * 0.01, h.melee_arc(), 0.24 if not strong else 0.34, c, {"flip": fl, "e": 1.3 if not strong else 2.0, "body": 0.55, "halo": 0.2, "main": true})
+	# the air he cuts: thin, it says how far and how wide; what does the cutting is his own
+	f.cut(P(h.position, 0.50), y0, R, arc, sec, c, {"flip": 1.0 if left else 0.0, "inner": 0.80, "e": 1.0 if not strong else 1.6, "body": 0.35, "halo": 0.15, "main": true})
+	var on := func(t: float, q: float) -> Vector3:          # along the arc, q = share of the reach
+		var u: float = 1.0 - pow(1.0 - clampf(t / (sec * 0.62), 0.0, 1.0), 2.0)
+		return P(h.position, 0.62) + dir(y0 + sg * arc * (0.5 - u)) * R * q
+	var out := {"how": "", "melt": true, "out": sec * 0.45}
+	match id:
+		"blade":                             # a small moon and two petals
+			f.thing("moon", P(h.position), sec, out.merged({"size": R * 0.95 * k0, "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = on.call(t, 0.62)
+				x.n.rotation = Vector3(-PI / 2 + 0.25, -y0 + sg * arc * (minf(t / (sec * 0.62), 1.0) - 0.5) + PI, 0)}))
+			_toss("petal", P(h.position, 0.6) + d3(d) * R * 0.7, 0.7, 3, 1.0, y0, 1.2, 0.6, 0.4, 0.1)
+		"aegis":                             # the crest at the end of the stroke
+			f.thing("shield", P(h.position), sec + 0.06, out.merged({"size": 0.50 * k0, "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = on.call(t, 0.80) - Vector3(0, 0.05, 0)
+				x.n.rotation = (_basis(y0) * Basis(Vector3.RIGHT, -1.0)).get_euler()}))
+		"frost":                             # ice stands up where the hammer has been
+			_along("ice", 4 if not strong else 6, h, y0, sg, R * 0.84, arc, 0.42 * k0, sec + 0.22)
+		"bedrock":
+			_along("slab", 3 if not strong else 5, h, y0, sg, R * 0.84, arc, 0.46 * k0, sec + 0.22)
+			_stones(P(h.position) + d3(d) * R * 0.8, 4, 1.6, 2.6, 0.8)
+		"anchor":                            # the chain he swings it on
+			_links(func(t: float) -> PackedVector3Array:
+				var pts := PackedVector3Array()
+				for i in 6:
+					pts.append(P(h.position, 0.62).lerp(on.call(maxf(0.0, t - 0.012 * (5 - i)), 0.95), i / 5.0))
+				return pts, sec, {"most": 14, "shadow": false})
+			f.sparks(P(h.position, 0.5) + d3(d) * R * 0.85, "stone", 4, 0.35, [c[1], c[2], pal("_film")[2], pal("_film")[3]], {"speed": 2.4, "up": 2.0, "grav": -10.0, "lit": 1.0, "face": 0.0, "size": 0.7})
+		"rail":                              # a straight blow with the magnet, one bolt comes loose
+			f.thing("magnet", P(h.position), sec, out.merged({"size": 0.62 * k0, "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = P(h.position, 0.66) + d3(d) * R * (0.35 + 0.42 * (1.0 - pow(1.0 - clampf(t / 0.09, 0.0, 1.0), 2.0))) + dir(y0 + PI / 2) * 0.16 * sg
+				x.n.rotation = Vector3(0, PI / 2 - y0, 0)}))
+			_toss("screw", P(h.position, 0.6) + d3(d) * R * 0.8, 0.8, 2, 0.8, y0, 0.9, 0.6, 0.7)
+		"breakwater":                        # the gate swings through, flat side first
+			f.thing("gate", P(h.position), sec, out.merged({"size": 0.70 * k0, "move": func(x: Fx.El, t: float) -> void:
+				var q: Vector3 = on.call(t, 0.70)
+				x.n.position = q - Vector3(0, 0.55, 0)
+				x.n.rotation = Vector3(0, PI / 2 - atan2(q.z - P(h.position).z, q.x - P(h.position).x), 0)}))
 	f.lv = {}
+
+static func d3(d: Vector2) -> Vector3:
+	return Vector3(d.x, 0, d.y).normalized()
+
+## things that come up one after the other along the arc of a blow
+func _along(name: String, n: int, h, y0: float, sg: float, r: float, arc: float, size: float, sec: float) -> void:
+	var p := P(h.position)
+	f.flock(name, n, sec, func(i: int, t: float) -> Transform3D:
+		var u: float = (i + 0.5) / n
+		var k: float = clampf((t - 0.10 * u) / 0.07, 0.0, 1.0)
+		var b: float = smoothstep(sec - 0.14, sec, t)
+		var a: float = y0 + sg * arc * (0.5 - u)
+		return Transform3D(_basis(a, maxf(size * (0.8 + 0.3 * sin(u * PI)) * (0.001 if k <= 0.0 else 1.0), 0.001)) * Basis(Vector3.RIGHT, 0.45), p + dir(a) * r + Vector3(0, (0.20 if name == "slab" else 0.0) - size * (1.0 - k) - size * 1.1 * b, 0)), {"shadow": false})
+
+## everything a hero throws, loaded before the match starts: otherwise the first cast of the match would wait for the disk
+const USES := {"aegis": ["shield"], "blade": ["petal", "moon"], "lumen": ["feather", "wingl", "wingr"], "frost": ["ice", "icewall", "berg"], "ember": ["rock", "chunk"], "tide": ["fish", "whale"], "anchor": ["anchor", "link"],
+	"falcon": ["plume", "dive", "hawk"], "echo": ["cat", "phones", "note", "catring", "catline", "tape"], "rail": ["magnet", "gear", "screw"], "drift": ["pixel", "pixel2"], "seer": ["star", "thread", "hoop"], "breakwater": ["gate"],
+	"cinderline": ["rope", "hydrant", "pike"], "harborlight": ["lantern", "tower", "cord", "chunk"], "bedrock": ["boulder", "slab", "fist"], "downpour": ["duck"], "banner": ["flag", "horn", "petal"]}
+static func ready_for(hids: Array) -> void:
+	for id in hids:
+		for n in USES.get(str(id), []):
+			Fx.thing_mesh(n)
+			Fx.thing_mat(n)
 
 ## what a basic attack throws: the small version of the thing
 const BOLT := {"tide": ["fish", 1.15, "swim"], "downpour": ["duck", 0.62, "roll"], "ember": ["chunk", 1.35, "roll"], "cinderline": ["rope", 1.15, "roll"], "lumen": ["feather", 0.60, "dart"], "falcon": ["plume", 0.62, "dart"],
@@ -162,7 +229,6 @@ func bolt_end(p: Vector2, yaw: float, c: Array) -> void:
 func knocked_out(p: Vector2, col: Color) -> void:
 	var c := [Color.WHITE, col.lightened(0.35), col, Color("2a1c4a")]
 	f.card("hit", P(p, 0.8), 5.0, 0.24, c, {"from": 0.4, "grow": 0.05, "e": 2.4, "halo": 1.0})
-	f.ground("wave", P(p), 2.3, 0.55, c, {"from": 0.25, "grow": 0.26, "hold": 0.15})
 	f.smoke(P(p), 9, 0.8, pal("_film"), {"spread": 1.1, "size": 0.9, "up": 0.7, "dens": 0.6})
 	f.sparks(P(p, 0.6), "star5", 9, 0.95, c, {"speed": 3.0, "up": 6.5, "face": 0.0, "size": 1.5})
 	f.sparks(P(p, 0.4), "needle", 18, 1.2, c, {"speed": 0.35, "up": 3.6, "grav": 0.0, "r0": 0.5, "stagger": 0.5, "size": 1.2})
@@ -430,12 +496,6 @@ func _breakwater(e: Ev) -> bool:
 			f.sparks(e.p + dir(y0) * 0.9 + Vector3(0, 0.3, 0), "drop", 18, 0.6, e.c, {"speed": 4.0, "up": 3.6, "grav": -12.0, "yaw": y0, "cone": 1.1, "size": 1.3})
 			_dust(e.p + dir(y0) * 0.8, 1.2, 9, 0.28)
 			_line(e.p, e.r, e.side, 0.5)
-			_each_ally(e, 4.6, func(u) -> void:               # everybody gets a small one of his own
-				if u != h:
-					f.thing("gate", P(u.position), 1.0, {"how": "rise", "size": 0.72, "in": 0.12, "move": func(x: Fx.El, _t: float) -> void:
-						if is_instance_valid(u):
-							x.n.position = P(u.position) + dir(u.face) * 0.62
-							x.n.rotation = Vector3(0, -float(u.face) - PI / 2, 0)}))
 		"qhit":                              # a piece of the dam shoots up through the floor
 			var d := dir(e.yaw + PI / 2)
 			_gates(e.p - d * e.r * 0.86, e.p + d * e.r * 0.86, 0.62, {"wide": 1.0, "fold": 0.5})
@@ -985,7 +1045,7 @@ func _aegis(e: Ev) -> bool:
 			_dust(e.p, e.r, 13, 0.32)
 			_line(e.p, e.r, e.side, 0.4)
 			f.lamp(at + Vector3(0, 1.2, 0), e.c[1], 3.5, 4.0, 0.25)
-		"qhit":                              # a shield falls from the sky and stands before the friend; small ones go round him
+		"qhit":                              # a shield falls from the sky and stands before the friend; small ones go round him (fx_status_fine.gd)
 			if e.tgt == null or not is_instance_valid(e.tgt):
 				return true
 			var t0 = e.tgt
@@ -993,7 +1053,6 @@ func _aegis(e: Ev) -> bool:
 				var y1: float = float(t0.face) if is_instance_valid(t0) else 0.0
 				x.n.position = _at(t0, e.p) + dir(y1) * 0.85
 				x.n.rotation = Vector3(0, PI / 2 - y1, 0)})
-			_round("shield", 4, t0, e.p, {"r": 0.78, "y": 0.40, "size": 0.40, "sec": 1.5, "spin": 2.6})
 			f.card("hit", e.p + Vector3(0, 0.6, 0), 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "delay": 0.10, "main": true})
 			_dust(e.p, 0.9, 6, 0.24)
 		"rhit":                              # a wall of shields comes down, and nobody inside looks at anybody but him
@@ -1128,9 +1187,6 @@ func _lumen_wait(h, z: Dictionary) -> Dictionary:              # it hangs over t
 		f.sparks(p + Vector3(0, 4.5, 0), "needle", 18, 0.55, c, {"held": true, "loop": 1.0, "speed": 0.05, "up": -8.0, "grav": 0.0, "drag": 0.0, "r0": r * 0.8, "size": 1.4})]}
 
 # ------------------------------------------------------------ 霜铠: ice
-func _iced(u, p: Vector3, sec: float) -> void:                 # frozen to the ground up to the knees
-	_stand("ice", 7, p, 0.50, sec, 0.62, {"lean": 0.42, "low": 0.14, "step": 0.004, "vary": 0.22, "follow": u})
-
 func _frost(e: Ev) -> bool:
 	match e.s + e.ev:
 		"wcast":
@@ -1139,11 +1195,9 @@ func _frost(e: Ev) -> bool:
 			f.sparks(at + Vector3(0, 0.2, 0), "shard", 9, 0.55, e.c, {"speed": 3.4, "up": 3.6, "lit": 1.0, "face": 0.0, "size": 1.0, "yaw": e.yaw, "cone": 1.0})
 			f.decal(Fx.CRACK, at, 0.8, 0.7, e.c, {"grow": 0.06, "y": 0.035, "prio": -4, "pw": 1.0})
 		"whit":
-			_iced(e.tgt, e.p, 1.15)
 			f.card("hit", e.p + Vector3(0, 0.8, 0), 2.6, 0.17, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "main": true})
 			f.sparks(e.p + Vector3(0, 0.6, 0), "shard", 13, 0.6, e.c, {"speed": 4.0, "up": 3.4, "lit": 1.0, "face": 0.0, "size": 1.2})
 		"qhit":                              # four slabs of ice stand round him and walk with him
-			_stand("icewall", 4, e.p, 1.05, 1.60, 0.98, {"turn": PI / 4, "low": 0.55, "step": 0.03, "lean": 0.10, "follow": e.h})
 			f.sparks(e.p + Vector3(0, 0.3, 0), "shard", 13, 0.6, e.c, {"speed": 3.6, "up": 3.0, "lit": 1.0, "face": 0.0, "size": 1.0})
 			_dust(e.p, e.r * 0.8, 13, 0.34)
 			_line(e.p, e.r, e.side, 0.6)
@@ -1151,8 +1205,6 @@ func _frost(e: Ev) -> bool:
 			f.thing("berg", _clear(e.p + Vector3(0, 0, -1.35), 1.15), 1.65, {"how": "rise", "in": 0.10, "out": 0.30, "deep": 2.8, "size": 1.08, "rot": 0.4})
 			_stand("ice", 20, e.p, e.r * 0.92, 1.55, 0.80, {"lean": 0.30, "low": 0.28, "step": 0.0, "delay": 0.10, "vary": 0.25})
 			f.decal(Fx.FROST, e.p, e.r * 0.34, 1.5, e.c, {"grow": 0.12, "prio": -4})
-			for u in _foes_in(e.h, e.p, e.r):
-				_iced(u, P(u.position), 1.60)
 			f.card("hit", e.p + Vector3(0, 0.7, 0), 4.8, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2, "main": true})
 			f.sparks(e.p + Vector3(0, 0.4, 0), "shard", 26, 0.85, e.c, {"speed": 6.5, "up": 4.6, "lit": 1.0, "face": 0.0, "size": 1.5})
 			_dust(e.p, e.r * 0.9, 13, 0.34)
@@ -1172,7 +1224,6 @@ func _bedrock(e: Ev) -> bool:
 			_stones(o, 9, 2.6, 4.5)
 			_dust(o, 1.2, 9, 0.30)
 		"whit":                              # three slabs close on his legs
-			_stand("slab", 5, e.p + Vector3(0, 0.22, 0), 0.52, 1.05, 0.66, {"lean": 0.30, "low": 0.10, "step": 0.006, "vary": 0.15, "follow": null})
 			f.card("hit", e.p + Vector3(0, 0.7, 0), 2.6, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "main": true})
 			_stones(e.p, 13, 3.0, 5.5)
 		"qhit":                              # plates of rock turn round him as long as the shield holds
@@ -1180,18 +1231,6 @@ func _bedrock(e: Ev) -> bool:
 			_dust(e.p, e.r, 13, 0.32)
 			_stones(e.p, 13, 2.0 + e.r, 4.5)
 			_line(e.p, e.r, e.side, 0.45)
-			var h = e.h
-			for i in 6:
-				var a0 := TAU * i / 6.0
-				var sl := f.thing("slab", e.p, 6.0, {"how": "", "size": 0.80, "move": func(x: Fx.El, t: float) -> void:
-					var a: float = a0 + t * 1.9
-					x.n.position = P(h.position, 0.62 + 0.24 * ((i % 3) - 1)) + dir(a) * lerpf(1.6, 0.86, Fx_ease(t / 0.25))
-					x.n.rotation = Vector3(0, PI / 2 - a, 0.12 * sin(t * 3.0 + i))})
-				var base: Callable = sl.tick
-				sl.tick = func(x: Fx.El, d: float) -> void:
-					base.call(x, d)
-					if h.barrier <= 1.0 or h.dead:
-						x.t = maxf(x.t, x.life - 0.22)
 		"rhit":                              # the floor drops, and a fist as big as a house comes up through it
 			f.thing("fist", _clear(e.p + Vector3(0, 0, -0.95), 1.10) - Vector3(0, 0.15, 0), 1.50, {"how": "rise", "in": 0.10, "out": 0.30, "deep": 2.8, "size": 1.22, "rot": 0.25})
 			_stand("boulder", 11, e.p, e.r * 0.92, 1.45, 0.95, {"lean": 0.25, "low": 0.15, "step": 0.0, "delay": 0.04, "vary": 0.25})
@@ -1257,18 +1296,11 @@ func _banner(e: Ev) -> bool:
 			var was: Dictionary = f.lv
 			f.lv = LV["guard"]
 			_each_ally(e, 9.0, func(u) -> void:
-				_carry(u, 1.9)
 				_follow(f.sparks(P(u.position), "arrow", 6, 0.9, [g[0], g[1], e.c[1], e.c[2]], {"speed": 0.2, "up": 3.0, "grav": 0.0, "r0": 0.7, "face": 2.0, "stagger": 0.4, "size": 1.3}), u))
 			f.lv = was
 		_:
 			return false
 	return true
-
-func _carry(u, sec: float) -> void:                            # a small flag on his back
-	var p := P(u.position)
-	f.thing("flag", p, sec, {"how": "pop", "in": 0.16, "out": 0.2, "size": 0.62, "move": func(x: Fx.El, t: float) -> void:
-		x.n.position = _at(u, p) + Vector3(-0.10, 0.72, -0.26)
-		x.n.rotation = Vector3(-0.10, 0.2 * sin(t * 7.0), 0.16 + 0.05 * sin(t * 9.0))})
 
 func _banner_field(h, z: Dictionary) -> Dictionary:            # the great flag in the middle, small ones where the ground ends that it holds
 	var p := P(z["pos"])
@@ -1357,11 +1389,7 @@ func _echo(e: Ev) -> bool:
 		"whit":                              # he wears her headphones, ears and all
 			if e.tgt == null or not is_instance_valid(e.tgt):
 				return true
-			var t0 = e.tgt
-			f.thing("phones", e.p, 1.85, {"how": "pop", "in": 0.14, "out": 0.2, "size": 0.72, "move": func(x: Fx.El, t: float) -> void:
-				x.n.position = _at(t0, e.p) + Vector3(0, 1.16 + 0.05 * absf(sin(t * 9.5)), 0)
-				x.n.rotation = Vector3(-0.20, 0, 0.10 * sin(t * 9.5))})
-			_round("note", 5, t0, e.p, {"r": 0.85, "y": 0.30, "size": 0.85, "sec": 1.5, "spin": 2.2, "rise": 0.6, "spread": 0.15})
+			_toss("note", e.p + Vector3(0, 0.9, 0), 1.2, 5, 0.8, 0.0, PI, 0.9, 0.9, 0.2)
 			f.card("hit", e.p + Vector3(0, 0.9, 0), 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "main": true})
 		"qcast":
 			f.card("hit", e.a + dir(e.yaw) * 0.7 + Vector3(0, 0.9, 0), 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "main": true})
@@ -1445,11 +1473,6 @@ func _rail(e: Ev) -> bool:
 			f.card("hit", e.p + Vector3(0, 0.9, 0), 4.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2, "main": true})
 			_dust(e.p, e.r * 0.8, 13, 0.36)
 			f.lamp(e.p + Vector3(0, 1.5, 0), e.c[1], 3.5, 6.0, 0.35)
-			var was: Dictionary = f.lv
-			f.lv = LV["guard"]
-			_each_ally(e, 6.0, func(u) -> void:                # plates for everybody
-				_round("magnet", 3, u, P(u.position), {"r": 0.80, "y": 0.65, "size": 0.42, "sec": 1.5, "spin": 2.6, "spread": 0.18}))
-			f.lv = was
 		_:
 			return false
 	return true
@@ -1568,44 +1591,16 @@ func hole_new(h, sg: Dictionary) -> Dictionary:                # the floor comes
 	return s0
 
 # ------------------------------------------------------------ 星语: stars, joined up
-## stars round somebody and the lines between them. at(i, t) -> where star i is; order = the way the line takes
-func _chart(n: int, order: Array, sec: float, size: float, at: Callable) -> void:
-	f.string("thread", 0.30, sec, func(t: float) -> PackedVector3Array:
-		var out := PackedVector3Array()
-		var m: float = clampf(t / 0.18, 0.0, 1.0) * (order.size() - 1)            # drawn like with a pen
-		for i in order.size():
-			if i <= m:
-				out.append(at.call(order[i], t))
-			elif i - m < 1.0:
-				out.append((at.call(order[i - 1], t) as Vector3).lerp(at.call(order[i], t), 1.0 - (i - m)))
-		if out.size() < 2 or t > sec - 0.12:
-			return PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-		return out, {"most": 48, "shadow": false})
-	f.flock("star", n, sec, func(i: int, t: float) -> Transform3D:
-		var k: float = 1.0 - pow(1.0 - clampf((t - 0.018 * i) / 0.12, 0.0, 1.0), 3.0)
-		var s: float = size * k * (1.0 + 0.12 * sin(t * 8.0 + i * 1.7)) * (1.0 - smoothstep(sec - 0.18, sec, t))
-		return Transform3D(Basis(Vector3.RIGHT, -0.75) * Basis(Vector3(0, 0, 1), 0.4 * sin(t * 3.0 + i)) * Basis.from_scale(Vector3.ONE * maxf(s, 0.001)), at.call(i, t)), {"shadow": false})
-
 func _seer(e: Ev) -> bool:
 	match e.s + e.ev:
 		"wcast":
 			f.card("hit", e.a + dir(e.yaw) * 0.7 + Vector3(0, 0.9, 0), 1.9, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "main": true})
 		"whit":                              # five stars, one line: he is a constellation now
-			var u = e.tgt
-			_chart(5, [0, 2, 4, 1, 3, 0], 1.85, 1.15, func(i: int, t: float) -> Vector3:
-				var a: float = TAU * i / 5.0 + 0.5 * t
-				return _at(u, e.p) + dir(a) * lerpf(2.0, 0.95, minf(t / 0.12, 1.0)) + Vector3(0, 0.28 + 0.10 * sin(i * 2.0), 0))
 			f.card("hit", e.p + Vector3(0, 0.8, 0), 2.7, 0.17, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "main": true})
 			f.sparks(e.p + Vector3(0, 0.6, 0), "star", 9, 0.7, e.c, {"speed": 3.2, "up": 3.0, "grav": -3.0, "face": 2.0, "size": 1.2})
 		"qhit":                              # a tent of stars over a friend
 			if e.tgt == null or not is_instance_valid(e.tgt):
 				return true
-			var t0 = e.tgt
-			_chart(6, [5, 0, 1, 5, 2, 3, 5, 4, 0], 1.55, 1.0, func(i: int, t: float) -> Vector3:
-				if i == 5:
-					return _at(t0, e.p) + Vector3(0, 2.05, -0.10)
-				var a: float = TAU * i / 5.0 + 0.9 * t + 0.3
-				return _at(t0, e.p) + dir(a) * 0.95 + Vector3(0, 0.45, 0))
 			f.card("hit", e.p + Vector3(0, 0.9, 0), 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "main": true})
 		"rhit":                              # he sits in the middle of her instrument, and the rings turn round him
 			if e.tgt == null or not is_instance_valid(e.tgt):
@@ -1626,11 +1621,8 @@ func _seer(e: Ev) -> bool:
 	return true
 
 # ------------------------------------------------------------ 归灯: the lantern and the lighthouse
-func _hang(u, p: Vector3, size: float, sec: float) -> void:    # a lantern over somebody's head goes with him
+func _glow_on(u, p: Vector3, sec: float) -> void:              # warm light on somebody; the lantern itself hangs there as long as his shield holds
 	var g := pal("_lamp")
-	f.thing("lantern", p, sec, {"how": "pop", "in": 0.16, "out": 0.24, "size": size, "move": func(x: Fx.El, t: float) -> void:
-		x.n.position = _at(u, p) + Vector3(0, 2.05 + 0.05 * sin(t * 4.0), 0)
-		x.n.rotation = Vector3(0, 0, 0.22 * sin(t * 5.5))})
 	_follow(f.wall(0, p, 0.62, 2.1, sec, g, {"al0": 0.30, "grow": 0.12}), u)
 	_follow(f.decal(Fx.GLOW, p, 0.95, sec, [g[1], g[1], g[2], g[3]], {"pw": 1.0, "prio": -4, "grow": 0.12}), u)
 
@@ -1642,7 +1634,7 @@ func _harborlight(e: Ev) -> bool:
 		"whit":
 			if e.tgt == null or not is_instance_valid(e.tgt):
 				return true
-			_hang(e.tgt, e.p, 1.15, 1.8)
+			_glow_on(e.tgt, e.p, 1.2)
 			_heal_on(e.tgt, e.c, true)
 			f.lamp(e.p + Vector3(0, 1.6, 0), g[1], 2.0, 3.0, 0.5)
 		"qcast":
@@ -1672,7 +1664,7 @@ func _harborlight(e: Ev) -> bool:
 				_heal_on(u, e.c, true)
 				var was: Dictionary = f.lv
 				f.lv = LV["guard"]
-				_hang(u, P(u.position), 0.85, 1.7)
+				_glow_on(u, P(u.position), 1.2)
 				f.lv = was)
 			_line(e.p, e.r, e.side, 1.2)
 			f.lamp(e.p + Vector3(0, 2.2, 0), g[1], 4.0, 9.0, 0.7)

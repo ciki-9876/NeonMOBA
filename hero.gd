@@ -161,9 +161,11 @@ func fit_pixels(z: float) -> void:
 
 ## small portrait for HUD cards and the kill feed: the first frame of the hero's art
 var _portrait: Texture2D = null
+var _portrait_fine := false
 func portrait() -> Texture2D:
-	if _portrait == null:
+	if _portrait == null or _portrait_fine != GameSettings.fine_art:      # the look can be switched in the middle of a match
 		_portrait = Art.hero(hid)
+		_portrait_fine = GameSettings.fine_art
 	if _portrait == null and spr != null and spr.texture != null:
 		if spr.texture is AtlasTexture:   # legacy atlas rows: frame 0 is sliced already
 			_portrait = g.TEX.get(str(def["sprite"]) + "_0", spr.texture)
@@ -800,6 +802,8 @@ func attack_hit(tgt, base: float, info: Dictionary) -> void:
 		g.heal(null, self, dealt * ls)
 		var cap: float = max_hp * float(spx.get("overheal", 0.0))
 		if spill > 0.0 and cap > 0.0:
+			if barrier_t <= 0.0:
+				by.erase("barrier")
 			add_barrier(minf(cap, (barrier if barrier_t > 0.0 else 0.0) + spill), 5.0)
 	if spx.has("frenzy"):
 		_item_hit(tgt, dealt, spx, info)

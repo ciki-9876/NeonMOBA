@@ -178,6 +178,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 		"barrier":
 			for u in _units(e, ctx):
 				u.add_barrier((val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * h.support_mult(), val(e.get("dur", 4.0)))
+				u.by["barrier"] = str(h.hid)
 				g.on_support(h, u)
 		"stun":
 			for u in _units(e, ctx):
@@ -188,6 +189,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					u.add_buff("root", val(e["dur"]) * cc)
+					u.by["root"] = str(h.hid)
 					h.note_cc(u)
 		"slow":
 			for u in _units(e, ctx):

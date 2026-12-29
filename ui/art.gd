@@ -10,9 +10,16 @@ static func tex(path: String) -> Texture2D:
 		_c[path] = load(path) if ResourceLoader.exists(path) else null
 	return _c[path]
 
-## the hero's bust (small frames) or whole figure (large ones)
+## the hero's bust (small frames) or whole figure (large ones), from the models of the look that is on (tools/render_faces.gd)
+static func hero_path(hid: String, full := false) -> String:
+	if GameSettings.fine_art:
+		var p := "res://art/ui/%s_%s.png" % ["full" if full else "face", hid]
+		if ResourceLoader.exists(p):
+			return p
+	return "res://art/toy/%s_%s.png" % ["full" if full else "hero", hid]
+
 static func hero(hid: String, full := false) -> Texture2D:
-	return tex("res://art/toy/%s_%s.png" % ["full" if full else "hero", hid])
+	return tex(hero_path(hid, full))
 
 ## the map seen from above, in the look that is on
 static func map(mid: String) -> Texture2D:

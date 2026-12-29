@@ -30,6 +30,7 @@ const FxT := preload("res://view/fx/fx3d.gd")
 const FxSkills := preload("res://view/fx/fx_skills.gd")
 const FxFine := preload("res://view/fx/fx_fine.gd")
 const FxStatus := preload("res://view/fx/fx_status.gd")
+const FxStatusFine := preload("res://view/fx/fx_status_fine.gd")
 var fxl: FxT                 # the effect library (view/fx/)
 var fsk: FxSkills
 var fst: FxStatus
@@ -106,10 +107,7 @@ func _build_env() -> void:
 	fsk = FxFine.new() if GameSettings.fine_art else FxSkills.new()
 	fsk.f = fxl
 	fsk.vw = self
-	fst = FxStatus.new()
-	fst.f = fxl
-	fst.sk = fsk
-	fst.vw = self
+	_new_status()
 	# one frame with every effect in it while the main menu is up: the graphics card compiles the shaders then, not when a match starts
 	if toy:
 		fxl.warm()
@@ -156,6 +154,8 @@ func apply_look() -> void:
 		_reset3()
 	if hd != null:
 		hd._skin()
+		if gm.player != null:
+			hd.hero_pic.texture = Art.hero(str(gm.player.hid))
 
 func _pick_fx() -> void:
 	if (fsk is FxFine) == GameSettings.fine_art:
@@ -163,7 +163,13 @@ func _pick_fx() -> void:
 	fsk = FxFine.new() if GameSettings.fine_art else FxSkills.new()
 	fsk.f = fxl
 	fsk.vw = self
+	_new_status()
+
+func _new_status() -> void:
+	fst = FxStatusFine.new() if GameSettings.fine_art else FxStatus.new()
+	fst.f = fxl
 	fst.sk = fsk
+	fst.vw = self
 
 static func p3(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x * U, y, p.y * U)
@@ -1168,6 +1174,8 @@ func _reset3() -> void:
 		l.queue_free()
 	arena_lights = []
 	_build_arena()
+	if GameSettings.fine_art:
+		FxFine.ready_for(gm.heroes.map(func(h): return h.hid))
 	_match_nodes()
 	fxl.warm()
 	_q_skip = 2.0

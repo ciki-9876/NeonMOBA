@@ -55,6 +55,7 @@ var buffs := {}
 var barrier := 0.0
 var barrier_max := 0.0
 var barrier_t := 0.0
+var by := {}              # "barrier" / "root" -> id of the hero it came from; only the picture reads it
 
 # motion / feedback
 var flash := 0.0

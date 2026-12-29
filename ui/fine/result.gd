@@ -25,8 +25,7 @@ func again() -> void:
 		show(last[0], last[1])
 
 static func face(hid: String) -> String:
-	var p := "res://art/ui/face_%s.png" % hid
-	return p if ResourceLoader.exists(p) else "res://art/toy/hero_%s.png" % hid
+	return Art.hero_path(hid)
 
 func close() -> void:
 	if stage != null and is_instance_valid(stage):

@@ -25,7 +25,6 @@ const FACE := "res://art/m3/face_%s.png"
 const N_GEN := 12                       # generic faces face_gen_m0.. / f0..
 const ACT_ICON := "res://art/toy/act_%s.png"
 const RUNE_ICON := "res://art/toy/rune_%s.png"
-const HERO_FACE := "res://art/toy/hero_%s.png"
 const BASE_ICON := "res://art/toy/base_%s.png"
 
 var lg                                  # ui/league_ui.gd
@@ -432,7 +431,7 @@ func _rune_panel(cols: Node, p: Dictionary) -> void:
 		var h := hb(v, 8)
 		h.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.tooltip_text = "招牌能力「%s」：%s\n熟练度到 90（大师）后，他用%s时生效。" % [RunesDB.SIGNATURES[sg]["name"], RunesDB.SIGNATURES[sg]["desc"], HeroesDB.HEROES[hid]["name"]]
-		h.add_child(avatar(HERO_FACE % hid, 40, Tok.AMBER if on else Tok.LINE))
+		h.add_child(avatar(Art.hero_path(hid), 40, Tok.AMBER if on else Tok.LINE))
 		var t := vb(h, 1)
 		lab(t, "%s ·「%s」" % [HeroesDB.HEROES[hid]["short"], RunesDB.SIGNATURES[sg]["name"]], "", Tok.AMBER if on else Tok.T2)
 		var hh := hb(t, 6)
@@ -564,7 +563,7 @@ func rivals_page(body: Node) -> void:
 			chip(h2, "%s %d" % [Profiles.ATTR_NAMES[ks[i]], int(p["attrs"][ks[i]])], attr_col(int(p["attrs"][ks[i]])))
 		var h3 := hb(v, 4)
 		for hid in top_heroes(p, 3):
-			var av := avatar(HERO_FACE % hid, 44, Tok.AMBER if Growth.sig_ready(p, hid) else Tok.LINE)
+			var av := avatar(Art.hero_path(hid), 44, Tok.AMBER if Growth.sig_ready(p, hid) else Tok.LINE)
 			av.mouse_filter = Control.MOUSE_FILTER_PASS
 			av.tooltip_text = "%s · %s" % [HeroesDB.HEROES[hid]["name"], Profiles.stage(p, hid)[1]]
 			h3.add_child(av)
@@ -975,7 +974,7 @@ func pick_page(body: Node, world: Dictionary, eye: bool) -> void:
 		chip(h2, "弱 %s %d" % [Profiles.ATTR_NAMES[ks[5]], int(p["attrs"][ks[5]])], Tok.T3)
 		var h3 := hb(v, 4)
 		for hid in top_heroes(p, 3):
-			var av := avatar(HERO_FACE % hid, 40, Tok.LINE)
+			var av := avatar(Art.hero_path(hid), 40, Tok.LINE)
 			av.mouse_filter = Control.MOUSE_FILTER_PASS
 			av.tooltip_text = "%s · %s" % [HeroesDB.HEROES[hid]["name"], Profiles.stage(p, hid)[1]]
 			h3.add_child(av)
@@ -1020,7 +1019,7 @@ func reward_window(parent: Control, on_done: Callable) -> Control:
 		match str(d["kind"]):
 			"money": path = "res://art/toy/act_stream.png"
 			"base": path = BASE_ICON % o.substr(5)
-			"hero": path = HERO_FACE % str(d["hid"])
+			"hero": path = Art.hero_path(str(d["hid"]))
 		var ic := pic(path, 120)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cv.add_child(ic)
@@ -1197,7 +1196,7 @@ func stats_page(body: Node) -> void:
 	for hid in ids.slice(0, 12):
 		var hs: Dictionary = s["hstats"][hid]
 		var h := hb(v2, 8)
-		h.add_child(avatar(HERO_FACE % hid, 34, Tok.role_color(str(HeroesDB.HEROES[hid]["role"]))))
+		h.add_child(avatar(Art.hero_path(hid), 34, Tok.role_color(str(HeroesDB.HEROES[hid]["role"]))))
 		grow(lab(h, str(HeroesDB.HEROES[hid]["short"])))
 		lab(h, "出场 %d · 被禁 %d" % [int(hs["picks"]), int(hs["bans"])], "LabelHint", Tok.T2)
 		var wr: float = float(hs["wins"]) / maxf(1.0, float(hs["picks"]))

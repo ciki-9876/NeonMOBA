@@ -283,7 +283,7 @@ func _map_thumb(parent: Control, mid: String, x: float, y: float, w: float, h: f
 
 ## frame 0 of a hero, cropped to its pixels. row 0 = the viewer's palette, 1 = the other side (new art only)
 func _ptex(hid: String, row := 0) -> Texture2D:
-	var key := "%s_%d" % [hid, row]
+	var key := "%s_%d%s" % [hid, row, "f" if GameSettings.fine_art else ""]
 	if _tex.has(key):
 		return _tex[key]
 	var pic: Texture2D = Art.hero(hid, row >= 10)      # rendered picture; the pixel sheet below is the fallback
