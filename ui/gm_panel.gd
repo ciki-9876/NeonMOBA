@@ -500,8 +500,8 @@ func _sample(what: String) -> void:
 	match what:
 		"fight", "watch":
 			var prof := []
-			var a := ["blade", "aegis", "lumen"]
-			var b := ["cinderline", "breakwater", "harborlight"]           # the fourth batch of new figures
+			var a := ["downpour", "breakwater", "tide"]
+			var b := ["ember", "anchor", "cinderline"]           # the six whose skills are drawn with their own thing
 			for side in 2:
 				var l := []
 				for i in 3:

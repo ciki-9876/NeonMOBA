@@ -1127,6 +1127,10 @@ func swing(h, d: Vector2, strong: bool) -> void:
 	if strong:
 		f.sparks(p + dir(d.angle()) * reach * 0.8, "petal", 6, 0.5, c, {"speed": 3.0, "up": 2.0, "face": 0.0})
 
+## the head of a basic attack that flies
+func bolt_head(_ow, _b: Dictionary, p: Vector3, c: Array, sc: Color) -> Fx.El:
+	return f.flash(Fx.ORB, p, 0.34, 1.0, [Color.WHITE, c[1], sc, sc], {"held": true})
+
 ## a bolt that ends: a small spark, in the colour of the shooter
 func bolt_end(p: Vector2, yaw: float, c: Array) -> void:
 	f.flash(Fx.STAR, P(p, 0.72), 0.62, 0.08, c, {"n": 5.0})

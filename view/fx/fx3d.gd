@@ -493,6 +493,157 @@ func smoke(p: Vector3, n: int, life: float, pal: Array, o := {}) -> El:
 	return e
 
 ## a small model (fx_props.gd). tick(el, delta) moves it
+# ============================================================ the things (tools/hero3d/fx_things.py): what a hero's skills are made of
+const T_BODY := preload("res://toy/rig.gdshader")
+const T_LINE := preload("res://toy/rig_line.gdshader")
+const T_DIR := "res://art/hero3d/fx_%s"
+static var _tm := {}
+static func thing_mat(name: String) -> ShaderMaterial:
+	if not _tm.has(name):
+		var m := ShaderMaterial.new()
+		m.shader = T_BODY
+		m.set_shader_parameter("tex", load(T_DIR % name + "_col.png"))
+		m.set_shader_parameter("mask", load(T_DIR % name + "_mask.png"))
+		m.set_shader_parameter("glow", 1.15)
+		m.set_shader_parameter("bright", 0.80)
+		var l := ShaderMaterial.new()
+		l.shader = T_LINE
+		l.set_shader_parameter("tex", load(T_DIR % name + "_col.png"))
+		l.set_shader_parameter("px", 1.5)
+		m.next_pass = l
+		_tm[name] = m
+	return _tm[name]
+
+static func thing_mesh(name: String) -> Mesh:
+	if not _tm.has("mesh_" + name):
+		var n: Node3D = (load(T_DIR % name + ".glb") as PackedScene).instantiate()
+		_tm["mesh_" + name] = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		n.free()
+	return _tm["mesh_" + name]
+
+## one thing. It pops up and goes by itself:  in / out = seconds, how = "pop" grows, "drop" falls from `from` metres, "rise" comes out of
+## the ground (deep = how far), "" = stands there; it leaves by shrinking ("pop"), sinking ("rise", "drop") or melting (melt = true)
+func thing(name: String, p: Vector3, life: float, o := {}) -> El:
+	var e := _take("th_" + name, func() -> Array:
+		var g := MeshInstance3D.new()
+		g.mesh = thing_mesh(name)
+		g.material_override = thing_mat(name)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		return [g, null])
+	var g: MeshInstance3D = e.n
+	e.life = maxf(life, 0.02)
+	e.held = bool(o.get("held", false))
+	e.delay = float(o.get("delay", 0.0))
+	e.n.visible = e.delay <= 0.0
+	g.set_instance_shader_parameter("melt", 0.0)
+	g.set_instance_shader_parameter("flash", 0.0)
+	var size: float = float(o.get("size", 1.0))
+	var how: String = str(o.get("how", "pop"))
+	var tin: float = float(o.get("in", 0.12))
+	var tout: float = float(o.get("out", 0.22))
+	var deep: float = float(o.get("deep", 1.2)) * size
+	var from: float = float(o.get("from", 7.0))
+	var melt: bool = bool(o.get("melt", false))
+	var move: Callable = o.get("move", Callable())        # move(el, t): sets position and rotation; the coming and going is added on top
+	var stay: float = e.life
+	e.n.position = p
+	e.n.rotation = o.get("rot3", Vector3(0, float(o.get("rot", 0.0)), 0))
+	var show := func(x: El, _d: float) -> void:
+		var pos := p
+		if move.is_valid():
+			move.call(x, x.t)
+			pos = x.n.position
+		var a: float = clampf(x.t / maxf(tin, 0.001), 0.0, 1.0)
+		var b: float = 0.0
+		if x.out0 >= 0.0:
+			b = clampf((x.t - x.out0) / maxf(x.life, 0.001), 0.0, 1.0)
+		elif not x.held:
+			b = clampf((x.t - (stay - tout)) / maxf(tout, 0.001), 0.0, 1.0)
+		var s: float = size
+		match how:
+			"pop":
+				s *= (1.0 - pow(1.0 - a, 3.0)) * (1.0 + 0.22 * sin(a * PI)) if a < 1.0 else 1.0
+				if not melt:
+					s *= 1.0 - b * b
+			"drop":
+				pos.y += from * (1.0 - a * a)
+				if not melt:
+					pos.y -= deep * b * b
+			"rise":
+				pos.y -= deep * pow(1.0 - a, 3.0) - 0.10 * size * sin(a * PI)
+				if not melt:
+					pos.y -= deep * b * b
+		if melt:
+			g.set_instance_shader_parameter("melt", b)
+		x.n.position = pos
+		x.n.scale = Vector3.ONE * maxf(s, 0.001)
+	e.tick = show
+	show.call(e, 0.0)
+	return e
+
+## many of the same in one draw call. at(i, t) -> Transform3D; what should not be seen gets a scale of zero
+func flock(name: String, n: int, life: float, at: Callable, o := {}) -> El:
+	var key := "fl_%s%d" % [name, n]
+	var e := _take(key, func() -> Array:
+		var g := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = thing_mesh(name)
+		mm.instance_count = n
+		g.multimesh = mm
+		g.material_override = thing_mat(name)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(o.get("shadow", true)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.custom_aabb = HUGE
+		return [g, null])
+	var g: MultiMeshInstance3D = e.n
+	g.set_instance_shader_parameter("melt", 0.0)
+	g.position = Vector3.ZERO
+	g.rotation = Vector3.ZERO
+	g.scale = Vector3.ONE
+	e.life = maxf(life, 0.02)
+	e.held = bool(o.get("held", false))
+	e.delay = float(o.get("delay", 0.0))
+	e.n.visible = e.delay <= 0.0
+	var show := func(x: El, _d: float) -> void:
+		var b: float = 1.0 if x.out0 < 0.0 else maxf(0.001, 1.0 - pow((x.t - x.out0) / maxf(x.life, 0.001), 2.0))
+		for i in n:
+			var q: Transform3D = at.call(i, x.t)
+			if b < 1.0:
+				q.basis = q.basis.scaled(Vector3.ONE * b)
+			g.multimesh.set_instance_transform(i, q)
+	e.tick = show
+	show.call(e, 0.0)
+	return e
+
+## a chain or a rope: pieces of `name` (each `step` long, along z) laid along a line of points. line(t) -> PackedVector3Array
+func string(name: String, step: float, life: float, line: Callable, o := {}) -> El:
+	var most: int = int(o.get("most", 48))
+	var twist: float = float(o.get("twist", 0.0))       # links of a chain stand crosswise
+	var fat: float = float(o.get("fat", 1.0))
+	return flock(name, most, life, func(i: int, t: float) -> Transform3D:
+		if i == 0:
+			_pts = line.call(t)
+			_len = [0.0]
+			for k in range(1, _pts.size()):
+				_len.append(float(_len[k - 1]) + _pts[k - 1].distance_to(_pts[k]))
+		var all: float = float(_len[-1])
+		var cnt: int = mini(most, int(round(all / step)))
+		if i >= cnt or all < 0.02:
+			return Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -9, 0))
+		var st: float = all / cnt
+		var s: float = (i + 0.5) * st
+		var k2 := 1
+		while k2 < _len.size() - 1 and float(_len[k2]) < s:
+			k2 += 1
+		var a: Vector3 = _pts[k2 - 1]
+		var b: Vector3 = _pts[k2]
+		var u: float = (s - float(_len[k2 - 1])) / maxf(0.0001, float(_len[k2]) - float(_len[k2 - 1]))
+		var d := (b - a).normalized() if a.distance_to(b) > 0.0001 else Vector3.RIGHT
+		var bs := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
+		return Transform3D(bs * Basis(Vector3(0, 0, 1), twist * i) * Basis.from_scale(Vector3(fat, fat, st / step)), a.lerp(b, u)), o)
+var _pts: PackedVector3Array
+var _len: Array = []
+
 func prop(key: String, make: Callable, p: Vector3, life: float, o := {}) -> El:
 	var e := _take("prop_" + key, func() -> Array:
 		var n: Node3D = make.call()

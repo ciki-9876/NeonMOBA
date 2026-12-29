@@ -744,7 +744,7 @@ func _sync_shots(d: float) -> void:
 		var sc := side_col(int(b["team"]))
 		var p := p3(b["pos"], 0.72)
 		return {"b": b, "c": c, "p0": p, "e": fxl.ribbon(FxT.TRACER, p, p, 0.20, 1.0, [c[0], c[1].lerp(sc, 0.35), sc, sc], {"held": true}),
-			"h": fxl.flash(FxT.ORB, p, 0.34, 1.0, [Color.WHITE, c[1], sc, sc], {"held": true})}, func(s: Dictionary) -> void:
+			"h": fsk.bolt_head(ow, b, p, c, sc)}, func(s: Dictionary) -> void:
 		var b: Dictionary = s["b"]
 		fxl.drop(s["h"])
 		fxl.let_go(s["e"], 0.08)

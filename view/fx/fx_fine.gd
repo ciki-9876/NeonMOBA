@@ -49,6 +49,10 @@ func shot_move(s: Dictionary, d: float) -> void:
 	f.lv = {}
 
 func shot_end(s: Dictionary) -> void:
+	if s.get("string", null) != null:
+		f.drop(s["string"])
+	if str(s["h"].hid) == "anchor":
+		_caught(s)
 	f.lv = _level(str(s["h"].hid), str((s["sh"]["ctx"] as Dictionary).get("s", "w")))
 	super(s)
 	f.lv = {}
@@ -83,6 +87,17 @@ func swing(h, d: Vector2, strong: bool) -> void:
 	f.lv = LV["basic"]
 	f.cut(P(h.position, 0.50), d.angle(), h.melee_reach() * 0.01, h.melee_arc(), 0.24 if not strong else 0.34, c, {"flip": fl, "e": 1.3 if not strong else 2.0, "body": 0.55, "halo": 0.2, "main": true})
 	f.lv = {}
+
+## what a basic attack throws: the small version of the thing
+const BOLT := {"tide": ["fish", 1.15], "downpour": ["duck", 0.62], "ember": ["chunk", 1.35], "cinderline": ["rope", 1.15]}
+func bolt_head(ow, b: Dictionary, p: Vector3, c: Array, sc: Color) -> Fx.El:
+	var id: String = str(ow.hid) if ow != null and is_instance_valid(ow) else ""
+	if not BOLT.has(id):
+		return super(ow, b, p, c, sc)
+	var yaw: float = (b["dir"] as Vector2).angle()
+	return f.thing(BOLT[id][0], p, 9.0, {"held": true, "how": "", "size": BOLT[id][1], "move": func(x: Fx.El, t: float) -> void:
+		x.n.position = P(b["pos"], 0.72)
+		x.n.rotation = Vector3(t * 13.0 if id != "tide" else 0.25 * sin(t * 20.0), PI / 2 - yaw, 0)})
 
 func bolt_end(p: Vector2, yaw: float, c: Array) -> void:
 	f.lv = LV["basic"]
@@ -191,22 +206,20 @@ func _blade(e: Ev) -> bool:
 			return false
 	return true
 
+## the things of an area leave with it
+func zone_end(s: Dictionary) -> void:
+	super(s)
+	for e in s.get("things", []):
+		if str((s["z"] as Dictionary).get("kind", "zone")) == "delay":
+			f.drop(e)
+		else:
+			f.let_go(e, 0.40)
+
 func _zone(h, z: Dictionary) -> Dictionary:
 	match "%s_%s_%s" % [str(h.hid), str((z["ctx"] as Dictionary).get("s", "r")), str(z["kind"])]:
 		"ember_q_delay": return _ember_wait(h, z)
-		"ember_r_delay":                 # the star falls as before; the ground under it already burns, the edge is the real one
-			var s0 := super.zone_new(h, z)
-			var q := P(z["pos"])
-			var r0: float = float(z["r"]) * 0.01
-			(s0["els"] as Array).append_array([f.ground("fire", q, r0, 1.0, pal("ember"), {"held": true, "spin": 0.9, "from": 0.10, "grow": float(z["dur"]), "e": 1.1, "body": 0.5, "halo": 0.35, "main": true}), _edge(q, r0, vw.side_col(h.team))])
-			return s0
-		"ember_r_zone":                  # what burns on: low, dark, slowly turning, so that everybody who stands in it stays in view
-			var c1 := pal("ember")
-			var q1 := P(z["pos"])
-			var r1: float = float(z["r"]) * 0.01
-			return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("fire", q1, r1, 1.0, c1, {"held": true, "spin": 0.5, "from": 0.6, "grow": 0.25, "e": 1.15, "body": 0.5, "halo": 0.3, "main": true}),
-				f.wall(2, q1, r1 * 0.97, 0.50, 1.0, c1, {"held": true}), _edge(q1, r1, vw.side_col(h.team)),
-				f.sparks(q1, "needle", 18, 1.1, c1, {"held": true, "loop": 1.0, "speed": 0.1, "up": 2.0, "grav": 0.0, "r0": r1 * 0.95, "size": 0.9})]}
+		"ember_r_delay": return _ember_fall(h, z)
+		"ember_r_zone": return _ember_burn(h, z)
 		"tide_q_zone":
 			return _tide_pool(h, z)
 		"anchor_r_delay": return _anchor_wait(h, z)
@@ -306,12 +319,44 @@ func shot_new(h, sh: Dictionary) -> Dictionary:
 	if id == "frost_w":                  # no flying lance: the ice itself runs along the ground, white at its head
 		f.drop(s["head"])
 		s["head"] = f.card("hit", P(sh["pos"], 0.35), 1.7, 1.0, s["c"], {"held": true, "from": 0.6, "grow": 0.05, "halo": 1.0, "e": 1.7})
-	elif id == "ember_w":                # a whirling ball of fire, larger the longer it was held
+	elif id in ["ember_w", "anchor_w", "cinderline_r"]:        # the thing itself flies
 		f.drop(s["head"])
-		var big: float = (1.3 + 0.8 * float(s["chg"])) * maxf(0.8, float(s["wide"]))
-		s["head"] = f.card("fire", P(sh["pos"], 0.75), big, 1.0, s["c"], {"held": true, "from": 0.5, "grow": 0.08, "spin": 14.0, "e": 1.8, "body": 0.9, "halo": 1.0, "main": true})
-	elif id == "anchor_w":               # his own anchor on its chain
-		(s["head"] as Fx.El).n.scale *= 1.25
+		var ce: Dictionary = (s["cfg"] as Dictionary).duplicate()
+		ce.erase("bits")
+		ce["head"] = "thing"
+		s["cfg"] = ce
+		var turn := Vector3(0, PI / 2 - float(s["yaw"]), 0)
+		if id == "ember_w":
+			s["head"] = f.thing("rock", P(sh["pos"], 0.75), 9.0, {"held": true, "how": "", "size": (0.62 + 0.55 * float(s["chg"])) * maxf(0.8, float(s["wide"])), "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = P(sh["pos"], 0.75)
+				x.n.rotation = turn + Vector3(0, 0, t * 9.0)})
+		elif id == "anchor_w":
+			s["head"] = f.thing("anchor", P(sh["pos"], 0.75), 9.0, {"held": true, "how": "", "size": 0.80, "move": func(x: Fx.El, _t: float) -> void:
+				x.n.position = P(sh["pos"], 0.75) - dir(float(s["yaw"])) * 0.9
+				x.n.rotation = (Basis(Vector3.UP, turn.y) * Basis(Vector3.RIGHT, -PI / 2)).get_euler()})
+			f.drop(s["chain"])
+			s["chain"] = null
+			s["string"] = _links(func(_t: float) -> PackedVector3Array: return PackedVector3Array([P(h.position, 0.75), P(sh["pos"], 0.75) - dir(float(s["yaw"])) * 0.8]), 9.0, {"held": true, "most": 60})
+		else:
+			s["head"] = f.thing("pike", P(sh["pos"], 0.80), 9.0, {"held": true, "how": "", "size": 2.2, "move": func(x: Fx.El, _t: float) -> void:
+				x.n.position = P(sh["pos"], 0.80)
+				x.n.rotation = turn})
+			s["string"] = _rope(func(t: float) -> PackedVector3Array:
+				var a := P(h.position, 0.72)
+				var b := P(sh["pos"], 0.80) - dir(float(s["yaw"])) * 1.2
+				var out := PackedVector3Array()
+				for i in 17:
+					out.append(a.lerp(b, i / 16.0) + Vector3(0, 0.12 * sin(i * 1.3 - t * 30.0), 0) + dir(float(s["yaw"]) + PI / 2) * 0.16 * sin(i * 0.9 - t * 24.0))
+				return out, 9.0, {"held": true, "fat": 1.4, "most": 48})
+	elif id in ["cinderline_w", "downpour_q"]:       # the rope and the ducks are thrown by the cast; nothing else flies
+		f.drop(s["head"])
+		f.drop(s["tail"])
+		for b in s.get("bullets", []):
+			f.drop(b[0])
+		s["head"] = null
+		s["tail"] = null
+		s.erase("bullets")
+		s["cfg"] = {"head": ""}
 	elif id == "falcon_w" or id == "falcon_r":        # one white line; the ultimate is a bird of light
 		var cf: Dictionary = (s["cfg"] as Dictionary).duplicate()
 		for k in ["mark", "bits", "rings"]:
@@ -346,62 +391,6 @@ func shot_new(h, sh: Dictionary) -> Dictionary:
 		s["cfg"] = c2
 		s["head"] = f.ground("chord", P(sh["pos"], 0.6), maxf(0.95, float(s["wide"]) * 1.05), 1.0, s["c"], {"held": true, "from": 0.4, "grow": 0.18, "rot": -float(s["yaw"]), "e": 1.9, "body": 0.8, "halo": 0.6, "y": 0.6, "prio": 3, "main": true})
 	f.lv = {}
-	return s
-
-# ============================================================ 重锚: brass, iron, and the deep sea that opens under his ultimate
-func _anchor(e: Ev) -> bool:
-	match e.s + e.ev:
-		"wcast":
-			f.smoke(e.a, 6, 0.55, pal("_film"), {"spread": 0.8, "size": 0.6, "up": 0.25, "yaw": e.yaw + PI, "cone": 0.9})
-			f.cut(e.a + Vector3(0, 0.75, 0), e.yaw, 1.5, 2.6, 0.26, e.c, {"inner": 0.55, "e": 1.4, "body": 0.35, "rz": 0.2})
-		"whit":
-			f.card("hit", e.p + Vector3(0, 0.8, 0), 3.0, 0.17, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
-			f.ground("blow", e.p, 0.95, 0.34, e.c, {"from": 0.4, "grow": 0.07, "hold": 0.12, "rot": f.rng.randf() * TAU, "e": 1.5, "body": 0.6, "main": true})
-			f.sparks(e.p + Vector3(0, 0.7, 0), "needle", 13, 0.45, e.c, {"speed": 5.0, "up": 3.0, "size": 1.0})
-			_chain_back(e)
-		"qhit":
-			f.ground("blow", e.p, e.r, 0.50, e.c, {"from": 0.30, "grow": 0.10, "hold": 0.12, "rot": f.rng.randf() * TAU, "e": 1.6, "body": 0.75, "main": true})
-			f.decal(Fx.CRACK, e.p, e.r * 0.92, 1.0, e.c, {"grow": 0.09, "y": 0.035, "prio": -4, "pw": 1.2})
-			f.card("hit", e.p + dir(e.h.face) * 0.5 + Vector3(0, 0.35, 0), 3.0, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
-			_dust(e.p, e.r, 18, 0.40)
-			f.sparks(e.p + Vector3(0, 0.2, 0), "stone", 18, 0.75, [pal("_film")[1], pal("_film")[2], pal("_film")[3], pal("_film")[3]], {"speed": 2.0 + e.r, "up": 6.0, "grav": -15.0, "lit": 1.0, "face": 0.0, "size": 1.1})
-			_line(e.p, e.r, e.side, 0.5)
-			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.0, 4.5, 0.25)
-		"rhit":
-			var w := pal("_deep")
-			f.ground("swirl", e.p, e.r, 0.85, w, {"spin": 4.5, "from": 0.75, "grow": 0.10, "hold": 0.30, "e": 1.15, "body": 0.70, "main": true})
-			f.ground("wave", e.p, e.r, 0.50, w, {"from": 1.15, "grow": 0.30, "hold": 0.15, "e": 1.5, "body": 0.4, "rot": f.rng.randf() * TAU})
-			f.card("splash", e.p + Vector3(0, 1.2, 0), 3.8, 0.55, w, {"from": 0.35, "grow": 0.10, "hold": 0.20, "e": 1.5, "body": 0.5, "prio": -1})
-			f.card("hit", e.p + Vector3(0, 0.5, 0), 4.6, 0.20, w, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2})
-			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 26, 0.85, w, {"speed": 5.0, "up": 8.0, "grav": -15.0, "size": 1.6})
-			f.decal(Fx.CRACK, e.p, e.r * 0.5, 1.1, w, {"grow": 0.08, "y": 0.035, "prio": -4})
-			_line(e.p, e.r, e.side, 0.8)
-			f.lamp(e.p + Vector3(0, 1.6, 0), w[1], 3.5, 6.0, 0.4)
-		_:
-			return false
-	return true
-
-func _anchor_wait(h, z: Dictionary) -> Dictionary:           # the sea opens; the great anchor falls into the middle of it
-	var w := pal("_deep")
-	var p := P(z["pos"])
-	var r: float = float(z["r"]) * 0.01
-	var dur: float = float(z["dur"])
-	var s := {"z": z, "h": h, "els": [], "acc": 0.0}
-	var an := f.prop("anchor", Pr.anchor, p + Vector3(0, 9, 0), 1.0, {"held": true, "size": 1.7, "rot": 0.5})
-	s["els"] = [f.ground("swirl", p, r, 1.0, w, {"held": true, "spin": 2.6, "from": 0.15, "grow": dur, "e": 1.0, "body": 0.7, "halo": 0.3, "main": true}), _edge(p, r, vw.side_col(h.team)),
-		f.sparks(p + Vector3(0, 0.15, 0), "drop", 18, 0.45, w, {"held": true, "loop": 1.0, "speed": -4.0, "up": 0.9, "grav": -1.0, "drag": 0.0, "r0": r, "ring": 1.0, "swirl": 2.4, "size": 1.1})]
-	s["tick"] = func(_d: float) -> void:
-		var k: float = clampf(float(z["t"]) / dur, 0.0, 1.0)
-		an.n.position = p + Vector3(0, 9.0 * (1.0 - pow(k, 3.0)) - 0.2, 0)
-	s["end"] = func(ok: bool) -> void:
-		if not ok:
-			f.drop(an)
-			return
-		an.held = false
-		an.life = an.t + 0.75
-		an.n.position = p + Vector3(0, -0.2, 0)
-		an.n.rotation = Vector3(0.16, 0.5, 0.12)
-		an.tick = func(x: Fx.El, _d: float) -> void: x.n.position.y = -0.2 - 3.2 * smoothstep(x.life - 0.45, x.life, x.t)
 	return s
 
 # ============================================================ 鹰隼: one straight line of light, and feathers where it ends
@@ -641,107 +630,6 @@ func _seer(e: Ev) -> bool:
 			return false
 	return true
 
-# ============================================================ 岸垒: gates that shut, and the sea they hold back
-func _breakwater(e: Ev) -> bool:
-	match e.s + e.ev:
-		"whit":                              # one gate falls shut in front of him; everybody behind it gets a coat of water
-			var fw := dir(float(e.h.face))
-			_follow(f.card("gate", e.p + Vector3(0, 1.10, 0) + fw * 1.15, 2.2, 0.55, e.c, {"from": 1.6, "grow": 0.10, "hold": 0.35, "e": 1.4, "body": 0.5, "main": true}), e.h)
-			f.ground("surf", e.p, e.r, 0.55, e.c, {"from": 0.45, "grow": 0.14, "hold": 0.15, "rot": f.rng.randf() * TAU, "e": 1.0, "body": 0.35})
-			_dust(e.p, 1.4, 9, 0.30)
-			_line(e.p, e.r, e.side, 0.5)
-			var c: Array = e.c
-			_each_ally(e, 4.6, func(u) -> void:
-				var q := P(u.position)
-				_follow(f.dome(0, q + Vector3(0, 0.1, 0), 1.0, 1.1, c, {"al0": 0.48, "tall": 1.55, "grow": 0.14}), u)
-				_follow(f.sparks(q, "drop", 9, 0.6, c, {"speed": 0.3, "up": 3.4, "grav": -4.0, "r0": 0.75, "ring": 1.0, "stagger": 0.15, "size": 1.1}), u))
-		"qhit":
-			f.ground("surf", e.p, e.r, 0.62, e.c, {"from": 0.18, "grow": 0.12, "hold": 0.28, "rot": f.rng.randf() * TAU, "spin": 0.5, "e": 1.7, "body": 0.8, "main": true})
-			f.wall(1, e.p, e.r * 0.92, 0.80, 0.50, e.c, {"grow": 0.12, "al0": 0.60})
-			f.decal(Fx.CRACK, e.p, e.r * 0.85, 0.9, e.c, {"grow": 0.08, "y": 0.035, "prio": -4, "pw": 1.2})
-			f.card("splash", e.p + Vector3(0, 0.95, 0), 2.5, 0.42, e.c, {"from": 0.35, "grow": 0.09, "hold": 0.2, "e": 1.5, "body": 0.5})
-			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.2, 0.17, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
-			_dust(e.p, e.r, 13, 0.32)
-			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 26, 0.8, e.c, {"speed": 3.0 + e.r, "up": 6.0, "grav": -13.0, "size": 1.5})
-			_line(e.p, e.r, e.side, 0.6)
-			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.0, 4.5, 0.25)
-		"rhit":                              # the ring shuts from four sides and the flood stands up inside it
-			f.ground("surf", e.p, e.r, 0.95, e.c, {"from": 1.25, "grow": 0.22, "hold": 0.42, "rot": f.rng.randf() * TAU, "spin": -0.6, "e": 1.1, "body": 0.32, "halo": 0.2, "main": true})
-			f.ground("wave", e.p, e.r, 0.55, e.c, {"from": 0.12, "grow": 0.24, "hold": 0.12, "e": 1.6, "body": 0.4, "rot": f.rng.randf() * TAU})
-			f.wall(1, e.p, e.r * 0.96, 1.15, 0.85, e.c, {"grow": 0.16, "al0": 0.38})
-			for i in 4:
-				var a := TAU * i / 4.0 + PI / 4
-				f.card("gate", e.p + dir(a) * e.r * 0.93 + Vector3(0, 0.95, 0), 2.0, 1.05, e.c, {"from": 1.5, "grow": 0.12, "hold": 0.6, "e": 1.2, "body": 0.45, "delay": 0.03 * i})
-			f.card("hit", e.p + Vector3(0, 0.8, 0), 4.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2})
-			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 36, 0.95, e.c, {"speed": 7.0, "up": 7.0, "grav": -13.0, "size": 1.7})
-			_dust(e.p, e.r * 0.9, 18, 0.38)
-			_line(e.p, e.r, e.side, 1.0)
-			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 3.5, 6.0, 0.4)
-		_:
-			return false
-	return true
-
-func _breakwater_wait(h, z: Dictionary) -> Dictionary:         # the water draws back before it comes
-	var c := pal("breakwater")
-	var p := P(z["pos"])
-	var r: float = float(z["r"]) * 0.01
-	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("surf", p, r, 1.0, c, {"held": true, "spin": -2.2, "from": 1.05, "grow": float(z["dur"]), "e": 0.9, "body": 0.4, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team)),
-		f.sparks(p + Vector3(0, 0.2, 0), "drop", 18, 0.30, c, {"held": true, "loop": 1.0, "speed": -5.0, "up": 0.5, "grav": 0.0, "drag": 0.0, "r0": r, "ring": 1.0, "size": 1.1})]}
-
-# ============================================================ 焰缆: ropes that burn
-func _cinderline(e: Ev) -> bool:
-	var y := Vector3(0, 0.72, 0)
-	match e.s + e.ev:
-		"wcast":
-			var m := e.a + dir(e.yaw) * 1.0 + y
-			f.card("hit", m, 1.9 + 1.6 * e.chg, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": -e.yaw, "e": 2.0})
-			f.stroke(m, e.a + y + dir(e.yaw) * 9.0, 0.85 + 0.45 * e.chg, 0.42, e.c, {"pic": "rope", "wipe": 0.36, "hold": 0.30, "e": 1.5, "body": 0.55, "main": true})
-			f.smoke(e.a + dir(e.yaw) * 0.8, 6, 0.5, pal("_film"), {"spread": 0.8, "size": 0.55, "up": 0.25, "yaw": e.yaw + PI, "cone": 0.6, "dens": 0.45})
-		"whit":
-			f.card("hit", e.p + y, 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
-			f.card("fire", e.p + y, 1.5, 0.28, e.c, {"from": 0.4, "grow": 0.07, "spin": 6.0, "hold": 0.2, "e": 1.8, "a0": f.rng.randf() * TAU, "main": true})
-			f.sparks(e.p + y, "needle", 13, 0.5, e.c, {"speed": 5.0, "up": 2.8, "size": 1.1, "yaw": e.yaw, "cone": 1.2})
-		"qhit":                              # the X stays for as long as nobody gets out
-			f.ground("cross", e.p, e.r, 1.0, e.c, {"from": 0.30, "grow": 0.10, "hold": 0.50, "rot": -e.yaw, "e": 2.0, "body": 1.0, "main": true})
-			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.1, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
-			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.4, 0.18, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.1})
-			f.smoke(e.p, 9, 0.75, pal("_film"), {"spread": e.r * 0.9, "hollow": 0.85, "size": 0.75, "up": 0.5, "dens": 0.45})
-			f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 18, 0.6, e.c, {"speed": 5.5, "up": 4.6, "size": 1.2})
-			_line(e.p, e.r, e.side, 0.9)
-			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.5, 4.5, 0.3)
-		"rcast":
-			var m2 := e.a + dir(e.yaw) * 1.1 + y
-			f.card("nova", m2, 3.6, 0.24, e.c, {"from": 0.4, "grow": 0.05, "hold": 0.2, "halo": 1.0, "e": 2.2, "a0": f.rng.randf() * TAU})
-			f.stroke(m2 - dir(e.yaw) * 0.3, m2 + dir(e.yaw) * 12.0, 1.10, 0.46, e.c, {"wipe": 0.30, "hold": 0.25, "e": 1.6, "body": 0.40, "main": true})
-			f.smoke(e.a - dir(e.yaw) * 0.5, 13, 0.75, pal("_film"), {"spread": 1.6, "size": 0.85, "up": 0.35, "yaw": e.yaw + PI, "cone": 0.8, "dens": 0.5})
-			_dust(e.a, 1.4, 13, 0.32)
-			f.lamp(m2 + Vector3(0, 0.6, 0), e.c[1], 4.0, 5.0, 0.3)
-		"rhit":
-			f.ground("nova", e.p, e.r, 0.75, e.c, {"from": 0.25, "grow": 0.08, "hold": 0.35, "rot": f.rng.randf() * TAU, "e": 1.9, "body": 0.85, "main": true})
-			f.card("nova", e.p + Vector3(0, 0.95, 0), 4.2, 0.30, e.c, {"from": 0.35, "grow": 0.06, "hold": 0.2, "spin": 1.2, "e": 1.7, "body": 0.4})
-			f.card("hit", e.p + Vector3(0, 0.8, 0), 5.0, 0.20, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.4})
-			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.2, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
-			f.smoke(e.p, 13, 0.85, pal("_film"), {"spread": e.r, "hollow": 0.85, "size": 0.85, "up": 0.5, "dens": 0.5})
-			f.sparks(e.p + Vector3(0, 0.6, 0), "star5", 13, 0.95, e.c, {"speed": 5.0, "up": 5.5, "face": 0.0, "size": 1.4})
-			f.sparks(e.p + Vector3(0, 0.4, 0), "needle", 26, 0.7, e.c, {"speed": 8.0, "up": 5.0, "size": 1.4})
-			_line(e.p, e.r, e.side, 0.6)
-			f.lamp(e.p + Vector3(0, 1.4, 0), e.c[1], 4.5, 6.0, 0.35)
-		_:
-			return false
-	return true
-
-func _cinderline_wait(h, z: Dictionary) -> Dictionary:         # a ball of fire comes over the wall; the ropes already glow where it will land
-	var c := pal("cinderline")
-	var p := P(z["pos"])
-	var r: float = float(z["r"]) * 0.01
-	var dur: float = float(z["dur"])
-	var a0 := P(h.position, 1.1)
-	var g := f.flash(Fx.ORB, a0, 0.80, 1.0, c, {"held": true})
-	g.tick = func(x: Fx.El, _d: float) -> void:
-		var k: float = clampf(float(z["t"]) / dur, 0.0, 1.0)
-		x.n.position = a0.lerp(p + Vector3(0, 0.15, 0), k) + Vector3(0, 6.0 * k * (1.0 - k), 0)
-	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [g, f.ground("cross", p, r, 1.0, c, {"held": true, "from": 0.45, "grow": dur, "rot": -(p - P(h.position)).signed_angle_to(Vector3.RIGHT, Vector3.UP), "e": 1.5, "body": 0.7, "halo": 0.35, "main": true}), _edge(p, r, vw.side_col(h.team))]}
-
 # ============================================================ 归灯: the light that turns, and what it finds
 func _harborlight(e: Ev) -> bool:
 	var g := pal("_lamp")
@@ -838,66 +726,6 @@ func _bedrock_wait(h, z: Dictionary) -> Dictionary:            # cracks spread f
 	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("quake", p, r, 1.0, c, {"held": true, "from": 0.12, "grow": float(z["dur"]) * 1.05, "rot": float(h.uid), "e": 1.0, "body": 0.45, "halo": 0.3, "main": true}), _edge(p, r, vw.side_col(h.team)),
 		f.sparks(p, "stone", 18, 0.45, pal("_rock"), {"held": true, "loop": 1.0, "speed": 0.2, "up": 3.0, "grav": -13.0, "r0": r * 0.92, "lit": 1.0, "face": 0.0, "size": 0.9})]}
 
-# ============================================================ 疾雨: water at speed
-func _downpour(e: Ev) -> bool:
-	var y := Vector3(0, 0.72, 0)
-	match e.s + e.ev:
-		"wdash":
-			f.stroke(e.a + Vector3(0, 0.30, 0) - dir(e.yaw) * 0.2, e.b + Vector3(0, 0.30, 0), 0.95, 0.40, e.c, {"wipe": 0.30, "hold": 0.25, "e": 1.4, "body": 0.45})
-			f.sparks(e.a + Vector3(0, 0.3, 0), "drop", 13, 0.55, e.c, {"speed": 3.2, "up": 3.4, "grav": -11.0, "yaw": e.yaw + PI, "cone": 0.9, "size": 1.2})
-		"whit":                              # shots to all sides at once
-			f.ground("blow", e.p, e.r, 0.38, e.c, {"from": 0.30, "grow": 0.07, "hold": 0.12, "rot": f.rng.randf() * TAU, "spin": 1.5, "e": 1.7, "body": 0.55, "main": true})
-			f.sparks(e.p + y, "needle", 26, 0.26, e.c, {"speed": 9.0, "up": 0.3, "grav": 0.0, "drag": 1.0, "size": 1.4, "r0": 0.4, "ring": 1.0, "stagger": 0.12})
-			_follow(f.ground("swirl", e.p, 1.05, 0.70, e.c, {"spin": 4.5, "from": 0.4, "grow": 0.12, "hold": 0.3, "e": 1.1, "body": 0.45}), e.h)
-			_line(e.p, e.r, e.side, 0.35)
-		"qcast":
-			var m := e.a + dir(e.yaw) * 0.85 + y
-			f.stroke(m, m + dir(e.yaw) * 7.4, 1.30, 0.46, e.c, {"pic": "volley", "wipe": 0.42, "hold": 0.20, "e": 1.9, "body": 0.75, "main": true})
-			for i in 4:
-				f.card("hit", m + dir(e.yaw + PI / 2) * (0.24 if i % 2 == 0 else -0.24), 1.35, 0.09, e.c, {"from": 0.5, "grow": 0.03, "halo": 0.9, "delay": 0.05 * i, "a0": f.rng.randf() * TAU})
-			f.sparks(m, "drop", 9, 0.5, e.c, {"speed": 2.6, "up": 2.2, "grav": -9.0, "yaw": e.yaw, "cone": 0.5, "size": 1.0})
-		"qhit":
-			f.card("hit", e.p + y, 2.0, 0.14, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
-			f.card("splash", e.p + Vector3(0, 0.95, 0), 1.7, 0.34, e.c, {"from": 0.4, "grow": 0.07, "hold": 0.2, "e": 1.5, "body": 0.55, "main": true})
-			f.sparks(e.p + y, "drop", 13, 0.5, e.c, {"speed": 3.6, "up": 3.4, "grav": -11.0, "yaw": e.yaw, "cone": 1.2, "size": 1.2})
-		"rcast":
-			for i in 6:
-				f.ribbon(Fx.TRACER, e.a + Vector3(0.16 * (i % 2 * 2 - 1), 1.3, 0), e.a + Vector3((f.rng.randf() - 0.5) * 2.0, 7.0, (f.rng.randf() - 0.5) * 2.0), 0.16, 0.18, e.c, {"delay": 0.05 * i})
-			_follow(f.card("hit", e.a + Vector3(0, 1.9, 0), 2.6, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0}), e.h)
-		_:
-			return false
-	return true
-
-func _downpour_rain(h, z: Dictionary) -> Dictionary:           # the floor is wet and rings with drops; bright lines fall into it
-	var c := pal("downpour")
-	var p := P(z["pos"])
-	var r: float = float(z["r"]) * 0.01
-	var els := [f.ground("rain", p, r, 1.0, c, {"held": true, "spin": 0.25, "from": 0.4, "grow": 0.18, "e": 1.15, "body": 0.45, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team))]
-	var rn := []
-	for i in 18:
-		rn.append([f.ribbon(Fx.TRACER, p, p, 0.20, 1.0, c, {"held": true}), i / 18.0, Vector3.ZERO, true])
-		els.append(rn[i][0])
-	var s := {"z": z, "h": h, "acc": 0.0, "els": els}
-	s["tick"] = func(d: float) -> void:
-		f.lv = LV["field"]
-		for b in rn:
-			b[1] = float(b[1]) + d / 0.20
-			if float(b[1]) >= 1.0 or b[3]:
-				if not b[3]:
-					f.sparks((b[2] as Vector3) + Vector3(0, 0.05, 0), "drop", 4, 0.28, c, {"speed": 1.6, "up": 2.8, "grav": -12.0, "size": 1.0})
-				b[3] = false
-				b[1] = fmod(float(b[1]), 1.0)
-				b[2] = P(z["pos"]) + dir(f.rng.randf() * TAU) * r * 0.95 * sqrt(f.rng.randf())
-			var yy: float = lerpf(6.0, 0.0, float(b[1]))
-			var q: Vector3 = b[2]
-			f.span(b[0], q + Vector3(-0.12, 0.95, -0.12) * 1.5 + Vector3(-0.1 * yy, yy, -0.1 * yy), q + Vector3(-0.1 * yy, yy, -0.1 * yy))
-		s["acc"] = float(s["acc"]) + d
-		if float(s["acc"]) > 0.4:            # one ring on every beat of the damage
-			s["acc"] = 0.0
-			f.ground("wave", P(z["pos"]), r, 0.34, c, {"from": 0.45, "grow": 0.22, "hold": 0.05, "e": 0.9, "body": 0.2, "rot": f.rng.randf() * TAU})
-		f.lv = {}
-	return s
-
 # ============================================================ 旗语: the banner, the bugle, forward
 func _banner(e: Ev) -> bool:
 	var g := pal("_gold")
@@ -942,88 +770,560 @@ func _banner_field(h, z: Dictionary) -> Dictionary:            # the flag stands
 	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [fl, f.ground("rally", p, r, 1.0, c, {"held": true, "spin": 0.35, "from": 0.2, "grow": 0.20, "e": 1.0, "body": 0.40, "halo": 0.25, "main": true}), _edge(p, r, vw.side_col(h.team)),
 		f.sparks(p + Vector3(0, 0.1, 0), "needle", 13, 1.0, pal("_gold"), {"held": true, "loop": 1.0, "speed": 0.1, "up": 2.0, "grav": 0.0, "r0": r * 0.95, "ring": 1.0, "swirl": 0.8, "size": 0.9})]}
 
-# ============================================================ 烬星: fire that whirls out from a white heart
+
+# ============================================================ 标志物 (docs/design/技能标志设计.md)
+## Every hero has one thing, and his skills are what this thing does. No shared rings, no shared domes: only the edge of the range
+## in the colour of the side, the flash of the blow and the marks of the states are the same for all.
+const FIRE_HOT := ["fff8d8", "ffb52e", "f4481a", "64131f"]
+
+static func _basis(yaw: float, size := 1.0) -> Basis:                        # a thing that looks along `yaw`
+	return Basis(Vector3.UP, PI / 2 - yaw).scaled(Vector3.ONE * size)
+
+func _foes_in(h, p: Vector3, r: float) -> Array:
+	return vw.gm.heroes.filter(func(u) -> bool: return u.team != h.team and not u.dead and P(u.position).distance_to(p) <= r + 0.4)
+
+## the place next to it where no hero stands: things make room, they never sit on anybody
+func _beside(p: Vector3, room: float) -> Vector3:
+	for u in vw.gm.heroes:
+		if u.dead:
+			continue
+		var d: Vector3 = p - P(u.position)
+		d.y = 0.0
+		var l := d.length()
+		if l < room:
+			p += (d / l if l > 0.01 else Vector3.BACK) * (room - l)
+	return p
+
+## water that has been hit: a crown of drops and a card of spray, small
+func _spray(p: Vector3, size: float, c: Array, n := 13) -> void:
+	f.card("splash", p + Vector3(0, 0.45 * size, 0), 1.7 * size, 0.42, c, {"from": 0.35, "grow": 0.10, "hold": 0.15, "e": 1.3, "body": 0.5})
+	f.sparks(p + Vector3(0, 0.15, 0), "drop", n, 0.65, c, {"speed": 2.6 * size, "up": 4.6, "grav": -12.0, "size": 1.2})
+
+# ------------------------------------------------------------ 潮歌: a whale and her fish
+func _tide(e: Ev) -> bool:
+	match e.s + e.ev:
+		"wcast":                             # the shoal leaps over to the one who needs it
+			if e.tgt == null or e.tgt == e.h:
+				return true
+			var a := e.a + Vector3(0, 0.9, 0)
+			var u = e.tgt
+			f.flock("fish", 5, 0.42, func(i: int, t: float) -> Transform3D:
+				var k: float = clampf((t - 0.03 * i) / 0.28, 0.0, 1.0)
+				var b: Vector3 = P(u.position, 0.7) if is_instance_valid(u) else e.b
+				var sd := dir(e.yaw + PI / 2) * (0.22 * (i - 2))
+				var q := a.lerp(b, k) + sd + Vector3(0, 1.1 * sin(k * PI) + 0.12 * (i % 2), 0)
+				var bs := _basis(e.yaw, 1.7 * (0.001 if k <= 0.0 or k >= 1.0 else 1.0)) * Basis(Vector3.RIGHT, -0.9 * cos(k * PI))
+				return Transform3D(bs, q))
+			_spray(a - Vector3(0, 0.3, 0), 0.7, e.c, 9)
+		"whit":                              # and swims round him, up and up
+			if e.tgt == null or not is_instance_valid(e.tgt):
+				return true
+			var t0 = e.tgt
+			f.flock("fish", 6, 1.05, func(i: int, t: float) -> Transform3D:
+				var k: float = t / 1.05
+				var a2: float = TAU * i / 6.0 + t * 7.5
+				var c0: Vector3 = P(t0.position) if is_instance_valid(t0) else e.p
+				var s: float = 1.60 * smoothstep(0.0, 0.10, k) * (1.0 - smoothstep(0.80, 1.0, k))
+				return Transform3D(_basis(a2 + PI / 2, maxf(s, 0.001)) * Basis(Vector3.RIGHT, -0.35), c0 + dir(a2) * 0.85 + Vector3(0, 0.25 + 1.25 * k + 0.10 * sin(t * 9.0 + i), 0)))
+			_spray(e.p, 1.0, e.c, 13)
+			_follow(f.sparks(e.p, "plus", 6, 0.95, pal("_heal"), {"speed": 0.25, "up": 2.2, "grav": 0.0, "r0": 0.55, "face": 2.0, "stagger": 0.35, "size": 1.35}), t0)
+		"rhit":                              # the whale comes up behind her, turns over and falls back; the sea runs out from under it
+			var back := e.p + Vector3(0, 0, -1.15)
+			f.thing("whale", back, 1.05, {"how": "", "size": 1.45, "move": func(x: Fx.El, t: float) -> void:
+				var k: float = clampf(t / 0.95, 0.0, 1.0)
+				x.n.position = back + Vector3(lerpf(-1.5, 1.5, k), -2.0 + 3.9 * sin(minf(k * 1.12, 1.0) * PI), 0)
+				x.n.rotation = Vector3(0, PI / 2, 0)
+				x.n.rotation = (Basis(Vector3(0, 0, 1), lerpf(1.15, -1.15, k)) * Basis(Vector3.UP, PI / 2) * Basis(Vector3(0, 0, 1), 0.35 * sin(k * PI))).get_euler()})
+			f.ground("wave", e.p, e.r, 0.95, e.c, {"from": 0.10, "grow": 0.62, "hold": 0.35, "e": 1.15, "body": 0.45, "halo": 0.35, "main": true})
+			var wv := f.wall(1, e.p, e.r, 1.0, 0.85, e.c, {"grow": 0.05, "al0": 0.55})
+			var R := e.r
+			wv.tick = func(x: Fx.El, _d: float) -> void:
+				var q := R * lerpf(0.10, 1.0, Fx_ease(x.t / 0.62))
+				x.n.scale = Vector3(q, 1.0, q)
+				x.m.set_shader_parameter("rad", q)
+			for i in 2:
+				f.card("splash", back + Vector3(-1.3 if i == 0 else 1.5, 1.45, -0.4), 2.8, 0.55, e.c, {"from": 0.3, "grow": 0.12, "hold": 0.2, "e": 1.3, "body": 0.5, "delay": 0.02 if i == 0 else 0.80})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 26, 0.95, e.c, {"speed": 9.0, "up": 5.5, "grav": -11.0, "size": 1.6})
+			_each_ally(e, e.r, func(u) -> void:                # one fish for every friend
+				f.flock("fish", 3, 0.95, func(i: int, t: float) -> Transform3D:
+					var a2: float = TAU * i / 3.0 + t * 7.0
+					var s: float = 1.45 * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.75, 0.95, t))
+					return Transform3D(_basis(a2 + PI / 2, maxf(s, 0.001)), (P(u.position) if is_instance_valid(u) else e.p) + dir(a2) * 0.8 + Vector3(0, 0.3 + 0.9 * t, 0)))
+				_follow(f.sparks(P(u.position), "plus", 4, 0.95, pal("_heal"), {"speed": 0.25, "up": 2.2, "grav": 0.0, "r0": 0.55, "face": 2.0, "stagger": 0.35, "size": 1.35}), u))
+			_line(e.p, e.r, e.side, 0.9)
+		_:
+			return false
+	return true
+
+func _tide_pool(h, z: Dictionary) -> Dictionary:               # the shoal hunts in a circle, backs and fins out of the water
+	var c := pal("tide")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	_spray(p, 1.5, c)
+	var fl := f.flock("fish", 9, 1.0, func(i: int, t: float) -> Transform3D:
+		var ring: int = 0 if i < 5 else 1
+		var rr: float = r * (0.84 if ring == 0 else 0.50)
+		var a: float = -TAU * (i / 5.0 if ring == 0 else i / 4.0) - t * (2.3 + 0.7 * ring)
+		var s: float = (2.5 - 0.35 * ring) * smoothstep(0.0, 0.30, t)
+		var y: float = 0.06 + 0.16 * maxf(0.0, sin(t * 5.0 + i * 1.7))
+		return Transform3D(_basis(a - PI / 2, maxf(s, 0.001)) * Basis(Vector3.RIGHT, -0.5 * cos(t * 5.0 + i * 1.7)), _beside(p + dir(a) * rr, 0.70) + Vector3(0, y, 0)), {"held": true})
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "things": [fl], "els": [f.ground("swirl", p, r, 1.0, c, {"held": true, "spin": -2.0, "from": 0.25, "grow": 0.22, "e": 0.95, "body": 0.55, "halo": 0.3, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p + Vector3(0, 0.15, 0), "drop", 13, 0.8, c, {"held": true, "loop": 1.0, "speed": -1.2, "up": 1.6, "grav": -4.0, "drag": 0.0, "r0": r * 0.9, "swirl": -2.2, "size": 1.0})]}
+
+# ------------------------------------------------------------ 岸垒: floodgates. Nothing of his is round
+## gates side by side from a to b, standing up out of the ground (or falling on it)
+func _gates(a: Vector3, b: Vector3, sec: float, o := {}) -> void:
+	var L := a.distance_to(b)
+	var n: int = maxi(1, int(round(L / float(o.get("wide", 1.25)))))
+	var d := (b - a) / n
+	var rot := atan2(-d.z, d.x)
+	var fold: float = float(o.get("fold", 0.0))          # a row that stands like a screen, so that its face is seen from every side
+	for i in n:
+		f.thing("gate", a + d * (i + 0.5) + Vector3(0, float(o.get("low", 0.0)), 0), sec, {"how": o.get("how", "rise"), "size": d.length() / 1.06, "rot": rot + (fold if i % 2 == 0 else -fold), "in": 0.12, "out": 0.20, "deep": 1.25, "from": 4.0, "delay": float(o.get("delay", 0.0)) + 0.025 * absf(i - (n - 1) * 0.5)})
+
+func _breakwater(e: Ev) -> bool:
+	match e.s + e.ev:
+		"whit":                              # two leaves swing shut before him
+			var h = e.h
+			var y0 := float(h.face)
+			for s in [-1.0, 1.0]:
+				f.thing("gate", e.p, 0.75, {"how": "rise", "size": 1.15, "in": 0.07, "move": func(x: Fx.El, t: float) -> void:
+					var k: float = 1.0 - pow(1.0 - clampf(t / 0.13, 0.0, 1.0), 2.0)
+					var fw := dir(y0)
+					var sd: Vector3 = dir(y0 + PI / 2) * float(s)
+					var hinge: Vector3 = P(h.position) + fw * 0.55 + sd * 1.05
+					var open: float = lerpf(1.45, 0.55, k)            # 0 = shut
+					var along: Vector3 = -sd * cos(open) + fw * sin(open)
+					x.n.position = hinge + along * 0.60
+					x.n.rotation = Vector3(0, atan2(-along.z, along.x), 0)})
+			f.card("hit", e.p + dir(y0) * 0.95 + Vector3(0, 0.7, 0), 2.6, 0.14, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "delay": 0.11})
+			f.sparks(e.p + dir(y0) * 0.9 + Vector3(0, 0.3, 0), "drop", 18, 0.6, e.c, {"speed": 4.0, "up": 3.6, "grav": -12.0, "yaw": y0, "cone": 1.1, "size": 1.3})
+			_dust(e.p + dir(y0) * 0.8, 1.2, 9, 0.28)
+			_line(e.p, e.r, e.side, 0.5)
+			_each_ally(e, 4.6, func(u) -> void:               # everybody gets a small one of his own
+				if u != h:
+					f.thing("gate", P(u.position), 1.0, {"how": "rise", "size": 0.72, "in": 0.12, "move": func(x: Fx.El, _t: float) -> void:
+						if is_instance_valid(u):
+							x.n.position = P(u.position) + dir(u.face) * 0.62
+							x.n.rotation = Vector3(0, -float(u.face) - PI / 2, 0)}))
+		"qhit":                              # a piece of the dam shoots up through the floor
+			var d := dir(e.yaw + PI / 2)
+			_gates(e.p - d * e.r * 0.86, e.p + d * e.r * 0.86, 0.62, {"wide": 1.0, "fold": 0.5})
+			for i in 3:
+				f.sparks(e.p + d * e.r * 0.6 * (i - 1) + Vector3(0, 0.3, 0), "drop", 13, 0.75, e.c, {"speed": 3.4, "up": 6.0, "grav": -13.0, "size": 1.4})
+			f.lane(Fx.L_WATER, e.p - d * e.r * 0.95, e.p + d * e.r * 0.95, 1.5, 0.55, e.c, {"grow": 0.08, "prio": -3})
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.0, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			_dust(e.p, e.r, 13, 0.32)
+			_line(e.p, e.r, e.side, 0.6)
+		"rhit":                              # four walls fall, and the lock between them fills
+			var q: float = e.r * 0.72
+			var ux := dir(0.0)
+			var uz := dir(PI / 2)
+			var P4 := [e.p - ux * q - uz * q, e.p + ux * q - uz * q, e.p + ux * q + uz * q, e.p - ux * q + uz * q]
+			for i in 4:
+				_gates(P4[i], P4[(i + 1) % 4], 1.25, {"how": "drop", "delay": 0.03 * i, "wide": 1.4, "low": -0.85 if i == 2 else 0.0 if i == 0 else -0.35})
+			f.lane(Fx.L_WATER, e.p - ux * q, e.p + ux * q, q * 2.0, 1.30, e.c, {"grow": 0.10, "prio": -3})
+			for i in 4:
+				f.sparks(P4[i].lerp(P4[(i + 1) % 4], 0.5) + Vector3(0, 0.2, 0), "drop", 13, 0.8, e.c, {"speed": 3.0, "up": 6.5, "grav": -13.0, "size": 1.5, "delay": 0.10})
+				_dust(P4[i], 0.8, 6, 0.30)
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 4.2, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.0})
+			_line(e.p, e.r, e.side, 1.1)
+			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 3.5, 6.0, 0.4)
+		_:
+			return false
+	return true
+
+func _breakwater_wait(h, z: Dictionary) -> Dictionary:         # a seam opens in the floor where the gates will come up
+	var c := pal("breakwater")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var d := dir(atan2(p.z - P(h.position).z, p.x - P(h.position).x) + PI / 2)
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.lane(Fx.L_WATER, p - d * r * 0.95, p + d * r * 0.95, 0.9, 1.0, c, {"held": true, "grow": float(z["dur"]), "prio": -3}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p, "drop", 13, 0.3, c, {"held": true, "loop": 1.0, "speed": 0.3, "up": 3.0, "grav": -9.0, "r0": r * 0.8, "size": 1.0})]}
+
+# ------------------------------------------------------------ 疾雨: rubber ducks
+func _downpour(e: Ev) -> bool:
+	var y := Vector3(0, 0.72, 0)
+	match e.s + e.ev:
+		"wdash":                             # one duck for every turn she rolls over
+			var L := e.a.distance_to(e.b)
+			for i in 5:
+				f.thing("duck", e.a.lerp(e.b, i / 5.0) + dir(e.yaw + PI / 2) * (0.22 if i % 2 == 0 else -0.22), 1.3 + 0.05 * i, {"size": 0.95, "delay": 0.035 * i * L / 3.2, "rot": PI / 2 - e.yaw + f.rng.randf_range(-0.7, 0.7), "in": 0.14, "out": 0.18})
+			f.sparks(e.a + Vector3(0, 0.3, 0), "drop", 13, 0.55, e.c, {"speed": 3.2, "up": 3.4, "grav": -11.0, "yaw": e.yaw + PI, "cone": 0.9, "size": 1.2})
+		"whit":                              # and one to every side
+			_ducks_out(e.p, e.r, 8, 0.85, 0.9)
+			f.sparks(e.p + y, "needle", 26, 0.26, e.c, {"speed": 9.0, "up": 0.3, "grav": 0.0, "drag": 1.0, "size": 1.4, "r0": 0.4, "ring": 1.0, "stagger": 0.12})
+			_spray(e.p, 1.0, e.c)
+			_line(e.p, e.r, e.side, 0.35)
+		"qcast":                             # two jets of water, ducks swept along
+			var m := e.a + dir(e.yaw) * 0.85 + y
+			f.stroke(m, m + dir(e.yaw) * 7.4, 1.15, 0.44, e.c, {"pic": "volley", "wipe": 0.42, "hold": 0.20, "e": 1.5, "body": 0.55, "main": true})
+			var off := range(7).map(func(_i): return Vector2(f.rng.randf_range(-0.55, 0.55), f.rng.randf()))
+			f.flock("duck", 7, 0.62, func(i: int, t: float) -> Transform3D:
+				var o: Vector2 = off[i]
+				var k: float = clampf((t - 0.022 * i) / 0.34, 0.0, 1.0)
+				var s: float = 0.001 if k <= 0.0 else 0.90 * (1.0 - smoothstep(0.50, 0.62, t))
+				var hop: float = 0.35 * absf(sin(k * 9.0 + o.y * 3.0)) * (1.0 - 0.5 * k)
+				return Transform3D(_basis(e.yaw, s) * Basis(Vector3.RIGHT, t * 14.0 + o.y * 6.0), m + dir(e.yaw) * 7.6 * k + dir(e.yaw + PI / 2) * o.x + Vector3(0, hop - 0.3 * k, 0)))
+			for i in 2:
+				f.card("hit", m + dir(e.yaw + PI / 2) * (0.24 if i == 0 else -0.24), 1.3, 0.10, e.c, {"from": 0.5, "grow": 0.03, "halo": 0.9, "delay": 0.05 * i})
+		"qhit":                              # it bounces off with a squeak
+			f.card("hit", e.p + y, 1.9, 0.14, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
+			var side := f.rng.randf_range(-0.8, 0.8)
+			f.thing("duck", e.p + y, 0.75, {"how": "", "size": 1.15, "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = e.p + dir(e.yaw + PI + side) * 1.7 * t + Vector3(0, maxf(0.02, 0.8 + 3.6 * t - 8.5 * t * t), 0)
+				x.n.rotation = Vector3(t * 11.0, -e.yaw, t * 7.0) if t < 0.52 else Vector3(0, -e.yaw, 0)
+				x.n.set_instance_shader_parameter("melt", smoothstep(0.60, 0.75, t))})
+			_spray(e.p, 0.9, e.c)
+		"rcast":
+			for i in 6:
+				f.ribbon(Fx.TRACER, e.a + Vector3(0.16 * (i % 2 * 2 - 1), 1.3, 0), e.a + Vector3((f.rng.randf() - 0.5) * 2.0, 7.0, (f.rng.randf() - 0.5) * 2.0), 0.16, 0.18, e.c, {"delay": 0.05 * i})
+		_:
+			return false
+	return true
+
+func _ducks_out(p: Vector3, r: float, n: int, size: float, sec: float) -> void:
+	var a0 := f.rng.randf() * TAU
+	f.flock("duck", n, sec, func(i: int, t: float) -> Transform3D:
+		var a: float = a0 + TAU * i / n
+		var k: float = 1.0 - pow(1.0 - clampf(t / (sec * 0.55), 0.0, 1.0), 2.0)
+		var s: float = size * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(sec * 0.82, sec, t))
+		return Transform3D(_basis(a, maxf(s, 0.001)) * Basis(Vector3.RIGHT, -0.3 * sin(k * PI * 2.0)), p + dir(a) * r * (0.25 + 0.68 * k) + Vector3(0, 0.55 * absf(sin(k * PI * 2.0)) * (1.0 - k), 0)))
+
+func _downpour_rain(h, z: Dictionary) -> Dictionary:           # it rains ducks. They fall, hop twice, and swim in what has gathered
+	var c := pal("downpour")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var N := 14
+	var CY := 2.0                          # every duck: fall, hop twice, swim a little, dive. Seven or eight are down at a time, or nobody would see the fight
+	var at := []
+	for i in N:
+		var a := i * 2.39996 + f.rng.randf() * 0.4
+		at.append([dir(a) * r * 0.92 * sqrt((i + 0.6) / N), 0.05 + CY * i / N, f.rng.randf() * TAU])
+	for i in N:                             # which place comes first is chance, the pace is even
+		var j := f.rng.randi_range(0, N - 1)
+		var q = at[i][0]
+		at[i][0] = at[j][0]
+		at[j][0] = q
+	var spot := func(i: int, n: int) -> Vector3:      # the next time it comes down somewhere else
+		var v: Vector3 = at[i][0]
+		return p + v.rotated(Vector3.UP, n * 2.1)
+	var fl := f.flock("duck", N, 1.0, func(i: int, t: float) -> Transform3D:
+		var u: float = t - float(at[i][1])
+		if u < 0.0:
+			return Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -5, 0))
+		var n := int(u / CY)
+		u = fmod(u, CY)
+		var hh: float = 6.5 * (1.0 - pow(u / 0.32, 2.0)) if u < 0.32 else 0.75 * sin((u - 0.32) / 0.34 * PI) if u < 0.66 else 0.25 * sin((u - 0.66) / 0.22 * PI) if u < 0.88 else 0.03 * sin(t * 4.0 + i)
+		var yw: float = float(at[i][2]) + (t * 0.5 if u > 0.88 else u * 5.0)
+		var big: float = lerpf(1.35, 1.0, smoothstep(0.32, 0.9, u)) * (1.0 - smoothstep(1.30, 1.50, u))
+		var where: Vector3 = spot.call(i, n)
+		return Transform3D(_basis(yw, maxf(big, 0.001)) * Basis(Vector3.RIGHT, 0.0 if u > 0.32 else 0.5), _beside(where, 0.95) + Vector3(0, maxf(hh, 0.0) + 0.02, 0)), {"held": true})
+	var done := {}
+	var els := [f.ground("rain", p, r, 1.0, c, {"held": true, "spin": 0.25, "from": 0.5, "grow": 0.20, "e": 0.85, "body": 0.35, "halo": 0.2, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.sparks(p + Vector3(0, 6.0, 0), "needle", 36, 0.42, c, {"held": true, "loop": 1.0, "speed": 0.05, "up": -14.0, "grav": 0.0, "drag": 0.0, "r0": r * 0.92, "size": 1.3})]
+	var s := {"z": z, "h": h, "acc": 0.0, "els": els, "things": [fl]}
+	s["tick"] = func(_d: float) -> void:
+		for i in N:
+			var n := int(floorf((fl.t - float(at[i][1]) - 0.32) / CY))
+			if n >= 0 and int(done.get(i, -1)) < n:
+				done[i] = n
+				f.lv = LV["field"]
+				f.sparks(_beside(spot.call(i, n), 0.95) + Vector3(0, 0.05, 0), "drop", 6, 0.45, c, {"speed": 2.0, "up": 3.4, "grav": -12.0, "size": 1.2})
+				f.lv = {}
+	return s
+
+# ------------------------------------------------------------ 重锚: the anchor and the chain
+func _links(line: Callable, sec: float, o := {}) -> Fx.El:
+	return f.string("link", 0.185, sec, line, {"twist": PI / 2, "fat": 1.15, "most": 48}.merged(o, true))
+
+func _anchor(e: Ev) -> bool:
+	match e.s + e.ev:
+		"wcast":
+			f.smoke(e.a, 6, 0.55, pal("_film"), {"spread": 0.8, "size": 0.6, "up": 0.25, "yaw": e.yaw + PI, "cone": 0.9})
+			f.cut(e.a + Vector3(0, 0.75, 0), e.yaw, 1.5, 2.6, 0.24, e.c, {"inner": 0.62, "e": 1.1, "body": 0.25, "rz": 0.2})
+		"qhit":                              # the anchor bites into the floor, the chains fly out tight to every side
+			var a0 := float(e.h.face)
+			var at := e.p + dir(a0) * 0.75
+			f.thing("anchor", at, 0.80, {"how": "drop", "in": 0.05, "from": 1.4, "out": 0.20, "deep": 1.6, "size": 1.05, "rot3": Vector3(0.16, -a0 + 0.5, 0.20), "move": func(x: Fx.El, _t: float) -> void: x.n.position = at + Vector3(0, -0.22, 0)})
+			for i in 7:
+				var a := a0 + TAU * (i + 0.5) / 7.0
+				_links(func(t: float) -> PackedVector3Array:
+					var k: float = 1.0 - pow(1.0 - clampf(t / 0.12, 0.0, 1.0), 2.0)
+					var b: float = smoothstep(0.50, 0.78, t)
+					var far: float = e.r * 0.97 * k * (1.0 - b)
+					var mid := e.p + dir(a) * far * 0.5 + Vector3(0, 0.10 + 0.35 * sin(clampf(t / 0.35, 0.0, 1.0) * PI), 0)
+					return PackedVector3Array([e.p + Vector3(0, 0.35, 0), mid, e.p + dir(a) * far + Vector3(0, 0.08, 0)]), 0.78, {"most": 18})
+			f.decal(Fx.CRACK, at, 1.1, 0.9, e.c, {"grow": 0.09, "y": 0.035, "prio": -4, "pw": 1.0})
+			f.card("hit", at + Vector3(0, 0.3, 0), 3.0, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			_dust(e.p, e.r, 18, 0.40)
+			f.sparks(e.p + Vector3(0, 0.2, 0), "stone", 18, 0.75, [pal("_film")[1], pal("_film")[2], pal("_film")[3], pal("_film")[3]], {"speed": 2.0 + e.r, "up": 6.0, "grav": -15.0, "lit": 1.0, "face": 0.0, "size": 1.1})
+			_line(e.p, e.r, e.side, 0.6)
+		"rhit":                              # the great anchor is down (it is drawn by _anchor_wait); a chain for everyone it caught
+			f.decal(Fx.CRACK, e.p, e.r * 0.50, 1.3, e.c, {"grow": 0.10, "y": 0.035, "prio": -4, "pw": 1.0})
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 4.6, 0.20, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "stone", 26, 0.9, [pal("_film")[1], pal("_film")[2], pal("_film")[3], pal("_film")[3]], {"speed": 5.0, "up": 8.0, "grav": -15.0, "lit": 1.0, "face": 0.0, "size": 1.5})
+			_dust(e.p, e.r * 0.9, 18, 0.42)
+			for u in _foes_in(e.h, e.p, e.r):
+				_bind(u, P(u.position), 1.35)
+				_links(func(_t: float) -> PackedVector3Array:
+					var q: Vector3 = P(u.position, 0.65) if is_instance_valid(u) else e.p
+					return PackedVector3Array([e.p + Vector3(0, 1.5, -1.15), (q + e.p) * 0.5 + Vector3(0, 0.75, 0), q]), 1.30, {"most": 30})
+			_line(e.p, e.r, e.side, 1.0)
+			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 3.5, 6.0, 0.4)
+		_:
+			return false
+	return true
+
+## the hook has caught somebody: two turns of chain round him, and back he comes
+func _caught(s: Dictionary) -> void:
+	var h = s["h"]
+	for u in vw.gm.heroes:
+		if u.team != h.team and not u.dead and (s["sh"]["hit"] as Dictionary).has(u):
+			f.lv = LV["change"]
+			f.card("hit", P(u.position, 0.8), 3.0, 0.17, pal("anchor"), {"from": 0.4, "grow": 0.05, "halo": 1.0})
+			_bind(u, P(u.position), 0.90)
+			_links(func(_t: float) -> PackedVector3Array:
+				var ok: bool = is_instance_valid(u) and is_instance_valid(h)
+				return PackedVector3Array([P(h.position, 0.75) if ok else Vector3.ZERO, P(u.position, 0.75) if ok else Vector3.ZERO]), 0.60, {"most": 60})
+			return
+
+## a chain wound round somebody
+func _bind(u, p: Vector3, sec: float, thing := "link") -> void:
+	if u == null:
+		return
+	var at := func() -> Vector3: return P(u.position) if is_instance_valid(u) else p
+	var line := func(t: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		var k: float = 1.0 - pow(1.0 - clampf(t / 0.14, 0.0, 1.0), 2.0)
+		var c0: Vector3 = at.call()
+		for i in int(30 * k) + 2:
+			var a: float = i / 31.0 * TAU * 2.0
+			out.append(c0 + dir(a + 0.6) * (0.56 + 0.9 * (1.0 - k)) + Vector3(0, 0.35 + 0.42 * i / 31.0, 0))
+		return out
+	if thing == "link":
+		_links(line, sec, {"most": 42})
+	else:
+		f.string(thing, 0.30, sec, line, {"most": 26, "shadow": false})
+
+func _anchor_wait(h, z: Dictionary) -> Dictionary:             # its shadow grows; a ring of chain draws tight round the place
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var dur: float = float(z["dur"])
+	var c := pal("anchor")
+	var s := {"z": z, "h": h, "els": [], "acc": 0.0, "tick": Callable()}
+	var ring := _links(func(t: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		var k: float = clampf(t / dur, 0.0, 1.0)
+		for i in 41:
+			out.append(p + dir(TAU * i / 40.0 - t * 1.6) * r * lerpf(0.96, 0.62, k * k) + Vector3(0, 0.08, 0))
+		return out, 1.0, {"held": true, "most": 100, "fat": 1.7})
+	var big := f.thing("anchor", p, 1.0, {"held": true, "how": "", "size": 2.0, "rot": 0.5, "move": func(x: Fx.El, _t: float) -> void:
+		var k: float = clampf(float(z["t"]) / dur, 0.0, 1.0)
+		x.n.position = p + Vector3(0, 10.0 * (1.0 - pow(k, 3.0)) - 0.4, -1.15)})   # a step behind the middle: the one it is meant for stays in sight
+	s["els"] = [f.decal(Fx.GLOW, p, r * 0.55, 1.0, [c[3], Color("0c0e18"), c[3], c[3]], {"held": true, "pw": 0.8, "prio": -4, "grow": dur}), _edge(p, r, vw.side_col(h.team))]
+	s["things"] = [ring]
+	s["end"] = func(ok: bool) -> void:
+		f.drop(big)
+		if ok:
+			f.thing("anchor", p, 1.45, {"how": "drop", "in": 0.001, "out": 0.40, "deep": 1.7, "size": 2.0, "rot3": Vector3(0.14, 0.5, 0.12), "move": func(x: Fx.El, _t: float) -> void: x.n.position = p + Vector3(0, -0.4, -1.15)})
+	return s
+
+# ------------------------------------------------------------ 烬星: stones that burn
 func _ember(e: Ev) -> bool:
 	match e.s + e.ev:
 		"wcast":
 			var at := e.a + dir(e.yaw) * 0.7 + Vector3(0, 0.8, 0)
-			f.card("hit", at, 2.4 + 1.8 * e.chg, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.0})
-			f.stroke(e.a + Vector3(0, 0.7, 0), e.a + Vector3(0, 0.7, 0) + dir(e.yaw) * (1.8 + 1.2 * e.chg), 0.9 + 0.6 * e.chg, 0.30, e.c, {"wipe": 0.25, "hold": 0.2, "e": 1.6, "body": 0.4})
+			f.card("hit", at, 2.0 + 1.5 * e.chg, 0.16, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 1.8})
 			f.smoke(e.a - dir(e.yaw) * 0.2, 6, 0.55, pal("_film"), {"spread": 0.8, "size": 0.6, "up": 0.3, "yaw": e.yaw + PI, "cone": 0.9})
 		"whit":
-			f.card("fire", e.p + Vector3(0, 0.8, 0), 1.7, 0.30, e.c, {"from": 0.4, "grow": 0.07, "spin": 5.0, "hold": 0.2, "e": 1.9, "a0": f.rng.randf() * TAU, "main": true})
-			f.card("hit", e.p + Vector3(0, 0.8, 0), 2.7, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0})
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 2.6, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "main": true})
+			_shatter(e.p + Vector3(0, 0.7, 0), 1.5, 6, 0.9, e.yaw, 1.3)
 			f.sparks(e.p + Vector3(0, 0.6, 0), "needle", 13, 0.55, e.c, {"speed": 4.6, "up": 3.2, "size": 1.1})
-		"qhit":
-			_blaze(e, 1.0)
-			f.card("flame", e.p + Vector3(0, 1.25, 0), 3.1, 0.55, e.c, {"from": 0.35, "grow": 0.09, "hold": 0.25, "e": 1.6, "body": 0.45})
-		"rhit":
-			_blaze(e, 1.6)
-			for i in 3:
-				var q := e.p + dir(TAU * i / 3.0 + 0.4) * e.r * 0.72
-				f.card("flame", q + Vector3(0, 0.9, 0), 2.2, 0.55, e.c, {"from": 0.3, "grow": 0.10, "hold": 0.2, "e": 1.15, "body": 0.30, "delay": 0.03 * i})
-			var m := f.prop("meteor", Pr.meteor, e.p + Vector3(0, 0.15, 0), 1.0, {"rot3": Vector3(0.4, 0.8, 0.3), "size": 0.9})
-			m.tick = func(x: Fx.El, _d: float) -> void: x.n.scale = Vector3.ONE * 0.9 * (1.0 - smoothstep(0.5, 1.0, x.t))
+		"qhit":                              # the small sun bursts: glowing pieces to the very edge
+			f.ground("fire", e.p, e.r, 0.55, e.c, {"from": 0.30, "grow": 0.09, "hold": 0.2, "spin": 1.6, "rot": f.rng.randf() * TAU, "e": 1.5, "body": 0.55, "main": true})
+			f.card("hit", e.p + Vector3(0, 0.7, 0), 4.0, 0.18, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.2})
+			_shatter(e.p + Vector3(0, 0.6, 0), e.r * 0.95, 13, 1.7, 0.0, PI)
+			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.0, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
+			f.smoke(e.p, 9, 0.75, pal("_film"), {"spread": e.r * 0.9, "hollow": 0.85, "size": 0.75, "up": 0.5, "dens": 0.45})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 18, 0.6, e.c, {"speed": 6.0, "up": 5.0, "size": 1.3})
+			_line(e.p, e.r, e.side, 0.5)
+			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.5, 4.5, 0.3)
+		"rhit":                              # it stays where it struck and goes on burning (_ember_burn)
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 5.4, 0.20, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.4, "main": true})
+			_shatter(e.p + Vector3(0, 0.5, 0), e.r * 0.98, 18, 2.1, 0.0, PI)
+			f.decal(Fx.CRACK, e.p, e.r * 0.60, 1.4, e.c, {"grow": 0.09, "y": 0.035, "prio": -4, "pw": 1.2})
+			f.smoke(e.p, 18, 0.95, pal("_film"), {"spread": e.r, "hollow": 0.8, "size": 0.95, "up": 0.6, "dens": 0.5})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 36, 0.8, e.c, {"speed": 8.0, "up": 7.0, "size": 1.5})
+			_line(e.p, e.r, e.side, 0.8)
+			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 5.0, 7.0, 0.45)
 		_:
 			return false
 	return true
 
-func _blaze(e: Ev, k: float) -> void:
-	f.ground("fire", e.p, e.r, 0.60 + 0.15 * k, e.c, {"from": 0.30, "grow": 0.10, "hold": 0.25, "spin": 1.6, "rot": f.rng.randf() * TAU, "e": 1.8 / sqrt(k), "body": 0.85 / k, "main": true})
-	f.decal(Fx.SCORCH, e.p, e.r * 0.92, 0.7 + 0.4 * k, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
-	f.card("hit", e.p + Vector3(0, 0.7, 0), minf(e.r * 2.0, 5.5), 0.18, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.2})
-	f.smoke(e.p, 13, 0.85, pal("_film"), {"spread": e.r * 0.95, "hollow": 0.85, "size": 0.80, "up": 0.55, "dens": 0.5})
-	f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 18, 0.7, e.c, {"speed": 3.0 + e.r * 1.2, "up": 5.4, "size": 1.3})
-	f.sparks(e.p + Vector3(0, 0.3, 0), "stone", 9, 0.8, [e.c[2], e.c[3], e.c[3], e.c[3]], {"speed": 1.5 + e.r, "up": 5.5, "lit": 1.0, "face": 0.0, "size": 0.9})
-	_line(e.p, e.r, e.side, 0.5 * k)
-	f.lamp(e.p + Vector3(0, 1.4, 0), e.c[1], 3.5 * k, 2.0 + e.r * 1.6, 0.35)
+## pieces of a burning stone: thrown out, they land inside r and glow for a moment
+func _shatter(p: Vector3, r: float, n: int, size: float, yaw: float, cone: float) -> void:
+	var w := range(n).map(func(i): return [yaw + (2.0 * (i + f.rng.randf()) / n - 1.0) * cone, f.rng.randf_range(0.45, 1.0), f.rng.randf_range(0.7, 1.25), f.rng.randf() * TAU])
+	var sec := 0.95
+	f.flock("chunk", n, sec, func(i: int, t: float) -> Transform3D:
+		var q: Array = w[i]
+		var k: float = clampf(t / 0.42, 0.0, 1.0)
+		var s: float = size * float(q[2]) * (1.0 - smoothstep(0.65, sec, t))
+		var hh: float = maxf(0.05, p.y * (1.0 - k) + 1.5 * float(q[2]) * sin(k * PI))
+		return Transform3D(Basis(Vector3(cos(q[3]), 0.4, sin(q[3])).normalized(), k * 9.0 + float(q[3])).scaled(Vector3.ONE * maxf(s, 0.001)), Vector3(p.x, hh, p.z) + dir(q[0]) * r * float(q[1]) * (1.0 - pow(1.0 - k, 1.6))))
 
-func _ember_wait(h, z: Dictionary) -> Dictionary:
+func _ember_wait(h, z: Dictionary) -> Dictionary:              # a stone is lifted, drawn together, white in the end
 	var c := pal("ember")
 	var p := P(z["pos"])
 	var r: float = float(z["r"]) * 0.01
-	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("fire", p, r, 1.0, c, {"held": true, "spin": 3.0, "from": 0.12, "grow": float(z["dur"]) * 1.1, "e": 1.1, "body": 0.5, "halo": 0.3, "main": true}),
-		_edge(p, r, vw.side_col(h.team)), f.sparks(p + Vector3(0, 0.2, 0), "needle", 18, 0.40, c, {"held": true, "loop": 1.0, "speed": -3.4, "up": 0.7, "grav": 0.0, "drag": 0.0, "r0": r, "ring": 1.0, "size": 1.1})]}
+	var dur: float = float(z["dur"])
+	var up := Vector3(0, 0.95, 0)
+	var core := f.thing("rock", p + up, 1.0, {"held": true, "how": "", "size": 1.0, "move": func(x: Fx.El, t: float) -> void:
+		var k: float = clampf(t / dur, 0.0, 1.0)
+		x.n.position = p + up * (0.7 + 0.5 * k)
+		x.n.rotation = Vector3(t * 7.0, t * 9.0, 0)
+		x.n.set_instance_shader_parameter("flash", smoothstep(0.35, 1.0, k))})
+	var bits := range(9).map(func(i): return [TAU * i / 9.0 + f.rng.randf() * 0.5, f.rng.randf_range(0.7, 1.0)])
+	var inw := f.flock("chunk", 9, 1.0, func(i: int, t: float) -> Transform3D:
+		var k: float = clampf(t / dur, 0.0, 1.0)
+		var a: float = float(bits[i][0]) + 3.0 * k
+		return Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3.ONE * maxf(0.001, 1.5 * (1.0 - 0.7 * k * k))), p + dir(a) * r * float(bits[i][1]) * (1.0 - k * k) + Vector3(0, 0.1 + 0.95 * k, 0)), {"held": true})
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "things": [core, inw], "els": [_edge(p, r, vw.side_col(h.team)),
+		f.sparks(p + Vector3(0, 0.5, 0), "needle", 18, 0.40, c, {"held": true, "loop": 1.0, "speed": -3.4, "up": 0.7, "grav": 0.0, "drag": 0.0, "r0": r, "ring": 1.0, "size": 1.1})]}
 
-# ============================================================ 潮歌: water. A whirlpool, a crown of splashes, one long wave
-func _tide(e: Ev) -> bool:
+func _ember_fall(h, z: Dictionary) -> Dictionary:              # the great one: seen from far above, its shadow and its light on the floor
+	var c := pal("ember")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var dur: float = float(z["dur"])
+	var from := Vector3(-4.6, 11.0, -3.0)
+	var tail := f.ribbon(Fx.TAIL, p, p, 2.2, 1.0, c, {"held": true})
+	var big := f.thing("rock", p + from, 1.0, {"held": true, "how": "", "size": 2.3, "move": func(x: Fx.El, t: float) -> void:
+		var k: float = clampf(float(z["t"]) / dur, 0.0, 1.0)
+		var q := p + from * (1.0 - k * k) + Vector3(0, 0.3, 0)
+		x.n.position = q
+		x.n.rotation = Vector3(t * 3.0, t * 2.2, 0)
+		f.span(tail, q + from.normalized() * 4.2, q)})
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "things": [big], "els": [tail, _edge(p, r, vw.side_col(h.team)), f.ground("fire", p, r, 1.0, c, {"held": true, "spin": 0.9, "from": 0.10, "grow": dur, "e": 0.8, "body": 0.35, "halo": 0.3, "main": true}),
+		f.decal(Fx.GLOW, p, r * 0.6, 1.0, [c[3], Color("1a0a10"), c[3], c[3]], {"held": true, "pw": 0.9, "prio": -4, "grow": dur})]}
+
+func _ember_burn(h, z: Dictionary) -> Dictionary:              # what is left of it, half buried in its crater, small flames where the pieces fell
+	var c := pal("ember")
+	var p := P(z["pos"])
+	var r: float = float(z["r"]) * 0.01
+	var back := p + Vector3(0, -0.02, -0.9)      # what is left of it stands behind, nobody disappears in it
+	var rock := f.thing("rock", p, 1.0, {"held": true, "how": "rise", "in": 0.02, "deep": 0.6, "size": 1.15, "rot3": Vector3(0.5, 0.8, 0.3), "move": func(x: Fx.El, _t: float) -> void: x.n.position = _beside(back, 1.25)})
+	var els := [f.ground("fire", p, r * 0.55, 1.0, c, {"held": true, "spin": 0.5, "from": 0.6, "grow": 0.25, "e": 1.05, "body": 0.5, "halo": 0.3, "main": true}), _edge(p, r, vw.side_col(h.team)),
+		f.decal(Fx.SCORCH, p, r * 0.95, 1.0, c, {"held": true, "prio": -4}), f.sparks(p, "needle", 18, 1.1, c, {"held": true, "loop": 1.0, "speed": 0.1, "up": 2.2, "grav": 0.0, "r0": r * 0.9, "size": 0.9})]
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.4
+		els.append(f.card("flame", p + dir(a) * r * 0.72 + Vector3(0, 0.38, 0), 1.0, 1.0, c, {"held": true, "from": 0.3, "grow": 0.2, "e": 1.1, "body": 0.45}))
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "things": [rock], "els": els}
+
+# ------------------------------------------------------------ 焰缆: rope on fire
+func _rope(line: Callable, sec: float, o := {}) -> Fx.El:
+	return f.string("rope", 0.30, sec, line, {"most": 40, "shadow": false}.merged(o, true))
+
+func _cinderline(e: Ev) -> bool:
+	var y := Vector3(0, 0.72, 0)
+	var fw := dir(e.yaw)
+	var sd := dir(e.yaw + PI / 2)
 	match e.s + e.ev:
-		"wcast":
-			if e.tgt != null and e.tgt != e.h:
-				f.stroke(e.a + Vector3(0, 1.1, 0) + dir(e.yaw) * 0.4, e.b + Vector3(0, 0.7, 0), 0.62, 0.45, e.c, {"wipe": 0.30, "hold": 0.35, "e": 1.4, "body": 0.45, "main": true})
-		"whit":
-			_heal_on(e.tgt, e.c, true)
-			var s := f.card("splash", e.p + Vector3(0, 0.95, 0), 2.5, 0.62, e.c, {"from": 0.35, "grow": 0.14, "hold": 0.30, "e": 1.5, "body": 0.6, "main": true})
-			var w := f.ground("swirl", e.p, 1.25, 0.95, e.c, {"spin": -3.2, "from": 0.3, "grow": 0.14, "hold": 0.4, "e": 1.3, "body": 0.6})
-			f.sparks(e.p + Vector3(0, 0.4, 0), "drop", 13, 0.75, e.c, {"speed": 2.2, "up": 5.0, "grav": -11.0, "size": 1.4})
-			if e.tgt != null:
-				_follow(s, e.tgt)
-				_follow(w, e.tgt)
-		"rhit":
-			f.ground("wave", e.p, e.r, 1.05, e.c, {"from": 0.08, "grow": 0.70, "hold": 0.40, "e": 1.35, "body": 0.5, "halo": 0.4, "main": true})
-			f.ground("swirl", e.p, e.r * 0.55, 1.2, e.c, {"spin": 1.6, "from": 0.2, "grow": 0.40, "hold": 0.3, "e": 1.1, "body": 0.45})
-			for i in 1:                    # the wave itself runs out to the edge
-				var wv := f.wall(1, e.p, e.r, 1.25 - 0.45 * i, 0.95, e.c, {"grow": 0.05, "delay": 0.12 * i, "al0": 0.75 - 0.3 * i})
-				var R := e.r
-				var hh := 1.25 - 0.45 * i
-				wv.tick = func(x: Fx.El, _d: float) -> void:
-					var q := R * lerpf(0.10, 1.0, Fx_ease(x.t / 0.62))
-					x.n.scale = Vector3(q, hh, q)
-					x.m.set_shader_parameter("rad", q)
-			_follow(f.card("splash", e.p + Vector3(0, 1.5, 0), 3.4, 0.70, e.c, {"from": 0.3, "grow": 0.16, "hold": 0.3, "e": 1.4, "body": 0.40, "prio": -1}), e.h)
-			f.sparks(e.p + Vector3(0, 0.3, 0), "drop", 36, 0.95, e.c, {"speed": 9.0, "up": 5.5, "grav": -11.0, "size": 1.7})
-			_each_ally(e, e.r, func(u) -> void: _heal_on(u, e.c, true))
-			_line(e.p, e.r, e.side, 0.9)
-			f.lamp(e.p + Vector3(0, 1.6, 0), e.c[1], 3.0, 8.0, 0.6)
+		"wcast":                             # the lash: a wave runs down the rope
+			var m := e.a + fw * 0.9 + y
+			f.card("hit", m, 1.7 + 1.3 * e.chg, 0.14, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": -e.yaw, "e": 1.8, "main": true})
+			_rope(func(t: float) -> PackedVector3Array:
+				var out := PackedVector3Array()
+				var k: float = 1.0 - pow(1.0 - clampf(t / 0.30, 0.0, 1.0), 1.5)
+				var back: float = smoothstep(0.38, 0.58, t)
+				var L: float = 8.4 * k
+				for i in 25:
+					var u: float = lerpf(back, 1.0, i / 24.0)
+					var w: float = 0.55 * (1.0 - 0.6 * k) * sin(u * 11.0 - t * 26.0) * smoothstep(0.0, 0.25, u)
+					out.append(m + fw * L * u + sd * w + Vector3(0, 0.25 * sin(u * 8.0 - t * 20.0) * (1.0 - k) - 0.25 * u, 0))
+				return out, 0.58, {"fat": 1.15 + 0.5 * e.chg, "most": 34})
+			f.smoke(e.a + fw * 0.8, 6, 0.5, pal("_film"), {"spread": 0.8, "size": 0.55, "up": 0.25, "yaw": e.yaw + PI, "cone": 0.6, "dens": 0.45})
+		"whit":                              # and what it catches stays tied
+			f.card("hit", e.p + y, 2.2, 0.15, e.c, {"from": 0.4, "grow": 0.04, "halo": 1.0, "a0": e.yaw})
+			_bind(e.tgt, e.p, 1.15, "rope")
+			f.sparks(e.p + y, "needle", 13, 0.5, e.c, {"speed": 5.0, "up": 2.8, "size": 1.1, "yaw": e.yaw, "cone": 1.2})
+		"qhit":                              # tight from post to post
+			_posts(e.p, e.r, e.yaw, 1.10, true)
+			f.card("hit", e.p + Vector3(0, 0.6, 0), 3.4, 0.17, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.0, "main": true})
+			for i in 4:
+				var a := e.yaw + PI / 4 + PI / 2 * i
+				f.card("flame", e.p + dir(a) * e.r * 0.45 + Vector3(0, 0.55, 0), 1.3, 0.75, e.c, {"from": 0.35, "grow": 0.10, "hold": 0.4, "e": 1.2, "body": 0.45, "delay": 0.02 * i})
+			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.1, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
+			f.sparks(e.p + Vector3(0, 0.3, 0), "needle", 18, 0.6, e.c, {"speed": 5.5, "up": 4.6, "size": 1.2})
+			_line(e.p, e.r, e.side, 1.0)
+			f.lamp(e.p + Vector3(0, 1.3, 0), e.c[1], 3.5, 4.5, 0.3)
+		"rcast":
+			f.card("hit", e.a + fw * 1.1 + y, 3.6, 0.18, e.c, {"from": 0.4, "grow": 0.05, "halo": 1.0, "e": 2.2, "main": true})
+			f.smoke(e.a - fw * 0.5, 13, 0.75, pal("_film"), {"spread": 1.6, "size": 0.85, "up": 0.35, "yaw": e.yaw + PI, "cone": 0.8, "dens": 0.5})
+			_dust(e.a, 1.4, 13, 0.32)
+		"rhit":                              # the hook stands in the floor behind him, the rope comes down in coils
+			var at := e.p + fw * 0.55
+			f.thing("pike", at, 1.15, {"how": "", "size": 2.3, "melt": true, "move": func(x: Fx.El, t: float) -> void:
+				x.n.position = at + Vector3(0, 1.15, 0) - fw * 0.45
+				x.n.rotation = (Basis(Vector3.UP, PI / 2 - e.yaw) * Basis(Vector3.RIGHT, 0.85 + 0.10 * exp(-6.0 * t) * sin(t * 40.0))).get_euler()})
+			_bind(e.tgt, e.p, 1.10, "rope")
+			var h = e.h
+			var a0 := e.a + y
+			_rope(func(t: float) -> PackedVector3Array:
+				var from: Vector3 = P(h.position, 0.72) if is_instance_valid(h) else a0
+				var out := PackedVector3Array()
+				var b: float = smoothstep(0.45, 0.80, t)
+				for i in 17:
+					var u: float = lerpf(b, 1.0, i / 16.0)
+					out.append(from.lerp(at + Vector3(0, 1.2, 0), u) + Vector3(0, -minf(0.9, 3.0 * t) * sin(u * PI), 0))
+				return out, 0.80, {"most": 40})
+			for i in 6:
+				var a := TAU * i / 6.0 + 0.3
+				f.card("flame", e.p + dir(a) * e.r * 0.70 + Vector3(0, 0.50, 0), 1.5, 0.70, e.c, {"from": 0.3, "grow": 0.10, "hold": 0.3, "e": 1.3, "body": 0.45, "delay": 0.015 * i})
+			f.card("hit", e.p + Vector3(0, 0.8, 0), 4.8, 0.20, e.c, {"from": 0.35, "grow": 0.05, "halo": 1.0, "e": 2.4, "main": true})
+			f.decal(Fx.SCORCH, e.p, e.r * 0.9, 1.2, e.c, {"grow": 0.10, "y": 0.035, "prio": -4})
+			f.smoke(e.p, 13, 0.85, pal("_film"), {"spread": e.r, "hollow": 0.85, "size": 0.85, "up": 0.5, "dens": 0.5})
+			f.sparks(e.p + Vector3(0, 0.4, 0), "needle", 26, 0.7, e.c, {"speed": 8.0, "up": 5.0, "size": 1.4})
+			_line(e.p, e.r, e.side, 0.6)
+			f.lamp(e.p + Vector3(0, 1.4, 0), e.c[1], 4.5, 6.0, 0.35)
 		_:
 			return false
 	return true
 
-func _tide_pool(h, z: Dictionary) -> Dictionary:
-	var c := pal("tide")
+## four hydrants and two ropes across
+func _posts(p: Vector3, r: float, yaw: float, sec: float, tight: bool) -> void:
+	for i in 4:
+		var a := yaw + PI / 4 + PI / 2 * i
+		f.thing("hydrant", p + dir(a) * r * 0.90, sec, {"how": "drop", "in": 0.001 if tight else 0.12, "from": 3.0, "out": 0.2, "deep": 1.0, "size": 0.95, "rot": -a + PI / 2})
+	for i in 2:
+		var d := dir(yaw + PI / 4 + PI / 2 * i) * r * 0.88
+		_rope(func(t: float) -> PackedVector3Array:
+			var out := PackedVector3Array()
+			var gone: float = smoothstep(sec - 0.25, sec, t)
+			for j in 17:
+				var u: float = j / 16.0
+				if absf(u - 0.5) * 2.0 < gone:
+					continue
+				out.append(p - d + d * 2.0 * u + Vector3(0, 0.50 + 0.10 * exp(-5.0 * t) * sin(u * PI) * sin(t * 45.0), 0))
+			return out, sec, {"fat": 1.25})
+
+func _cinderline_wait(h, z: Dictionary) -> Dictionary:         # he throws the posts, then the rope runs from one to the next
 	var p := P(z["pos"])
 	var r: float = float(z["r"]) * 0.01
-	f.card("splash", p + Vector3(0, 0.9, 0), 3.0, 0.50, c, {"from": 0.3, "grow": 0.12, "hold": 0.25, "e": 1.4, "body": 0.45})
-	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "els": [f.ground("swirl", p, r, 1.0, c, {"held": true, "spin": -2.4, "from": 0.25, "grow": 0.22, "e": 1.35, "body": 0.8, "halo": 0.35, "main": true}),
-		f.wall(1, p, r * 0.97, 0.34, 1.0, c, {"held": true, "al0": 0.55}), _edge(p, r, vw.side_col(h.team)),
-		f.sparks(p + Vector3(0, 0.15, 0), "drop", 18, 0.8, c, {"held": true, "loop": 1.0, "speed": -1.6, "up": 1.2, "grav": -1.5, "drag": 0.0, "r0": r * 0.95, "ring": 1.0, "swirl": -2.6, "size": 1.1})]}
+	var dur: float = float(z["dur"])
+	var a0 := P(h.position, 1.1)
+	var yaw := atan2(p.z - a0.z, p.x - a0.x)
+	var th := []
+	for i in 4:
+		var to := p + dir(yaw + PI / 4 + PI / 2 * i) * r * 0.90
+		th.append(f.thing("hydrant", a0, 1.0, {"held": true, "how": "", "size": 0.95, "move": func(x: Fx.El, t: float) -> void:
+			var k: float = clampf(t / (dur * 0.70), 0.0, 1.0)
+			x.n.position = a0.lerp(to, k) + Vector3(0, 9.0 * k * (1.0 - k), 0)
+			x.n.rotation = Vector3((1.0 - k) * 9.0, -(yaw + PI / 4 + PI / 2 * i) + PI / 2, 0)}))
+	for i in 2:
+		var d := dir(yaw + PI / 4 + PI / 2 * i) * r * 0.88
+		th.append(_rope(func(t: float) -> PackedVector3Array:
+			var k: float = clampf((t - dur * 0.70) / (dur * 0.30), 0.0, 1.0)
+			return PackedVector3Array([p - d + Vector3(0, 0.45, 0), p - d + d * 2.0 * maxf(k, 0.01) + Vector3(0, 0.45, 0)]) if k > 0.0 else PackedVector3Array([p, p]), 1.0, {"held": true}))
+	return {"z": z, "h": h, "tick": Callable(), "acc": 0.0, "things": th, "els": [_edge(p, r, vw.side_col(h.team))]}
+
