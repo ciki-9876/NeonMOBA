@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_sell()
 	_parts()
 	_space()
+	_packs()
 	_block()
 	_why()
 	_end()
@@ -89,11 +90,11 @@ func _parts() -> void:
 	check("and the numbers of two spells add up", near(float(gm.add_numbers(before, before)["by"]["atk"]), 2.0 * float(before["by"]["atk"])))
 
 func _space() -> void:
-	start()
+	start({"pace": preload("res://ui/gm_panel.gd").SPACE_OLD})
 	var hook: float = float(gm.heroes[3].sdef["q"]["range"])
 	var r0: float = gm.rounds.obj.radius()
-	check("without the trial the skills are the shared table", is_same(gm.heroes[0].sdef, DB.HEROES["aegis"]["skills"]))
-	start({"pace": Tune.SPACE})
+	check("the old space is still there for comparison: the shared table as it is", is_same(gm.heroes[0].sdef, DB.HEROES["aegis"]["skills"]) and near(C.ARENA_R, 1250.0))
+	start()
 	var e = gm.heroes[3]
 	check("arena", near(C.ARENA_R, 1500.0) and near(gm.home_pos(1).x, 1200.0) and near(gm.rounds.obj.radius(), r0 * 1.2))
 	check("walls", near(float(gm.terrain.circles[0][1]), 58.0 * 1.2, 0.01) and near(gm.terrain.rects[0].size.x, 720.0))
@@ -103,8 +104,37 @@ func _space() -> void:
 	check("dash", near(float(gm.heroes[0].sdef["w"]["effects"][0]["max"]), 600.0))
 	check("the text says so", str(e.kit.tip("q")).contains("875"))
 	check("the shared table is untouched", near(float(DB.HEROES["ember"]["skills"]["q"]["range"]), hook))
-	gm._clear_world()
-	check("and it is over with the match", near(C.ARENA_R, 1250.0) and Tune.reach == 1.0 and Tune.field == 1.0)
+
+func _packs() -> void:
+	start()
+	var R = gm.rounds
+	check("packs lie only on the maps with a circle", R.has_packs())
+	R.pack_t = 0.0
+	R._update_packs(0.02)
+	check("one pack comes, on the outer ground", R.packs.size() == 1 and (R.packs[0]["pos"] as Vector2).length() > R.obj.radius() * 1.5, str(R.packs))
+	for _i in 20:
+		R.pack_t = 0.0
+		R._update_packs(0.02)
+	check("never more than the limit", R.packs.size() == R.PACK_MAX, str(R.packs.size()))
+	var secs := {}
+	for p in R.packs:
+		secs[p["sec"]] = true
+	check("each in its own part of the ground", secs.size() == R.packs.size())
+	var h = gm.heroes[0]
+	h.hp = h.max_hp * 0.3
+	var before: float = h.hp
+	R._take_pack(h, {"pos": h.position, "kind": "heal", "t": 9.0, "sec": 0})
+	check("a red cross heals", h.hp > before, "%d -> %d" % [int(before), int(h.hp)])
+	h.mana = 0.0
+	R._take_pack(h, {"pos": h.position, "kind": "mana", "t": 9.0, "sec": 0})
+	check("a blue drop fills the mana", h.mana > 0.0, str(int(h.mana)))
+	# 买活: gold, count, 3 seconds
+	h.gold = 100
+	R.revive_free = false
+	check("without the gold there is no 买活", R.revive_block(h) != "", R.revive_block(h))
+	h.gold = 3000
+	h.revives_used = 1
+	check("the second one costs more", R.revive_cost(h) == R.REVIVE_COST + R.REVIVE_MORE and near(R.REVIVE_TIME, 3.0))
 
 func _block() -> void:
 	start({"pace": Tune.SPACE})

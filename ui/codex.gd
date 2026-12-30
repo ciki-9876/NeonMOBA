@@ -118,7 +118,7 @@ func _pick_hero(hid: String) -> void:
 	info.add_child(nm)
 	info.add_child(Kit.label("%s · %s" % [HeroesDB.ROLE_NAMES[role], str(def.get("title", ""))], "LabelBody"))
 	var melee: bool = bool(def.get("melee", false))
-	info.add_child(Kit.label("%s · 攻击距离 %d · 视野 %d" % ["近战" if melee else "远程", int(float(def.get("range", 0))), int(float(def.get("vision", 0)))], "LabelHint"))
+	info.add_child(Kit.label("%s · 攻击距离 %d · 视野 %d" % ["近战" if melee else "远程", int(float(def.get("range", 0))), int(float(def.get("vision", 0)) * preload("res://game/tuning.gd").field)], "LabelHint"))
 	_detail.add_child(text(str(def.get("blurb", "")), "LabelBody"))
 	var combo: String = str(def.get("combo", ""))
 	if combo != "":

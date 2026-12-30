@@ -183,6 +183,29 @@ func _run() -> void:
 		await _shot("deny_stun")
 		p.stun = 0.0
 		p.cds["q"] = 0.0
+	if want.call("packs"):
+		gm.rounds.packs = []
+		var k := 0
+		for kind in ["heal", "mana", "might", "haste", "guard"]:
+			gm.rounds.packs.append({"pos": p.position + Vector2(-420 + 210 * k, 260), "kind": kind, "t": 5.0, "sec": k})
+			k += 1
+		await _wait(0.6)
+		await _shot("packs")
+	if want.call("back"):
+		for c in [["ok", 2600], ["poor", 180], ["go", 2600]]:
+			p.gold = c[1]
+			p.hp = 1.0
+			gm.damage(gm.heroes[4], p, 900.0, "skill")
+			await _wait(1.0)
+			if c[0] == "go":
+				gm.rounds.request_revive(p)
+				await _wait(1.0)
+			await _shot("back_" + c[0])
+			p.revive_wait = true
+			gm.rounds.request_revive(p)
+			p.gold = 9000
+			gm.rounds.request_revive(p)
+			await _wait(3.6)
 	if want.call("num"):
 		gm.damage(p, gm.heroes[3], 140.0, "skill")
 		gm.damage(gm.heroes[4], p, 90.0, "skill")

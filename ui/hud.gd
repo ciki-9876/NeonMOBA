@@ -679,7 +679,7 @@ func _draw_cards() -> void:
 		# team header above the cards: revives left
 		var hy: float = H - 12.0 - hs.size() * 58.0 - 18.0
 		var hx: float = x if tm == 0 else x + 236.0 - 160.0
-		bc_cards.draw_string(f, Vector2(hx, hy + 12), "%s · 复活 %d" % [_short(gm.team_names[tm]), int(gm.rounds.revives_left[tm])], HORIZONTAL_ALIGNMENT_LEFT if tm == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, side)
+		bc_cards.draw_string(f, Vector2(hx, hy + 12), "%s · 买活 %d" % [_short(gm.team_names[tm]), int(gm.rounds.revives_left[tm])], HORIZONTAL_ALIGNMENT_LEFT if tm == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 160, 12, side)
 
 ## camera strip (A5): director / follow / free and 1x / 2x
 func _build_cam_strip() -> void:
@@ -736,6 +736,8 @@ func _update_fx_ui(delta: float) -> void:
 	if p.has_buff("root"): buffs.append("被缠绕")
 	if p.has_buff("taunt"): buffs.append("被嘲讽")
 	if p.has_buff("banish"): buffs.append("星界庇护")
+	if p.has_buff("might"): buffs.append("强攻 %ds" % int(ceil(float(p.buffs["might"]["t"]))))
+	if p.has_buff("haste"): buffs.append("加速 %ds" % int(ceil(float(p.buffs["haste"]["t"]))))
 	if p.has_buff("dr"): buffs.append("减伤 %d%%" % int(p.buff_v("dr") * 100.0))
 	buff_lbl.text = "   ".join(PackedStringArray(buffs))
 	shp._update_ui_v3(delta)
@@ -803,9 +805,9 @@ func _update_board() -> void:
 			(" · 前面几节 " + "，".join(PackedStringArray(qs))) if not qs.is_empty() else ""]
 		txt += "[center][font_size=12][color=#c3bbe8]%s。每节结束双方各 +%d 金，落后的一方多 %d。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.QUARTER_PAY), int(gm.rounds.QUARTER_HELP)]
 	elif gm.rounds != null:
-		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 复活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
+		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 买活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
-		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；%s。回合内阵亡不会自动复活（全队共享复活次数）。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
+		txt += "[center][font_size=12][color=#c3bbe8]每回合开局有购买时间；%s。阵亡后可以买活：3 秒归队，第一次 %d 金，每次再加 %d，全队共享次数。赢一回合 +%d，输一回合 +%d 起，连败递增，输方可原价卖出一件装备。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.REVIVE_COST), int(gm.rounds.REVIVE_MORE), int(gm.rounds.WIN_PAY), int(gm.rounds.LOSS_PAY_BASE)]
 	for tm in 2:
 		var hc := "#62d2ff" if tm == 0 else "#ff6f7e"
 		txt += "\n[color=%s][b]%s  %d[/b][/color]\n" % [hc, str(gm.team_names[tm]), gm.team_kills[tm]]
@@ -968,7 +970,9 @@ func _update_rounds_hud(p) -> void:
 		if p.revive_t >= 0.0:
 			rv = "复活倒计时 %d 秒" % int(ceil(p.revive_t))
 		elif p.revive_wait and not gm.autopilot and int(r.revives_left[p.team]) > 0:
-			rv = "已阵亡 · 按 R 读秒复活（%d 秒，全队本局还剩 %d 次）· 按 X 放弃" % [int(r.REVIVE_TIME), int(r.revives_left[p.team])]
+			var why: String = r.revive_block(p)
+			var cost: int = int(r.revive_cost(p))
+			rv = "按 R 买活 · %s · %d 秒后归队（全队还剩 %d 次）   X 放弃" % ["免费" if cost == 0 else "%d 金" % cost, int(r.REVIVE_TIME), int(r.revives_left[p.team])] if why == "" else "已阵亡 · " + why
 		else:
 			rv = "阵亡 · 等待下一回合"
 	respawn_lbl.text = rv

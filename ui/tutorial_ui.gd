@@ -245,6 +245,7 @@ func _start_match(id: String) -> void:
 	lg.hd.center_lbl.text = ""
 	lg.hd.sub_lbl.text = ""
 	var seed: int = (lg.pick_seed + 17 * (DB.MATCHES.keys().find(id) + 1)) % 1000000
+	_match["setup"]["revive_free"] = true
 	lg.gm._start_rounds(_match["a"], _match["b"], 1, seed, _match["setup"])
 	lg.gm.tut_recommend = []
 	if str(m.get("steps", "")) == "rounds" and not (_match["a"] as Array).is_empty():

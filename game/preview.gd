@@ -17,6 +17,9 @@ static func _scan(h, effects: Array, chg: float, out: Dictionary) -> void:
 			if not out.has("len"):
 				out["len"] = h.kit.scaled(e.get("len", 900.0 if op == "shot" else 800.0), chg)
 				out["w"] = h.kit.scaled(e.get("w", 60.0 if op == "shot" else 80.0), chg)
+				if op == "shot":
+					out["first"] = float(e.get("speed", 900.0)) / 60.0        # a shot is looked at after its first step
+					out["one"] = not bool(e.get("pierce", false))
 		elif op == "dash":
 			out["max"] = h.kit.scaled(e.get("max", 0.0), chg)
 		elif on == "all_allies":
@@ -54,6 +57,8 @@ static func of(h, s: String, aim: Vector2, chg := 0.0) -> Dictionary:
 			if h.g.terrain != null:
 				o["b"] = h.g.terrain.sweep(h.position, o["b"], 1.0)
 			o["range"] = 0.0
+			o["first"] = minf(float(sc.get("first", 0.0)), ln)
+			o["splash"] = foe_r if bool(sc.get("one", false)) else 0.0        # what bursts where it stops
 		"dash", "blink":
 			o["kind"] = "dash"
 			var mx: float = float(sc.get("max", 0.0))
@@ -92,6 +97,10 @@ static func _hits(h, o: Dictionary, foe_r: float, ally_r: float, all_r: float) -
 	var g = h.g
 	if o["unit"] != null:
 		out.append(o["unit"])
+	var a0: Vector2 = o["a"]
+	if float(o.get("first", 0.0)) > 0.0:
+		a0 = a0.move_toward(o["b"], float(o["first"]))
+	var struck = null                 # the first one a shot that does not go through runs into
 	for u in g.heroes:
 		if u.dead:
 			continue
@@ -104,10 +113,16 @@ static func _hits(h, o: Dictionary, foe_r: float, ally_r: float, all_r: float) -
 		if not g.visible_to(u, h.team) or not u.targetable():
 			continue
 		if float(o["w"]) > 0.0 and not bool(o.get("body", false)):
-			var cp: Vector2 = Geometry2D.get_closest_point_to_segment(u.position, o["a"], o["b"])
+			var cp: Vector2 = Geometry2D.get_closest_point_to_segment(u.position, a0, o["b"])
 			if g.touches(u, cp, float(o["w"]) * 0.5):
 				out.append(u)
+				if struck == null or cp.distance_squared_to(a0) < struck.position.distance_squared_to(a0):
+					struck = u
 				continue
 		if foe_r > 0.0 and float(o["r"]) > 0.0 and (o["c"] as Vector2).distance_to(u.position) < foe_r + u.hit_r:
 			out.append(u)
+	if struck != null and float(o.get("splash", 0.0)) > 0.0:
+		for u in g.heroes:
+			if not u.dead and u.team != h.team and not (u in out) and u.targetable() and g.visible_to(u, h.team) and struck.position.distance_to(u.position) < float(o["splash"]) + u.hit_r:
+				out.append(u)
 	return out

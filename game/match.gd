@@ -126,7 +126,7 @@ func _clear_world() -> void:
 	bolts.clear()
 	team0.clear()
 	Tune.use_pace({})
-	C.ARENA_R = C.ARENA_BASE
+	C.ARENA_R = C.ARENA_BASE * Tune.field
 	player = null
 	rounds = null
 	hands = null
@@ -264,6 +264,7 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	rounds.to_win = int(setup.get("to_win", Rounds.ROUNDS_TO_WIN))
 	rounds.practice = bool(setup.get("practice", false))
 	rounds.foe_hp = float(setup.get("foe_hp", 1.0))
+	rounds.revive_free = bool(setup.get("revive_free", false))
 	rounds.start_map()
 	if bool(setup.get("orders", true)) and not rounds.practice:
 		orders = Orders.new()
@@ -776,6 +777,8 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		a *= def_mult(mr * (1.0 - float(spx.get("magic_pen", 0.0))) if mr > 0.0 else mr)
 	if kind != "burn":                          # burn is a share of damage that has been through all of this already
 		a *= tgt.dmg_taken_mult()
+	if src_hero and not kind in ["burn", "guard"]:
+		a *= 1.0 + src.buff_v("might")          # 场地道具 强攻
 	if src_hero and tgt.is_hero and src.team != tgt.team and rounds != null and not kind in ["burn", "guard"]:
 		a *= rounds.last_stand(src.team)       # D47: the outnumbered side hits harder and takes less
 	if src_hero and kind == "skill" and tgt.is_hero:
@@ -924,8 +927,21 @@ func _announce_revive(h) -> void:
 	var n: String = str(team_names[h.team]).trim_suffix("队")
 	if hd != null and hd.bc_watch:
 		hd.comment(Commentary.revive(n, hd.cname(h), int(rounds.revives_left[h.team])))
-	_feed("%s %s 开始读秒复活（%d 秒，全队剩余 %d 次）" % [n, ("你" if h.is_player and not autopilot else h.display_name()), int(rounds.REVIVE_TIME), int(rounds.revives_left[h.team])],
+	_feed("%s %s 买活（%d 秒后归队，全队剩余 %d 次）" % [n, ("你" if h.is_player and not autopilot else h.display_name()), int(rounds.REVIVE_TIME), int(rounds.revives_left[h.team])],
 		Color(0.6, 1.8, 1.2) if h.team == 0 else Color(1.8, 1.0, 0.6))
+
+## somebody has picked up a 场地道具 (game/rounds.gd)
+const PACK_COL := {"heal": Color("6ff0a0"), "mana": Color("5fa8ff"), "might": Color("ff6a5c"), "haste": Color("8ff4ff"), "guard": Color("d9d3ff")}
+func _announce_pack(h, p: Dictionary) -> void:
+	var c: Color = PACK_COL[p["kind"]]
+	var mine: bool = h.is_player and not autopilot
+	_burst(p["pos"], c, 16, 220.0)
+	_ring(p["pos"], 20.0, 130.0, 0.4, c, 6)
+	sfx("pickup", 1.0 if mine else 0.85, -3.0 if mine else -14.0)
+	var def: Dictionary = rounds.PACK_KINDS[p["kind"]]
+	_popup(h.position + Vector2(0, -50), str(def["name"]), "big" if mine else "gold", mine)
+	if mine:
+		toast("%s：%s" % [def["name"], def["text"]], TokW.T1, 2.5)
 
 ## the energy orb (game/rounds.gd): what = "spawn" | "taken" | "denied", tm = the side it is about
 func _announce_orb(what: String, tm: int, p: Vector2) -> void:

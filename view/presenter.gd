@@ -679,6 +679,11 @@ func _draw_minimap() -> void:
 			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
 		for rc in gm.terrain.rects:
 			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
+	if gm.rounds != null:
+		for p in gm.rounds.packs:                # 场地道具
+			var pp: Vector2 = c + (p["pos"] as Vector2) * k
+			m.draw_circle(pp, 5.5, Tok.a(Tok.BG0, 0.9))
+			m.draw_circle(pp, 4.0, MatchT.PACK_COL[p["kind"]])
 	# opponents out of sight: where they were last seen, fading (longer with the captain's 意识)
 	if not hd.bc_watch and gm.player != null:
 		var mem: float = float(gm.hands.memory) if gm.hands != null else 4.0
@@ -1117,6 +1122,9 @@ func _draw_throne2(o: Node2D, ob, tick: float) -> void:
 			o.draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), TokW.BG0, false, 4.0)
 
 func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
+	for p in gm.rounds.packs:
+		o.draw_circle(p["pos"], 26.0, Tok.a(MatchT.PACK_COL[p["kind"]], 0.9))
+		o.draw_arc(p["pos"], gm.rounds.PACK_R, 0, TAU, 40, MatchT.PACK_COL[p["kind"]], 3.0)
 	var r = gm.rounds
 	if not r.orb.is_empty():
 		var ok: float = clampf(float(r.orb["t"]) / r.ORB_WARN, 0.0, 1.0)

@@ -40,7 +40,7 @@ func _initialize() -> void:
 	root.add_child(gm)
 	fresh()
 	check("the map uses the cart", o.id == "cart")
-	check("the track is 450 each way", near(o.length, 450.0, 2.0), "%.1f" % o.length)
+	check("the track is 540 each way", near(o.length, 540.0, 2.0), "%.1f" % o.length)
 	check("the track is the same turned by 180°", o.point(200.0).distance_to(-o.point(-200.0)) < 0.01)
 	check("nobody can stand in the way: the track is free of walls", not range(-44, 45).any(func(i): return gm.terrain.blocked(o.point(i * 10.0), 60.0)))
 	put(0)
@@ -49,12 +49,12 @@ func _initialize() -> void:
 	run(0.6)
 	var s0: float = o.s
 	run(1.0)
-	check("one hero of the left team: +100 per second to the right", near(o.s - s0, 100.0, 3.0), "%.1f" % (o.s - s0))
+	check("one hero of the left team: +120 per second to the right", near(o.s - s0, 120.0, 3.0), "%.1f" % (o.s - s0))
 	put(1, Vector2(60, 150))
 	put(2, Vector2(-60, 150))
 	s0 = o.s
 	run(0.5)
-	check("three heroes: 130 per second", near(o.s - s0, 65.0, 3.0), "%.1f" % (o.s - s0))
+	check("three heroes: 156 per second", near(o.s - s0, 78.0, 3.0), "%.1f" % (o.s - s0))
 	put(3, Vector2(0, -150))
 	s0 = o.s
 	run(0.5)

@@ -55,7 +55,8 @@ var sticks: MultiMeshInstance3D
 var _built := false
 var arena_lights: Array = []
 var cam_pitch := 52.0
-const FAR := 1.10
+const Tune3 := preload("res://game/tuning.gd")
+const FAR: float = Tune3.SPACE["far"]
 static var far := FAR        # new look: how much more of the field the camera shows
 var cam_fov := 27.0
 var cam_scale := 1.0
@@ -1115,6 +1116,9 @@ func _draw_bars() -> void:
 		var o2 = gm.rounds.obj
 		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
 		_label(dd + Vector2(-60, 0), "空投" if o2.drop_landed() else "空投 %d" % int(ceil(o2.DROP_FALL - float(o2.drop["t"]))), 120, 15, Color("ffe08a"))
+	for q in gm.rounds.packs:
+		var pd: Vector2 = to_screen(q["pos"], 0.0) + Vector2(0, 40)
+		_label(pd + Vector2(-60, 0), str(gm.rounds.PACK_KINDS[q["kind"]]["name"]), 120, 13, (MatchT.PACK_COL[q["kind"]] as Color).lightened(0.35))
 	for q in mem_say:
 		var ms: Vector2 = to_screen(q[0], 0.1)
 		_label(ms + Vector2(-90, 6), str(q[1]), 180, 18, TokW.MEMORY)
@@ -1258,6 +1262,7 @@ func _match_nodes() -> void:
 		q.scale = Vector3(r, 1, r)
 		cur3.add_child(q)
 		spawn_q.append(q)
+	pack_nodes = []
 	orb_node = Node3D.new()
 	cur3.add_child(orb_node)
 	K.part(orb_node, K.ell(Vector3(0.30, 0.30, 0.30), 20, 14), K.glow(Color("ffe08a"), 1.8), Vector3(0, 0.75, 0))
@@ -1445,7 +1450,80 @@ func memory_broke(h) -> void:
 	fsk.generic_burst(h.position, 18, 320.0, 0.6, TokW.MEMORY)
 	_popup(h.position + Vector2(0, -20), "变了", "memory", true)
 
+## 场地道具: a sign of its own shape over a ring in its colour, so it is told apart without reading
+var pack_nodes: Array = []       # [{"pack", "n", "sign", "ring"}]
+func _pack_node(p: Dictionary) -> Dictionary:
+	var kind: String = str(p["kind"])
+	var c: Color = MatchT.PACK_COL[kind]
+	var n := Node3D.new()
+	cur3.add_child(n)
+	n.position = p3(p["pos"])
+	var q := MeshInstance3D.new()
+	q.mesh = _quad(2.0)
+	var m := _area_mat(0, c, gm.rounds.PACK_R * U)
+	m.set_shader_parameter("boost", 1.2)
+	q.material_override = m
+	q.position.y = 0.045
+	q.scale = Vector3.ONE * gm.rounds.PACK_R * U
+	n.add_child(q)
+	var sg := Node3D.new()
+	sg.position.y = 0.85
+	n.add_child(sg)
+	var body := K.mat(c.darkened(0.15), {"rim": 0.6, "gloss": 0.7, "emit": 0.45, "emit_col": c})
+	var white := K.glow(Color("ffffff"), 1.25)
+	var dark := K.mat(Color("26272d"), {"rim": 0.3, "gloss": 0.5})
+	match kind:
+		"heal":                                    # a case with a cross
+			K.part(sg, K.rbox(Vector3(0.62, 0.46, 0.34), 0.09), body)
+			K.part(sg, K.torus(0.12, 0.03, 16, 6, 0.0, PI), dark, Vector3(0, 0.23, 0), Vector3(-90, 0, 0))
+			for z in [0.18, -0.18]:
+				K.part(sg, K.rbox(Vector3(0.28, 0.09, 0.03), 0.02), white, Vector3(0, 0, z))
+				K.part(sg, K.rbox(Vector3(0.09, 0.28, 0.03), 0.02), white, Vector3(0, 0, z))
+		"mana":                                    # a flask
+			K.part(sg, K.lathe([Vector2(0.0, 0.44), Vector2(0.10, 0.44), Vector2(0.09, 0.20), Vector2(0.27, -0.08), Vector2(0.27, -0.24), Vector2(0.18, -0.31), Vector2(0.0, -0.31)], 20), body)
+			K.part(sg, K.lathe([Vector2(0.0, 0.58), Vector2(0.09, 0.56), Vector2(0.09, 0.42), Vector2(0.0, 0.42)], 14), dark)
+			K.part(sg, K.torus(0.275, 0.018, 28, 6), white, Vector3(0, -0.10, 0))
+		"might":                                   # two blades up
+			for x in [-1.0, 1.0]:
+				K.part(sg, K.plate([Vector2(0, 0.46), Vector2(0.11, 0.22), Vector2(0.07, -0.18), Vector2(-0.07, -0.18), Vector2(-0.11, 0.22)], 0.07, 0.02), body, Vector3(0.15 * x, 0, 0), Vector3(0, 0, -16 * x))
+				K.part(sg, K.rbox(Vector3(0.26, 0.06, 0.10), 0.02), dark, Vector3(0.10 * x, -0.20, 0), Vector3(0, 0, -16 * x))
+		"haste":                                   # three chevrons
+			for i in 3:
+				K.part(sg, K.plate([Vector2(0.0, 0.16), Vector2(0.28, -0.08), Vector2(0.28, -0.20), Vector2(0.0, 0.04), Vector2(-0.28, -0.20), Vector2(-0.28, -0.08)], 0.09, 0.02), body, Vector3(0, -0.20 + 0.22 * i, 0))
+		"guard":                                   # a shield
+			K.part(sg, K.plate([Vector2(0, 0.36), Vector2(0.30, 0.26), Vector2(0.27, -0.08), Vector2(0.0, -0.38), Vector2(-0.27, -0.08), Vector2(-0.30, 0.26)], 0.11, 0.03), body)
+			for z in [0.075, -0.075]:
+				K.part(sg, K.plate(K.star_poly(4, 0.15, 0.05), 0.02, 0.005), white, Vector3(0, 0.02, z))
+	var beam := K.part(n, K.lathe([Vector2(0.20, 3.2), Vector2(0.30, 0.0)], 18), K.add_glow(Color(c, 0.10), 1.0))
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return {"pack": p, "n": n, "sign": sg, "ring": m}
+
+func _sync_packs() -> void:
+	var keep := []
+	for e in pack_nodes:
+		if _index(gm.rounds.packs, e["pack"]) >= 0:
+			keep.append(e)
+		else:
+			(e["n"] as Node).queue_free()
+	pack_nodes = keep
+	for p in gm.rounds.packs:
+		var known := false
+		for e in pack_nodes:
+			known = known or is_same(e["pack"], p)
+		if not known:
+			pack_nodes.append(_pack_node(p))
+	for e in pack_nodes:
+		var k: float = clampf(float(e["pack"]["t"]) / gm.rounds.PACK_WARN, 0.0, 1.0)
+		var up: float = 1.0 - pow(1.0 - k, 3.0)
+		var sg: Node3D = e["sign"]
+		sg.scale = Vector3.ONE * maxf(0.001, up * 1.15)
+		sg.position.y = 0.85 + (1.0 - up) * 2.2 + sin(tt * 2.2) * 0.06
+		sg.rotation.y = tt * 1.5
+		(e["ring"] as ShaderMaterial).set_shader_parameter("k", k)
+		(e["ring"] as ShaderMaterial).set_shader_parameter("t", tt)
+
 func _sync_marks() -> void:
+	_sync_packs()
 	var r = gm.rounds
 	for q in spawn_q:
 		(q as Node3D).visible = r.phase == "buy"

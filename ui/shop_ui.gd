@@ -38,6 +38,7 @@ var shop_detail: RichTextLabel
 var shop_gold: Label
 var shop_who: Label
 var shop_why: Label
+var shop_keep: Label         # does what is left pay for a 买活?
 var fam_btns := {}           # family id -> button
 var plan_btns: Array = []
 var plan_buy: Button
@@ -234,8 +235,15 @@ func _build_shop() -> void:
 	shop_gold = hd._label(20, Tok.WARN, HORIZONTAL_ALIGNMENT_RIGHT)
 	shop_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(shop_gold)
+	var sub := HBoxContainer.new()
+	sub.add_theme_constant_override("separation", 12)
+	sv.add_child(sub)
 	shop_why = hd._label(12, Tok.T2)
-	sv.add_child(shop_why)
+	shop_why.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_why.clip_text = true
+	sub.add_child(shop_why)
+	shop_keep = hd._label(12, Tok.T2, HORIZONTAL_ALIGNMENT_RIGHT)
+	sub.add_child(shop_keep)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	sv.add_child(row)
@@ -351,6 +359,12 @@ func _refresh_shop() -> void:
 	if not shop_open or gm.player == null: return
 	var p := gm.player
 	shop_gold.text = "%d 金" % int(p.gold)
+	shop_keep.visible = gm.rounds != null and not gm.rounds.obj.scored and not gm.rounds.revive_free
+	if shop_keep.visible:
+		var cost: float = gm.rounds.revive_cost(p)
+		var left: int = int(gm.rounds.revives_left[p.team])
+		shop_keep.text = "买活次数用完" if left <= 0 else "买活要 %d 金 · %s" % [int(cost), "剩下的钱够" if p.gold >= cost else "剩下的钱不够"]
+		shop_keep.add_theme_color_override("font_color", Tok.WIN if left > 0 and p.gold >= cost else Tok.LOSE)
 	var plans: Array = Builds.plans(str(p.hid))
 	for i in plan_btns.size():
 		var b: Button = plan_btns[i]

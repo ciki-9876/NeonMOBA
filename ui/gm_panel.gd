@@ -406,8 +406,8 @@ const OPTS := [
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
 ]
-## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2): every knob goes into the match as setup["pace"] (game/tuning.gd). Only
-## matches started from this panel use them; the career and the free battle still play with the old numbers.
+## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2): every knob goes into the match as setup["pace"] (game/tuning.gd). The
+## first choice of every knob in SPACE_NEW is what every match uses; other values only count for matches started from here.
 const KNOBS := [
 	["field", "场地大小", [1.0, 1.1, 1.2, 1.3], ["原来", "+10%", "+20%", "+30%"]],
 	["reach", "技能距离", [1.0, 1.15, 1.25, 1.4], ["原来", "+15%", "+25%", "+40%"]],
@@ -456,7 +456,7 @@ func _knobs(parent: Control) -> void:
 	var pre := HBoxContainer.new()
 	pre.add_theme_constant_override("separation", Tok.SP_4)
 	parent.add_child(pre)
-	_add(pre, "全部用新的", func() -> void:
+	_add(pre, "全部用正式值", func() -> void:
 		_set_pace(SPACE_NEW)
 		refresh())
 	_add(pre, "全部用改动前的", func() -> void:
@@ -488,7 +488,7 @@ func _tab_match() -> void:
 		ob.item_selected.connect(func(i: int) -> void: opts[id] = i)
 		row.add_child(ob)
 	_add(v, "开打", _start_match, "", true, "ButtonPrimary")
-	v.add_child(_text("战斗空间（只对从这里开的对局生效，会记住你的选择；AI 和平衡还没有重调）", "LabelHint"))
+	v.add_child(_text("战斗空间（新数值已经是正式值；这里换档只影响从这里开的对局，会记住你的选择）", "LabelHint"))
 	_knobs(v)
 	var f := _section("常用")
 	for m in Maps.ORDER:
@@ -685,7 +685,7 @@ func _tab_live() -> void:
 		_add(f, "比分 %d : %d" % s, func() -> void:
 			r.score = s.duplicate()
 			refresh(), "", not r.practice)
-	f = _section("倒下和复活", "用来看读秒复活、能量球、人数劣势补偿。要在交战阶段。")
+	f = _section("倒下和复活", "用来看买活、能量球、人数劣势补偿。要在交战阶段。")
 	var me = gm.player
 	_add(f, "我倒下", _down.bind([me]), "", live and not me.dead)
 	_add(f, "一名队友倒下", func() -> void: _down(_up(me.team, me).slice(0, 1)), "", live and _up(me.team, me).size() > 0)
@@ -696,9 +696,9 @@ func _tab_live() -> void:
 			if h.dead:
 				r._revive(h)
 		close(), "", live)
-	_add(f, "复活次数补满", func() -> void:
+	_add(f, "买活次数补满", func() -> void:
 		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
-		say("双方复活次数都是 %d" % r.REVIVES_PER_MAP))
+		say("双方买活次数都是 %d" % r.REVIVES_PER_MAP))
 	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战：改总分。")
 	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
 		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)

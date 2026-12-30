@@ -57,7 +57,9 @@ func _initialize() -> void:
 	# a 60 thick wall between the shot and a hero who hugs it from behind
 	fresh("ember", "anchor", "core_pillars")
 	a = gm.heroes[3]
-	a.position = Vector2(0, -580 - a.radius - 1.0)
-	check("隔着墙不会被扩大的判定打到", not gm.touches(a, Vector2(0, -518), 45.0) and a.position.distance_to(Vector2(0, -518)) < 45.0 + a.hit_r)
+	var wall: Rect2 = gm.terrain.rects.filter(func(q): return q.position.y < 0.0 and absf(q.get_center().x) < 10.0)[0]
+	a.position = Vector2(0, wall.position.y - a.radius - 1.0)
+	var shot := Vector2(0, wall.end.y + 2.0)
+	check("隔着墙不会被扩大的判定打到", not gm.touches(a, shot, 60.0) and a.position.distance_to(shot) < 60.0 + a.hit_r)
 	print("RESULT %s" % ("OK" if fails == 0 else "FAIL %d" % fails))
 	quit(1 if fails > 0 else 0)

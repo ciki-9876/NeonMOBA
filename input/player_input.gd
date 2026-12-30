@@ -136,7 +136,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if gm.player != null and gm.player.dead and gm.rounds != null and gm.player.revive_wait and not gm.autopilot:
 			if k == KEY_R:
 				if not gm.rounds.request_revive(gm.player):
-					hd.toast("本局复活次数已用完", Color(1.0, 0.6, 0.6), 2.0)
+					hd.toast(gm.rounds.revive_block(gm.player), Color(1.0, 0.6, 0.6), 2.0)
+					vw.sfx("deny", 1.0, -3.0, 0.15)
 				return
 			if k == KEY_X:
 				gm.rounds.decline_revive(gm.player)

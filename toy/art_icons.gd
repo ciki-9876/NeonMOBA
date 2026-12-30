@@ -10,7 +10,8 @@ const N := 128
 const APPS := {
 	"app_cal": ["calendar", "ff6f7e", "c3bbe8", "ffd9b0"], "app_league": ["cup", "ffc24a", "8a5842", "4a6ae0"], "app_team": ["people", "ff9f43", "62d2ff", "3f9a78"],
 	"app_market": ["swap", "ffd76a", "f6f2ff", "9a4ad0"], "app_finance": ["coins", "ffc83a", "ffffff", "2f9a5a"], "app_web": ["globe", "4aa8ff", "7fe07a", "23366e"],
-	"app_chat": ["chat", "ffffff", "ff9f43", "2fa8e0"], "app_notes": ["notebook", "ff8f5e", "ffd76a", "f0c860"], "ui_start": ["spark", "ff9f43", "ffe9b0", "3a2f78"],
+	"app_chat": ["chat", "ffffff", "ff9f43", "2fa8e0"], "app_notes": ["notebook", "ff8f5e", "ffd76a", "f0c860"], "app_hire": ["horn", "f6f2ff", "62d2ff", "1f8f8a"], "app_live": ["mic", "ff6fb0", "f6f2ff", "8a2f5e"],
+	"app_hot": ["flame", "ff5a6e", "ffd0d8", "5a1f3a"], "app_album": ["photo", "62d2ff", "ffd76a", "2f4a9a"], "app_people": ["people", "d9b8ff", "62d2ff", "4a3a8a"], "ui_start": ["spark", "ff9f43", "ffe9b0", "3a2f78"],
 	"ui_bell": ["bell", "ffd76a", "ff8f5e", ""], "ui_home": ["home", "ff8f5e", "ffe9c8", "3a2f78"]}
 const ACTS := {"act_train": ["dumbbell", "ff9f43", "ffd76a"], "act_rest": ["bed", "6fc3a8", "ffd76a"], "act_scout": ["film", "4a9ae8", "ffd76a"], "act_stream": ["stream", "ff6fb0", "f6f2ff"],
 	"act_bond": ["bbq", "c8603a", "7fbf5a"], "act_match": ["swords", "ff6f7e", "62d2ff"], "act_weekend": ["palm", "6fe39a", "ffd76a"]}

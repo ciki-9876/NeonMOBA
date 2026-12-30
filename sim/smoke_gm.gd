@@ -115,7 +115,7 @@ func build_plan() -> void:
 		check("closing goes on", not main.gm.paused)
 		step(1.0)
 		check("live", main.gm.rounds.phase == "live")
-		for t in ["无敌", "技能无冷却", "+3000", "全员成装", "AI 托管", "AI 托管", "对手停手", "2.0 倍速", "复活次数补满"]:
+		for t in ["无敌", "技能无冷却", "+3000", "全员成装", "AI 托管", "AI 托管", "对手停手", "2.0 倍速", "买活次数补满"]:
 			g.open()
 			press(t)
 		check("speed", is_equal_approx(Engine.time_scale, 2.0))

@@ -40,7 +40,7 @@ static func round_end(w: String, reason: String, score: Array, to_win: int, n: i
 	return line
 
 static func revive(team: String, hero: String, left: int) -> String:
-	return "%s 的 %s 开始读秒复活，本局还剩 %d 次复活。" % [team, hero, left]
+	return "%s 的 %s 花钱买活，本图还能买活 %d 次。" % [team, hero, left]
 
 static func swap(team: String, in_name: String, out_name: String) -> String:
 	return "%s 换人：%s 上场，替下 %s。" % [team, in_name, out_name]

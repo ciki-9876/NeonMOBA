@@ -207,7 +207,7 @@ func update(d: float) -> void:
 	_update_retreat(hpf, foe_heroes, brain)
 	if retreating and not was_retreating:
 		_cover_end = -1.0
-	if not _stance in ["gather", "back", "core"] and (_try_orb() or _try_drop()):
+	if not _stance in ["gather", "back", "core"] and (_try_orb() or _try_drop() or _try_pack()):
 		return
 	if retreating:
 		if _try_support(foe_heroes, brain):
@@ -325,6 +325,26 @@ func _try_orb() -> bool:
 	target = null
 	_move(p)
 	return true
+
+## 场地道具: he takes what he needs when it lies close and nobody of his side is closer (a first rule of thumb)
+func _try_pack() -> bool:
+	if g.rounds == null or g.rounds.packs.is_empty() or h.casting():
+		return false
+	for p in g.rounds.packs:
+		var kind: String = str(p["kind"])
+		if kind == "heal" and h.hp > h.max_hp * 0.6 or kind == "mana" and h.mana > h.mana_max * 0.45:
+			continue
+		var d: float = h.position.distance_to(p["pos"])
+		if d > (620.0 if kind in ["heal", "mana"] else 380.0) or float(p["t"]) < 0.5:
+			continue
+		var closer := false
+		for u in g.heroes:
+			closer = closer or (u.team == h.team and u != h and not u.dead and u.position.distance_to(p["pos"]) < d)
+		if not closer:
+			target = null
+			_move(p["pos"])
+			return true
+	return false
 
 ## 乱战 (game/objectives/throne.gd): the supply crate. The closest one goes, in time for the landing; the side that is behind
 ## wants it more (what it finds inside is worth more), a side with nobody around the throne keeps everybody there
@@ -1130,8 +1150,10 @@ func _shop() -> void:
 			break
 
 func _buy_next() -> bool:
+	# from the third round on he keeps the money for a 买活 back (a first rule of thumb: the AI pass comes later)
+	var keep: float = g.rounds.revive_cost(h) if g.rounds.round_n >= 3 and not g.rounds.obj.scored and int(g.rounds.revives_left[h.team]) > 0 else 0.0
 	for id in Builds.steps(g, h, Builds.plan_of(h)["list"]):
-		var price: float = float(g.shop_price_for(h, id))
+		var price: float = float(g.shop_price_for(h, id)) + keep
 		if h.gold >= price:
 			return g.buy_for(h, id, false) == ""
 		if h.gold >= price * 0.6:

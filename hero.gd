@@ -96,6 +96,7 @@ var revive_ask_t := 0.0       # when the hero died (AI decision delay)
 var engage_t := 0.0           # when the current fight started for this hero (TTK statistics)
 ## round mode: a losing team may sell one item at full price during the next buy phase
 var refund_tokens := 0
+var revives_used := 0        # on this map: every 买活 costs more than the one before (rounds.gd)
 ## the player (选手) controlling this hero (game/profiles.gd); {} = none
 var profile := {}
 ## stat bonuses from runes / signature abilities (same keys as item stats)

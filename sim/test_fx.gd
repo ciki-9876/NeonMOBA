@@ -77,6 +77,8 @@ func _process(_d: float) -> bool:
 		if si == 0:
 			_start()
 		_calm()
+		if gm.rounds.obj.get("bar") != null:
+			gm.rounds.obj.bar = [0.0, 0.0]        # nobody wins the round while we look
 		main.vw._clear_fx()
 		main.vw.fsk.plain = 0
 	elif t == 3:

@@ -7,7 +7,7 @@ const PIX := 3.0
 
 
 const ARENA_BASE := 1250.0
-static var ARENA_R := 1250.0         # of the match that runs (game/tuning.gd field)
+static var ARENA_R := 1500.0         # of the match that runs (game/tuning.gd field)
 
 const TEAM_SIZE := 3
 

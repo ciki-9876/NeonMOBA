@@ -325,6 +325,13 @@ static func make(kind: String, a = "ff9a3c", b = "f4f0ff") -> Node3D:
 			for q in [[0.10, 0.42, 0.20], [0.42, 0.66, 0.26]]:
 				for w2 in [[Vector3(-1, 1, 0), Vector3(1, 1, 0)], [Vector3(1, 1, 0), Vector3(-1, -1, 0)], [Vector3(-1, -1, 0), Vector3(1, -1, 0)]]:
 					K.part(r, K.loft([Vector3(q[0], q[1], 0.2) + (w2[0] as Vector3) * float(q[2]) * 0.42, Vector3(q[0], q[1], 0.2) + (w2[1] as Vector3) * float(q[2]) * 0.42], [0.032, 0.032], 6, Vector3(0, 0, 1), 1), g("bfe6ff", 1.3))
+		"photo":
+			K.part(r, K.rbox(Vector3(1.36, 1.12, 0.14), 0.12), m("ffffff"), Vector3(0, 0, 0), Vector3(0, 0, 0.10))
+			var ph := K.pivot(r, Vector3(0, 0, 0.09), Vector3(0, 0, 0.10))
+			K.part(ph, K.rbox(Vector3(1.12, 0.84, 0.06), 0.06), m(a), Vector3(0, 0.04, 0))
+			K.part(ph, K.plate([Vector2(-0.50, -0.34), Vector2(0.18, -0.34), Vector2(-0.14, 0.16)], 0.06, 0.02), m("3fae7a"), Vector3(0, 0, 0.05))
+			K.part(ph, K.plate([Vector2(-0.12, -0.34), Vector2(0.52, -0.34), Vector2(0.24, 0.04)], 0.06, 0.02), m("6fe39a"), Vector3(0, 0, 0.07))
+			K.part(ph, K.ell(Vector3(0.12, 0.12, 0.06)), m(b), Vector3(0.30, 0.24, 0.06))
 		"film":
 			K.part(r, K.rbox(Vector3(1.30, 0.86, 0.14), 0.07), m("2a2547"), Vector3(0, 0.10, 0))
 			K.part(r, K.rbox(Vector3(1.16, 0.70, 0.05), 0.03), g(c(a).darkened(0.1), 1.0), Vector3(0, 0.10, 0.07))

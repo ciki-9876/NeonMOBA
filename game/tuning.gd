@@ -21,26 +21,28 @@ static func aim_scale(body: float, half: float) -> float:
 	return (hit_radius(body) + half) / (body + half)
 const MS_MULT := 0.708            # hero move speed: 0.88 × 0.7 × 1.15 (D63)
 const HERO_GAP := 1.275           # heroes keep this × the sum of their collision radii apart (0.85 until D63)
-## Trial factors for one match (setup "pace", from the GM panel and sim_cli --pace): 1.0 = the game as it is
+## Trial factors for one match (setup "pace", from the GM panel and sim_cli --pace): see SPACE
 static var ms_k := 1.0            # hero move speed
-static var gap_k := 1.0           # how far heroes keep from each other
-## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2). All 1.0 = the game until 2026-12-29. For now only the GM panel uses SPACE;
-## the career and the tutorial change over when the user has tried it and the balance has been worked out again.
-static var field := 1.0           # the arena: radius, spawns, walls, brush, objective circle, the distances the AI thinks in
-static var reach := 1.0           # how far skills go: cast range, length of a shot, dashes, blinks
-static var area := 1.0            # how wide skills are: radius, width
-static var atk_k := 1.0           # range of the basic attack
-static var block := 0.5           # who gives way when a hero walks into a standing opponent: 0.5 = both the same, 1 = only the one who walks
+static var gap_k := 1.3           # how far heroes keep from each other
+## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2): tried in the GM panel and accepted on 2026-12-29, since then the numbers of
+## every match. setup["pace"] (GM panel, sim_cli --pace) can still replace any of them for one match.
 const SPACE := {"field": 1.2, "reach": 1.25, "area": 1.25, "atk": 1.0, "gap": 1.3, "block": 0.85, "ms": 1.0, "far": 1.36}
+static var field: float = SPACE["field"]     # the arena: radius, spawns, walls, brush, objective circle, the distances the AI thinks in
+static var reach: float = SPACE["reach"]     # how far skills go: cast range, length of a shot, dashes, blinks
+static var area: float = SPACE["area"]       # how wide skills are: radius, width
+static var atk_k: float = SPACE["atk"]       # range of the basic attack
+static var block: float = SPACE["block"]     # who gives way when a hero walks into a standing opponent: 0.5 = both the same, 1 = only the one who walks
 
 static func use_pace(p: Dictionary) -> void:
-	ms_k = float(p.get("ms", 1.0))
-	gap_k = float(p.get("gap", 1.0))
-	field = float(p.get("field", 1.0))
-	reach = float(p.get("reach", 1.0))
-	area = float(p.get("area", 1.0))
-	atk_k = float(p.get("atk", 1.0))
-	block = float(p.get("block", 0.5))
+	var v := SPACE.duplicate()
+	v.merge(p, true)
+	ms_k = float(v["ms"])
+	gap_k = float(v["gap"])
+	field = float(v["field"])
+	reach = float(v["reach"])
+	area = float(v["area"])
+	atk_k = float(v["atk"])
+	block = float(v["block"])
 
 const REACH_KEYS := ["range", "dist", "len", "jump", "reach"]
 const AREA_KEYS := ["r", "radius", "width", "w"]

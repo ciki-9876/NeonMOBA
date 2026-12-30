@@ -7,7 +7,7 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 ##   live  (<= LIVE_MAX) the teams fight over the map's objective (game/objectives/, `obj`): winning it or wiping
 ##                       the enemy wins the round. From OVERTIME_AT it goes faster; at LIVE_MAX the side ahead wins.
 ##   post  (POST_TIME s) result banner, payouts, then the next round
-## Revives (2026-11-26): a hero killed in the live phase may start a REVIVE_TIME countdown and come back at its
+## 买活 (2026-11-26, for gold since 2026-12-29): a hero killed in the live phase may pay revive_cost(), and after REVIVE_TIME come back at its
 ## spawn with full hp / mana (cooldowns keep running, they are not refreshed). Each team has REVIVES_PER_MAP
 ## revives for the whole map; reviving is a choice (the player presses R, the AI decides in ai_wants_revive).
 ## A team with no hero standing (everyone dead or counting down) loses the round. New rounds revive for free.
@@ -47,7 +47,10 @@ const QUARTER_HELP := 300.0
 static func loss_pay(streak: int) -> float:
 	return LOSS_PAY_BASE + LOSS_PAY_STEP * float(maxi(streak, 1) - 1)
 const KILL_PAY := 150.0
-const REVIVE_TIME := 10.0
+const REVIVE_TIME := 3.0          # 2026-12-29: 10 -> 3, but it costs gold now (revive_cost)
+const REVIVE_COST := 500.0        # the first one of a hero on this map; every further one REVIVE_MORE more
+const REVIVE_MORE := 250.0
+var revive_free := false          # the tutorial matches
 const REVIVES_PER_MAP := 5
 const ASSIST_PAY := 50.0
 ## --- comeback rules; TUNE is a static var so sim/pv_combat.gd --set can sweep it
@@ -59,6 +62,28 @@ const ORB_R := 75.0
 var ready_now := false           # the player pressed 准备: the buy phase ends at once (every AI has already shopped)
 var orb := {}                    # {"pos", "team": the side it appeared for, "t": age}; {} = none
 var orb_lv := [0, 0]             # how many heroes down each side was when its last orb came: one orb at -1, one more at -2
+
+## --- 场地道具 (2026-12-29, 占领核心 only): something to run for near the edge while the round goes on. Every PACK_EVERY s one
+## appears, at most PACK_MAX lie there at once; both sides can take it. The ring is cut into PACK_SECTORS, the one that has waited
+## longest is next, left and right in turn, so nobody's half gets more.
+const PACK_FIRST := 8.0
+const PACK_EVERY := 12.0
+const PACK_MAX := 3
+const PACK_WARN := 1.5                    # seconds from the mark on the ground until it can be taken
+const PACK_R := 70.0
+const PACK_SECTORS := 12
+const PACK_KINDS := {
+	"heal": {"name": "补血包", "text": "回复 30% 生命"},
+	"mana": {"name": "补蓝瓶", "text": "回复 45% 法力"},
+	"might": {"name": "强攻", "text": "伤害 +20%，8 秒"},
+	"haste": {"name": "疾行", "text": "移速 +25%，8 秒"},
+	"guard": {"name": "坚守", "text": "受到的伤害 -20%，8 秒"},
+}
+const PACK_BUFFS := ["might", "haste", "guard"]
+var packs: Array = []                     # [{"pos", "kind", "t": age, "sec": sector}]
+var pack_t := 0.0                         # until the next one
+var pack_seen: Array = []                 # sector -> number of the pack that last lay there
+var pack_n := 0
 
 var g
 var phase := "buy"
@@ -116,6 +141,7 @@ func start_map() -> void:
 		h.gold = START_GOLD
 		h.refund_tokens = 0
 		h.fresh = {}
+		h.revives_used = 0
 	start_round()
 
 var _kills_at_start := [0, 0]
@@ -133,6 +159,8 @@ func start_round() -> void:
 	obj.round_start()
 	orb = {}
 	orb_lv = [0, 0]
+	packs = []
+	pack_t = PACK_FIRST
 	var idx := [0, 0]
 	g.bolts.clear()
 	for h in g.heroes:
@@ -181,6 +209,7 @@ func update(d: float) -> void:
 			else:
 				_update_revives(d)
 				_update_orb(d)
+				_update_packs(d)
 				obj.update(d)
 				_check_round_end()
 		"post":
@@ -372,6 +401,83 @@ func _update_orb(d: float) -> void:
 		_revive(back, p + (g.home_pos(who.team) - p).normalized() * 70.0, float(TUNE["orb_hp"]))
 	g._announce_orb("taken", who.team, p)
 
+# ------------------------------------------------------------ 场地道具
+func has_packs() -> bool:
+	return obj.id == "core" and not practice
+
+func _update_packs(d: float) -> void:
+	if not has_packs():
+		return
+	for p in packs:
+		p["t"] = float(p["t"]) + d
+	pack_t -= d
+	if pack_t <= 0.0:
+		if packs.size() < PACK_MAX:
+			_spawn_pack()
+			pack_t += PACK_EVERY
+		else:
+			pack_t = 1.0                  # the ground is full: look again soon
+	var keep := []
+	for p in packs:
+		var who = null
+		var bd := PACK_R
+		if float(p["t"]) >= PACK_WARN:
+			for h in g.heroes:
+				var dd: float = h.position.distance_to(p["pos"])
+				if not h.dead and dd < bd:
+					bd = dd
+					who = h
+		if who == null:
+			keep.append(p)
+		else:
+			_take_pack(who, p)
+	packs = keep
+
+## the sector that has waited longest on the side whose turn it is; never in front of a spawn
+func _spawn_pack() -> void:
+	if pack_seen.is_empty():
+		for i in PACK_SECTORS:
+			pack_seen.append(-1)
+	var right: bool = pack_n % 2 == 1
+	var best := []
+	var old := 1 << 30
+	for i in PACK_SECTORS:
+		var a: float = TAU * (float(i) + 0.5) / PACK_SECTORS
+		if absf(sin(a)) < 0.40 or (cos(a) > 0.0) != right:
+			continue
+		var busy := false
+		for p in packs:
+			busy = busy or int(p["sec"]) == i
+		if busy or int(pack_seen[i]) > old:
+			continue
+		if int(pack_seen[i]) < old:
+			old = int(pack_seen[i])
+			best = []
+		best.append(i)
+	if best.is_empty():
+		return
+	var sec: int = best[g.rng.randi() % best.size()]
+	var ang: float = TAU * (float(sec) + g.rng.randf_range(0.2, 0.8)) / PACK_SECTORS
+	var pos: Vector2 = Vector2.from_angle(ang) * g.C.ARENA_R * g.rng.randf_range(0.66, 0.86)
+	if g.terrain != null:
+		pos = g.terrain.push_out(pos, 70.0)
+	pos *= g.turn(g.first_side)          # the match turned by 180° has to see the same thing
+	# life and mana in turn, every third one is one of the three buffs
+	var kind: String = PACK_BUFFS[g.rng.randi() % 3] if pack_n % 3 == 2 else ["heal", "mana"][(pack_n - pack_n / 3) % 2]
+	pack_seen[sec] = pack_n
+	pack_n += 1
+	packs.append({"pos": pos, "kind": kind, "t": 0.0, "sec": sec})
+
+func _take_pack(h, p: Dictionary) -> void:
+	h.stat_add("packs")
+	match str(p["kind"]):
+		"heal": h.hp = minf(h.max_hp, h.hp + h.max_hp * 0.30)
+		"mana": h.mana = minf(h.mana_max, h.mana + h.mana_max * 0.45)
+		"might": h.add_buff("might", 8.0, 0.20)
+		"haste": h.add_buff("haste", 8.0, 0.25)
+		"guard": h.add_buff("dr", 8.0, 0.20)
+	g._announce_pack(h, p)
+
 ## damage factor of the side with fewer heroes standing (match.gd damage())
 func last_stand(src_team: int) -> float:
 	if phase != "live" or practice or obj.scored:
@@ -379,11 +485,25 @@ func last_stand(src_team: int) -> float:
 	var df: int = _alive(1 - src_team) - _alive(src_team)
 	return clampf(1.0 + float(TUNE["last"]) * float(df), 0.6, 1.4)
 
+## what coming back costs this hero now (paid from what he has in hand: gold kept in the shop)
+func revive_cost(h) -> float:
+	return 0.0 if revive_free else REVIVE_COST + REVIVE_MORE * float(h.revives_used)
+
+## why he cannot buy himself back, "" = he can
+func revive_block(h) -> String:
+	if int(revives_left[h.team]) <= 0:
+		return "本图的买活次数用完了"
+	if h.gold < revive_cost(h):
+		return "金币不够买活（要 %d，还差 %d）" % [int(revive_cost(h)), int(ceil(revive_cost(h) - h.gold))]
+	return ""
+
 ## the dead hero spends one of its team's revives and starts the countdown. Returns false if not possible.
 func request_revive(h) -> bool:
-	if obj.scored or phase != "live" or not h.dead or not h.revive_wait or int(revives_left[h.team]) <= 0:
+	if obj.scored or phase != "live" or not h.dead or not h.revive_wait or revive_block(h) != "":
 		return false
 	revives_left[h.team] -= 1
+	h.gold -= revive_cost(h)
+	h.revives_used += 1
 	h.revive_wait = false
 	h.revive_t = REVIVE_TIME
 	h.respawn_t = REVIVE_TIME
@@ -440,7 +560,7 @@ func _revive(h, at := Vector2.INF, frac := 1.0) -> void:
 func ai_wants_revive(h) -> bool:
 	var tm: int = h.team
 	var left: int = int(revives_left[tm])
-	if left <= 0 or _alive(tm) == 0:
+	if left <= 0 or _alive(tm) == 0 or revive_block(h) != "":
 		return false
 	var t_left := time_left()
 	if t_left < REVIVE_TIME + 6.0:
