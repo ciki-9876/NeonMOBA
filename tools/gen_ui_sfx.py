@@ -28,3 +28,7 @@ t = T(.62); n = len(t); save("lock", 1.1 * tone(t, 150, 52, 24) * env(t, .001, .
 t = T(.50); n = len(t); save("ban", .9 * noise(n, 1500, 7000) * np.clip(t / .035, 0, 1) ** 2 * np.exp(-np.maximum(t - .035, 0) / .030) + at(1.1 * tone(T(.42), 128, 40, 18) * env(T(.42), .001, .10), .05, n) + at(.4 * metal(T(.4), 311, .13) + .3 * metal(T(.4), 329, .13), .05, n), .78)
 t = T(.16); save("swap", noise(len(t), 700, 3000) * np.sin(np.pi * t / .16) ** 2 + .35 * tone(t, 240, 620, 9) * env(t, .02, .04), .30)
 t = T(1.25); n = len(t); save("slam", .6 * noise(n, 250, 2600) * np.clip(t / .30, 0, 1) ** 3 * np.exp(-np.maximum(t - .30, 0) / .03) + at(1.5 * tone(T(.9), 120, 34, 12) * env(T(.9), .001, .24) + .9 * noise(int(SR * .9), 200, 4000) * env(T(.9), .0005, .06), .30, n) + sum(at(metal(T(.9), f, .34) * .34, .30 + .01 * i, n) for i, f in enumerate((330, 494, 659, 988))), .88)
+# the player's own basic attack lands (match.gd own_hit): a dry knock with a bright edge, short enough for four hits a second
+def save_raw(name, x, peak): save("__t", x, peak); os.replace(f"{OUT}/ui___t.wav", f"{OUT}/{name}.wav")
+t = T(.13); n = len(t); save_raw("ahit_own", 1.0 * tone(t, 230, 92, 34) * env(t, .0008, .030) + .85 * noise(n, 1400, 6500) * env(t, .0004, .009) + .30 * metal(t, 1244, .035), .85)
+t = T(.22); n = len(t); save_raw("ahit_crit", 1.2 * tone(t, 200, 60, 26) * env(t, .0008, .050) + .9 * noise(n, 1200, 7000) * env(t, .0004, .013) + .42 * metal(t, 1480, .075) + .25 * metal(t, 2217, .06), .92)

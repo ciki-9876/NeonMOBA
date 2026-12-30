@@ -58,13 +58,13 @@ func pos() -> Vector2:
 	return point(s)
 
 func radius() -> float:
-	return R
+	return R * Tune.field
 
 func unlock_time() -> float:
 	return UNLOCK
 
 func _speed(n: int) -> float:
-	return float(SPEED[clampi(n, 1, SPEED.size()) - 1]) * speed_k * (2.0 if r.phase_t >= r.OVERTIME_AT else 1.0)
+	return float(SPEED[clampi(n, 1, SPEED.size()) - 1]) * Tune.field * speed_k * (2.0 if r.phase_t >= r.OVERTIME_AT else 1.0)
 
 func _dir(tm: int) -> float:
 	return 1.0 if tm == 0 else -1.0

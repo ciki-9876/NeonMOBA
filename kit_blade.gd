@@ -149,7 +149,7 @@ func _execute(u) -> void:
 	var extra: float = flat + (float(u.max_hp) - float(u.hp)) * h.sv("e", "pct") / 100.0
 	if not bool(u.is_hero):
 		extra = minf(extra, flat + 400.0)
-	g._popup(u.position + Vector2(-24, -float(u.radius) - 30.0), "处决!", "big")
+	g._popup(u.position + Vector2(-24, -float(u.radius) - 30.0), "处决!", "big", h.is_player or u.is_player)
 	g.damage(h, u, extra, "crit", "phys", Vector2.ZERO)
 	h.cds["w"] = maxf(0.0, float(h.cds["w"]) - float(h.sdef["e"]["wcdr"]))
 	if not g.skill_fx(h, "e", "execute", u.position):

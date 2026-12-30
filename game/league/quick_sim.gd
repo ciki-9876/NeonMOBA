@@ -77,6 +77,7 @@ static func play_map(a: Dictionary, b: Dictionary, map_id: String, rng: RandomNu
 				r["heal"] = float(r["heal"]) + float(HEAL_PER_ROUND.get(side["heroes"][i], 0.0)) * rng.randf_range(0.7, 1.3)
 		rounds.append({"winner": w, "reason": "全歼" if wipe else "占领核心"})
 	var win: int = 0 if score[0] > score[1] else 1
+	_taken(st, from)
 	return {"map": map_id, "score": score, "winner": win, "players": st, "rounds": rounds, "mode": "quick" if live_rounds == 0 else "mixed"}
 
 ## n deaths on `victims`, each credited to a killer (and assisters) of `killers`
@@ -109,3 +110,21 @@ static func _weighted(idx: Array, side: Dictionary, w: Dictionary, rng: RandomNu
 		if r <= 0.0:
 			return int(idx[k])
 	return int(idx[idx.size() - 1])
+
+## damage taken in the rounds that were not played: what the other side dealt in them, half of it on the tank. No random numbers
+const TAKEN := {"tank": 2.0, "carry": 1.0, "support": 1.0}
+static func _taken(st: Dictionary, from: Dictionary) -> void:
+	var had: Dictionary = from.get("players", {})
+	for side in 2:
+		var dealt := 0.0
+		var weight := 0.0
+		for pid in st:
+			var r: Dictionary = st[pid]
+			if int(r["side"]) != side:
+				dealt += float(r["dmg"]) - float((had.get(pid, {}) as Dictionary).get("dmg", 0.0))
+			elif HeroesDB.HEROES.has(str(r["hero"])):
+				weight += float(TAKEN[HeroesDB.HEROES[str(r["hero"])]["role"]])
+		for pid in st:
+			var r: Dictionary = st[pid]
+			if int(r["side"]) == side and HeroesDB.HEROES.has(str(r["hero"])):
+				r["taken"] = float(r.get("taken", 0.0)) + dealt * float(TAKEN[HeroesDB.HEROES[str(r["hero"])]["role"]]) / maxf(1.0, weight)

@@ -122,7 +122,7 @@ func _cast_blink(p: Vector2) -> void:
 			e.stun = maxf(float(e.stun), stun * h.cc_mult())
 			h.note_cc(e)
 			detonated += 1
-			g._popup(e.position + Vector2(0, -float(e.radius) - 16.0), "引爆!", "big")
+			g._popup(e.position + Vector2(0, -float(e.radius) - 16.0), "引爆!", "big", h.is_player or e.is_player)
 		g.damage(h, e, dmg, "skill", "magic", (e.position - dest).normalized() * 1.5)
 	if not g.skill_fx(h, "q", "nova", dest, r):
 		g._ring(dest, 20, r, 0.4, Color(2.4, 0.6, 2.2), 12)
@@ -187,7 +187,7 @@ func tick_world(d: float) -> void:
 				g._flash(Color(1.0, 0.5, 1.0, 0.25))
 				g.hitstop = 0.1
 			if charged_n >= 5:
-				g._popup(p + Vector2(0, -60), "奇点坍缩 ×%d" % charged_n, "big")
+				g._popup(p + Vector2(0, -60), "奇点坍缩 ×%d" % charged_n, "big", h.is_player)
 		else:
 			keep.append(s)
 	h.skill_now = ""

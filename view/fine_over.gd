@@ -26,10 +26,57 @@ func step(d: float) -> void:
 			hu = 0.0
 		chip[h] = c
 		hurt[h] = maxf(0.001, hu - d * 5.0) if hu > 0.0 else 0.0
+	deny_t += d
 	_spread(d)
 	for q in pops:
 		q["t"] = float(q["t"]) + d
 	pops = pops.filter(func(q): return float(q["t"]) < float(q["life"]))
+
+# ------------------------------------------------------------ why a skill did not go off
+var deny_t := 9.0
+var deny := {}                 # {"text", "kind": mana | cc | cd | other}
+func refuse(text: String, kind: String) -> void:
+	if deny.get("text", "") != text or deny_t > 0.25:       # holding the key down does not restart it every frame
+		deny_t = 0.0
+	deny = {"text": text, "kind": kind}
+
+const DENY_COL := {"mana": Color("5f9dff"), "cc": Color("ff5a6e"), "cd": Color("c9cbd4"), "other": Color("ff5a6e")}
+func _deny_pill(o: CanvasItem) -> void:
+	var life: float = 0.75 if deny.get("kind", "") == "cd" else 1.25
+	var p = vw.gm.player
+	if deny.is_empty() or deny_t > life or p == null or p.dead or not vw.hs.has(p):
+		return
+	var small: bool = deny["kind"] == "cd"
+	var fs: int = 16 if small else 22
+	var txt: String = deny["text"]
+	var w: float = Tok.pixel.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var icon: float = 0.0 if small else 30.0
+	var sz := Vector2(w + icon + 28.0, 26.0 if small else 38.0)
+	var u: float = clampf(deny_t / 0.12, 0.0, 1.0)
+	var al: float = clampf((life - deny_t) / 0.22, 0.0, 1.0)
+	var top: Vector2 = vw._bar_at(p, W) + Vector2(W * 0.5, -34.0)
+	top.x += sin(deny_t * 70.0) * 9.0 * maxf(0.0, 1.0 - deny_t / 0.28)
+	var c: Color = DENY_COL[deny["kind"]]
+	o.draw_set_transform(top, 0.0, Vector2.ONE * (1.0 + 0.45 * (1.0 - u)))
+	var r := Rect2(-sz * 0.5 - Vector2(0, sz.y * 0.5), sz)
+	o.draw_style_box(vw._sb(Color(c, snappedf(al, 0.05)), 12), r.grow(3.0))
+	o.draw_style_box(vw._sb(Color(0.05, 0.05, 0.07, snappedf(0.96 * al, 0.05)), 10), r)
+	var x: float = r.position.x + 14.0
+	if not small:
+		var ic := Vector2(x + 10.0, r.get_center().y)
+		if deny["kind"] == "mana":                     # an empty drop
+			var d := PackedVector2Array()
+			for i in 20:
+				var a: float = TAU * i / 20.0
+				d.append(ic + Vector2(sin(a) * 8.0 * pow(sin(a * 0.5), 1.0), -cos(a) * 11.0 + 1.0))
+			d.append(d[0])
+			o.draw_polyline(d, Color(c, al), 2.5, true)
+			o.draw_line(ic + Vector2(-10, 10), ic + Vector2(10, -10), Color(c, al), 2.5, true)
+		else:
+			o.draw_arc(ic, 10.0, 0, TAU, 28, Color(c, al), 3.0, true)
+			o.draw_line(ic + Vector2(-7, 7), ic + Vector2(7, -7), Color(c, al), 3.0, true)
+	o.draw_string(Tok.pixel, Vector2(x + icon, r.get_center().y + fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, al) if not small else Color(c, al))
+	o.draw_set_transform(Vector2.ZERO)
 
 ## the place a bar takes up, seen from its upper left corner
 func _box(h, at: Vector2) -> Rect2:
@@ -91,7 +138,8 @@ func _free(at: Vector2, size: float, w: float) -> float:
 			break
 	return minf(up, 90.0)
 
-func pop(pos: Vector2, text: String, style: String) -> void:
+## mine = it is about the player himself (what he deals, takes, heals); the others are half as large
+func pop(pos: Vector2, text: String, style: String, mine := true) -> void:
 	var col := Color.WHITE
 	var size := 21
 	match style:
@@ -99,28 +147,31 @@ func pop(pos: Vector2, text: String, style: String) -> void:
 		"skill", "skill_tank", "skill_carry", "skill_support": col = Color("ffe9a8"); size = 27
 		"crit": col = Color("ff5f78"); size = 32
 		"heal": col = Color("7dffb0"); size = 25
+		"hurt": col = Color("ff4d5e"); size = 26
 		"gold": col = Color("ffd84a"); size = 18
 		"memory": col = Tok.MEMORY; size = 26
-	var raw := text.trim_prefix("+").trim_suffix("!")
+	if not mine:
+		size = maxi(11, size / 2)
+	var raw := text.trim_prefix("+").trim_prefix("-").trim_suffix("!")
 	var key := ""
 	if raw.is_valid_int() and style != "gold":
-		key = "heal" if style == "heal" else "dmg"
+		key = ("heal" if style == "heal" else "hurt" if style == "hurt" else "dmg") + ("" if mine else "_")
 		for q in pops:                    # several hits on one hero within a moment are one number
 			if q["key"] == key and float(q["t"]) < 0.32 and (q["at"] as Vector2).distance_to(pos) < 60.0:
 				q["v"] = int(q["v"]) + int(raw)
-				q["text"] = ("+%d" if key == "heal" else "%d") % int(q["v"])
+				q["text"] = ("+%d" if style == "heal" else "-%d" if style == "hurt" else "%d") % int(q["v"])
 				q["t"] = minf(float(q["t"]), 0.05)
 				q["at"] = pos
 				if size > int(q["size"]):
 					q["size"] = size
 					q["col"] = col
-				q["size"] = mini(40, int(q["size"]) + 1)
+				q["size"] = mini(40 if mine else 20, int(q["size"]) + 1)
 				return
 	if key == "" and style == "big":           # a shout is not repeated on the same spot
 		for q in pops:
 			if q["text"] == text and float(q["t"]) < 0.9 and (q["at"] as Vector2).distance_to(pos) < 160.0:
 				return
-		size = 27
+		size = 27 if mine else 14
 	if pops.size() > 30:
 		pops.pop_front()
 	var side: float = vw.rng.randf_range(-1.0, 1.0)
@@ -128,6 +179,10 @@ func pop(pos: Vector2, text: String, style: String) -> void:
 		"life": 0.80 if key != "" else 1.0, "low": style == "heal"})
 
 func draw_pops(o: CanvasItem) -> void:
+	_draw_nums(o)
+	_deny_pill(o)               # over everything: it is the answer to a key just pressed
+
+func _draw_nums(o: CanvasItem) -> void:
 	for q in pops:
 		var t: float = q["t"]
 		var u: float = minf(t / 0.55, 1.0)

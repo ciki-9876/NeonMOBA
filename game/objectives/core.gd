@@ -9,15 +9,17 @@ const CAPTURE_TIME := 6.5        # seconds of uncontested presence to fill the b
 static var fill_time := CAPTURE_TIME      # sim/pv_combat.gd --set cap=..
 
 var bar := [0.0, 0.0]
+var who := -1                    # standing in it: 0 / 1, 2 = both, -1 = nobody (for the picture)
 
 func _init() -> void:
 	id = "core"
 
 func round_start() -> void:
 	bar = [0.0, 0.0]
+	who = -1
 
 func radius() -> float:
-	return R
+	return R * Tune.field
 
 func unlock_time() -> float:
 	return UNLOCK
@@ -33,6 +35,7 @@ func update(d: float) -> void:
 		if inside(h):
 			n[h.team] += 1
 			h.stat_add("core_time", d)
+	who = 2 if n[0] > 0 and n[1] > 0 else 0 if n[0] > 0 else 1 if n[1] > 0 else -1
 	for tm in 2:
 		if n[tm] > 0 and n[1 - tm] == 0:
 			bar[tm] = minf(1.0, bar[tm] + d / fill_time * (2.0 if r.phase_t >= r.OVERTIME_AT else 1.0))

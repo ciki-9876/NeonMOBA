@@ -38,6 +38,7 @@ var lg: LeagueUI
 var rwu: RewindUI             # ui/rewind_ui.gd (回合重来)
 var gmp                        # ui/gm_panel.gd (GM 测试台), null in a released build
 var dress                      # ui/fine/dress.gd: patterns, frames and brackets on every box (new look)
+var cards                      # ui/fine/skill_card.gd: what a skill does, for every skill icon
 var feel                       # ui/fine/feel.gd: how every button and page answers (new look)
 var acc := 0.0
 
@@ -121,6 +122,9 @@ func _ready() -> void:
 	hd._load_best()
 	dress = preload("res://ui/fine/dress.gd").new()
 	add_child(dress)
+	cards = preload("res://ui/fine/skill_card.gd").new()
+	cards.gm = gm
+	add_child(cards)
 	feel = preload("res://ui/fine/feel.gd").new()
 	feel.app = self
 	add_child(feel)

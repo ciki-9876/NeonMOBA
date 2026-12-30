@@ -267,7 +267,7 @@ func _build_shop() -> void:
 	shop_detail.custom_minimum_size = Vector2(624, 112)
 	right.add_child(shop_detail)
 	var hint := hd._label(12, Tok.T3)
-	hint.text = "商店打开时游戏暂停 · 点一格就买到那一级 · 每种装备只能带一件，选了一边就不能再走另一边 · 右键物品栏出售（返还 50%）"
+	hint.text = "商店打开时游戏暂停 · 点一格就买到那一级 · 每种装备只能带一件，选了一边就不能再走另一边 · 右键物品栏出售（这回合花的钱全额退，之前花的退 50%）"
 	sv.add_child(hint)
 
 func _fam_button(f: String) -> Button:
@@ -405,8 +405,8 @@ func _refresh_inv() -> void:
 		if i < gm.player.inv.size():
 			var id: String = gm.player.inv[i]
 			b.icon = gm.TEX.get("it_" + id)
-			var refund: bool = gm.rounds != null and gm.player.refund_tokens > 0
-			b.tooltip_text = _strip_bb(_item_text(id, false)) + "\n左键看它的升级路线，右键出售（返还 %d 金%s）" % [int(float(ItemsDB.DB[id]["cost"]) * (1.0 if refund else 0.5)), "，本回合原价" if refund else ""]
+			var back: float = gm.sell_value(gm.player, id)
+			b.tooltip_text = _strip_bb(_item_text(id, false)) + "\n左键看它的升级路线，右键出售（返还 %d 金%s）" % [int(back), "，原价" if back >= gm.item_worth(id) else ""]
 		else:
 			b.icon = null
 			b.tooltip_text = "空栏位"

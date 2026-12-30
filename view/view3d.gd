@@ -660,10 +660,13 @@ func _calm_mat() -> ShaderMaterial:
 
 func _sync_rig(h, s: Dictionary, d: float) -> void:
 	var rh: RigHero = s["rig"]
-	var vis: bool = not h.dead and _seen(h)
+	var over: bool = gm.state == C.S.END
+	var vis: bool = over or (not h.dead and _seen(h))
+	if over and rh.fin < 0.0:
+		rh.finale(h.team == int(gm.winner), 0.0)             # everybody turns to the camera
 	rh.sync(d, vis)
 	fst.sync(h, vis, tall(h) - 0.10)
-	var fade: float = 0.5 if vis and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
+	var fade: float = 0.5 if vis and not over and h.team == _viewer() and gm.terrain != null and gm.terrain.brush_at(h.position) >= 0 else 0.0
 	if absf(fade - float(s["fade"])) > 0.01:
 		s["fade"] = fade
 		rh.fade(fade)
@@ -950,7 +953,7 @@ func swing_fx(h, dir: Vector2, strong: bool) -> void:
 		super(h, dir, strong)
 		return
 	fsk.swing(h, dir, strong)
-	sfx("swing", rng.randf_range(0.9, 1.15) * (0.85 if strong else 1.0), -9.0, 0.04)
+	sfx("swing", rng.randf_range(0.9, 1.15) * (0.85 if strong else 1.0), -18.0, 0.04)
 
 ## what a skill looks like (view/fx/fx_skills.gd); the classic picture says false and gets its rings and bursts
 func skill_fx(h, s: String, ev: String, p: Vector2, r: float, o: Dictionary) -> bool:
@@ -994,12 +997,12 @@ func ghost(h, p: Vector2, col: Color) -> void:
 		return
 	fxl.flash(FxT.SOFT, p3(p, 0.75), 1.5, 0.35, [Color.WHITE, _norm(col), _norm(col), _norm(col)])
 
-func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter := 0.0) -> void:
+func _popup(pos: Vector2, text: String, style := "set", always := true, jitter := 0.0) -> void:
 	if not toy:
-		super(pos, text, style, _always, jitter)
+		super(pos, text, style, always, jitter)
 		return
 	if fover != null:
-		fover.pop(pos, text, style)
+		fover.pop(pos, text, style, always or hd.bc_watch or gm.autopilot)
 		return
 	var col := Color.WHITE
 	var size := 20
@@ -1012,9 +1015,12 @@ func _popup(pos: Vector2, text: String, style := "set", _always := true, jitter 
 		"crit": col = TokW.AMBER; size = 30
 		"heal": col = HEALC; size = 24
 		"gold": col = Color("ffd34f"); size = 18
+		"hurt": col = Color("ff6a78"); size = 22
 		"memory": col = TokW.MEMORY; size = 26
 	if pop.size() > 44:
 		pop.pop_front()
+	if not (always or hd.bc_watch or gm.autopilot):
+		size /= 2
 	pop.append({"p": p3(pos + Vector2(rng.randf_range(-1, 1) * maxf(jitter, 12.0), 0), 1.5), "t": 0.0, "text": text, "col": col, "size": size})
 
 # ============================================================ overlay: bars, names, numbers
@@ -1033,7 +1039,7 @@ const TALL := {"seer": 2.35, "frost": 1.95, "anchor": 2.0, "lumen": 2.0, "banner
 const INK := Color(0.08, 0.05, 0.18, 0.94)
 
 func _draw_bars() -> void:
-	if not toy or not _built or (gm.state != C.S.PLAY and gm.state != C.S.END):
+	if not toy or not _built or gm.state != C.S.PLAY:
 		return
 	var w := 76.0
 	for h in gm.heroes:
@@ -1103,6 +1109,8 @@ func _draw_bars() -> void:
 	if not gm.rounds.orb.is_empty():
 		var od: Vector2 = cam3.unproject_position(p3(gm.rounds.orb["pos"], 1.75)) / _s2()
 		_label(od + Vector2(-60, 0), (hd._short(gm.team_names[int(gm.rounds.orb["team"])]) + "的能量球") if hd.bc_watch else "救援能量球" if int(gm.rounds.orb["team"]) == _viewer() else "对手的能量球", 120, 13, Color("ffe08a"))
+	if gm.rounds.obj.id == "core" and gm.rounds.phase == "live" and gm.rounds.obj.is_open():
+		_core_share()
 	if gm.rounds.obj.id == "throne" and not gm.rounds.obj.drop.is_empty():
 		var o2 = gm.rounds.obj
 		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
@@ -1118,6 +1126,31 @@ func _draw_bars() -> void:
 		var sz: int = int(q["size"])
 		bars.draw_string_outline(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, 7, Color(0.05, 0.03, 0.13, al))
 		bars.draw_string(Tok.pixel, pp + Vector2(-60, 0), str(q["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, sz, Color(q["col"], al))
+
+## how much of the core each side has, written under the near rim of the circle, where the fewest bars are
+func _core_share() -> void:
+	var o = gm.rounds.obj
+	var at: Vector2 = to_screen(o.pos() + Vector2(0, o.radius()), 0.0) + Vector2(0, 30)
+	var a: float = o.progress(_viewer())
+	var b: float = o.progress(1 - _viewer())
+	var who: int = int(o.who)
+	var up: float = 1.0 + 0.10 * absf(sin(tt * 5.0)) if who in [0, 1] else 1.0
+	var parts: Array = []
+	if a > 0.005:
+		parts.append(["%d%%" % int(a * 100.0), ALLY, 30 if a >= b else 20, who == _viewer()])
+	if b > 0.005:
+		parts.append(["%d%%" % int(b * 100.0), FOE, 30 if b > a else 20, who == 1 - _viewer()])
+	if who == 2:
+		parts.append(["争夺中", TokW.WARN, 20, false])
+	var w := 0.0
+	for q in parts:
+		w += Tok.pixel.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x + 14.0
+	var x: float = at.x - (w - 14.0) * 0.5
+	for q in parts:
+		var sz: int = int(q[2] * (up if q[3] else 1.0))
+		bars.draw_string_outline(Tok.pixel, Vector2(x, at.y), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 8, Color(0.04, 0.04, 0.06, 0.95))
+		bars.draw_string(Tok.pixel, Vector2(x, at.y), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, (q[1] as Color).lightened(0.25))
+		x += Tok.pixel.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x + 14.0
 
 ## top left corner of a hero's health bar on the canvas; in the new look it has made room for the bars below it (fine_over.gd)
 func _bar_at(h, w: float) -> Vector2:
@@ -1491,6 +1524,9 @@ func frame(delta: float) -> void:
 		core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))
 		core_mat.set_shader_parameter("k2", r.obj.progress(1 - _viewer()))
 		core_mat.set_shader_parameter("boost", 1.6 if r.obj.is_open() else 0.7)
+		core_mat.set_shader_parameter("solid", 1.0)
+		var in_it: int = int(r.obj.who) if r.obj.is_open() else -1
+		core_mat.set_shader_parameter("busy", float(in_it) if in_it in [-1, 2] else (0.0 if in_it == _viewer() else 1.0))
 		core_beam.visible = r.obj.is_open()
 		(core_node.get_node("crystal") as Node3D).rotation.y = tt * 0.9
 		(core_node.get_node("crystal") as Node3D).position.y = 1.55 + sin(tt * 1.7) * 0.07

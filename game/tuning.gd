@@ -24,5 +24,63 @@ const HERO_GAP := 1.275           # heroes keep this × the sum of their collisi
 ## Trial factors for one match (setup "pace", from the GM panel and sim_cli --pace): 1.0 = the game as it is
 static var ms_k := 1.0            # hero move speed
 static var gap_k := 1.0           # how far heroes keep from each other
+## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2). All 1.0 = the game until 2026-12-29. For now only the GM panel uses SPACE;
+## the career and the tutorial change over when the user has tried it and the balance has been worked out again.
+static var field := 1.0           # the arena: radius, spawns, walls, brush, objective circle, the distances the AI thinks in
+static var reach := 1.0           # how far skills go: cast range, length of a shot, dashes, blinks
+static var area := 1.0            # how wide skills are: radius, width
+static var atk_k := 1.0           # range of the basic attack
+static var block := 0.5           # who gives way when a hero walks into a standing opponent: 0.5 = both the same, 1 = only the one who walks
+const SPACE := {"field": 1.2, "reach": 1.25, "area": 1.25, "atk": 1.0, "gap": 1.3, "block": 0.85, "ms": 1.0, "far": 1.36}
+
+static func use_pace(p: Dictionary) -> void:
+	ms_k = float(p.get("ms", 1.0))
+	gap_k = float(p.get("gap", 1.0))
+	field = float(p.get("field", 1.0))
+	reach = float(p.get("reach", 1.0))
+	area = float(p.get("area", 1.0))
+	atk_k = float(p.get("atk", 1.0))
+	block = float(p.get("block", 0.5))
+
+const REACH_KEYS := ["range", "dist", "len", "jump", "reach"]
+const AREA_KEYS := ["r", "radius", "width", "w"]
+static var _sk_cache := {}
+
+## the skills of a hero with the distances of this match in them; everything reads them from here (hero.sdef): rules, AI,
+## previews, effects, texts. At 1.0 it is the shared table itself.
+static func skills(hid: String, raw: Dictionary) -> Dictionary:
+	if is_equal_approx(reach, 1.0) and is_equal_approx(area, 1.0):
+		return raw
+	var key := "%s/%.3f/%.3f" % [hid, reach, area]
+	if not _sk_cache.has(key):
+		var out := {}
+		for s in raw:
+			out[s] = _far(raw[s])
+		_sk_cache[key] = out
+	return _sk_cache[key]
+
+static func _far(v):
+	if v is Array:
+		return (v as Array).map(func(x): return _far(x))
+	if not v is Dictionary:
+		return v
+	var out := {}
+	var is_dash: bool = str(v.get("do", "")) == "dash"
+	for k in v:
+		var x = v[k]
+		if k in REACH_KEYS or (k == "max" and is_dash):
+			out[k] = _times(x, reach)
+		elif k in AREA_KEYS:
+			out[k] = _times(x, area)
+		else:
+			out[k] = _far(x)
+	return out
+
+static func _times(x, k: float):
+	if x is Dictionary:                 # {"v": .., "charge": [..]}
+		var d: Dictionary = (x as Dictionary).duplicate(true)
+		d["v"] = float(d.get("v", 0.0)) * k
+		return d
+	return roundf(float(x) * k) if (x is int or x is float) and float(x) < 5000.0 else x
 const ATTACK_SPEED_MULT := 4.0    # global hero basic-attack rate
 const ATTACK_DAMAGE_MULT := 0.5   # global hero attack power, including bonus attack damage

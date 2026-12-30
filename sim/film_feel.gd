@@ -166,9 +166,16 @@ func _win() -> void:
 	await _to(Vector2(1146, 664), 0.6)
 	await _wait(0.6)
 
+func _pace() -> Dictionary:
+	var p: Dictionary = load("res://game/tuning.gd").SPACE.duplicate() if str(o.get("space", "0")) == "1" else {}
+	for k in ["body", "head", "far", "ms", "gap", "field", "reach", "area", "atk", "block"]:
+		if o.has(k):
+			p[k] = float(o[k])
+	return p
+
 func _fight() -> void:
 	var gm = main.gm
-	gm._start_rounds(Array(str(o.get("a", "aegis,blade,lumen")).split(",")), Array(str(o.get("b", "blade,aegis,lumen")).split(",")), 1, int(o["seed"]), {"map": str(o.get("map", "core_pillars")), "player_slot": 1, "orders": false, "pace": {"body": float(o.get("body", "0.85")), "head": float(o.get("head", "0.9")), "far": float(o.get("far", "1.1")), "ms": float(o.get("ms", "1")), "gap": float(o.get("gap", "1"))}})
+	gm._start_rounds(Array(str(o.get("a", "aegis,blade,lumen")).split(",")), Array(str(o.get("b", "blade,aegis,lumen")).split(",")), 1, int(o["seed"]), {"map": str(o.get("map", "core_pillars")), "player_slot": 1, "orders": false, "pace": _pace()})
 	gm.set_autopilot(true)
 	main.hd.toast_box.visible = false
 	await _wait(0.1)

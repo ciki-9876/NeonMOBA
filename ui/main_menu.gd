@@ -292,7 +292,7 @@ func _show_hero() -> void:
 		var tk: String = str((def.get("icons", {}) as Dictionary).get(key, ""))
 		var ico := Art.rect(mnu.gm.TEX.get(tk, null), Vector2(38, 38))
 		ico.mouse_filter = Control.MOUSE_FILTER_PASS
-		ico.tooltip_text = str(def["skills"][key]["name"])
+		preload("res://ui/fine/skill_card.gd").on(ico, hid, key)
 		sk.add_child(ico)
 
 # ============================================================ actions

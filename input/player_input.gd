@@ -293,15 +293,54 @@ func _marker(p: Vector2, col: Color) -> void:
 	marker_t = 0.45
 	marker_col = col
 
+## says no: slot = the skill that did not go off (over the hero and on its tile), "" = something else (the line above the dock)
 func _deny(msg: String, slot := "") -> void:
+	var over: bool = slot != "" and vw.get("fover") != null and bool(vw.get("toy"))
 	if hd.skin != null:
-		hd.skin.refuse(slot)
-	hd.deny_lbl.text = msg
-	hd.deny_lbl.modulate.a = 1.0
-	var tw := hd.deny_lbl.create_tween()
-	tw.tween_interval(0.8)
-	tw.tween_property(hd.deny_lbl, "modulate:a", 0.0, 0.4)
-	vw.sfx("deny", 1.0, -6.0, 0.15)
+		hd.skin.refuse(slot, _why_kind(msg))
+	if over:
+		vw.get("fover").refuse(msg, _why_kind(msg))
+	else:
+		hd.deny_lbl.text = msg
+		hd.deny_lbl.modulate.a = 1.0
+		var tw := hd.deny_lbl.create_tween()
+		tw.tween_interval(0.8)
+		tw.tween_property(hd.deny_lbl, "modulate:a", 0.0, 0.4)
+	vw.sfx("deny", 1.0 if _why_kind(msg) != "cd" else 1.25, -3.0 if _why_kind(msg) != "cd" else -11.0, 0.15)
+
+static func _why_kind(msg: String) -> String:
+	if msg.begins_with("蓝不够"):
+		return "mana"
+	if msg.begins_with("冷却中") or msg.begins_with("正在") or msg.contains("被动技能"):
+		return "cd"
+	for w in ["晕眩", "沉默", "嘲讽", "星界", "打断", "定身"]:
+		if msg.contains(w):
+			return "cc"
+	return "other"
+
+## a skill that had been started and never went off: stunned or silenced in the middle of it (nothing told the player so far)
+var _was := {"s": "", "charge": false, "cd": 0.0}
+func _watch_cast() -> void:
+	var p = gm.player
+	if p == null or gm.autopilot or gm.state != C.S.PLAY or p.dead:
+		_was["s"] = ""
+		return
+	var s: String = str(_was["s"])
+	if s != "" and not (p.casting() and p.cast_skill == s) and p.charging != s:
+		if float(p.cds[s]) <= float(_was["cd"]):              # it did not go off
+			var why: String = p.cc_word()
+			if why != "":
+				_deny("被%s打断" % why, s)
+			elif bool(_was["charge"]) and not p.ctl_hold:
+				_deny("蓄力太短，没放出去", s)
+			elif p.mana < p.sv(s, "mana"):
+				_deny("蓝不够", s)
+			elif not p.dash.is_empty() or p.knock != Vector2.ZERO:
+				_deny("施法被打断", s)
+	_was["s"] = p.cast_skill if p.casting() else p.charging
+	_was["charge"] = p.charging != ""
+	if str(_was["s"]) != "":
+		_was["cd"] = float(p.cds[_was["s"]])
 
 ## the mouse in the arena, through the captain's hands when they count (game/hands.gd, D35)
 func _aim(_press_now: bool) -> Vector2:
@@ -345,5 +384,9 @@ func _inp_match_ended(_win: bool) -> void:
 func _inp_tick() -> void:
 	if selected != null and (not is_instance_valid(selected) or (not selected.is_hero and selected.dead)):
 		selected = gm.player
+	_watch_cast()
+	if targeting != "" and gm.player != null and not gm.player.dead and gm.player.cc_word() != "" and not gm.autopilot:
+		_deny("被%s，放不出来" % gm.player.cc_word(), targeting)
+		targeting = ""
 	if targeting != "" and (gm.player == null or gm.player.dead or gm.player.silence > 0.0 or gm.autopilot or gm.paused or shp.shop_open):
 		targeting = ""

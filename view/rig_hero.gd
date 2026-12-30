@@ -223,8 +223,45 @@ func round_over(won: bool) -> void:
 		if won:
 			play(id + "_win", 1.0, 0.0, 0.12, 0.3)
 
+## the map is over: whoever lies on the ground gets up, everybody stays where he is; the winners celebrate, the losers hang their heads
+var fin := -1.0              # seconds since, -1 = the match goes on
+func finale(won: bool, turn_to: float) -> void:
+	reset()
+	fin = 0.0
+	mood = "win" if won else "lose"
+	yaw_to = turn_to
+	wait = rng.randf_range(0.0, 0.28)
+	feel(HAPPY if won else CLOSED, 0.1)
+
+var yaw_to := 0.0
+var wait := 0.0
+func _finale(d: float) -> void:
+	fin += d
+	n.visible = true
+	trail.visible = false
+	n.position = vw.p3(h.position)
+	yaw = lerp_angle(yaw, yaw_to, 1.0 - exp(-7.0 * d))
+	_p("loco/blend_position", Vector2.ZERO)
+	_p("rate/scale", 1.0)
+	n.basis = Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * base_scale * body)
+	act_t -= d
+	if fin > wait and (act == "" or act_t <= 0.08):
+		if mood == "win":
+			play(id + "_win", 1.0, 0.0, 0.15, 0.2)
+			vw.fsk.generic_burst(h.position, 16, 260.0, 0.8, Color("ffd23c"))
+		else:
+			play("sad", 0.9, 0.0, 0.35, 0.2)
+	_all("flash", 0.0)
+	tree.advance(d)
+	sk.set_bone_pose_scale(head_b, Vector3.ONE * head)
+	sk.set_bone_pose_scale(slot, Vector3.ONE)
+	face_t = 0.2
+	face_c = HAPPY if mood == "win" else HURT if fin < 0.8 else CLOSED
+	_eyes(d)
+
 func reset() -> void:
 	mood = ""
+	fin = -1.0
 	stop(false)
 	dead_t = -1.0
 	tr = []
@@ -245,6 +282,9 @@ func fade(a: float) -> void:
 
 # ============================================================ every frame
 func sync(d: float, vis: bool) -> void:
+	if fin >= 0.0:
+		_finale(d)
+		return
 	if h.dead:
 		_down(d, vis)
 		return

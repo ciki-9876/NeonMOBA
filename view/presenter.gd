@@ -1,4 +1,5 @@
 extends Node2D
+const Tune = preload("res://game/tuning.gd")
 const TokW := preload("res://ui/kit/tok_world.gd")
 ## World presentation: effects, audio, camera, world drawing. Optional: the match runs without it.
 ## (split out of the old monolithic main.gd — see docs/架构说明.md)
@@ -50,7 +51,7 @@ var sfx_i := 0
 var music: AudioStreamPlayer
 func _load_view_assets() -> void:
 	for n in ["shoot", "hit", "explode", "boom", "pickup", "levelup", "hurt", "dash", "select", "zap", "warning", "music",
-			"attack", "ahit", "lance", "blink", "nova", "chain", "singularity", "collapse", "learn", "deny", "slam",
+			"attack", "ahit", "ahit_own", "ahit_crit", "lance", "blink", "nova", "chain", "singularity", "collapse", "learn", "deny", "slam",
 			"whistle", "silence", "mend", "fuse", "rune", "boss",
 			"aegis_w", "aegis_q", "aegis_r", "anchor_w", "anchor_w2", "anchor_q", "anchor_r1", "anchor_r", "frost_w", "frost_q", "frost_r", "rail_w", "rail_q", "rail_r",
 			"breakwater_w", "breakwater_q", "breakwater_r", "bedrock_w", "bedrock_q", "bedrock_r", "ember_w", "ember_q", "ember_r1", "ember_r", "cinderline_w", "cinderline_q", "cinderline_r",
@@ -115,9 +116,9 @@ func apply_audio() -> void:
 func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 	if gm.sfx_origin != Vector2.INF:
 		var dist := gm.sfx_origin.distance_to(cam.get_screen_center_position())
-		if dist > 1000.0:
+		if dist > 1000.0 * Tune.field:
 			return
-		vol -= dist / 120.0
+		vol -= dist / (120.0 * Tune.field)
 	if min_gap > 0.0:
 		var now := Time.get_ticks_msec() / 1000.0
 		if snd_cd.get(n, 0.0) > now:
@@ -180,7 +181,7 @@ func swing_fx(h, dir: Vector2, strong: bool) -> void:
 		var tw := l.create_tween()
 		tw.tween_property(l, "modulate:a", 0.0, 0.2)
 		tw.tween_callback(l.queue_free)
-	sfx("ahit", rng.randf_range(0.6, 0.75), -8.0, 0.04)
+	sfx("ahit", rng.randf_range(0.6, 0.75), -17.0, 0.04)
 
 func _draw_bolts(o: Node2D) -> void:
 	for b in gm.bolts:
@@ -250,6 +251,9 @@ func _update_camera(delta: float) -> void:
 	var h = gm.player
 	if h == null:
 		return
+	if gm.state == C.S.END:
+		_finale_camera(delta)
+		return
 	if hd.bc_watch and gm.mode == C.M.ROUNDS:
 		_spectator_camera(delta)
 		return
@@ -261,10 +265,14 @@ func _update_camera(delta: float) -> void:
 			var cz: float = float(h.charge_cfg().get("zoom", 1.0))
 			target_z = maxf(0.45, target_z * lerpf(1.0, cz, h.charge))
 		if not h.dead:
-			look = ((aim_point() - h.position) * 0.18).limit_length(160.0)
+			look = ((aim_point() - h.position) * 0.18).limit_length(160.0 * Tune.field)
 	# rest only on zoom levels where an art pixel (Hero.SPRITE_SCALE world units) is a whole number of screen pixels
 	var step: float = 1.0 / Hero.SPRITE_SCALE
-	target_z = clampf(roundf(target_z / step) * step, 2.0 * step, 1.0)
+	if Tune.field > 1.0:            # 战斗空间: every hero sees about as much; the 3D picture needs no whole pixels
+		var wide: float = target_z / maxf(0.45, clampf(360.0 / (h.vision() * 0.6), 0.55, 1.0))      # < 1 while a skill charges
+		target_z = clampf(600.0 * Tune.field / h.vision(), 0.57, 0.62) * minf(1.0, wide)
+		step = 0.001
+	target_z = clampf(roundf(target_z / step) * step, 0.4, 1.0)
 	cam_tier = target_z
 	var rate := 8.0 if target_z < _zoom else 4.0
 	_zoom = lerpf(_zoom, target_z, 1.0 - exp(-rate * delta))
@@ -285,6 +293,23 @@ var _ko_t := 0.0
 var _tier := 0.6
 var _tier_want := 0.6
 var _tier_hold := 0.0
+
+## the map is over: one's own team (watching: the winners) and whoever stands near them
+func _finale_camera(delta: float) -> void:
+	var tm: int = int(gm.winner) if hd.bc_watch or gm.autopilot else gm.player.team
+	var from: Vector2 = gm.player.position
+	if gm.player.team != tm:
+		for h in gm.team_heroes(tm):
+			from = h.position
+	var box := Rect2(from, Vector2.ZERO)
+	for h in gm.heroes:
+		if h.position.distance_to(from) < 620.0:
+			box = box.expand(h.position)
+	var z: float = clampf(minf(1280.0 / (box.size.x + 700.0), 720.0 / (box.size.y + 460.0)), 0.55, 1.05)
+	_zoom = lerpf(_zoom, z, 1.0 - exp(-2.6 * delta))
+	cam_tier = _zoom
+	cam.zoom = Vector2(_zoom, _zoom)
+	cam.position = cam.position.lerp(box.get_center() + Vector2(0, 40), 1.0 - exp(-3.0 * delta))
 
 func set_cam_mode(m: String) -> void:
 	if m == "follow" and cam_mode == "follow":
@@ -641,6 +666,11 @@ func _draw_minimap() -> void:
 				var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 				m.draw_arc(at, 9.0 + 3.0 * beat, 0, TAU, 20, Color(TokW.WARN, 1.0 - 0.5 * beat), 2.0)
 				m.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), TokW.WARN)
+		if gm.rounds.obj.id == "core":
+			for tm in ([0, 1] if gm.rounds.obj.progress(0) >= gm.rounds.obj.progress(1) else [1, 0]):
+				var sh: float = gm.rounds.obj.progress(tm)
+				if sh > 0.01:
+					m.draw_circle(c, sqrt(sh) * gm.rounds.obj.radius() * k, Tok.a(TokW.side(tm, _viewer()), 0.85))
 		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
@@ -881,6 +911,12 @@ func _bolt(a: Vector2, b: Vector2, col := Color(2.4, 2.2, 0.8)) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.22)
 	tw.tween_callback(l.queue_free)
 
+var _hurt_label: LabelSettings
+func _hurt_ls() -> LabelSettings:
+	if _hurt_label == null:
+		_hurt_label = _ls(20, TokW.LOSE)
+	return _hurt_label
+
 func _popup(pos: Vector2, text: String, style := "set", always := true, jitter := 0.0) -> void:
 	if popups >= 50:
 		return
@@ -892,6 +928,7 @@ func _popup(pos: Vector2, text: String, style := "set", always := true, jitter :
 		"skill": ls = label_skill
 		"skill_tank", "skill_carry", "skill_support": ls = _role_ls(style.substr(6))
 		"crit": ls = _crit_ls()
+		"hurt": ls = _hurt_ls()
 		"chain": ls = _chain_ls()
 		"gold": ls = _gold_ls()
 		"heal":

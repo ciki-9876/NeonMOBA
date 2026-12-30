@@ -320,6 +320,8 @@ func _info(hid: String) -> void:
 			tr.size = Vector2(60, 60)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(tr)
+		row.size = Vector2(200, 62)
+		preload("res://ui/fine/skill_card.gd").on(row, hid, k)
 		var sk: Dictionary = def.get("skills", {}).get(k, {})
 		P.text(row, str(sk.get("name", "")), 17, P.PALE, Vector2(72, 7), 130)
 		P.text(row, "被动" if str(sk.get("type", "")) == "passive" else ("大招 " if k == "r" else "") + str(SKILL_KEYS[i][1]), 13, P.FLAME if k == "r" else P.SOFT, Vector2(72, 32), 130)

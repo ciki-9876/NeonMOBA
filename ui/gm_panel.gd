@@ -64,6 +64,7 @@ var body: VBoxContainer
 var state_lbl: Label
 var tab := "check"
 var marks := {}
+const SPACE_NEW := preload("res://game/tuning.gd").SPACE
 var opts := {}                   # match set-up: option id -> value
 var no_cd := false               # 局内: no cooldowns, full mana
 var frozen := {}                 # hero -> its ai while 「对手停手」 is on
@@ -79,7 +80,8 @@ func setup(a) -> void:
 
 func _ready() -> void:
 	marks = Checks.load_marks()
-	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0, "pace": 0}
+	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0}
+	_load_pace()
 	btn = Kit.button("GM", "", toggle)
 	btn.tooltip_text = "GM 测试台（快捷键 `）"
 	btn.custom_minimum_size = Vector2(46, 26)
@@ -378,7 +380,7 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
 			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
 			"nolevel": _start_match({"map": 0})
-			"pace": _start_match({"map": 0, "mode": 0, "pace": 0})
+			"space": _start_match({"map": 0, "mode": 0})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
 			"shop": _start_match({"map": 0, "gear": 2})
 			"icons": _start_match({"map": 0, "gear": 1})
@@ -403,10 +405,63 @@ const OPTS := [
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
-	["pace", "比例和速度", ["现在的样子", "改动前（角色大、移动慢）", "再快 15%"]],
 ]
-## to compare with how it was before D63: body / head / far only change the picture (new look), ms / gap the rules
-const PACE := [{}, {"body": 1.0, "head": 1.0, "far": 1.0, "ms": 0.87, "gap": 0.667}, {"ms": 1.13}]
+## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2): every knob goes into the match as setup["pace"] (game/tuning.gd). Only
+## matches started from this panel use them; the career and the free battle still play with the old numbers.
+const KNOBS := [
+	["field", "场地大小", [1.0, 1.1, 1.2, 1.3], ["原来", "+10%", "+20%", "+30%"]],
+	["reach", "技能距离", [1.0, 1.15, 1.25, 1.4], ["原来", "+15%", "+25%", "+40%"]],
+	["area", "技能范围", [1.0, 1.15, 1.25, 1.4], ["原来", "+15%", "+25%", "+40%"]],
+	["atk", "普攻射程", [1.0, 1.1, 1.2], ["原来", "+10%", "+20%"]],
+	["gap", "身体占位", [1.0, 1.3, 1.5], ["原来", "+30%", "+50%"]],
+	["block", "撞上对手", [0.5, 0.85, 1.0], ["互相推开", "走的人让路", "完全推不动"]],
+	["ms", "移动速度", [1.0, 1.1, 1.2], ["原来", "+10%", "+20%"]],
+	["far", "镜头高度", [1.1, 1.36, 1.5, 1.65], ["原来", "高", "更高", "最高"]],
+]
+const SPACE_OLD := {"field": 1.0, "reach": 1.0, "area": 1.0, "atk": 1.0, "gap": 1.0, "block": 0.5, "ms": 1.0, "far": 1.1}
+const PACE_FILE := "user://gm_space.cfg"
+var pace := {}
+
+func _load_pace() -> void:
+	pace = SPACE_NEW.duplicate()
+	var cf := ConfigFile.new()
+	if cf.load(PACE_FILE) == OK:
+		for k in KNOBS:
+			pace[k[0]] = float(cf.get_value("space", k[0], pace[k[0]]))
+
+func _set_pace(over: Dictionary) -> void:
+	pace.merge(over, true)
+	var cf := ConfigFile.new()
+	for k in pace:
+		cf.set_value("space", k, pace[k])
+	cf.save(PACE_FILE)
+	if over.size() == 1 and over.has("far") and _playing() and "far" in app.vw:      # the camera needs no new match
+		app.vw.far = float(pace["far"])
+
+func _knobs(parent: Control) -> void:
+	for k in KNOBS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", Tok.SP_4)
+		parent.add_child(row)
+		var l := Kit.label(str(k[1]), "LabelBody")
+		l.custom_minimum_size = Vector2(120, 0)
+		row.add_child(l)
+		for i in (k[2] as Array).size():
+			var on: bool = is_equal_approx(float(pace[k[0]]), float(k[2][i]))
+			_add(row, str(k[3][i]), func() -> void:
+				_set_pace({k[0]: k[2][i]})
+				var y := scroll.scroll_vertical
+				refresh()
+				(func() -> void: scroll.scroll_vertical = y).call_deferred(), "", true, "ButtonTabOn" if on else "ButtonTab")
+	var pre := HBoxContainer.new()
+	pre.add_theme_constant_override("separation", Tok.SP_4)
+	parent.add_child(pre)
+	_add(pre, "全部用新的", func() -> void:
+		_set_pace(SPACE_NEW)
+		refresh())
+	_add(pre, "全部用改动前的", func() -> void:
+		_set_pace(SPACE_OLD)
+		refresh())
 
 func _tab_match() -> void:
 	var v := VBoxContainer.new()
@@ -433,6 +488,8 @@ func _tab_match() -> void:
 		ob.item_selected.connect(func(i: int) -> void: opts[id] = i)
 		row.add_child(ob)
 	_add(v, "开打", _start_match, "", true, "ButtonPrimary")
+	v.add_child(_text("战斗空间（只对从这里开的对局生效，会记住你的选择；AI 和平衡还没有重调）", "LabelHint"))
+	_knobs(v)
 	var f := _section("常用")
 	for m in Maps.ORDER:
 		_add(f, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
@@ -467,7 +524,7 @@ func _start_match(over := {}) -> void:
 		prof.append(l)
 	var mid: String = str(Maps.ORDER[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
-	setup["pace"] = PACE[int(o["pace"])]
+	setup["pace"] = pace.duplicate()
 	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
 	if int(o["mode"]) == 2:
 		setup["league_watch"] = true
@@ -527,7 +584,7 @@ func _sample(what: String) -> void:
 
 func _practice() -> void:
 	var a := _team("ember")
-	_launch(a, ["aegis", "frost", "rail"], {"map": "core_open", "practice": true})
+	_launch(a, ["aegis", "frost", "rail"], {"map": "core_open", "practice": true, "pace": pace.duplicate()})
 	close()
 
 var parade: CanvasLayer
@@ -590,6 +647,16 @@ func _tab_live() -> void:
 	_add(f, "AI 托管：%s" % _on(gm.autopilot), func() -> void:
 		gm.set_autopilot(not gm.autopilot)
 		refresh())
+	f = _section("战斗空间", "镜头高度马上变；其他几项在「对战」页选好，再点「用新设置重开」。")
+	for i in (KNOBS[-1][2] as Array).size():
+		_add(f, "镜头：%s" % KNOBS[-1][3][i], func() -> void:
+			_set_pace({"far": KNOBS[-1][2][i]})
+			refresh(), "", true, "ButtonTabOn" if "far" in app.vw and is_equal_approx(app.vw.far, KNOBS[-1][2][i]) else "ButtonTab")
+	_add(f, "用新设置重开", func() -> void:
+		var su: Dictionary = (gm.last_cfg["setup"] as Dictionary).duplicate()
+		su["pace"] = pace.duplicate()
+		_launch(gm.last_cfg["a"], gm.last_cfg["b"], su)
+		close(), "同一张图、同一套阵容，从第 1 回合开始", not app.lg.in_match)
 	var live: bool = r.phase == "live" and not r.practice
 	f = _section("回合", "现在是%s，第 %d %s，比分 %d : %d。" % [{"buy": "购买阶段", "live": "交战阶段", "post": "回合结算"}.get(r.phase, ""), r.round_n, r.obj.unit_word(), r.score[0], r.score[1]])
 	_add(f, "马上开战", func() -> void:

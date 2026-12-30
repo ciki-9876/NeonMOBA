@@ -12,6 +12,7 @@ extends RefCounted
 ## who follows an order stands; team mates who have not reacted yet, and everyone after it ran out, use the plan as usual.
 
 ## D41 tuning (decision): misread of a fight = exp(N(0, team decide_err × JUDGE_K)); retreat below RETREAT_POWER × their power
+const Tune = preload("res://game/tuning.gd")
 const JUDGE_K := 1.2
 const RETREAT_POWER := 0.4
 
@@ -94,14 +95,14 @@ func update(d: float) -> void:
 	# power near the fight
 	var near_foes := []
 	for f in foes:
-		if f.position.distance_to(c) < 1300.0:
+		if f.position.distance_to(c) < 1300.0 * Tune.field:
 			near_foes.append(f)
 	# remembered (hidden) enemies still count: an aware team doesn't forget who went into the brush
 	var near_ghosts := []
 	var all_ghosts := []
 	for gh in ghosts:
 		all_ghosts.append(gh[0])
-		if (gh[1] as Vector2).distance_to(c) < 1300.0:
+		if (gh[1] as Vector2).distance_to(c) < 1300.0 * Tune.field:
 			near_ghosts.append(gh[0])
 	my_power = _power(allies)
 	their_power = _power(near_foes + near_ghosts)
@@ -123,12 +124,12 @@ func update(d: float) -> void:
 		intent = "group"
 	elif my_power < their_power * RETREAT_POWER and not near_foes.is_empty():
 		intent = "retreat"
-	elif dist < 1100.0 and my_power >= their_power * 0.8:
+	elif dist < 1100.0 * Tune.field and my_power >= their_power * 0.8:
 		intent = "fight"
 	elif allies.size() < foes.size() and my_power < total_foes * 0.9:
 		intent = "hold"
 	else:
-		intent = "group" if dist > 900.0 else "fight"
+		intent = "group" if dist > 900.0 * Tune.field else "fight"
 	if bool(obj.get("respawn", false)):
 		intent = _brawl_intent(obj, allies, foes)
 	elif not obj.is_empty():
@@ -211,7 +212,7 @@ func update(d: float) -> void:
 	engage_ok = tank == null or not peel.is_empty()
 	if tank != null and not engage_ok:
 		for f in foes:
-			if tank.position.distance_to(f.position) < 320.0 or f.disabled():
+			if tank.position.distance_to(f.position) < 320.0 * Tune.field or f.disabled():
 				engage_ok = true
 				break
 
@@ -224,14 +225,14 @@ func _brawl_intent(obj: Dictionary, allies: Array, foes: Array) -> String:
 			first = a
 	var van := []
 	for a in allies:
-		if a.position.distance_to(first.position) < 800.0:
+		if a.position.distance_to(first.position) < 800.0 * Tune.field:
 			van.append(a)
 	var there := []            # who would fight them: seen or remembered, close to our heroes in front or to the throne
 	for f in foes:
-		if f.position.distance_to(first.position) < 1000.0:
+		if f.position.distance_to(first.position) < 1000.0 * Tune.field:
 			there.append(f)
 	for gh in ghosts:
-		if (gh[1] as Vector2).distance_to(first.position) < 1000.0:
+		if (gh[1] as Vector2).distance_to(first.position) < 1000.0 * Tune.field:
 			there.append(gh[0])
 	my_power = _power(van) * _judge
 	their_power = _power(there)
@@ -266,9 +267,9 @@ func slot(h) -> Vector2:
 		"tank":
 			return front + enemy_dir * (60.0 if intent == "fight" else 0.0)
 		"carry":
-			var rng: float = minf(h.atk_range() * 0.8, 380.0)
-			return front + back * maxf(120.0, rng) + side * 90.0 * float(idx)
-	return front + back * 360.0 + side * 70.0 * float(idx)
+			var rng: float = minf(h.atk_range() * 0.8, 380.0 * Tune.field)
+			return front + back * maxf(120.0, rng) + side * 90.0 * Tune.field * float(idx)
+	return front + back * 360.0 * Tune.field + side * 70.0 * Tune.field * float(idx)
 
 func _core_slot(h, core: Vector2) -> Vector2:
 	var back := -enemy_dir
@@ -295,8 +296,8 @@ func order_slot(h, id: String) -> Vector2:
 			var cap: Vector2 = g.player.position
 			match h.role():
 				"tank": p = cap + enemy_dir * 90.0
-				"carry": p = cap + back * 110.0 + side * 70.0
-				_: p = cap + back * 110.0 - side * 70.0
+				"carry": p = cap + back * 110.0 * Tune.field + side * 70.0 * Tune.field
+				_: p = cap + back * 110.0 * Tune.field - side * 70.0 * Tune.field
 		"back":
 			p = home.lerp(obj["stage"] if not obj.is_empty() else Vector2.ZERO, 0.5)
 		"core":
@@ -311,7 +312,7 @@ func order_slot(h, id: String) -> Vector2:
 			var ward = g.orders.mark["unit"]
 			var foe = g.nearest_foe_hero(team, ward.position)
 			var dir: Vector2 = (foe.position - ward.position).normalized() if foe != null else enemy_dir
-			p = ward.position + dir * 110.0 if h.role() == "tank" else ward.position - dir * 160.0
+			p = ward.position + dir * 110.0 if h.role() == "tank" else ward.position - dir * 160.0 * Tune.field
 	if g.terrain != null:
 		p = g.terrain.push_out(p, 30.0)
 	return p
@@ -381,7 +382,7 @@ func _update_memory(allies: Array, foes: Array) -> void:
 		if b >= 0:
 			var bp: Vector2 = g.terrain.brush[b][0]
 			var dd: float = bp.distance_to(c)
-			if dd < 700.0 and dd < best_d:
+			if dd < 700.0 * Tune.field and dd < best_d:
 				best_d = dd
 				check_pos = bp
 	# enemies we haven't seen at all (an ambush?): scout the nearest brush before the core opens
@@ -391,7 +392,7 @@ func _update_memory(allies: Array, foes: Array) -> void:
 			for i in g.terrain.brush.size():
 				var bp2: Vector2 = g.terrain.brush[i][0]
 				var dd2: float = bp2.distance_to(c)
-				if dd2 > 650.0 or dd2 >= best_d:
+				if dd2 > 650.0 * Tune.field or dd2 >= best_d:
 					continue
 				var ours := false
 				for a in allies:

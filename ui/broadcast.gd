@@ -824,9 +824,6 @@ func _show_lineup(s: Dictionary) -> void:
 		if mode == "key" and not key:
 			btns = [["自己打这张", lg._start_map_draft, 120], ["快进这张图 ▶", lg._auto_map, 160, "ButtonPrimary"]]
 		btns.push_front(["只打关键图：%s" % ("开" if mode == "key" else "关"), lg._toggle_play_mode, 150])
-		if key:
-			_box(content, W * 0.5 - 90, HEAD_H + 6, 180, 26, Tok.a(Tok.AMBER, 0.25), Tok.AMBER, 2)
-			_lbl(content, "关键图 · 可能决定胜负", Tok.TX_12, Tok.AMBER, W * 0.5 - 90, HEAD_H + 10, 180, HORIZONTAL_ALIGNMENT_CENTER)
 	if hs < 0:
 		btns.append(["整个系列赛直接出结果", lg._skip_series, 210])
 	btns.append(["返回赛程", lg._back_to_hub, 120])
@@ -1184,8 +1181,8 @@ func _fill_detail() -> void:
 			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			tr.position = Vector2(sx + 34, 10)
 			tr.size = Vector2(32, 32)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			detail.add_child(tr)
+			preload("res://ui/fine/skill_card.gd").on(tr, hid, k)
 		var sk: Dictionary = def.get("skills", {}).get(k, {})
 		_lbl(detail, "被动" if str(sk.get("type", "")) == "passive" else str(SKILL_KEYS[i][1]), Tok.TX_12, Tok.T3, sx, 16, 26, HORIZONTAL_ALIGNMENT_RIGHT)
 		_lbl(detail, str(sk.get("name", "")), Tok.TX_12, Tok.T1, sx + 4, 52, 92, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1432,8 +1429,8 @@ func _show_result(s: Dictionary) -> void:
 	# the stat table
 	var tx := 332.0
 	var tw: float = W - 16.0 - tx
-	var cols := [0.0, 160.0, 330.0, 470.0, 590.0, 700.0]
-	var heads := ["选手", "英雄", "击倒 / 阵亡 / 助攻", "伤害", "治疗", "评分"]
+	var cols := [0.0, 160.0, 330.0, 470.0, 570.0, 670.0, 770.0]
+	var heads := ["选手", "英雄", "击倒 / 阵亡 / 助攻", "伤害", "承受伤害", "治疗", "评分"]
 	_box(content, tx, my, tw, mh, Tok.BG1, Tok.LINE)
 	for i in heads.size():
 		_lbl(content, str(heads[i]), Tok.TX_12, Tok.T3, tx + 16.0 + float(cols[i]), my + 10, 140)
@@ -1462,8 +1459,35 @@ func _show_result(s: Dictionary) -> void:
 				j += 1
 			_lbl(content, "%d / %d / %d" % [int(e2["k"]), int(e2["d"]), int(e2["a"])], Tok.TX_14, ink, tx + 16.0 + float(cols[2]), ry + (rh - 24.0) * 0.5, 120)
 			_lbl(content, str(int(e2["dmg"])), Tok.TX_14, ink, tx + 16.0 + float(cols[3]), ry + (rh - 24.0) * 0.5, 110)
-			_lbl(content, str(int(e2["heal"])) if float(e2["heal"]) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[4]), ry + (rh - 24.0) * 0.5, 100)
-			_lbl(content, "%.1f" % float(e2["score"]), Tok.TX_14, ink, tx + 16.0 + float(cols[5]), ry + (rh - 24.0) * 0.5, 80)
+			_lbl(content, str(int(e2["taken"])) if float(e2.get("taken", 0.0)) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[4]), ry + (rh - 24.0) * 0.5, 100)
+			_lbl(content, str(int(e2["heal"])) if float(e2["heal"]) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[5]), ry + (rh - 24.0) * 0.5, 100)
+			_lbl(content, "%.1f" % float(e2["score"]), Tok.TX_14, ink, tx + 16.0 + float(cols[6]), ry + (rh - 24.0) * 0.5, 80)
 			ry += rh
 		ry += 6.0
-	_footer(_status(), [["返回赛程", lg._back_to_hub, 150, "ButtonPrimary"]])
+	_footer(_status(), [["详细数据", _series_details.bind(s, st, mvp), 120], ["返回赛程", lg._back_to_hub, 150, "ButtonPrimary"]])
+	if _detail_of == str(s.get("winner", "")) + str(st.keys()):          # the page was built again under it
+		_series_details(s, st, mvp)
+
+## the totals of the series on one page, over the result; a second click puts it away
+var _detail_page: Control
+var _detail_of := ""
+func _series_details(s: Dictionary, st: Dictionary, mvp: String) -> void:
+	if _detail_page != null and is_instance_valid(_detail_page) and not _detail_page.is_queued_for_deletion():
+		_detail_page.queue_free()
+		_detail_page = null
+		_detail_of = ""
+		return
+	_detail_of = str(s.get("winner", "")) + str(st.keys())
+	const Table := preload("res://ui/fine/stats_table.gd")
+	const Res := preload("res://ui/fine/result.gd")
+	var mine: int = maxi(lg.human_side, 0)
+	var h: float = Table.height(st.size())
+	_detail_page = Control.new()
+	_detail_page.size = Vector2(W, FOOT_Y)
+	_detail_page.mouse_filter = Control.MOUSE_FILTER_STOP
+	content.add_child(_detail_page)
+	_rect(_detail_page, 0, 0, W, FOOT_Y, Tok.a(Tok.BG0, 0.75))
+	var y: float = maxf(20.0, (FOOT_Y - h) * 0.5)
+	_box(_detail_page, 40, y - 18, W - 80, h + 34, Tok.BG1, Tok.LINE)
+	Table.build(_detail_page, Vector2((W - Table.W) * 0.5, y), Res.rows_of(s, st, mine, mvp, lg.season),
+		[lg._tname(Series.tid(s, mine)), lg._tname(Series.tid(s, 1 - mine))], [scol(mine), scol(1 - mine)], lg.gm.TEX)

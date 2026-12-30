@@ -68,3 +68,16 @@ const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_str
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"
+
+## a map k times as large (game/tuning.gd field)
+static func sized(id: String, k: float) -> Dictionary:
+	if is_equal_approx(k, 1.0):
+		return MAPS[id]
+	var m: Dictionary = (MAPS[id] as Dictionary).duplicate(true)
+	for q in ["pillars", "brush"]:
+		m[q] = (m[q] as Array).map(func(e): return [e[0] * k, float(e[1]) * k])
+	m["walls"] = (m["walls"] as Array).map(func(rc): return Rect2(rc.position * k, rc.size * k))
+	for q in ["stages", "track", "drops"]:
+		if m.has(q):
+			m[q] = (m[q] as Array).map(func(p): return p * k)
+	return m

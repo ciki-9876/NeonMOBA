@@ -197,7 +197,7 @@ func update(d: float) -> void:
 		_eng_t += react
 	else:
 		_eng_t = 0.0
-	var foes: Array = g.seen_foes(h.team, h.position, 1500.0)
+	var foes: Array = g.seen_foes(h.team, h.position, 1500.0 * Tune.field)
 	var foe_heroes := []
 	for u in foes:
 		if bool(u.is_hero):
@@ -228,7 +228,7 @@ func update(d: float) -> void:
 		_follow_protect(foes, foe_heroes, brain)
 		return
 	if g.rounds != null and g.rounds.obj.scored and target != null and not (_mark.get("id", "") == "focus" and target == _mark["unit"]) \
-			and target.position.distance_to(g.home_pos(1 - h.team)) < 420.0 and float(target.hp) > float(target.max_hp) * 0.25:
+			and target.position.distance_to(g.home_pos(1 - h.team)) < 420.0 * Tune.field and float(target.hp) > float(target.max_hp) * 0.25:
 		target = null            # 乱战: nobody is chased onto his fountain, the gold is in the middle
 	if not (_mark.get("id", "") == "focus" and target == _mark["unit"]) and _objective_leash(brain):
 		return
@@ -273,7 +273,7 @@ func _objective_leash(brain) -> bool:
 	var goal_obj = g.rounds.obj
 	var urgent: bool = goal_obj.critical(h.team)
 	var near_foe = g.nearest_foe_hero(h.team, h.position)
-	var calm: bool = near_foe == null or h.position.distance_to(near_foe.position) > 900.0
+	var calm: bool = near_foe == null or h.position.distance_to(near_foe.position) > 900.0 * Tune.field
 	if urgent or calm:
 		if _roll("objective") > obj_discipline:
 			return false
@@ -315,7 +315,7 @@ func _try_orb() -> bool:
 	var p: Vector2 = o["pos"]
 	var mine: bool = int(o["team"]) == h.team
 	var d: float = h.position.distance_to(p)
-	if not mine and (d > 520.0 or _roll("orb", 3.0) > 0.15 + 0.6 * _aware01()):
+	if not mine and (d > 520.0 * Tune.field or _roll("orb", 3.0) > 0.15 + 0.6 * _aware01()):
 		return false
 	if mine and _roll("orb", 3.0) > 0.55 + 0.45 * _aware01():
 		return false
@@ -487,7 +487,7 @@ func _update_retreat(hpf: float, foe_heroes: Array, brain) -> void:
 		return
 	var near := 0
 	for u in foe_heroes:
-		if h.position.distance_to(u.position) < 900.0:
+		if h.position.distance_to(u.position) < 900.0 * Tune.field:
 			near += 1
 	if _stance != "":
 		# an order replaces the team's read of the fight: only his own health still sends him back.
@@ -532,7 +532,7 @@ var _go_home := false
 func _update_retreat_brawl(hpf: float, near: int, brain) -> void:
 	if _go_home:
 		var home_d: float = h.position.distance_to(g.home_pos(h.team))
-		if hpf > 0.85 or (hpf > 0.6 and near == 0 and home_d > 500.0) or g.rounds.obj.overtime and hpf > 0.5:
+		if hpf > 0.85 or (hpf > 0.6 and near == 0 and home_d > 500.0 * Tune.field) or g.rounds.obj.overtime and hpf > 0.5:
 			_go_home = false
 		retreating = _go_home
 		if _go_home:
@@ -563,7 +563,7 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 		if g.rounds.obj.scored:
 			pull = home if _go_home or brain == null else brain.front
 		elif brain != null:
-			pull = brain.front + (home - brain.front).normalized() * 260.0
+			pull = brain.front + (home - brain.front).normalized() * 260.0 * Tune.field
 		home = pull
 	var away: Vector2 = (home - h.position).normalized()
 	var chaser = null
@@ -573,7 +573,7 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 		if dd < cd:
 			cd = dd
 			chaser = u
-	if chaser != null and cd < 550.0:
+	if chaser != null and cd < 550.0 * Tune.field:
 		for s in ["q", "w", "e", "r"]:
 			var typ: String = h.sdef[s]["type"]
 			var roles := _roles(s)
@@ -593,12 +593,12 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 					return
 	# terrain: break line of sight behind a pillar / wall instead of running in the open
 	# (not when the captain called everybody back: then straight to the spot)
-	if dest == Vector2.INF and g.terrain != null and chaser != null and cd < 480.0 and (_cover_end < 0.0 or g.t < _cover_end) and _roll("cover", 2.0) < _aware01():
+	if dest == Vector2.INF and g.terrain != null and chaser != null and cd < 480.0 * Tune.field and (_cover_end < 0.0 or g.t < _cover_end) and _roll("cover", 2.0) < _aware01():
 		var threats := []
 		for u in foe_heroes:
-			if h.position.distance_to(u.position) < 900.0:
+			if h.position.distance_to(u.position) < 900.0 * Tune.field:
 				threats.append(u.position)
-		var cp: Vector2 = g.terrain.best_cover(h.position, threats, 380.0, home)
+		var cp: Vector2 = g.terrain.best_cover(h.position, threats, 380.0 * Tune.field, home)
 		if cp != Vector2.INF:
 			if _cover_end < 0.0:
 				_cover_end = g.t + 1.8
@@ -610,7 +610,7 @@ func _do_retreat(foe_heroes: Array, dest := Vector2.INF) -> void:
 
 # ------------------------------------------------------------ team support (heal / save / buff allies)
 func _try_support(foe_heroes: Array, brain) -> bool:
-	var allies: Array = g.allies_in(h.team, h.position, 1400.0)
+	var allies: Array = g.allies_in(h.team, h.position, 1400.0 * Tune.field)
 	if allies.is_empty():
 		return false
 	var best_s := ""
@@ -716,7 +716,7 @@ func _pick_target(foes: Array, brain):
 		var mu = _mark["unit"]
 		if _mark["id"] == "protect":
 			ward = mu
-		elif h.valid(mu) and mu.targetable() and g.visible_to(mu, h.team) and h.position.distance_to(mu.position) <= 1300.0:
+		elif h.valid(mu) and mu.targetable() and g.visible_to(mu, h.team) and h.position.distance_to(mu.position) <= 1300.0 * Tune.field:
 			return mu       # 集火: no second thoughts
 	var best = null
 	var bs := -1e9
@@ -734,7 +734,7 @@ func _pick_target(foes: Array, brain):
 		if not u.targetable():
 			continue
 		var dist: float = h.position.distance_to(u.position)
-		if dist > 1300.0:
+		if dist > 1300.0 * Tune.field:
 			continue
 		var s := 0.0
 		if bool(u.is_hero):
@@ -745,7 +745,7 @@ func _pick_target(foes: Array, brain):
 				s += 140.0
 			if u == peel_t:
 				s += 140.0
-			if ward != null and u.position.distance_to(ward.position) < 600.0:
+			if ward != null and u.position.distance_to(ward.position) < 600.0 * Tune.field:
 				s += 90.0 if h.role() == "carry" else 200.0
 			if u.disabled():
 				s += 30.0
@@ -992,7 +992,7 @@ func _reachable(u) -> bool:
 ## is an opponent close to the one being protected? If not, nobody has to stand guard: the team plays on as usual
 func _threatened(ward, foe_heroes: Array) -> bool:
 	for u in foe_heroes:
-		if u.position.distance_to(ward.position) < 600.0:
+		if u.position.distance_to(ward.position) < 600.0 * Tune.field:
 			return true
 	return false
 
@@ -1002,8 +1002,8 @@ func _follow_protect(foes: Array, foe_heroes: Array, brain) -> void:
 	var ward = _mark["unit"]
 	var t = target
 	var free: bool = h.role() == "carry"
-	var near_ward: bool = t != null and t.position.distance_to(ward.position) <= 500.0
-	if t != null and (free or near_ward or (h.position.distance_to(ward.position) <= 500.0 and _reachable(t))):
+	var near_ward: bool = t != null and t.position.distance_to(ward.position) <= 500.0 * Tune.field
+	if t != null and (free or near_ward or (h.position.distance_to(ward.position) <= 500.0 * Tune.field and _reachable(t))):
 		_no_wait = near_ward or not free
 		_hold_ground = not (near_ward or free)
 		if not _try_skills(t, foes, brain):

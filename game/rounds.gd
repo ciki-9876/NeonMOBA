@@ -20,6 +20,7 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 ## The map mechanic (占领核心, ...) is a replaceable object: game/objectives/objective.gd says how to add one.
 
 const C = preload("res://game/consts.gd")
+const Tune = preload("res://game/tuning.gd")
 const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd"),
 	"throne": preload("res://game/objectives/throne.gd")}
 
@@ -34,7 +35,7 @@ const FIRST_BUY_TIME := 10.0
 const LIVE_MAX := 80.0
 const OVERTIME_AT := 60.0
 const POST_TIME := 3.0
-const SPAWN_R := 170.0           # heroes are held inside this radius during the buy phase
+static var SPAWN_R := 170.0      # heroes are held inside this radius during the buy phase
 const HP_MULT := 0.55            # hero max hp multiplier in round mode (fight length knob). 2026-11-26: 0.8 -> 0.55 with the hit-rate pass and revives (TTK ~6.4 s -> ~5 s)
 const START_GOLD := 3000.0
 const WIN_PAY := 2000.0
@@ -83,7 +84,11 @@ func time_left() -> float:
 	match phase:
 		"buy": return buy_time() - phase_t
 		"live": return obj.live_max() + (obj.OT_MAX if obj.scored and obj.overtime else 0.0) - phase_t
-	return POST_TIME - phase_t
+	return post_time() - phase_t
+
+## the round that ends the map: the winners and losers of the map have their own scene (match.gd _end)
+func post_time() -> float:
+	return 1.2 if map_over() else POST_TIME
 
 func buy_time() -> float:
 	if practice:
@@ -96,10 +101,11 @@ func spawn_pos(tm: int, i: int) -> Vector2:
 	if practice and tm == 1:           # the dummies stand in front of the player from the first second
 		return g.home_pos(0) + Vector2(430.0, (i - 1) * 170.0)
 	var home: Vector2 = g.home_pos(tm)
-	return home + Vector2(0, (i - 1) * 70.0) * g.turn(tm)
+	return home + Vector2(0, (i - 1) * 70.0 * Tune.field) * g.turn(tm)
 
 ## called once when the map starts (after the heroes exist)
 func start_map() -> void:
+	SPAWN_R = 170.0 * Tune.field
 	round_n = 0
 	score = [0, 0]
 	loss_streak = [0, 0]
@@ -109,6 +115,7 @@ func start_map() -> void:
 		h.hp_mult = HP_MULT * (foe_hp if h.team == 1 else 1.0)
 		h.gold = START_GOLD
 		h.refund_tokens = 0
+		h.fresh = {}
 	start_round()
 
 var _kills_at_start := [0, 0]
@@ -165,6 +172,7 @@ func update(d: float) -> void:
 				for h in g.heroes:
 					h.refund_tokens = 0
 					h.undo = []
+					h.fresh = {}
 				g.round_live.emit(round_n)
 		"live":
 			if obj.scored:
@@ -177,8 +185,8 @@ func update(d: float) -> void:
 				_check_round_end()
 		"post":
 			if g.rewind != null and g.rewind.asking:
-				phase_t = minf(phase_t, POST_TIME - 0.5)       # waits for the answer
-			if phase_t >= POST_TIME:
+				phase_t = minf(phase_t, post_time() - 0.5)       # waits for the answer
+			if phase_t >= post_time():
 				if map_over():
 					g.winner = 0 if score[0] > score[1] else 1
 					g._end(g.winner == 0)
@@ -319,7 +327,7 @@ func on_hero_killed(v, k, helpers: Array) -> void:
 
 # ------------------------------------------------------------ the energy orb
 func _spawn_orb(tm: int) -> void:
-	var p: Vector2 = obj.orb_from() + (g.home_pos(tm) - obj.orb_from()).normalized() * ORB_DIST
+	var p: Vector2 = obj.orb_from() + (g.home_pos(tm) - obj.orb_from()).normalized() * ORB_DIST * Tune.field
 	if g.terrain != null:
 		p = g.terrain.push_out(p, 60.0)
 	orb = {"pos": p, "team": tm, "t": 0.0}

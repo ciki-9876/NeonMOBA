@@ -125,6 +125,8 @@ func _clear_world() -> void:
 		c.queue_free()
 	bolts.clear()
 	team0.clear()
+	Tune.use_pace({})
+	C.ARENA_R = C.ARENA_BASE
 	player = null
 	rounds = null
 	hands = null
@@ -191,7 +193,7 @@ func _fill_random(lst: Array) -> void:
 ##   "human":    false to let the AI play every hero (headless simulation)
 ##   "first": which team is built first (0; sim/test_sides.gd builds the same match turned by 180° with 1)
 ##   "player_slot": index of the human-controlled hero in team 0 (default 0)
-##   "pace":     trial sizes and speeds of this match {"ms", "gap"} (rules) and {"body", "head", "far"} (only the picture)
+##   "pace":     trial sizes and speeds of this match {"ms", "gap", "field", "reach", ...} (rules, game/tuning.gd) and {"body", "head", "far"} (only the picture)
 ##   "rewind":   how many lost rounds of this map may be played again (0 = none, game/rewind.gd)
 ##   "bench":    [[p...], [p...]] substitutes of each team (league 4 选 3); "captain": pid of the human's captain
 func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {}) -> void:
@@ -201,13 +203,13 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	difficulty = diff
 	last_cfg = {"mode": C.M.ROUNDS, "a": a, "b": b, "diff": diff, "setup": setup}
 	var pace: Dictionary = setup.get("pace", {})
-	Tune.ms_k = float(pace.get("ms", 1.0))
-	Tune.gap_k = float(pace.get("gap", 1.0))
+	Tune.use_pace(pace)
+	C.ARENA_R = C.ARENA_BASE * Tune.field
 	map_id = str(setup.get("map", Maps.DEFAULT))
 	if not Maps.MAPS.has(map_id):
 		map_id = Maps.DEFAULT
 	terrain = Terrain.new()
-	terrain.setup(Maps.MAPS[map_id], C.ARENA_R)
+	terrain.setup(map_def(), C.ARENA_R)
 	_vis = [{}, {}]
 	var human: bool = bool(setup.get("human", true))
 	team_names = setup.get("team_names", ["霓虹队", "赤潮队"])
@@ -294,6 +296,31 @@ func team_heroes(tm: int) -> Array:
 			out.append(h)
 	return out
 
+## everything the result page shows of a hero, since the start of the map
+const PARTS := ["atk", "w", "q", "e", "r", "item"]
+func _tally(h) -> Dictionary:
+	var out := {"k": h.kills, "d": h.deaths, "a": h.assists, "dmg": float(h.stats.get("dmg_hero", 0.0)), "heal": float(h.heal_done),
+		"taken": float(h.stats.get("dmg_taken", 0.0)), "by": {}}
+	for p in PARTS:
+		out["by"][p] = float(h.stats.get("by_" + p, 0.0))
+	return out
+
+## the same for the player who plays him now (without what the one before him did)
+func numbers_of(h) -> Dictionary:
+	return add_numbers(_tally(h), h.get_meta("sub_base", {}), -1.0)
+
+static func add_numbers(x: Dictionary, y: Dictionary, k := 1.0) -> Dictionary:
+	var out := x.duplicate(true)
+	for q in ["k", "d", "a"]:
+		out[q] = int(x.get(q, 0)) + int(k) * int(y.get(q, 0))
+	for q in ["dmg", "heal", "taken"]:
+		out[q] = float(x.get(q, 0.0)) + k * float(y.get(q, 0.0))
+	if x.has("by") or y.has("by"):
+		out["by"] = {}
+		for p in PARTS:
+			out["by"][p] = float((x.get("by", {}) as Dictionary).get(p, 0.0)) + k * float((y.get("by", {}) as Dictionary).get(p, 0.0))
+	return out
+
 func can_substitute() -> bool:
 	return rounds != null and rounds.phase == "buy" and state == C.S.PLAY
 
@@ -309,16 +336,14 @@ func substitute(tm: int, si: int, bi: int) -> bool:
 	var out_p: Dictionary = h.profile
 	var in_p: Dictionary = bench[tm][bi]
 	# the outgoing player's numbers on this map so far
-	var base: Dictionary = h.get_meta("sub_base", {})
 	var oid: String = str(out_p.get("id", ""))
-	var rec: Dictionary = sub_records.get(oid, {"team": tm, "hero": h.hid, "k": 0, "d": 0, "a": 0, "dmg": 0.0, "heal": 0.0})
-	rec["k"] = int(rec["k"]) + h.kills - int(base.get("k", 0))
-	rec["d"] = int(rec["d"]) + h.deaths - int(base.get("d", 0))
-	rec["a"] = int(rec["a"]) + h.assists - int(base.get("a", 0))
-	rec["dmg"] = float(rec["dmg"]) + float(h.stats.get("dmg_hero", 0.0)) - float(base.get("dmg", 0.0))
-	rec["heal"] = float(rec["heal"]) + float(h.heal_done) - float(base.get("heal", 0.0))
+	var rec: Dictionary = numbers_of(h)
+	rec["team"] = tm
+	rec["hero"] = h.hid
+	if sub_records.has(oid):
+		rec = add_numbers(rec, sub_records[oid])
 	sub_records[oid] = rec
-	h.set_meta("sub_base", {"k": h.kills, "d": h.deaths, "a": h.assists, "dmg": float(h.stats.get("dmg_hero", 0.0)), "heal": float(h.heal_done)})
+	h.set_meta("sub_base", _tally(h))
 	sub_records.erase(str(in_p.get("id", "")))   # coming back in: his earlier numbers continue on the hero
 	bench[tm][bi] = out_p
 	h.profile = in_p
@@ -368,7 +393,7 @@ func threats_for(tm: int) -> Array:
 	return out
 
 func map_def() -> Dictionary:
-	return Maps.MAPS[map_id]
+	return Maps.sized(map_id, Tune.field)
 
 ## the team objective for the AI brain (round mode); {} when there is none
 func objective(tm: int) -> Dictionary:
@@ -380,6 +405,14 @@ func _restart() -> void:
 func _end(win: bool) -> void:
 	state = C.S.END
 	dead_timer = 0.0
+	bolts.clear()
+	for h in heroes:
+		h.ctl_move = Vector2.ZERO
+		h.ctl_fire = false
+		h.ctl_hold = false
+		h.interrupt()
+		h.dash = {}
+		h.kit.round_reset()
 	if win:
 		sfx("levelup", 0.7)
 	else:
@@ -465,7 +498,7 @@ func spawn_bolt(h, p: Vector2, dir: Vector2, dmg: float, info: Dictionary) -> vo
 	bolts.append({"owner": h, "team": h.team, "pos": p, "dir": dir, "speed": h.proj_speed(), "left": h.bolt_reach(),
 		"dmg": dmg, "info": info, "r": Tune.BOLT_R, "trail": p, "start": p, "range": h.atk_range(),
 		"pierce": int(h.sp().get("pierce", 0)), "hit": []})
-	sfx("attack", rng.randf_range(1.1, 1.3), -10.0)
+	sfx("attack", rng.randf_range(1.1, 1.3), -19.0)
 
 func _update_bolts(d: float) -> void:
 	if bolts.is_empty():
@@ -533,7 +566,7 @@ func seen_foes(tm: int, p: Vector2, r: float) -> Array:
 	return out
 
 func home_pos(tm: int) -> Vector2:
-	return Vector2(-1000.0 if tm == 0 else 1000.0, 0.0)
+	return Vector2((-1000.0 if tm == 0 else 1000.0) * Tune.field, 0.0)
 
 ## the two sides are the same map turned by 180°: +1 for team 0, -1 for team 1 (spawn order, random offsets)
 func turn(tm: int) -> float:
@@ -685,7 +718,7 @@ var _splash := false
 ## 涌动信标: the team mate closest to the healed one gets a share
 func _splash_heal(src, tgt, amount: float) -> void:
 	var best = null
-	for u in allies_in(src.team, tgt.position, 700.0):
+	for u in allies_in(src.team, tgt.position, 700.0 * Tune.field):
 		if u != tgt and u.hp < u.max_hp and (best == null or u.position.distance_to(tgt.position) < best.position.distance_to(tgt.position)):
 			best = u
 	if best != null:
@@ -709,6 +742,16 @@ func displace(u, dest: Vector2, speed: float) -> void:
 	else:
 		u.position = dest
 
+## what a hit is booked under in the result: the basic attack, one of the four skills, or the items
+var _by := ""
+func _part_of(src, kind: String, is_attack: bool) -> String:
+	if is_attack:
+		return "atk"
+	match kind:
+		"skill", "dot": return str(src.skill_now) if src.skill_now != "" else "w"
+		"chain", "crit": return "e"            # 霓虹漂移者 超载, 绯刃 处决: passives of the E slot
+	return "item"
+
 ## the one damage entry point for every source (heroes, creeps, zones, items)
 func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vector2.ZERO, is_attack := false) -> float:
 	if tgt == null or not is_instance_valid(tgt) or tgt.dead or tgt.invuln > 0.0:
@@ -717,6 +760,9 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	var a := amount
 	var skill_dmg: bool = kind in ["skill", "dot", "chain"]
 	var spx: Dictionary = src.sp() if src_hero else {}
+	if kind != "guard":
+		_by = _part_of(src, kind, is_attack) if src_hero else ""
+	var part_of := _by
 	if src_hero and skill_dmg:
 		a *= src.pow_mult() * src.skill_amp()
 		var op: Array = spx.get("opener", [])
@@ -762,6 +808,8 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 			tgt.flash = 0.04
 			return 0.0
 	var show: bool = kind not in ["dot", "enemy", "burn", "heat", "thorns", "guard"] and src_hero and src.is_player
+	if tgt.is_player and not show and kind not in ["dot", "enemy"] and a >= 1.0:
+		_popup(tgt.position + Vector2(0, -tgt.radius), "-%d" % int(a), "hurt", true, 12.0)
 	if show:
 		var ls := "set"
 		var txt := str(int(a))
@@ -779,6 +827,7 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		tgt.stat_add("taken_" + dtype, a)
 		if src_hero:
 			src.stat_add("dmg_hero", a)
+			src.stat_add("by_" + part_of, a)
 			var vamp: float = float(spx.get("spell_vamp", 0.0))
 			if vamp > 0.0 and skill_dmg:
 				heal(null, src, a * vamp)
@@ -800,7 +849,7 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 		if not ll.is_empty() and not tgt.lifeline_used and tgt.hp > 0.0 and tgt.hp < tgt.max_hp * float(ll[0]):
 			tgt.lifeline_used = true
 			tgt.regen_buffs.append({"hp": tgt.max_hp * float(ll[1]) / 3.0, "t": 3.0})
-			_popup(tgt.position + Vector2(0, -60), "急救", "heal", true)
+			_popup(tgt.position + Vector2(0, -60), "急救", "heal", tgt.is_player)
 			sfx("mend", 1.1, -4.0)
 		if not kind in ["dot", "burn", "heat", "guard"]:
 			tgt.flash = 0.1
@@ -964,6 +1013,16 @@ func _kill_feed(v, k, kt: int) -> void:
 		_flash(Color(0.6, 0.0, 0.1, 0.35))
 		shake = 14.0
 
+## the share of the push a takes. Opponents block each other: the one who walks into the other gives way (Tune.block); friends
+## and two who both walk (or both stand) share it
+func _gives_way(a, b) -> float:
+	if a.team == b.team or Tune.block <= 0.5:
+		return 0.5
+	var to: Vector2 = (b.position - a.position).normalized()
+	var ia: bool = a.ctl_move.dot(to) > 0.25 and not a.has_buff("root") and a.stun <= 0.0
+	var ib: bool = b.ctl_move.dot(-to) > 0.25 and not b.has_buff("root") and b.stun <= 0.0
+	return 0.5 if ia == ib else (Tune.block if ia else 1.0 - Tune.block)
+
 ## all pushes are worked out from where everybody stands and applied together: pair after pair, the result would depend on
 ## the order of the list, and with it on the side a team plays on (sim/test_sides.gd)
 func _separate_heroes() -> void:
@@ -979,7 +1038,7 @@ func _separate_heroes() -> void:
 					var dl := dv.length()
 					var minl: float = (a.radius + b.radius) * Tune.HERO_GAP * Tune.gap_k
 					if dl < minl and dl > 0.01:
-						v += dv / dl * (minl - dl) * 0.5
+						v += dv / dl * (minl - dl) * _gives_way(a, b)
 		push.append(v)
 	for k in heroes.size():
 		if push[k] != Vector2.ZERO:
@@ -1012,10 +1071,10 @@ func _apply_auras() -> void:
 		for u in heroes:
 			if u.team != h.team or u.dead: continue
 			var dd: float = u.position.distance_to(h.position)
-			if dd <= 700.0:
+			if dd <= 700.0 * Tune.field:
 				for k in au:
 					u.aur[k] = maxf(float(u.aur[k]), float(au[k]))
-			if gv > 0.0 and u != h and dd <= 600.0 and (u.guard_by == null or gv > u.guard_v):
+			if gv > 0.0 and u != h and dd <= 600.0 * Tune.field and (u.guard_by == null or gv > u.guard_v):
 				u.guard_by = h
 				u.guard_v = gv
 
@@ -1083,7 +1142,9 @@ func buy_for(h, id: String, verbose: bool, free := false) -> String:
 	if h.gold < float(cost):
 		return "金钱不足（还差 %d）" % int(ceil(cost - h.gold))
 	if not free:
-		h.undo.append([h.inv.duplicate(), h.gold])
+		h.undo.append([h.inv.duplicate(), h.gold, h.refund_tokens, h.fresh.duplicate()])
+		if rounds != null:
+			h.fresh[str(it["fam"])] = float(h.fresh.get(str(it["fam"]), 0.0)) + float(cost)
 	h.gold -= float(cost)
 	if have == "":
 		h.inv.append(id)
@@ -1110,20 +1171,30 @@ func undo_for(h) -> bool:
 	var u: Array = h.undo.pop_back()
 	h.inv = u[0]
 	h.gold = float(u[1])
-	if u.size() > 2:
-		h.refund_tokens = int(u[2])
+	h.refund_tokens = int(u[2])
+	h.fresh = u[3]
 	h.recalc()
 	return true
+
+## the part of its price that was paid in an earlier round
+func _old_part(h, id: String) -> float:
+	return maxf(0.0, item_worth(id) - float(h.fresh.get(str(ItemsDB.DB[id]["fam"]), 0.0)))
+
+## what it brings: everything that was spent on it in this buy phase, and half of the rest (all of it while the loser of the
+## last round has his one sale at full price)
+func sell_value(h, id: String) -> float:
+	var old := _old_part(h, id)
+	return item_worth(id) - old + old * (1.0 if rounds != null and h.refund_tokens > 0 else 0.5)
 
 func sell_for(h, i: int) -> float:
 	if i >= h.inv.size(): return 0.0
 	if rounds != null and rounds.shop_block_reason() != "": return 0.0
-	h.undo.append([h.inv.duplicate(), h.gold, h.refund_tokens])
+	h.undo.append([h.inv.duplicate(), h.gold, h.refund_tokens, h.fresh.duplicate()])
 	var id: String = h.inv[i]
-	var v := item_worth(id) * 0.5
-	if rounds != null and h.refund_tokens > 0:
+	var v := sell_value(h, id)
+	if rounds != null and h.refund_tokens > 0 and _old_part(h, id) > 0.0:
 		h.refund_tokens -= 1
-		v = item_worth(id)
+	h.fresh.erase(str(ItemsDB.DB[id]["fam"]))
 	h.gold += v
 	h.inv.remove_at(i)
 	h.recalc()
@@ -1199,8 +1270,8 @@ func step(d: float) -> void:
 		t += d
 		rounds.update(d)
 	elif state == C.S.END:
-		dead_timer += d
-		d *= 0.3
+		dead_timer += d          # everybody stands still: the picture plays the winners and the losers (view3d.gd)
+		return
 	else:
 		return
 	_tick += 1
@@ -1297,6 +1368,14 @@ func grid_pulse(v: float) -> void:
 func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
 	if vw != null:
 		vw.sfx(n, pitch, vol, min_gap)
+
+## the player's own basic attack lands; soft = a shield took it all
+func own_hit(strong: bool, soft: bool) -> void:
+	if vw != null:
+		var o := sfx_origin
+		sfx_origin = Vector2.INF
+		vw.sfx("ahit_crit" if strong else "ahit_own", vw.rng.randf_range(0.94, 1.07) * (1.25 if soft else 1.0), (1.0 if strong else -1.5) - (5.0 if soft else 0.0), 0.03)
+		sfx_origin = o
 
 func slash_fx(h, tgt, strong: bool) -> void:
 	if vw != null:

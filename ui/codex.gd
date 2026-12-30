@@ -142,6 +142,7 @@ func _pick_hero(hid: String) -> void:
 		ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		ico.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(ico)
+		preload("res://ui/fine/skill_card.gd").on(ico, hid, key)
 		var t: String = _kit_tip(hid, key, str(skill.get("name", "")))
 		line.add_child(text(t, "LabelT2"))
 	for p in Builds.plans(hid):
@@ -150,21 +151,9 @@ func _pick_hero(hid: String) -> void:
 			names.append(str(ItemsDB.DB[id]["name"]))
 		_detail.add_child(text("打法 · %s：%s\n%s" % [p["name"], p["why"], " → ".join(PackedStringArray(names))], "LabelHint"))
 
-## the kit writes the text from the skill data, so a throwaway hero asks for it
-var _tip_cache := {}
-
 func _kit_tip(hid: String, key: String, fallback: String) -> String:
-	var ck := hid + "_" + key
-	if _tip_cache.has(ck):
-		return _tip_cache[ck]
-	var out := fallback
-	var h = load("res://hero.gd").new()
-	h.setup(mnu.gm, hid, 0, false)
-	if h.kit != null and h.kit.has_method("tip"):
-		out = str(h.kit.tip(key))
-	h.free()
-	_tip_cache[ck] = out
-	return out
+	var t: String = preload("res://ui/fine/skill_card.gd").tip_of(mnu.gm, hid, key)
+	return t if t != "" else fallback
 
 # ============================================================ 装备
 var _item_tree: ItemUI.FamilyTree

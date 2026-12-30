@@ -29,6 +29,7 @@ var bits: Array = []             # sparks on the dock {p, v, t, life, s, col}
 var sheen := {"w": 9.0, "q": 9.0, "e": 9.0, "r": 9.0}      # seconds since the skill came back: a band of light runs over the tile
 var kick := {"w": 9.0, "q": 9.0, "e": 9.0, "r": 9.0}       # seconds since it was cast
 var no := {"w": 0.0, "q": 0.0, "e": 0.0, "r": 0.0}         # it was asked for and refused: red, shaking
+var dry := 0.0                   # the mana bar flashes: not enough for the skill that was asked for
 var jolt := 0.0                  # the bar shakes
 var was_hp := -1.0
 var mend := 0.0
@@ -143,6 +144,7 @@ func step(d: float) -> void:
 		no[s] = maxf(0.0, float(no[s]) - d * 2.8)
 	jolt = maxf(0.0, jolt - d * 3.2)
 	mend = maxf(0.0, mend - d * 1.8)
+	dry = maxf(0.0, dry - d * 1.1)
 	# life came back in one go
 	if was_hp >= 0.0 and p.hp > was_hp + p.max_hp * 0.035:
 		mend = 1.0
@@ -227,9 +229,11 @@ func _coin(n: int) -> void:
 	_sfx("ui_coin", 1.0, -13.0)
 
 ## a key that cannot answer: its tile turns red and shakes its head
-func refuse(s: String) -> void:
+func refuse(s: String, kind := "") -> void:
 	if no.has(s):
 		no[s] = 1.0
+	if kind == "mana":
+		dry = 1.0
 
 ## somebody went down. By one's own hand: a stamp in the upper half of the screen, bigger with every one in a row
 func downed(k, v) -> void:
@@ -367,10 +371,22 @@ func _dock(c: Control) -> void:
 	slab(c, Rect2(bx - 8, 37, bw + 4, 11), Color(plate, 0.94))
 	slab(c, Rect2(bx - 5, 39, bw - 2, 7), well)
 	slab(c, Rect2(bx - 5, 39, (bw - 2) * clampf(p.mana / p.mana_max, 0.0, 1.0), 7), Color("4f8dff"))
+	if dry > 0.0:
+		var f2: float = 0.5 + 0.5 * sin(tt * 26.0)
+		slab(c, Rect2(bx - 8, 37, bw + 4, 11), Color(1.0, 0.25, 0.30, minf(1.0, dry * 1.6) * (0.35 + 0.65 * f2)))
 	c.draw_set_transform(Vector2.ZERO)
 	# skills: where the old tiles were, so their tooltips still answer
 	for s in ["w", "q", "e", "r"]:
 		_tile(c, p, s, _tile_rect(s))
+	var cc: String = p.cc_word() if not p.dead else ""
+	if cc != "":                    # controlled: a band across the tiles says what it is and how long
+		var left: float = maxf(p.stun, p.silence)
+		for b in ["taunt", "banish"]:
+			if p.has_buff(b):
+				left = maxf(left, float(p.buffs[b]["t"]))
+		slab(c, Rect2(104, 74, 410, 32), Color(0.78, 0.10, 0.20, 0.92))
+		stripes(c, Rect2(104, 74, 410, 32), Color(0, 0, 0, 0.16), tt * 40.0, 20.0)
+		c.draw_string(Tok.pixel, Vector2(104, 98), "%s · %.1f 秒" % ["在星界" if p.has_buff("banish") and p.stun <= 0.0 and p.silence <= 0.0 else "被" + cc, left], HORIZONTAL_ALIGNMENT_CENTER, 410, 21, Color.WHITE)
 	for q in bits:
 		var u: float = q["t"] / q["life"]
 		var v: Vector2 = (q["v"] as Vector2).normalized() * q["s"] * 1.8
@@ -625,9 +641,9 @@ func ended(win: bool) -> void:
 	end_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hd.end_dim.add_child(end_box)
 	var col: Color = P.skin()["win" if win else "lose"]["band"]
-	var band := P.brush(end_box, Rect2(-330, -190, 660, 170), col, "band")
+	var band := P.brush(end_box, Rect2(-330, -262, 660, 170), col, "band")
 	band.rotation = -0.03
-	var l := P.text(end_box, "胜利" if win else "惜败", 128, P.skin()["win" if win else "lose"]["band_on"], Vector2(-330, -196), 660, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var l := P.text(end_box, "胜利" if win else "惜败", 128, P.skin()["win" if win else "lose"]["band_on"], Vector2(-330, -268), 660, HORIZONTAL_ALIGNMENT_CENTER, true)
 	l.size = Vector2(660, 170)
 	if M.ok():
 		band.scale.x = 0.0
@@ -638,6 +654,25 @@ func ended(win: bool) -> void:
 		var tw := l.create_tween().set_parallel()
 		tw.tween_property(l, "modulate:a", 1.0, 0.08).set_delay(0.12)
 		tw.tween_property(l, "scale", Vector2.ONE, 0.26).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## a free match has no result page: everything is on its last card
+const Table := preload("res://ui/fine/stats_table.gd")
+func numbers() -> void:
+	if end_box == null or gm.rounds == null:
+		return
+	var rows := Table.rows_of(gm)
+	var h: float = Table.height(rows.size())
+	for c in end_box.get_children():                # the word moves up to make room
+		(c as Control).position.y -= 86.0
+		(c as Control).scale = (c as Control).scale
+	var line := "%s   %s  %d : %d  %s   用时 %s" % ["总分" if gm.rounds.obj.scored else "回合", gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], hd._fmt(gm.t)]
+	P.text(end_box, line, 18, OVER, Vector2(-400, -166), 800, HORIZONTAL_ALIGNMENT_CENTER)
+	var pane: Color = P.s("glass")
+	pane.a = 0.96
+	P.glass(end_box, Rect2(-600, -132, 1200, h + 22), pane)
+	Table.build(end_box, Vector2(-Table.W * 0.5, -122), rows, [gm.team_names[0], gm.team_names[1]], [TokW.side(0, gm.viewer_team()), TokW.side(1, gm.viewer_team())], gm.TEX)
+	P.text(end_box, "[ R 再来一局    Esc 返回菜单 ]", 16, OVER, Vector2(-400, -132 + h + 34), 800, HORIZONTAL_ALIGNMENT_CENTER)
+	M.slide(end_box, 0, Vector2(0, 30), 0.0)
 
 func clear_end() -> void:
 	if end_box != null and is_instance_valid(end_box):
@@ -657,7 +692,7 @@ func minimap(m: Control, c: Vector2, k: float) -> bool:
 	m.draw_circle(c + Vector2(0, 3), 92.0, Color(INK, 0.6))
 	m.draw_circle(c, 92.0, plate)
 	m.draw_circle(c, 88.5, INK)
-	var rr: float = 12.5 * 100.0 * k
+	var rr: float = gm.C.ARENA_R * k
 	var u: float = 12.5 / 13.0 * 0.5
 	disc(m, c, minf(rr, 88.0), map_tex, Vector2(0.5 - u, 0.5 - u), Vector2(0.5 + u, 0.5 + u), Color(0.72, 0.72, 0.74))
 	return true

@@ -8,6 +8,7 @@ extends RefCounted
 ##   4. its look in view/view3d.gd and view/presenter.gd (they switch on obj.id).
 ## Rules: deterministic (random only from r.g.rng), no nodes; the same for both sides turned by 180° (sim/test_sides.gd).
 
+const Tune = preload("res://game/tuning.gd")
 var r                       # game/rounds.gd
 var id := ""
 ## the map is won by points over a few quarters instead of rounds, the fallen come back on their own (throne.gd):
@@ -31,7 +32,7 @@ func pos() -> Vector2:
 
 ## a hero this close to pos() takes part
 func radius() -> float:
-	return 230.0
+	return 230.0 * Tune.field
 
 func unlock_time() -> float:
 	return 5.0
@@ -107,7 +108,7 @@ func brief(tm: int) -> Dictionary:
 		urgency = 0.5
 		if progress(1 - tm) >= 0.35 or (r.time_left() < 20.0 and progress(tm) <= progress(1 - tm)) or r.phase_t >= r.OVERTIME_AT:
 			urgency = 1.0
-	return {"pos": p, "open": is_open(), "urgency": urgency, "stage": p + (home - p).normalized() * (radius() + 140.0)}
+	return {"pos": p, "open": is_open(), "urgency": urgency, "stage": p + (home - p).normalized() * (radius() + 140.0 * Tune.field)}
 
 ## the objective is about to decide the round for one side
 func critical(tm: int) -> bool:

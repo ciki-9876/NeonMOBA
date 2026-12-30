@@ -195,6 +195,14 @@ static func series_stats(s: Dictionary) -> Dictionary:
 			e["a"] = int(e["a"]) + int(r["a"])
 			e["dmg"] = float(e["dmg"]) + float(r["dmg"])
 			e["heal"] = float(e["heal"]) + float(r["heal"])
+			for k in ["taken"]:
+				if r.has(k):
+					e[k] = float(e.get(k, 0.0)) + float(r[k])
+			if r.has("by"):
+				var by: Dictionary = e.get("by", {})
+				for k in r["by"]:
+					by[k] = float(by.get(k, 0.0)) + float(r["by"][k])
+				e["by"] = by
 			e["maps"] = int(e["maps"]) + 1
 			var won: bool = int(r.get("side", 0)) == int(m["winner"])
 			e["wins"] = int(e["wins"]) + (1 if won else 0)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 单图结算, new look (样片): the winners stand in the light, the word comes in with a brush, then the numbers count up.
 ## Shown by ui/broadcast.gd in place of the old table page; the same data, the same button.
+const Table := preload("res://ui/fine/stats_table.gd")
 const Hud := preload("res://ui/fine/hud_skin.gd")
 const S3 := preload("res://ui/fine/stage3.gd")
 const P := preload("res://ui/fine/parts.gd")
@@ -77,12 +78,64 @@ func show(s: Dictionary, idx: int) -> void:
 	_table(s, m, mine)
 	var go := P.cta(root, "继续", Rect2(W - 236, H - 84, 196, 56), bc._ack_map, look["cta"], look["cta_on"])
 	M.pop(go, 0, 1.45)
+	var more := P.cta(root, "详细数据", Rect2(W - 440, H - 84, 188, 56), _details.bind(s, m, mine), look["cta_on"], look["cta"])
+	M.pop(more, 1, 1.45)
 	_sound(0.40, "ui_stamp", 1.0 if won else 0.8, -3.0)
 	_sound(0.86, "ui_ready", 0.8, -10.0)
 	if M.ok():
 		_impact(won)
 	if won:
 		_sound(0.52, "levelup", 1.0, -6.0)
+
+## every number of the map on one page, over the stage; a second click puts it away
+var detail: Control
+func _details(s: Dictionary, m: Dictionary, mine: int) -> void:
+	if detail != null and is_instance_valid(detail):
+		detail.queue_free()
+		detail = null
+		return
+	detail = Control.new()
+	detail.set_anchors_preset(Control.PRESET_FULL_RECT)
+	detail.mouse_filter = Control.MOUSE_FILTER_STOP
+	detail.offset_bottom = -96
+	root.add_child(detail)
+	var h: float = Table.height(m["players"].size())
+	var y: float = (H - 96.0 - h) * 0.5 - 14.0
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.03, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail.add_child(dim)
+	var pane: Color = P.s("glass")
+	pane.a = 0.97
+	P.glass(detail, Rect2(40, y - 18, W - 80, h + 40), pane)
+	Table.build(detail, Vector2((W - Table.W) * 0.5, y), rows_of(s, m["players"], mine, str(m.get("mvp", "")), bc.lg.season),
+		[bc.lg._tname(Series.tid(s, mine)), bc.lg._tname(Series.tid(s, 1 - mine))], [Tok.CYAN, Tok.LOSE], bc.lg.gm.TEX)
+	M.slide(detail, 0, Vector2(0, 30), 0.0)
+
+## the lines of the table from the record of a map or the totals of a series; mine = the side that comes first
+static func rows_of(_s: Dictionary, players: Dictionary, mine: int, mvp: String, season: Dictionary) -> Array:
+	var out := []
+	for pid in players:
+		var r: Dictionary = (players[pid] as Dictionary).duplicate()
+		var hid: String = str(r.get("hero", ""))
+		if hid == "" and r.has("heroes"):              # a series: the hero he played most
+			var most := 0
+			for h in r["heroes"]:
+				if int(r["heroes"][h]) > most:
+					most = int(r["heroes"][h])
+					hid = str(h)
+			if (r["heroes"] as Dictionary).size() > 1:
+				r["mixed"] = true
+		r["hid"] = hid
+		r["name"] = Stories.player_name(season, str(pid))
+		r["mvp"] = str(pid) == mvp
+		r["side"] = 0 if int(r.get("side", 0)) == mine else 1
+		out.append(r)
+	var order := {"tank": 0, "carry": 1, "support": 2}
+	var role := func(r) -> int: return int(order.get(str(HeroesDB.HEROES[r["hid"]]["role"]) if HeroesDB.HEROES.has(r["hid"]) else "", 3))
+	out.sort_custom(func(a, b) -> bool: return role.call(a) < role.call(b) if role.call(a) != role.call(b) else str(a["name"]) < str(b["name"]))
+	return out
 
 ## the title lands: the stage shakes, light runs over the floor, sparks and a tape of the theme behind the word
 func _impact(won: bool) -> void:
@@ -341,8 +394,12 @@ func _table(s: Dictionary, m: Dictionary, mine: int) -> void:
 			var dl := P.text(r, "", 16, P.TXT, Vector2(286, 4), 104, HORIZONTAL_ALIGNMENT_RIGHT)
 			M.roll(dl, dmg, func(v: float) -> String: return str(int(v)), 0.9 + 0.05 * n, 0.6)
 			P.gauge(r, Rect2(286, 36, 104, 7), clampf(dmg / top, 0.02, 1.0), col, 0.9 + 0.05 * n)
+			var sub := []
+			if e.has("taken"):
+				sub.append("承伤 %d" % int(e["taken"]))
 			if float(e.get("heal", 0.0)) >= 100.0:
-				P.text(r, "治疗 %d" % int(e["heal"]), 14, Tok.SUPPORT, Vector2(172, 30), 100, HORIZONTAL_ALIGNMENT_CENTER)
+				sub.append("治疗 %d" % int(e["heal"]))
+			P.text(r, "  ".join(PackedStringArray(sub)), 12, Tok.SUPPORT if float(e.get("heal", 0.0)) >= 100.0 else P.MUT, Vector2(130, 32), 150, HORIZONTAL_ALIGNMENT_CENTER)
 			M.slide(r, n, Vector2(40, 0), 0.72)
 			y += 68.0
 		y += 18.0

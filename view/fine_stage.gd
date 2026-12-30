@@ -55,6 +55,7 @@ func build(view) -> void:
 	floor_m.shader = preload("res://toy/fine/floor.gdshader")
 	floor_m.set_shader_parameter("tex", load(DIR + "floor_%s.webp" % gm.map_id))
 	floor_m.set_shader_parameter("neon", load(DIR + "neon_%s.png" % gm.map_id))
+	floor_m.set_shader_parameter("ext", 13.0 * R / 12.5)
 	floor_m.set_shader_parameter("ally", vw.side_col(0))
 	floor_m.set_shader_parameter("foe", vw.side_col(1))
 	var fl := K.part(arena, K.disc(R + 0.45, 96), floor_m)
@@ -80,7 +81,7 @@ func build(view) -> void:
 	_motes(R)
 	for tm in 2:
 		var c: Color = vw.side_col(tm)
-		var bm := K.part(arena, K.lathe([Vector2(2.02, 1.5), Vector2(2.02, 0.0)], 48), K.add_glow(Color(c, 0.05), 1.0), vw.p3(gm.home_pos(tm)))
+		var bm := K.part(arena, K.lathe([Vector2(2.02 * R / 12.5, 1.5), Vector2(2.02 * R / 12.5, 0.0)], 48), K.add_glow(Color(c, 0.05), 1.0), vw.p3(gm.home_pos(tm)))
 		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		vw.arena_lights.append(St.omni(vw.w3, vw.p3(gm.home_pos(tm), 1.4), c, 1.0, 5.0))
 

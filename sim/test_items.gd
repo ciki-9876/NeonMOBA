@@ -180,6 +180,7 @@ func _shop() -> void:
 	check("... and the one before", gm.undo_for(d) and d.inv.is_empty() and near(d.gold, 10000.0) and not gm.undo_for(d))
 	gm.buy_for(d, "blade3c", false)
 	d.refund_tokens = 0
+	d.fresh = {}                      # as if it had been bought a round ago (the same round: sim/test_feedback.gd)
 	check("selling gives back half of everything paid", near(gm.sell_for(d, 0), 1350.0) and d.inv.is_empty())
 	check("undo takes back a sale", gm.undo_for(d) and d.inv == ["blade3c"])
 	d.refund_tokens = 1

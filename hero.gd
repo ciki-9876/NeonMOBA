@@ -53,6 +53,7 @@ var mire := 0.0
 var guard_by = null          # 守护电池 of a team mate: he takes guard_v of the damage
 var guard_v := 0.0
 var undo: Array = []         # what the bag and the purse were before each step of this buy phase (match.gd undo_for)
+var fresh := {}              # family -> gold spent on it in this buy phase: comes back in full when it is sold (match.gd sell_value)
 var plan := 0                # which of the hero's build plans he follows (game/builds.gd)
 var regen_buffs: Array = []
 var haste_t := 0.0
@@ -113,7 +114,7 @@ func setup(game, id: String, tm: int, player: bool) -> void:
 	g = game
 	hid = id
 	def = HeroesDB.HEROES[id]
-	sdef = def["skills"]
+	sdef = Tune.skills(id, def["skills"])
 	team = tm
 	is_player = player
 	is_hero = true
@@ -453,9 +454,9 @@ func recalc() -> void:
 	n["pow"] = b["pow"] / 100.0 + float(n["mana_max"]) * float(spx["mana_pow"]) / 100.0
 	n["cdr"] = 1.0 - cdr_keep
 	# melee heroes get half of any attack range bonus (it widens the swing radius)
-	n["range"] = float(def["range"]) + b["range"] * (0.5 if melee else 1.0)
+	n["range"] = (float(def["range"]) + b["range"] * (0.5 if melee else 1.0)) * Tune.atk_k
 	n["pspd"] = float(def.get("proj_speed", 1100.0)) + b["pspd"]
-	n["vision"] = float(def.get("vision", 900.0)) + b["vision"]
+	n["vision"] = (float(def.get("vision", 900.0)) + b["vision"]) * Tune.field
 	n["arc"] = float(def.get("arc", 0.0)) + (float(spx["arc_deg"]) if melee else 0.0)
 	n["sp"] = spx
 	kit.stat_mods(n)
@@ -508,14 +509,24 @@ func ready_error(s: String) -> String:
 	var st: Dictionary = sdef[s]
 	if st["type"] == "passive":
 		return "「%s」是被动技能，一直生效" % st["name"]
-	if silence > 0.0:
-		return "你被沉默了！"
-	if has_buff("taunt"):
-		return "被嘲讽了！"
+	if cc_word() != "":
+		return "被%s，放不出来" % cc_word()
 	if float(cds[s]) > 0.0:
-		return "技能冷却中"
+		return "冷却中 %.1f 秒" % float(cds[s])
 	if mana < sv(s, "mana"):
-		return "魔法不足"
+		return "蓝不够 · 还差 %d" % int(ceil(sv(s, "mana") - mana))
+	return ""
+
+## what keeps him from using skills right now, "" = nothing
+func cc_word() -> String:
+	if stun > 0.0:
+		return "晕眩"
+	if silence > 0.0:
+		return "沉默"
+	if has_buff("taunt"):
+		return "嘲讽"
+	if has_buff("banish"):
+		return "带进星界"
 	return ""
 
 func is_foe(u) -> bool:
@@ -588,8 +599,10 @@ func soft_target(s: String):
 func press(s: String) -> String:
 	if not sdef.has(s):
 		return ""
-	if busy() or stun > 0.0:
-		return "无法行动"
+	if cc_word() != "":
+		return "被%s，放不出来" % cc_word()
+	if busy():
+		return "正在冲刺"
 	if casting() or charging != "":
 		return "正在施法"
 	var st: Dictionary = sdef[s]
@@ -792,6 +805,8 @@ func attack_hit(tgt, base: float, info: Dictionary) -> void:
 		kind = "crit"
 	var dir: Vector2 = (tgt.position - position).normalized()
 	var dealt: float = g.damage(self, tgt, dmg, kind, "phys", dir * 0.3, true)
+	if is_player and not g.autopilot:       # one's own hits are heard over everything else
+		g.own_hit(kind == "crit" or float(info.get("bonus", 0.0)) > 0.0, dealt <= 0.0)
 	if dealt <= 0.0:
 		return
 	var ls: float = float(ST.get("ls", 0.0)) + float(info.get("ls", 0.0))
@@ -1063,7 +1078,7 @@ func _sync_skill_mods() -> void:
 		mods.append_array(def.get("shard", []))
 	if has_scepter():
 		mods.append_array(def.get("scepter", []))
-	sdef = def["skills"]
+	sdef = Tune.skills(hid, def["skills"])
 	var touched := false
 	for m in mods:
 		var ty := str(m["type"])

@@ -64,6 +64,7 @@ var board_rt: RichTextLabel
 var minimap: Control
 var respawn_lbl: Label
 var sub_box: VBoxContainer      # league 4 选 3: substitutions in the buy phase
+var sub_panel: PanelContainer
 var _sub_sig := ""
 # ---- M4-5 转播 HUD of league maps: scorebug (all league maps); economy panel and commentary (watched maps only)
 ## panels that belong to one hero's controls (hidden while spectating, A4)
@@ -117,6 +118,7 @@ func _place(c: Control, preset: int, l: float, tp: float, w: float, h: float) ->
 	c.offset_right = l + w
 	c.offset_bottom = tp + h
 
+const SkillCard := preload("res://ui/fine/skill_card.gd")
 const UITheme := preload("res://ui/kit/ui_theme.gd")
 const Skins := preload("res://ui/kit/skins.gd")
 ## the same toy block as the rest of the UI: rounded, with a thick lower edge
@@ -315,11 +317,15 @@ func _build_ui() -> void:
 	hud.add_child(board)
 	board_rt = shp._rt(15)
 	board.add_child(board_rt)
+	# on the left, where the shop (it covers the right two thirds) never reaches
+	sub_panel = PanelContainer.new()
+	_place(sub_panel, Control.PRESET_TOP_LEFT, 16, 232, 312, 0)
+	sub_panel.add_theme_stylebox_override("panel", _block(Tok.a(Tok.BG1, 0.97), Tok.LINE, 18, 12))
+	sub_panel.visible = false
+	hud.add_child(sub_panel)
 	sub_box = VBoxContainer.new()
 	sub_box.add_theme_constant_override("separation", 4)
-	_place(sub_box, Control.PRESET_CENTER_RIGHT, -300, -120, 280, 240)
-	sub_box.visible = false
-	hud.add_child(sub_box)
+	sub_panel.add_child(sub_box)
 
 	# the end of a map: a card behind the texts, so they never lie on top of the heroes
 	end_dim = ColorRect.new()
@@ -430,7 +436,7 @@ func _setup_hud() -> void:
 		var sl: Dictionary = slots[key]
 		if key != "attr":
 			(sl["icon"] as TextureRect).texture = gm.TEX[icons[key]]
-			(sl["box"] as Control).tooltip_text = str(gm.player.kit.tip(key))
+			SkillCard.live(sl["box"], key)
 			# a passive has nothing to press: the cap says so instead of naming a key
 			var pas: bool = gm.player.sdef[key]["type"] == "passive"
 			var cap: Panel = sl["cap"]
@@ -462,6 +468,7 @@ func _hud_match_ended(win: bool) -> void:
 	respawn_lbl.text = ""
 	if bc_watch and gm.rounds != null:
 		_broadcast_map_end()
+		_end_later(win)
 		return
 	if win:
 		center_lbl.label_settings.font_color = Tok.WARN
@@ -479,7 +486,41 @@ func _hud_match_ended(win: bool) -> void:
 
 	if skin != null:
 		center_lbl.modulate.a = 0.0
-		skin.ended(win)
+	_end_later(win)
+
+## first the heroes celebrate or hang their heads (view/rig_hero.gd finale), then the card comes in
+const END_SCENE := 2.7
+func _end_later(win: bool) -> void:
+	for c in [hero_bar, inv_panel, minimap, order_strip, top_bar]:
+		c.visible = false
+	event_lbl.text = ""
+	if vw.get("toy") != true or DisplayServer.get_name() == "headless":
+		if skin != null and not bc_watch:
+			skin.ended(win)
+		return
+	if bc_watch:
+		_announce(center_lbl.text, Tok.CYAN if int(gm.winner) == 0 else Tok.LOSE, 2.0)
+	else:
+		_announce("胜利！" if win else "惜败", Tok.WARN if win else Tok.LOSE, 2.0)
+	var keep := [center_lbl.modulate.a, end_dim.modulate.a]
+	end_dim.modulate.a = 0.0
+	center_lbl.modulate.a = 0.0
+	sub_lbl.modulate.a = 0.0
+	var match_id: int = gm.get_meta("nr", 0)
+	get_tree().create_timer(END_SCENE).timeout.connect(func() -> void:
+		if gm.state != C.S.END or int(gm.get_meta("nr", 0)) != match_id:
+			return
+		feed_box.visible = false
+		toast_box.visible = false
+		if skin != null and not bc_watch:
+			skin.ended(win)
+			if not bool(gm.last_cfg.get("setup", {}).get("league", false)):
+				skin.numbers()
+				sub_lbl.text = ""
+		var tw := create_tween().set_parallel()
+		tw.tween_property(end_dim, "modulate:a", keep[1], 0.25)
+		tw.tween_property(center_lbl, "modulate:a", keep[0], 0.25)
+		tw.tween_property(sub_lbl, "modulate:a", 1.0, 0.25))
 
 func _feed(text: String, col: Color) -> void:
 	var l := _label(16, col, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -776,7 +817,8 @@ func _update_board() -> void:
 			var st := ""
 			if h.dead:
 				st = ("[color=#6fe39a]复活 %ds[/color]" % int(ceil(h.revive_t))) if h.revive_t >= 0.0 else "[color=#ff6f7e]阵亡[/color]"
-			var heal_txt := ("   治疗 %d" % int(h.heal_done)) if h.heal_done >= 1.0 else ""
+			var nb: Dictionary = gm.numbers_of(h)
+			var heal_txt := "   伤害 %d   承伤 %d" % [int(nb["dmg"]), int(nb["taken"])] + (("   治疗 %d" % int(nb["heal"])) if float(nb["heal"]) >= 1.0 else "")
 			txt += "  %s%s[color=#c3bbe8]（%s）[/color]   %d / %d / %d   金 %d%s   %s %s\n" % [
 				("[color=#ffd76a]你·[/color]" if h.is_player else ""), h.display_name(), HeroesDB.ROLE_NAMES[h.role()], h.kills, h.deaths, h.assists, int(h.gold),
 				heal_txt, "、".join(PackedStringArray(names)), st]
@@ -797,6 +839,12 @@ func _hud_world_cleared() -> void:
 		c.queue_free()
 
 func _hud_match_started() -> void:
+	gm.set_meta("nr", int(gm.get_meta("nr", 0)) + 1)
+	end_dim.modulate.a = 1.0
+	center_lbl.modulate.a = 1.0
+	sub_lbl.modulate.a = 1.0
+	top_bar.visible = true
+	toast_box.visible = true
 	mnu.menu_root.visible = false
 	hud.visible = true
 	board.visible = false
@@ -912,7 +960,7 @@ func _update_rounds_hud(p) -> void:
 			else:
 				txt = r.obj.hud_line(_short(gm.team_names[0]), _short(gm.team_names[1]), bc_on)
 		"post":
-			txt = "本节结束" + ("" if r.map_over() else " · 下一节即将开始") if r.obj.scored else "回合结束 · 下一回合即将开始"
+			txt = "" if gm.state == C.S.END else "本节结束" + ("" if r.map_over() else " · 下一节即将开始") if r.obj.scored else "回合结束 · 下一回合即将开始"
 	event_lbl.text = txt
 	_update_broadcast(r)
 	var rv := ""
@@ -931,7 +979,7 @@ func _update_rounds_hud(p) -> void:
 ## league matches of the human club: during the buy phase the bench player can come in for any of the three
 func _update_subs() -> void:
 	var show: bool = gm.can_substitute() and gm.captain != "" and not (gm.bench[0] as Array).is_empty()
-	sub_box.visible = show
+	sub_panel.visible = show and not stats_panel.visible
 	if not show:
 		_sub_sig = ""
 		return
@@ -948,7 +996,7 @@ func _update_subs() -> void:
 		sub_box.remove_child(c)
 		c.queue_free()
 	var t := _label(15, Color(0.8, 0.9, 1.0))
-	t.text = "换人（购买阶段）"
+	t.text = "换人（只在购买阶段）"
 	sub_box.add_child(t)
 	for bi in (gm.bench[0] as Array).size():
 		var bp: Dictionary = gm.bench[0][bi]
@@ -962,6 +1010,8 @@ func _update_subs() -> void:
 			sub_box.add_child(b)
 
 func _hud_round_started(n: int) -> void:
+	if skin == null and GameSettings.fine_art:        # the first round starts before the match says so: the first banner has the new look too
+		_skin()
 	_announce("第 %d %s" % [n, gm.rounds.obj.unit_word()], Color(0.6, 1.4, 2.0), 1.2)
 	shp._refresh_inv()
 	bc_cap_said = [false, false]

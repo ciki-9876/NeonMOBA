@@ -44,7 +44,7 @@ func round_start() -> void:
 	q_from = r.score.duplicate()
 
 func radius() -> float:
-	return R
+	return R * Tune.field
 
 func unlock_time() -> float:
 	return 0.0

@@ -32,10 +32,10 @@ static func result_from(gm, s: Dictionary, swap: bool) -> Dictionary:
 	for h in gm.heroes:
 		var side: int = (1 - int(h.team)) if swap else int(h.team)
 		var pid: String = str(h.profile.get("id", "%d_%d" % [h.team, h.uid]))
-		var base: Dictionary = h.get_meta("sub_base", {})
-		players[pid] = {"hero": str(h.hid), "side": side, "k": int(h.kills) - int(base.get("k", 0)), "d": int(h.deaths) - int(base.get("d", 0)),
-			"a": int(h.assists) - int(base.get("a", 0)), "dmg": float(h.stats.get("dmg_hero", 0.0)) - float(base.get("dmg", 0.0)),
-			"heal": float(h.heal_done) - float(base.get("heal", 0.0))}
+		var e: Dictionary = gm.numbers_of(h)
+		e["hero"] = str(h.hid)
+		e["side"] = side
+		players[pid] = e
 	for pid in gm.sub_records:
 		var r: Dictionary = (gm.sub_records[pid] as Dictionary).duplicate()
 		r["side"] = (1 - int(r["team"])) if swap else int(r["team"])
