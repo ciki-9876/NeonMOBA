@@ -320,17 +320,28 @@ func _fight_backline() -> void:
 
 ## instinct first: below the line he still leaves, and it shows as 残了
 func _fight_hurt() -> void:
-	_start(5)
-	_live(4.0)
-	var hurt = gm.heroes[2]
-	var fit = gm.heroes[1]
-	hurt.hp = hurt.max_hp * 0.05
-	for s in hurt.cds:
-		hurt.cds[s] = 999.0      # no self-save: the point is where he goes
-	gm.orders.give("fight")
-	_steps(1.6)
-	check("开打: below 12% health he still runs, and says so (残了)", hurt.ai.retreating and gm.orders.stance["low"].has(hurt.uid))
-	check("开打: a healthy team mate is not marked 残了", not fit.ai.retreating and not gm.orders.stance["low"].has(fit.uid))
+	var ran := 0
+	var fit_ok := true
+	for sd in SEEDS:
+		_start(sd)
+		_live(4.0)
+		var hurt = gm.heroes[2]
+		var fit = gm.heroes[1]
+		hurt.hp = hurt.max_hp * 0.05
+		for s in hurt.cds:
+			hurt.cds[s] = 999.0      # no self-save: the point is where he goes
+		gm.orders.give("fight")
+		var ok := false
+		for i in 16:                 # at 5% he may be dead before the 1.6 s are over: what he did while alive counts
+			_steps(0.1)
+			if hurt.dead:
+				break
+			ok = hurt.ai.retreating and gm.orders.stance["low"].has(hurt.uid)
+		ran += 1 if ok else 0
+		if float(fit.hp) / float(fit.max_hp) > 0.5 and (fit.ai.retreating or gm.orders.stance["low"].has(fit.uid)):
+			fit_ok = false
+	check("开打: below 12% health he still runs, and says so (残了)", ran == SEEDS.size(), "%d of %d seeds" % [ran, SEEDS.size()])
+	check("开打: a healthy team mate is not marked 残了", fit_ok)
 
 # ------------------------------------------------------------ 集火
 func _focus() -> void:

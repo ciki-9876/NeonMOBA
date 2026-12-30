@@ -10,6 +10,7 @@ var rects: Array = []           # [Rect2, ...]
 var brush: Array = []           # [[center, r], ...]
 var covers: Array = []          # [Vector2, ...]
 var stages: Array = []
+var mains := 1                # how many of them, from the first, are the front ways in (game/maps.gd)
 var arena_r := 1250.0
 var astar: AStarGrid2D
 var _half := 0
@@ -21,6 +22,7 @@ func setup(def: Dictionary, arena_radius: float) -> void:
 	rects = def.get("walls", []).duplicate()
 	brush = def.get("brush", []).duplicate(true)
 	stages = def.get("stages", []).duplicate()
+	mains = int(def.get("mains", 1))
 	_make_covers()
 	_build_grid()
 

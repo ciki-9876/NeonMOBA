@@ -39,6 +39,7 @@ var ghosts := []           # alive enemies we can't see but remember: [[unit, la
 var check_pos := Vector2.INF
 var aware01 := 0.5
 var _check_brush := false    # this round: does the team scout brush when enemies are unaccounted for?
+var _scout_side := 0.0       # this round: which of two brushes about as far away it scouts first (-1 upper, 1 lower, seen from its spawn on the left)
 
 func setup(game, tm: int) -> void:
 	g = game
@@ -337,10 +338,11 @@ func _stage(obj: Dictionary) -> Vector2:
 		lane = _pick_lane(st.size())
 		lane_brush = g.terrain.brush_at(st[lane])
 		_check_brush = rnd.randf() < aware01
+		_scout_side = -1.0 if rnd.randf() < 0.5 else 1.0
 		g.rounds.note_lane(team, lane)
 	return st[lane]
 
-## centre half the time; after a lost round, try something different (a better decision maker
+## the front (the centre, or one of the gaps) half the time; after a lost round, try something different (a better decision maker
 ## changes lanes more reliably), otherwise a coin flip between the two ambush flanks
 func _pick_lane(n: int) -> int:
 	if n <= 1:
@@ -351,7 +353,12 @@ func _pick_lane(n: int) -> int:
 		lost = true
 	var prev := lane
 	var r: float = rnd.randf()
-	var pick: int = 0 if r < 0.5 else (1 + rnd.randi_range(0, n - 2))
+	var m: int = clampi(g.terrain.mains, 1, n - 1)
+	var pick: int
+	if r < 0.5:
+		pick = 0 if m == 1 else rnd.randi_range(0, m - 1)
+	else:
+		pick = m + rnd.randi_range(0, n - m - 1)
 	if lost and pick == prev and rnd.randf() < 0.4 + 0.5 * aware01:
 		pick = (prev + 1 + rnd.randi_range(0, n - 2)) % n
 	return pick
@@ -392,7 +399,14 @@ func _update_memory(allies: Array, foes: Array) -> void:
 			for i in g.terrain.brush.size():
 				var bp2: Vector2 = g.terrain.brush[i][0]
 				var dd2: float = bp2.distance_to(c)
-				if dd2 > 650.0 * Tune.field or dd2 >= best_d:
+				# the upper and the lower one are about as far, but the team never stands exactly in between: without this the
+				# same one would be scouted every round
+				var mine: bool = bp2.y * g.turn(team) * _scout_side > 0.0
+				if dd2 > (710.0 if mine else 650.0) * Tune.field:
+					continue
+				if mine:
+					dd2 -= 150.0 * Tune.field
+				if dd2 >= best_d:
 					continue
 				var ours := false
 				for a in allies:

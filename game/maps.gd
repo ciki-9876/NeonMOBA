@@ -6,7 +6,8 @@ extends RefCounted
 ##   pillars : [[center, radius], ...]        block movement, skillshots and line of sight
 ##   walls   : [Rect2, ...]                     same, axis aligned boxes
 ##   brush   : [[center, radius], ...]          草丛: units inside are hidden from the other team
-##   lanes   : approach directions the team AI may pick each round (degrees, 0 = straight at the core)
+##   stages  : where a team may wait before the objective opens (team AI picks one each round); the first "mains" (1 if
+##             not given) are the front ways in, taken half of the time, the others are ambush spots
 ## Cover points are generated from pillars and wall ends (game/terrain.gd).
 
 const MAPS := {
@@ -36,7 +37,9 @@ const MAPS := {
 		"pillars": [[Vector2(0, -420), 64.0], [Vector2(0, 420), 64.0]],
 		"walls": [Rect2(-620, -230, 60, 460), Rect2(560, -230, 60, 460)],
 		"brush": [[Vector2(-300, -700), 150.0], [Vector2(300, -700), 150.0], [Vector2(-300, 700), 150.0], [Vector2(300, 700), 150.0]],
-		"stages": [Vector2(-700, -360), Vector2(-700, 360), Vector2(-300, -700)],
+		# no way through the middle: 0/1 = wait at the upper / lower gap, 2/3 = hide in the brush above / below
+		"mains": 2,
+		"stages": [Vector2(-700, -360), Vector2(-700, 360), Vector2(-300, -700), Vector2(-300, 700)],
 	},
 	"core_open": {
 		"name": "核心 · 开阔", "mechanic": "core",
