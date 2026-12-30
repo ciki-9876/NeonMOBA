@@ -11,11 +11,13 @@ extends SceneTree
 ## (2 of 5 since D63: heroes keep more distance, so they touch more often, and every touch makes the rounding grow: traced
 ## on throne_court, 1e-5 after 20 s, 1e-3 after 60 s. So 100 s are compared, not 150. Who wins is measured apart from this:
 ## the left side took 51.9% ± 4.5 of 480 maps and 50% of 70 on throne_court.)
+## (60 s since 2026-12-30: on cart_street 7 of 20 seeds part within 100 s, before and after the team AI change of that day,
+## always from 1e-4 upwards, so 3 of 5 was a matter of luck. A real asymmetry parts nearly every match early.)
 ## godot --headless --script res://sim/test_sides.gd
 const MatchT = preload("res://game/match.gd")
 const Maps = preload("res://game/maps.gd")
 const C = preload("res://game/consts.gd")
-const COMPARE := 100.0
+const COMPARE := 60.0
 const EARLY := 25.0
 const SEEDS := 5
 const MAY := 2

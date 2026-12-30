@@ -177,7 +177,7 @@ static func _spots(act: String, lv: Dictionary, n: int, r: RandomNumberGenerator
 			if int(lv["studio"]) == 0:
 				return [["gym1", "cf_stream"], ["gym2", "cf_watch"], ["sofa0", "cf_sphone"]]
 			return [["studio", "cf_stream"], ["gym1", "cf_game"], ["sofa1", "cf_sphone"]]
-		"bond": return [["sofa0", "cf_eat"], ["sofa1", "cf_stalk"], [["lounge", "cf_drink"], ["pouf", "cf_stalk"], ["pouf", "cf_stalk"], ["bean0", "cf_stalk"]][int(lv["lounge"])][0], [["lounge", "cf_drink"], ["pouf", "cf_stalk"], ["pouf", "cf_stalk"], ["bean0", "cf_stalk"]][int(lv["lounge"])][1]]
+		"bond": return [["sofa0", "cf_eat"], ["sofa1", "cf_stalk"], [["lounge", "cf_drink"], ["pouf", "cf_stalk"], ["pouf", "cf_stalk"], ["bean0", "cf_stalk"]][int(lv["lounge"])]]
 		"match": return [["door", "cf_talk"], ["door2", "cf_listen"], ["hall2", "cf_stand"]]
 		"free": return [["tv", "cf_talk"], _lounge(lv, 0, r), ["tv2", "cf_cross"]]
 	var out := []
