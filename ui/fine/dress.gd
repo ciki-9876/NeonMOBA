@@ -8,11 +8,11 @@ const Skins := preload("res://ui/kit/skins.gd")
 const PAGES := {
 	"": [3, "8FA3C0", "", ""],
 	"veto": [1, "8FA3C0", "MAP", "地图禁选"], "lineup": [1, "8FA3C0", "LINE-UP", "首发"], "result": [1, "8FA3C0", "RESULT", "系列赛"], "tutorial": [11, "7FD8C8", "CAMPUS", "校际赛"],
-	"calendar": [2, "E59CC0", "WEEK", "日历"], "teams": [3, "5FD6C0", "TEAM", "战队"], "base": [3, "5FD6C0", "BASE", "基地"], "rivals": [3, "FF7A86", "RIVALS", "对手"],
+	"calendar": [2, "E59CC0", "WEEK", "日历"], "teams": [3, "5FD6C0", "TEAM", "战队"], "base": [3, "5FD6C0", "BASE", "基地"], "rivals": [3, "5FD6C0", "RIVALS", "对手"], "hire": [4, "4FD0C4", "", ""], "live": [8, "FF6F91", "", ""],
 	"market": [4, "B79BFF", "TRANSFER", "转会"], "schedule": [5, "74B4FF", "FIXTURES", "赛程"], "table": [5, "74B4FF", "TABLE", "积分榜"], "stats": [5, "74B4FF", "STATS", "数据"],
 	"finance": [6, "7FDF93", "FINANCE", "财务"], "news": [7, "8F9BFF", "NEWS", "电竞网"], "chat": [8, "6CC6FF", "TALK", "飞讯"], "inbox": [8, "6CC6FF", "TALK", "飞讯"],
 	"notes": [9, "D9B8FF", "MEMORY", "前世笔记"], "people": [9, "D9B8FF", "PEOPLE", "人物"], "meta": [9, "D9B8FF", "MEMORY", "记忆空间"], "pick": [3, "5FD6C0", "RECRUIT", "第四名队员"],
-	"desk": [10, "8FA3C0", "", ""], "codex": [3, "8FB4E0", "CODEX", "图鉴", "left"], "settings": [10, "A9B0BE", "SETTINGS", "设置"], "help": [10, "A9B0BE", "HELP", "操作说明"], "reward": [9, "D9B8FF", "", ""],
+	"desk": [10, "8FA3C0", "", ""], "codex": [3, "8FB4E0", "CODEX", "图鉴", "left"], "settings": [10, "A9B0BE", "", ""], "help": [10, "A9B0BE", "HELP", "操作说明"], "reward": [9, "D9B8FF", "", ""],
 }
 static var page := "":            # what is being built now: cards that appear get its pattern and colour
 	set(v):
@@ -58,6 +58,7 @@ static func _mat() -> ShaderMaterial:
 	if mat == null:
 		mat = ShaderMaterial.new()
 		mat.shader = FRAME
+	mat.set_shader_parameter("day", 1.0 if Skins.light() else 0.0)
 	return mat
 
 func _meet(n: Node) -> void:
@@ -112,7 +113,7 @@ static func _ground(c: Control) -> void:
 	var g: Ghost = c.get_meta("ghost")
 	g.box = c.size
 	g.foot = float(c.get_meta("foot", 0.0))
-	g.key = key
+	g.key = key if not c.has_meta("noghost") else ""
 	g.queue_redraw()
 	if not on():
 		if c.material == mat:
@@ -123,7 +124,7 @@ static func _ground(c: Control) -> void:
 	var sb := (c.get_theme_stylebox("panel") if c is PanelContainer or c is Panel else null) as StyleBoxFlat
 	c.material = _mat()
 	c.set_instance_shader_parameter("box", Vector4(c.size.x, c.size.y, float(sb.corner_radius_top_left) if sb != null else 0.0, 0.0))
-	c.set_instance_shader_parameter("look", Vector4(2.0, float(q[0]), 1.0, 0.0))
+	c.set_instance_shader_parameter("look", Vector4(2.0, float(q[0]), (0.13 if key == "finance" else 0.38) if c.has_meta("noghost") else 1.0, 0.0))
 	c.set_instance_shader_parameter("acc", sides[0] if sides.size() == 2 else Color(str(q[1])))
 	c.set_instance_shader_parameter("acc2", sides[1] if sides.size() == 2 else Color(0, 0, 0, 0))
 

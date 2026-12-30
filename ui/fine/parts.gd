@@ -28,6 +28,12 @@ static func skin() -> Dictionary:
 	return Skins.f if not Skins.f.is_empty() else Skins.get_skin("night")
 static func s(k: String) -> Color:
 	return skin()[k]
+## the four corners of a club's band at the top of a match page: deep on the dark page, a pale wash of its colour on the light one
+static func band(col: Color) -> PackedColorArray:
+	if bool(skin()["light"]):
+		return PackedColorArray([col.lerp(Color.WHITE, 0.52), Color(col.lerp(Color.WHITE, 0.84), 0.97), Color(col.lerp(Color.WHITE, 0.90), 0.97), col.lerp(Color.WHITE, 0.64)])
+	return PackedColorArray([col.darkened(0.58), Color(col.darkened(0.88), 0.95), Color(col.darkened(0.93), 0.95), col.darkened(0.78)])
+
 static var _lean: FontVariation
 static var _heavy: FontVariation
 
@@ -76,13 +82,13 @@ static func text(parent: Node, words: String, size: int, col := PALE, pos := Vec
 	parent.add_child(l)
 	return l
 
-static func glass(parent: Node, r: Rect2, tint := s("glass"), radius := 24.0, lean_px := 0.0) -> ColorRect:
+static func glass(parent: Node, r: Rect2, tint := s("glass"), radius := 24.0, lean_px := 0.0, accent := FLAME) -> ColorRect:
 	var g := ColorRect.new()
 	var m := ShaderMaterial.new()
 	m.shader = GLASS
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("edge", s("edge"))
-	m.set_shader_parameter("accent", FLAME)
+	m.set_shader_parameter("accent", accent)
 	m.set_shader_parameter("seed", fposmod(r.position.x * 0.0013 + r.size.x * 0.0007, 1.0))
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("lean", lean_px)
@@ -184,7 +190,7 @@ static func gauge(parent: Node, r: Rect2, v: float, col: Color, delay := 0.0) ->
 	var st := {"k": 0.0}
 	var p := Paint.new(func(c: Control) -> void:
 		var h: float = c.size.y
-		c.draw_style_box(_round(Color(TXT, 0.14), int(h * 0.5)), Rect2(Vector2.ZERO, c.size))
+		c.draw_style_box(_round(Color("CDD0D8") if TXT.get_luminance() < 0.5 else Color(TXT, 0.14), int(h * 0.5)), Rect2(Vector2.ZERO, c.size))
 		var w: float = c.size.x * v * float(st["k"])
 		if w > h * 0.6:
 			c.draw_style_box(_round(col, int(h * 0.5)), Rect2(0, 0, maxf(w, h), h)))

@@ -44,8 +44,9 @@ func setup(m: Node, root: Control) -> void:
 	add_child(pic)
 	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([Tok.a(Tok.BG0, 0.90), Tok.a(Tok.BG0, 0.66), Tok.a(Tok.BG0, 0.0)])
+	var pale: bool = Tok.BG0.get_luminance() > 0.5          # a pale veil turns the picture muddy where it is thin: solid under the menu, then short
+	grad.offsets = PackedFloat32Array([0.0, 0.74 if pale else 0.55, 1.0])
+	grad.colors = PackedColorArray([Tok.a(Tok.BG0, 0.96 if pale else 0.90), Tok.a(Tok.BG0, 0.90 if pale else 0.66), Tok.a(Tok.BG0, 0.0)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = grad
 	gt.fill_from = Vector2(0, 0)
@@ -57,7 +58,7 @@ func setup(m: Node, root: Control) -> void:
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	shade.offset_right = 780
+	shade.offset_right = 600 if pale else 780
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	_build_left()
@@ -198,7 +199,7 @@ func _build_list() -> void:
 		btns.append(b)
 
 func _style(selected: bool, primary: bool) -> StyleBoxFlat:
-	var fill: Color = (Tok.AMBER if primary else Tok.CYAN) if selected else Tok.BG1
+	var fill: Color = (Tok.ACC if primary else Tok.CYAN) if selected else Tok.BG1
 	var sb: StyleBoxFlat = preload("res://ui/kit/ui_theme.gd").block(fill, Tok.edge(fill) if selected else Tok.LINE, 16)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 12
@@ -216,7 +217,7 @@ func _paint() -> void:
 		for s in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(s, st)
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var col: Color = Tok.T3 if not bool(items[i]["enabled"]) else (Tok.BG0 if on else Tok.T1)
+		var col: Color = Tok.T3 if not bool(items[i]["enabled"]) else ((Tok.ON if primary else Tok.BG0) if on else Tok.T1)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
 			b.add_theme_color_override(c, col)
 

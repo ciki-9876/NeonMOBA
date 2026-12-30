@@ -30,6 +30,9 @@ static var PANEL_EDGE := Color("#3B3178")    # the rim of a panel
 static var BTN := Color("#4A3E8E")           # secondary buttons: a lighter block
 static var BTN_EDGE := Color("#2B2260")
 
+static var ACC := Color("#FF9F43")          # the plate of the one main button and the words on it (yellow and near black in both modes)
+static var ON := Color("#140F2E")
+
 # modulate multipliers (not palette colours: they tint a whole node, values above 1 brighten it)
 const MOD_SELECTED := Color(1.3, 1.2, 0.7)
 const MOD_HILITE := Color(1.2, 1.2, 0.8)
@@ -121,6 +124,16 @@ static func fx(c: Color, alpha: float = FX_ALPHA) -> Color:
 # fonts are set once by main.gd; before that (tests, headless) they stay null and Godot's fallback font is used
 static var sans: Font = null
 static var pixel: Font = null          # the display font (资源圆体 Heavy; the name is from the pixel era)
+
+const _OLD := {"#f6f2ff": "T1", "#c3bbe8": "T2", "#958cc4": "T3", "#ffd76a": "AMBER", "#ffd23f": "AMBER", "#6fe39a": "WIN", "#ff6f7e": "LOSE", "#74aeff": "TANK", "#6fe3c0": "SUPPORT", "#8ad8ff": "CYAN", "#62d2ff": "CYAN"}
+## BBCode written with the colours of the first palette, in the colours of the scheme and mode in use
+static func bb(t: String) -> String:
+	if not t.contains("[color=#"):
+		return t
+	var now := table()
+	for k in _OLD:
+		t = t.replace("[color=%s]" % k, "[color=%s]" % hexs(now[_OLD[k]]))
+	return t
 
 # ---------------------------------------------------------------- alias layer
 static func surface(level := 1) -> Color:

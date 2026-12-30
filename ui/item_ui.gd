@@ -68,7 +68,7 @@ static func full(id: String, hero_def: Dictionary = {}, have := "", price := -1)
 		out += "[color=#c3bbe8]下一级二选一：%s ／ %s[/color]" % [ItemsDB.DB[to[0]]["name"], ItemsDB.DB[to[1]]["name"]]
 	elif to.size() == 1:
 		out += "[color=#c3bbe8]下一级：%s[/color]" % ItemsDB.DB[to[0]]["name"]
-	return out
+	return Tok.bb(out)
 
 ## how many of the four levels are bought, as dots: draws on any control
 static func draw_pips(ci: CanvasItem, at: Vector2, lv: int, r := 2.6, gap := 7.5) -> void:

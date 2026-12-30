@@ -12,6 +12,7 @@ static var music := 1.0        # 0..1
 static var fullscreen := false
 static var classic_view := false   # the match drawn as 2D pixel art instead of the 3D toy view
 static var fine_art := true         # the new look (docs/design/美术样片.md), accepted 2026-12-29; off = the look before it
+static var light := false          # 亮色模式: pale pages with dark words (ui/kit/skins.gd "day"); switched on the PC and in the settings
 static var bar_mark := 0           # what stands on a health bar (新画面): 0 the hero's head, 1 head and name, 2 the sign of his role
 static var reticle := true         # show the aiming circle in career matches (game/hands.gd)
 ## the captain's orders (game/orders.gd): the first-time hint shows on at most 3 maps, never again after one order
@@ -34,6 +35,7 @@ static func load_all() -> void:
 	fullscreen = bool(cf.get_value("display", "fullscreen", false))
 	classic_view = bool(cf.get_value("display", "classic_view", false))
 	fine_art = bool(cf.get_value("display", "new_look", true))      # the old key "fine_art" held the off of the trial, nobody's choice: not read any more
+	light = bool(cf.get_value("display", "light", false))
 	bar_mark = clampi(int(cf.get_value("display", "bar_mark", 0)), 0, 2)
 	reticle = bool(cf.get_value("display", "reticle", true))
 	orders_used = bool(cf.get_value("hints", "orders_used", false))
@@ -47,6 +49,7 @@ static func save_all() -> void:
 	cf.set_value("display", "fullscreen", fullscreen)
 	cf.set_value("display", "classic_view", classic_view)
 	cf.set_value("display", "new_look", fine_art)
+	cf.set_value("display", "light", light)
 	cf.set_value("display", "bar_mark", bar_mark)
 	cf.set_value("display", "reticle", reticle)
 	cf.set_value("hints", "orders_used", orders_used)
@@ -60,6 +63,7 @@ static func reset() -> void:
 	fullscreen = false
 	classic_view = false
 	fine_art = true
+	light = false
 	bar_mark = 0
 	reticle = true
 	FxPrefs.shake = true

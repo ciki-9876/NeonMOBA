@@ -7,7 +7,13 @@ instance uniform vec4 box = vec4(200.0, 100.0, 12.0, 0.0);      // width, height
 instance uniform vec4 look = vec4(1.0, 0.0, 1.0, 0.0);          // kind, motif, strength, how far the accent goes (0 .. 1)
 instance uniform vec4 acc : source_color = vec4(0.5, 0.6, 0.8, 1.0);
 instance uniform vec4 acc2 : source_color = vec4(0.0);          // a second side: the right half of a match page
+uniform float day = 0.0;                                       // light mode: what was added as light is taken away as ink
 varying vec2 lp;
+vec3 ink(vec3 base, vec3 g, vec3 dark, vec3 a, float k) {
+	vec3 add = max(g - dark, vec3(0.0));
+	float m = clamp(max(add.r, max(add.g, add.b)) * k, 0.0, 0.72);
+	return base * mix(vec3(1.0), mix(a * 0.75, vec3(0.30), 0.35), m);
+}
 void vertex() { lp = VERTEX; }
 float rbox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void fragment() {
@@ -35,7 +41,8 @@ void fragment() {
 		g += (a * 0.12 + 0.012) * step(5.0, ey) * step(ey, tick < 1.4 ? 11.0 : 8.0) * smoothstep(1.3, 0.7, abs(mod(along, 15.0) - 0.7)) * step(24.0, along) * step(24.0, q.x);
 		vec2 k = min(p, q);
 		float br = step(4.0, min(k.x, k.y)) * step(min(k.x, k.y), 6.6) * step(max(k.x, k.y), 38.0);
-		g += (a * 0.55 + 0.05) * br;
+		g += (a * 0.55 + 0.05) * br * (day > 0.5 ? 2.2 : 1.0);
+		if (day > 0.5) { g = ink(c.rgb * mix(1.0, 0.90, smoothstep(0.1, 0.95, far)), g, c.rgb * mix(1.15, 0.45, smoothstep(0.0, 0.85, far)), a, 4.5); }
 		c.rgb = mix(c.rgb, g, in_);
 	} else if (kind > 0.5) {
 		// ---------------------------------------------------------------- a card
@@ -58,9 +65,10 @@ void fragment() {
 		// a light runs along the upper edge now and then
 		float run = fract(t * 0.07 + box.w) * 3.0;
 		g += (a * 0.5 + 0.2) * smoothstep(0.10, 0.0, abs(u.x - run + 0.2)) * smoothstep(1.6, 0.4, abs(e - 2.6)) * step(p.y, 6.0);
+		if (day > 0.5) { g = ink(c.rgb * mix(1.02, 0.95, u.y), g, c.rgb * mix(1.45, 0.72, u.y) * 1.04, a, 2.2); }
 		c.rgb = mix(c.rgb, g, in_);
 	} else {
-		vec3 g = c.rgb * mix(1.30, 0.82, u.y) * (0.95 + 0.09 * (0.5 + 0.5 * sin((p.x + p.y) * 1.5708)));
+		vec3 g = c.rgb * (day > 0.5 ? mix(1.02, 0.95, u.y) : mix(1.30, 0.82, u.y)) * (day > 0.5 ? 1.0 : 0.95 + 0.09 * (0.5 + 0.5 * sin((p.x + p.y) * 1.5708)));
 		c.rgb = mix(c.rgb, g, in_);
 	}
 	COLOR = c;

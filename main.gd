@@ -87,7 +87,7 @@ func _ready() -> void:
 	FxPrefs.load_prefs()
 	GameSettings.load_all()
 	GameSettings.apply()
-	Skins.use(Skins.ORDER[0] if GameSettings.fine_art else "")
+	Skins.use(Skins.wanted())
 	world = Node2D.new()
 	add_child(world)
 	add_child(vw)

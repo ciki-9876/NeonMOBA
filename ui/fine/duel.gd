@@ -127,6 +127,7 @@ func _base() -> void:
 	stage.wall_m.set_shader_parameter("col_a", bc.scol(0))
 	stage.wall_m.set_shader_parameter("col_b", bc.scol(1))
 	stage.wall_m.set_shader_parameter("hot", P.FLAME)
+	stage.wall_m.set_shader_parameter("day", 1.0 if bool(P.skin()["light"]) else 0.0)
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var pic := TextureRect.new()
 	pic.texture = stage.get_texture()
@@ -137,7 +138,8 @@ func _base() -> void:
 	root.add_child(pic)
 	var vm := ShaderMaterial.new()                     # the edges fall into the dark, so that words can stand there
 	vm.shader = Shader.new()
-	vm.shader.code = "shader_type canvas_item; void fragment() { vec3 c = texture(TEXTURE, UV).rgb; float k = smoothstep(0.66, 0.98, UV.y) * 0.88; k = max(k, smoothstep(0.20, 0.0, UV.y) * 0.75); COLOR = vec4(mix(c, vec3(0.0015, 0.0015, 0.002), k), 1.0); }"
+	vm.shader.code = "shader_type canvas_item; uniform vec3 n : source_color = vec3(0.02); void fragment() { vec3 c = texture(TEXTURE, UV).rgb; float k = smoothstep(0.66, 0.98, UV.y) * 0.88; k = max(k, smoothstep(0.20, 0.0, UV.y) * 0.75); COLOR = vec4(mix(c, n, k), 1.0); }"
+	vm.set_shader_parameter("n", P.skin()["team"]["vig"])
 	pic.material = vm
 
 func card(r: Rect2, slant := 12.0, tint := Color("9a9ca8"), parent: Node = root) -> Card:
@@ -216,7 +218,7 @@ func _paint_head(c: Control, s: Dictionary) -> void:
 		var x1: float = 420.0 * u
 		var sl: float = 22.0 * (1.0 if side == 0 else -1.0)            # everything slants the same way: /
 		var pts := PackedVector2Array([f.call(0, 0), f.call(x1 + maxf(sl, 0.0), 0), f.call(x1 + maxf(-sl, 0.0), 60), f.call(0, 60)])
-		c.draw_polygon(pts, PackedColorArray([col.darkened(0.58), Color(col.darkened(0.88), 0.95), Color(col.darkened(0.93), 0.95), col.darkened(0.78)]))
+		c.draw_polygon(pts, P.band(col))
 		c.draw_line(f.call(0, 60), f.call(x1 + maxf(-sl, 0.0), 60), col, 3.0, true)
 		c.draw_line(f.call(0, 1), f.call(x1 + maxf(sl, 0.0), 1), Color(1, 1, 1, 0.16), 1.5, true)
 		for i in need:

@@ -33,7 +33,10 @@ static func _tag(season: Dictionary) -> String:
 static func book(season: Dictionary, amt: int, text: String) -> void:
 	var c := club(season["world"])
 	c["money"] = int(c["money"]) + amt
-	c["ledger"].append({"t": _tag(season), "text": text, "amt": amt})
+	var Cal = load("res://game/league/calendar.gd")
+	var wk: int = Cal.week_index(season)
+	var dt: Dictionary = Cal.date(season, wk, mini(Cal.day(season), Cal.FREE_DAY))
+	c["ledger"].append({"t": _tag(season), "text": text, "amt": amt, "d": "%d月%d日" % [int(dt["m"]), int(dt["d"])], "wk": wk})
 	while (c["ledger"] as Array).size() > LEDGER_KEEP:
 		c["ledger"].pop_front()
 

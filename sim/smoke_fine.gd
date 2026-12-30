@@ -148,7 +148,7 @@ func _dress() -> void:
 	ok(win.material == Dress.mat and Dress.mat != null, "the window has its ground")
 	var n := [0, 0]
 	_count(win, Dress.mat, n)
-	ok(n[0] > 3, "%d cards are dressed" % n[0])
+	ok(n[0] >= 1, "%d boxes are dressed (the parts of an app are plain, only the ground has the pattern)" % n[0])
 	GameSettings.fine_art = false
 	main.vw.apply_look()
 	n = [0, 0]

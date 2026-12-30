@@ -17,11 +17,11 @@ void fragment() {
 	c = mix(c, vec4(0.0, 0.0, 0.0, 0.16), foot * (1.0 - up));
 	float s = fract((p.x + p.y) / 22.0 - TIME * 1.1);
 	float st = smoothstep(0.46, 0.50, s) * smoothstep(1.0, 0.96, s) * smoothstep(0.30, 1.0, UV.x);
-	c = mix(c, vec4(0.0, 0.0, 0.0, 0.17), st * hover);
+	c = mix(c, vec4(0.0, 0.0, 0.0, 0.10), st * hover);
 	float run = fract(TIME / every + seed) * every / 0.7;                     // 0.7 s of light, then a pause
 	float w = (p.x + p.y * 0.6) / (size.x + size.y * 0.6);
 	float l = smoothstep(0.13, 0.0, abs(w - run * 1.3 + 0.15)) * step(run, 1.0);
-	c = mix(c, vec4(1.0), l * 0.55);
+	c = mix(c, vec4(1.0), l * 0.15);                                          // the words lie under it and must stay readable
 	c = mix(c, vec4(1.0), hit * 0.85);
 	COLOR = vec4(c.rgb, c.a * a);
 }

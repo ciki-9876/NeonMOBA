@@ -158,7 +158,7 @@ func _build_grid() -> void:
 	for y in range(-_half, _half + 1):
 		for x in range(-_half, _half + 1):
 			var p := Vector2(x, y) * CELL
-			if p.length() > arena_r - AGENT_R or blocked(p, AGENT_R):
+			if p.length() > arena_r - AGENT_R or blocked(p, AGENT_R - 0.05):      # a hair less: a cell right on the edge of a wall counts the same on both sides
 				astar.set_point_solid(Vector2i(x, y), true)
 	symmetric = true
 	for y in range(-_half, _half + 1):

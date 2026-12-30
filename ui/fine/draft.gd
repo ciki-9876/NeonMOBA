@@ -59,7 +59,7 @@ func _build(s: Dictionary, d: Dictionary) -> void:
 	stage.podium(MID, 0.74, 0.10, P.FLAME, Color("202127"))
 	stage.spot_to = Vector2(MID.x, MID.z)
 	stage.speed = 3.0
-	stage.go(Vector3(0, 1.22, 7.9), Vector3(0, 0.80, 0), true)
+	stage.go(Vector3(0, 1.10, 7.9), Vector3(0, 0.66, 0), true)      # the ring stays clear of the names of the three jobs
 	if M.ok():
 		stage.p0 = Vector3(0, 2.1, 11.0)
 	_head(s)
@@ -268,7 +268,7 @@ func _info(hid: String) -> void:
 	sb.shadow_size = 16
 	back.add_theme_stylebox_override("panel", sb)
 	back.position = Vector2(-10, 60)
-	back.size = Vector2(216, 206)
+	back.size = Vector2(216, 224)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	L.add_child(back)
 	var bs := P.brush(L, Rect2(-12, 34, 190, 26), Color(P.FLAME, 0.9))
@@ -277,7 +277,7 @@ func _info(hid: String) -> void:
 	P.role(L, Vector2(1, 66), 9, role)
 	P.text(L, str(def.get("title", "")), 14, P.SOFT, Vector2(26, 65), 190)
 	var bl := P.text(L, "", 14, P.SOFT, Vector2(0, 98), 196)
-	bl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # no line starts with a comma
 	bl.max_lines_visible = 5
 	bl.size = Vector2(196, 110)
 	bl.text = str(def.get("blurb", ""))
@@ -293,7 +293,7 @@ func _info(hid: String) -> void:
 		var row := P.Paint.new(func(q: Control) -> void:
 			Hud.slab(q, Rect2(0, 2, 4, 18), col, 0.3)
 			for i in 4:
-				Hud.slab(q, Rect2(150.0 + i * 12.0, 9, 11, 5), (P.FLAME if n == 3 else P.PALE) if i <= n else Color(1, 1, 1, 0.14), 0.5)
+				Hud.slab(q, Rect2(150.0 + i * 12.0, 9, 11, 5), (P.FLAME if n == 3 else P.PALE) if i <= n else Color(P.PALE, 0.16), 0.5)
 			if sig:
 				_star(q, Vector2(140, 11), 7.0, P.FLAME))
 		row.position = Vector2(0, y)
@@ -324,7 +324,7 @@ func _info(hid: String) -> void:
 		preload("res://ui/fine/skill_card.gd").on(row, hid, k)
 		var sk: Dictionary = def.get("skills", {}).get(k, {})
 		P.text(row, str(sk.get("name", "")), 17, P.PALE, Vector2(72, 7), 130)
-		P.text(row, "被动" if str(sk.get("type", "")) == "passive" else ("大招 " if k == "r" else "") + str(SKILL_KEYS[i][1]), 13, P.FLAME if k == "r" else P.SOFT, Vector2(72, 32), 130)
+		P.text(row, "被动" if str(sk.get("type", "")) == "passive" else ("大招 " if k == "r" else "") + str(SKILL_KEYS[i][1]), 13, P.SUN if k == "r" else P.SOFT, Vector2(72, 32), 130)
 		M.slide(row, i, Vector2(24, 0), 0.03)
 	M.slide(L, 0, Vector2(-24, 0), 0.02)
 	if M.ok():
@@ -390,13 +390,13 @@ func _plate(side: int, role: String, hid: String, idea_only: bool, now: bool) ->
 		return (28.0 - 26.0 * y / 126.0 + 12.0) if not right else (268.0 - 26.0 * y / 126.0 - 12.0 - 190.0)
 	var rl := P.role(b, Vector2(tx.call(18.0) if not right else tx.call(18.0) + 172.0, 14), 9, role)
 	rl.modulate.a = 0.95
-	P.text(b, str(p["name"]) + ("  你" if me else ""), 16, P.FLAME if me else P.PALE, Vector2(tx.call(18.0) + (26.0 if not right else -26.0), 10), 190, al)
+	P.text(b, str(p["name"]) + ("  你" if me else ""), 16, P.SUN if me else P.PALE, Vector2(tx.call(18.0) + (26.0 if not right else -26.0), 10), 190, al)
 	if hid != "" and not idea_only:
 		P.text(b, bc._hname(hid), 30, P.PALE, Vector2(tx.call(60.0), 44), 190, al, true)
 		var sig: bool = (p.get("sig", {}) as Dictionary).has(hid)
-		P.text(b, str(Profiles.stage(p, hid)[1]) + ("  ★招牌" if sig else ""), 14, P.FLAME if sig else P.SOFT, Vector2(tx.call(100.0), 92), 190, al)
+		P.text(b, str(Profiles.stage(p, hid)[1]) + ("  ★招牌" if sig else ""), 14, P.SUN if sig else P.SOFT, Vector2(tx.call(100.0), 92), 190, al)
 	else:
-		P.text(b, bc._hname(hid) if idea_only else "正在选择" if now else "等待选择", 24 if now or idea_only else 18, P.FLAME if now or idea_only else Color(P.PALE, 0.42), Vector2(tx.call(56.0), 38), 190, al, now or idea_only)
+		P.text(b, bc._hname(hid) if idea_only else "正在选择" if now else "等待选择", 24 if now or idea_only else 18, P.SUN if now or idea_only else P.SOFT, Vector2(tx.call(56.0), 38), 190, al, now or idea_only)
 		var i := 0
 		for sh in p.get("sig", {}):
 			var gone: bool = (state.get("gone", {}) as Dictionary).has(str(sh))
@@ -468,7 +468,7 @@ func _update(s: Dictionary, d: Dictionary) -> void:
 	# words
 	var who_n: String = bc.lg._tname(Series.tid(s, side)) if side >= 0 else ""
 	head.text = "双方就位" if over_now else ("轮到你%s" % ("禁用" if action == "ban" else "选择")) if mine else "%s %s" % [who_n, "正在禁用" if action == "ban" else "正在选择"]
-	head.add_theme_color_override("font_color", P.FLAME if mine else P.PALE)
+	head.add_theme_color_override("font_color", P.SUN if mine else P.PALE)
 	who.text = ("头像下的格子：对手用它有多熟" if action == "ban" else "头像下的格子：我方选手用它有多熟") + "    ★ 招牌" if mine else ""
 	var ready: bool = mine and bc.sel != "" and (state["ok"] as Array).has(bc.sel)
 	if ready and not go.visible:
@@ -585,7 +585,7 @@ func _paint_clock(c: Control) -> void:
 			var a: float = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(c.t * 5.0 - i * 0.9), 2.0)
 			Hud.slab(c, Rect2(150 + i * 19, 20, 14, 18), Color(bc.scol(int(state["side"])), a), 0.35)
 	else:
-		c.draw_string(P.lean(), Vector2(0, 46), "VS", HORIZONTAL_ALIGNMENT_CENTER, 392, 46, P.FLAME)
+		c.draw_string(P.lean(), Vector2(0, 46), "VS", HORIZONTAL_ALIGNMENT_CENTER, 392, 46, P.SUN)
 	# ten steps: thin = ban, thick = pick
 	var x := 60.0
 	for i in Draft.ORDER.size():
@@ -634,5 +634,5 @@ func tell(text: String) -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hint)
 	P.glass(hint, Rect2(0, 0, 500, 28), Color(P.s("plate"), 0.80), 10.0)
-	P.text(hint, text, 14, P.FLAME, Vector2(0, 4), 500, HORIZONTAL_ALIGNMENT_CENTER)
+	P.text(hint, text, 14, P.SUN, Vector2(0, 4), 500, HORIZONTAL_ALIGNMENT_CENTER)
 	M.slide(hint, 0, Vector2(0, 16), 0.8)

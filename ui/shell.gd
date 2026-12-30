@@ -23,6 +23,7 @@ var room: Control                 # the base room (16:9 picture + hotspots)
 var room_info: RichTextLabel      # club / week / money over the room
 var room_goals: VBoxContainer     # the goal bar over the room (filled by ui/pages.gd)
 var room_hint: Label              # what to do next, under the room picture
+var room_tags: Array = []
 var badge: Label                  # unread messages on the phone hotspot
 var pc := {}
 var phone := {}
@@ -41,6 +42,11 @@ var chat_box: PanelContainer      # phone scenes: the chat window
 var chat_list: VBoxContainer
 var chat_scroll: ScrollContainer
 var chat_btns: VBoxContainer
+var chat_head: HBoxContainer
+var chat_glass: Panel               # the screen of that phone, or the bare pane
+var chat_bar := {}                  # its status bar, hole and keys
+var chat_note := ""                # small beside the name: how many are in the group
+var chat_name := ""                # whose chat it is (set by the league UI before play_scene)
 var _beats: Array = []
 var _bi := 0
 var _desc: Dictionary = {}
@@ -49,7 +55,7 @@ var _on_close: Callable
 var _phase := ""                  # beats | choices | reply
 
 signal device_changed(dev: String)
-signal close_window
+signal close_app(id: String)
 
 # ============================================================ build
 func build(parent: Control) -> void:
@@ -93,24 +99,28 @@ func build(parent: Control) -> void:
 		_frac(b, h[0], h[1], h[2], h[3])
 		b.pressed.connect(set_device.bind(k))
 		room.add_child(b)
-		var tag: Label = hd._label(14, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
+		var tag: Label = hd._label(14, AK.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		tag.text = "[ %s ]" % h[4]
+		tag.set_meta("arena", true)
 		_frac(tag, h[0] - 0.05, h[1] - 0.05, h[2] + 0.05, h[1])
 		room.add_child(tag)
+		room_tags.append(tag)
 	badge = hd._label(14, Tok.LOSE, HORIZONTAL_ALIGNMENT_CENTER)
 	_frac(badge, 0.60, 0.575, 0.745, 0.62)
 	room.add_child(badge)
 	room_info = shp._rt(16)
 	room_info.fit_content = true
-	_frac(room_info, 0.015, 0.115, 0.5, 0.25)
+	_frac(room_info, 0.012, 0.115, 0.34, 0.2)
+	room_info.add_theme_stylebox_override("normal", AK.sb(Tok.a(Tok.BG1, 0.88), 10, 10))
 	room.add_child(room_info)
 	room_goals = VBoxContainer.new()
 	room_goals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frac(room_goals, 0.01, 0.012, 0.99, 0.1)
+	_frac(room_goals, 0.01, 0.012, 0.955, 0.1)
 	room.add_child(room_goals)
 	room_hint = hd._label(16, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
 	room_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_frac(room_hint, 0.1, 0.9, 0.9, 0.99)
+	_frac(room_hint, 0.25, 0.925, 0.75, 0.98)
+	room_hint.add_theme_stylebox_override("normal", AK.sb(Tok.a(Tok.BG1, 0.88), 10, 8))
 	room.add_child(room_hint)
 	pc = _make_desktop()
 	phone = _make_phone()
@@ -126,6 +136,7 @@ func build(parent: Control) -> void:
 	banner_box.offset_top = Tok.SP_12
 	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner_box)
+	restyle()
 	set_device("room")
 
 func _frac(c: Control, x0: float, y0: float, x1: float, y1: float) -> void:
@@ -138,18 +149,30 @@ func _frac(c: Control, x0: float, y0: float, x1: float, y1: float) -> void:
 	c.offset_right = 0
 	c.offset_bottom = 0
 
-# ============================================================ PC (界面改版 2a: Windows 11 structure)
-## Taskbar (start · pinned apps · tray), one maximised app window, start menu, notification centre, toasts.
-## See docs/design/界面对标方案.md 第二节 and docs/design/外壳设计_2a.md.
+# ============================================================ PC（对标 Windows 桌面，2026-12-29）
+## 桌面：左侧一列应用图标，右下四分之一是日历组件，右上是目标便签；任务栏最左是「下机」，中间只有开着的窗口。
+## 每个应用一个真窗口（ui/desk/win.gd）：拖动、拉大小、最小化、最大化、同时开几个。内容由 ui/apps/*.gd 排。
+## 系列赛、选人、记忆空间、生涯结算是整页，放在一个没有按钮的系统窗口里（sys）。
 const TASKBAR_H := 48
 const ICON := "res://art/m3/app_%s.png"
 const ICON_START := "res://art/m3/ui_start.png"
 const ICON_BELL := "res://art/m3/ui_bell.png"
+const WinT := preload("res://ui/desk/win.gd")
+const AK := preload("res://ui/apps/ak.gd")
+const WIN_AT := Rect2(192, 12, 1040, 652)       # where the first window opens: the icons stay in sight
 
-signal start_action(id: String)      # room | menu | abandon
+signal start_action(id: String)      # room | menu | abandon | save
+signal win_front(id: String)         # another window is in front (no page has to be built again)
+signal win_laid(id: String)          # a window has a new size
 
-var app_btns := {}                    # app id -> {"btn": Button, "bar": ColorRect}
+var app_btns := {}                    # app id -> {"btn": desktop icon, "bar": mark under its taskbar button, "name", "badge"}
 var active_app := ""
+var wins := {}                        # app id -> WinT, the open ones (minimised too)
+var sys: WinT                         # whole pages
+var layer: Control                    # the ground the windows stand on: the desktop without the taskbar
+var _rects := {}                      # where a closed window was
+var win_size := {}                    # app id -> Vector2, asked for by the league UI
+var win_min := {}                     # app id -> Vector2
 var start_menu: PanelContainer
 var start_club: Label
 var start_sub: Label
@@ -161,25 +184,23 @@ var bell_badge: Label
 var toast_box: VBoxContainer
 var banner_box: VBoxContainer
 var scrim: Control
-var desk_widget: PanelContainer
-var desk_date: Label
-var desk_stage: Label
-var desk_hint: Label
-var win_icon: TextureRect
+var desk_widget: PanelContainer       # the calendar, lower right quarter (filled by ui/desk/widgets.gd)
+var desk_notes: PanelContainer        # the goals, upper right
 var tray_money: Label
+var mode_btn: Button                  # 亮色 / 暗色
+signal light_switch
 var history: Array = []               # [{app, title, body, when}] newest last
 var today := ""                       # set by the league UI, stamps notifications
 
 func _tex(path: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
-## a pixel picture at an integer scale (nearest filter, never stretched)
 func _pix(path: String, px: int) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = _tex(path)
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture = _tex(path)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.custom_minimum_size = Vector2(px, px)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
@@ -190,111 +211,65 @@ func _fill(c: Control) -> Control:
 
 func _hsep() -> ColorRect:
 	var r := ColorRect.new()
-	r.color = Tok.LINE
+	r.color = AK.a(Tok.T1, 0.10)
 	r.custom_minimum_size = Vector2(0, 1)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
 func _make_desktop() -> Dictionary:
-	var bezel := PanelContainer.new()
-	var sb: StyleBoxFlat = hd._panel_style(Tok.BG0, Tok.BG2)
-	sb.set_border_width_all(8)
-	sb.set_corner_radius_all(Tok.RADIUS * 2)
-	sb.set_content_margin_all(0)
-	sb.shadow_color = Tok.a(Tok.TANK, 0.25)
-	sb.shadow_size = 18
-	bezel.add_theme_stylebox_override("panel", sb)
-	bezel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bezel.offset_left = 16
-	bezel.offset_top = 10
-	bezel.offset_right = -16
-	bezel.offset_bottom = -10
-	root.add_child(bezel)
 	var screen := Control.new()
 	screen.clip_contents = true
-	bezel.add_child(screen)
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_fill(screen))
 	var wall := _pix("res://art/m3/wallpaper.png", 0)
 	wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	screen.add_child(_fill(wall))
 	var dim := ColorRect.new()
-	dim.color = Tok.a(Tok.BG0, 0.55 if Skins.id == "" else 0.88)
+	dim.color = AK.a(Tok.BG0, 0.55 if Skins.id == "" else 0.80)
 	dim.add_to_group("skin_wall")          # the wallpaper is decoration: pressed back so windows read first
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(_fill(dim))
 	preload("res://ui/fine/dress.gd").ground(dim, "desk")
-	# desktop widget (like Windows 11 widgets): today, where the season stands, what comes next
-	desk_widget = Kit.panel("PanelGlass")
-	hd._place(desk_widget, Control.PRESET_TOP_LEFT, 24, 24, 380, 0)
-	screen.add_child(desk_widget)
-	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", Tok.SP_4)
-	desk_widget.add_child(dv)
-	desk_date = Kit.label("", "LabelBig")
-	dv.add_child(desk_date)
-	desk_stage = Kit.label("", "LabelBody")
-	dv.add_child(desk_stage)
-	desk_hint = Kit.label("", "LabelT2")
-	desk_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dv.add_child(desk_hint)
-	# the app window: always maximised above the taskbar; the taskbar switches apps
-	var win := PanelContainer.new()
-	var ws: StyleBoxFlat = hd._panel_style(Tok.BG1, Tok.LINE)
-	ws.set_corner_radius_all(Tok.RADIUS * 2)
-	ws.set_content_margin_all(Tok.SP_12)
-	ws.content_margin_top = Tok.SP_4
-	win.add_theme_stylebox_override("panel", ws)
-	win.set_anchors_preset(Control.PRESET_FULL_RECT)
-	win.offset_left = Tok.SP_12
-	win.offset_top = Tok.SP_12
-	win.offset_right = -Tok.SP_12
-	win.offset_bottom = -(TASKBAR_H + Tok.SP_12)
-	win.visible = false
-	screen.add_child(win)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", Tok.SP_8)
-	win.add_child(v)
-	var bar := HBoxContainer.new()                   # title bar: icon · name ········ — □ ✕
-	bar.add_theme_constant_override("separation", Tok.SP_8)
-	v.add_child(bar)
-	win_icon = _pix(ICON % "cal", 32)
-	bar.add_child(win_icon)
-	var title := Kit.label("", "LabelH")
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(title)
-	var status := Kit.label("", "LabelT2")           # the stage (or what the page wants to say) next to the title
-	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	status.clip_text = true
-	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	bar.add_child(status)
-	var mn := Kit.button("—", "ButtonText", func() -> void: close_window.emit())
-	mn.tooltip_text = "最小化"
-	mn.custom_minimum_size = Vector2(44, 32)
-	bar.add_child(mn)
-	var mx := Kit.button("□", "ButtonText")
-	mx.disabled = true
-	mx.tooltip_text = "已最大化"
-	mx.custom_minimum_size = Vector2(44, 32)
-	bar.add_child(mx)
-	var x := Kit.button("✕", "ButtonWinClose", func() -> void: close_window.emit())
-	x.tooltip_text = "关闭"
-	x.custom_minimum_size = Vector2(44, 32)
-	bar.add_child(x)
-	var tabs := HBoxContainer.new()                  # the app's pages, as tabs under the title bar
-	tabs.add_theme_constant_override("separation", Tok.SP_4)
-	v.add_child(tabs)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", Tok.SP_8)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(actions)
+	var fade := TextureRect.new()                    # the side where the icons stand is calmer
+	var gt := GradientTexture2D.new()
+	gt.gradient = Gradient.new()
+	gt.gradient.colors = PackedColorArray([Tok.a(Tok.BG0, 0.85), Tok.a(Tok.BG0, 0.0)])
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.texture = gt
+	fade.anchor_bottom = 1.0
+	fade.offset_right = 420
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(fade)
+	# the icons: top to bottom, then the next column, as Windows does it
+	var icons := VFlowContainer.new()
+	icons.add_theme_constant_override("h_separation", 4)
+	icons.add_theme_constant_override("v_separation", 4)
+	icons.anchor_bottom = 1.0
+	icons.offset_left = 12
+	icons.offset_top = 14
+	icons.offset_right = 196
+	icons.offset_bottom = -(TASKBAR_H + 8)
+	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(icons)
+	desk_notes = _glass(screen, Rect2(0.5, 0.0, 0.5, 0.5), 8)
+	desk_widget = _glass(screen, Rect2(0.5, 0.5, 0.5, 0.5), 8)
+	# windows
+	layer = Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.clip_contents = true
+	_fill(layer)
+	layer.offset_bottom = -TASKBAR_H
+	screen.add_child(layer)
+	layer.resized.connect(func() -> void:
+		for w in wins.values() + ([sys] if sys != null else []):
+			w.fit())
+	sys = WinT.new()
+	layer.add_child(sys)
+	sys.setup("", "", _tex(ICON_START), false)
+	sys.old_body()
+	sys.maxed = true
+	sys.set_on(true)
+	sys.visible = false
 	# popups close when the player clicks anywhere else
 	scrim = Control.new()
 	scrim.visible = false
@@ -304,42 +279,46 @@ func _make_desktop() -> Dictionary:
 			close_popups())
 	screen.add_child(_fill(scrim))
 	# taskbar
-	var tb := Kit.panel("PanelBar")
-	tb.anchor_left = 0.0
+	var tb := PanelContainer.new()
+	tb.set_meta("bare", true)
+	var ts := AK.pad(AK.sb(AK.a(Tok.BG0, 0.96), 0, 0, AK.a(Tok.T1, 0.12), 0), 6, 0, 10, 0)
+	ts.border_width_top = 1
+	tb.add_theme_stylebox_override("panel", ts)
 	tb.anchor_right = 1.0
 	tb.anchor_top = 1.0
 	tb.anchor_bottom = 1.0
 	tb.offset_top = -TASKBAR_H
 	screen.add_child(tb)
-	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", Tok.SP_4)
-	tb.add_child(th)
-	var st := _icon_btn(ICON_START, 32, "开始", func() -> void: _toggle(start_menu))
-	th.add_child(st)
-	var apps := HBoxContainer.new()                  # pinned apps (taskbar aligned left, a Windows 11 option)
-	apps.add_theme_constant_override("separation", Tok.SP_4)
-	th.add_child(apps)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	th.add_child(gap)
-	tray_money = Kit.label("", "LabelBody")
-	tray_money.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var th := AK.hb(tb, 6)
+	var off := AK.btn(th, "下机", set_device.bind("room"), "", 84, 36, "power")
+	off.tooltip_text = "离开电脑，回到网咖"
+	off.set_meta("off", true)
+	var st := _icon_btn(ICON_START, 28, "开始", func() -> void: _toggle(start_menu))
+	th.add_child(AK.mid(st))
+	var sepr := Control.new()
+	sepr.custom_minimum_size.x = 2
+	th.add_child(sepr)
+	var run := AK.hb(th, 4)                          # the open windows, and only those
+	run.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	run.clip_contents = true
+	var mb := AK.hb(th, 6)
+	AK.gl(mb, "bank", 16, Tok.T3)
+	tray_money = AK.b(mb, "", 14)
 	tray_money.mouse_filter = Control.MOUSE_FILTER_PASS
-	th.add_child(tray_money)
-	var task := HBoxContainer.new()                  # the tray's actions: 下一件事 ▶ and the like
-	task.add_theme_constant_override("separation", Tok.SP_4)
-	th.add_child(task)
-	var bell := _icon_btn(ICON_BELL, 32, "通知中心", func() -> void: _toggle(notif_panel))
+	var sp2 := Control.new()
+	sp2.custom_minimum_size.x = 4
+	th.add_child(sp2)
+	var task := AK.hb(th, 6)                         # 下一天 · 下一件事 ▶ and the like
+	var sp3 := Control.new()
+	sp3.custom_minimum_size.x = 2
+	th.add_child(sp3)
+	mode_btn = AK.ibtn(th, "moon", "", func() -> void: light_switch.emit(), 34)
+	var bell := AK.ibtn(th, "bell", "通知中心", func() -> void: _toggle(notif_panel), 34)
 	bell_badge = _badge()
-	hd._place(bell_badge, Control.PRESET_TOP_RIGHT, -20, 0, 20, 16)
+	hd._place(bell_badge, Control.PRESET_TOP_RIGHT, -16, 0, 18, 16)
 	bell.add_child(bell_badge)
-	th.add_child(bell)
-	var clock := Kit.label("", "LabelHint", HORIZONTAL_ALIGNMENT_RIGHT)
-	clock.add_theme_color_override("font_color", Tok.T1)
-	clock.custom_minimum_size = Vector2(72, 0)
-	clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	th.add_child(clock)
+	var clock := AK.t(th, "", 12, Tok.T1, AK.R)
+	clock.custom_minimum_size = Vector2(64, 0)
 	_build_start_menu(screen)
 	_build_notif_center(screen)
 	toast_box = VBoxContainer.new()
@@ -355,13 +334,53 @@ func _make_desktop() -> Dictionary:
 	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(toast_box)
-	return {"root": bezel, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions,
-		"win": win, "icons": apps, "clock": clock, "task": task}
+	var d := {"screen": screen, "icons": icons, "clock": clock, "task": task, "run": run, "bar": tb}
+	d.merge(sys.frame)
+	d["root"] = screen
+	return d
+
+## a pane of glass on the desktop; r = the part of the desktop it takes
+func _glass(screen: Control, r: Rect2, m: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.set_meta("bare", true)
+	p.add_theme_stylebox_override("panel", AK.sb(Tok.BG1, 14, 0, AK.rim()))
+	p.anchor_left = r.position.x
+	p.anchor_top = r.position.y
+	p.anchor_right = r.end.x
+	p.anchor_bottom = r.end.y
+	var bar: float = float(TASKBAR_H)
+	p.offset_left = m
+	p.offset_right = -m * 2.0
+	p.offset_top = m * 2.0 - bar * r.position.y if r.position.y == 0.0 else m * 0.5 - bar * 0.5
+	p.offset_bottom = -m * 0.5 - bar * 0.5 if r.position.y == 0.0 else -m * 2.0 - bar
+	screen.add_child(p)
+	return p
+
+## the mode was switched (Skins has repainted what it could): the parts that stay get their own colours again
+func restyle() -> void:
+	mode_btn.icon = load(AK.GL % ("sun" if not Skins.light() else "moon"))
+	mode_btn.tooltip_text = "切换到亮色模式" if not Skins.light() else "切换到暗色模式"
+	AK.redress(root)
+	for b in start_menu.find_children("*", "Button", true, false):
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_red(b)
+	for w in wins.values() + [sys]:
+		w.look()
+	start_menu.add_theme_stylebox_override("panel", _solid())
+	notif_panel.add_theme_stylebox_override("panel", _solid())
+	_draw_history()
+	_draw_run()
+
+func _solid() -> StyleBoxFlat:
+	var x := AK.sb(Tok.BG1, 14, 14, AK.rim(0.22))
+	x.shadow_color = AK.shade(0.8)
+	x.shadow_size = 24
+	return x
 
 func _icon_btn(icon: String, px: int, tip: String, cb: Callable) -> Button:
 	var b := Kit.button("", "ButtonTask", cb)
 	b.tooltip_text = tip
-	b.custom_minimum_size = Vector2(px + 8, px + 8)
+	b.custom_minimum_size = Vector2(px + 10, px + 10)
 	var t := _pix(icon, px)
 	hd._place(t, Control.PRESET_CENTER, -px / 2.0, -px / 2.0, px, px)
 	b.add_child(t)
@@ -370,9 +389,9 @@ func _icon_btn(icon: String, px: int, tip: String, cb: Callable) -> Button:
 ## the red unread pill (hide it by setting visible = false; text is the count)
 func _badge() -> Label:
 	var l := Kit.label("", "LabelHint", HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_color", Tok.T1)
+	l.add_theme_color_override("font_color", AK.WHITE)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Tok.LOSE
+	sb.bg_color = AK.RED
 	sb.set_corner_radius_all(8)
 	sb.content_margin_left = Tok.SP_4
 	sb.content_margin_right = Tok.SP_4
@@ -380,41 +399,213 @@ func _badge() -> Label:
 	l.visible = false
 	return l
 
+# ------------------------------------------------------------ windows
+func open_win(id: String) -> WinT:
+	if wins.has(id):
+		var w: WinT = wins[id]
+		if not w.visible:
+			w.visible = true
+			_grow_in(w)
+		front(id)
+		return w
+	var w2 := WinT.new()
+	w2.visible = true
+	layer.add_child(w2)
+	w2.setup(id, str(app_btns[id]["name"]), _tex(_app_icon(id)))
+	w2.small = win_min.get(id, w2.small)
+	w2.to_front.connect(front)
+	w2.hid.connect(minimise)
+	w2.closed.connect(func(x: String) -> void: close_app.emit(x))
+	w2.laid.connect(func(x: String) -> void: win_laid.emit(x))
+	wins[id] = w2
+	var r: Rect2 = _rects.get(id, Rect2())
+	if r.size == Vector2.ZERO:
+		var k: int = (wins.size() - 1) % 5
+		r = Rect2(WIN_AT.position + Vector2(-26, 0) * k, win_size.get(id, WIN_AT.size))
+		if k % 2 == 1:                       # the next one stands to the left and a title bar lower: both titles stay in sight
+			r.position.y += 40.0
+			r.size.y -= 40.0
+		r.position.x = minf(r.position.x, maxf(12.0, layer.size.x - r.size.x - 12.0))
+		r.position.y = minf(r.position.y, maxf(8.0, layer.size.y - r.size.y - 8.0))
+	w2.put(r)
+	_grow_in(w2)
+	front(id)
+	return w2
+
+func _grow_in(w: Control) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	w.pivot_offset = w.size * 0.5
+	w.scale = Vector2(0.97, 0.97)
+	w.modulate.a = 0.0
+	var tw := w.create_tween().set_parallel()
+	tw.tween_property(w, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(w, "modulate:a", 1.0, 0.10)
+
+func front(id: String) -> void:
+	if not wins.has(id):
+		return
+	var w: WinT = wins[id]
+	layer.move_child(w, -1)
+	var was := active_app
+	active_app = id
+	for k in wins:
+		(wins[k] as WinT).set_on(k == id)
+	pc.merge(w.frame, true)
+	pc["root"] = pc["screen"]
+	_draw_run()
+	if was != id:
+		win_front.emit(id)
+
+## the window that is in front after one went away
+func _next_front() -> void:
+	active_app = ""
+	for i in range(layer.get_child_count() - 1, -1, -1):
+		var w = layer.get_child(i)
+		if w != sys and w.visible and wins.get(w.id) == w:
+			front(w.id)
+			return
+	pc.merge(sys.frame, true)
+	pc["root"] = pc["screen"]
+	_draw_run()
+	win_front.emit("")
+
+func minimise(id: String) -> void:
+	if wins.has(id):
+		(wins[id] as WinT).visible = false
+		_next_front()
+
+func drop_win(id: String) -> void:
+	if not wins.has(id):
+		return
+	var w: WinT = wins[id]
+	_rects[id] = w.rest if w.maxed else Rect2(w.position, w.size)
+	wins.erase(id)
+	layer.remove_child(w)
+	w.queue_free()
+	if active_app == id or active_app == "":
+		_next_front()
+	else:
+		_draw_run()
+
+func shown_wins() -> Array:
+	var out := []
+	for w in layer.get_children():
+		if w != sys and w.visible:
+			out.append(w.id)
+	return out
+
+## a whole page over everything: series, 选人, 记忆空间
+func show_sys(on: bool, title := "", icon := "") -> void:
+	sys.visible = on
+	desk_widget.visible = not on
+	desk_notes.visible = not on
+	for k in wins:
+		(wins[k] as WinT).modulate.a = 0.0 if on else 1.0
+	if on:
+		layer.move_child(sys, -1)
+		var whole: bool = icon == ""                 # 选人、记忆空间、生涯结算: no taskbar either
+		pc["bar"].visible = not whole
+		layer.offset_bottom = 0.0 if whole else -float(TASKBAR_H)
+		sys.fit()
+		(sys.frame["title"] as Label).text = title
+		(sys.frame["icon"] as TextureRect).texture = _tex(_app_icon(icon))
+		pc.merge(sys.frame, true)
+		pc["root"] = pc["screen"]
+	else:
+		pc["bar"].visible = true
+		layer.offset_bottom = -float(TASKBAR_H)
+	if not on and active_app != "" and wins.has(active_app):
+		pc.merge((wins[active_app] as WinT).frame, true)
+		pc["root"] = pc["screen"]
+
+func _draw_run() -> void:
+	var run: HBoxContainer = pc["run"] if pc.has("run") else null
+	if run == null:
+		return
+	AK.clear(run)
+	for id in app_btns:
+		app_btns[id]["bar"] = null
+	var wide: bool = wins.size() <= 4
+	for id in wins:
+		var on: bool = id == active_app and (wins[id] as WinT).visible
+		var b := AK.btn(run, "", _run_press.bind(id), "on" if on else "text", 116 if wide else 42, 40)
+		b.tooltip_text = str(app_btns[id]["name"])
+		var row := AK.hb(b, 8)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 9
+		row.offset_right = -8
+		row.add_child(_pix(_app_icon(id), 24))
+		if wide:
+			AK.t(row, str(app_btns[id]["name"]), 14, Tok.T1 if on else Tok.T2, AK.L, 0.0, true)
+		var bar := ColorRect.new()
+		bar.color = Tok.T1 if on else AK.a(Tok.T1, 0.35)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var w: float = 24.0 if on else 8.0
+		hd._place(bar, Control.PRESET_CENTER_BOTTOM, -w * 0.5, -3, w, 2)
+		b.add_child(bar)
+		app_btns[id]["bar"] = bar
+
+## a click on a taskbar button: bring it up; the one in front goes down
+func _run_press(id: String) -> void:
+	if id == active_app and (wins[id] as WinT).visible:
+		minimise(id)
+	else:
+		var was: bool = (wins[id] as WinT).visible
+		open_win(id)
+		if not was:
+			win_laid.emit(id)
+
 func _build_start_menu(screen: Control) -> void:
 	start_menu = Kit.panel("PanelGlass")
+	start_menu.add_theme_stylebox_override("panel", _solid())
 	start_menu.anchor_top = 1.0
 	start_menu.anchor_bottom = 1.0
 	start_menu.offset_left = Tok.SP_12
-	start_menu.offset_right = Tok.SP_12 + 320
+	start_menu.offset_right = Tok.SP_12 + 300
 	start_menu.offset_bottom = -(TASKBAR_H + Tok.SP_8)
 	start_menu.offset_top = start_menu.offset_bottom
 	start_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	start_menu.visible = false
 	screen.add_child(start_menu)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", Tok.SP_8)
-	start_menu.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", Tok.SP_12)
-	v.add_child(head)
-	head.add_child(_pix(ICON_START, 48))
-	var hv := VBoxContainer.new()
-	head.add_child(hv)
-	start_club = Kit.label("", "LabelTitle")
-	hv.add_child(start_club)
-	start_sub = Kit.label("", "LabelHint")
-	hv.add_child(start_sub)
+	var v := AK.vb(start_menu, 4)
+	var head := AK.hb(v, 12)
+	head.add_child(AK.mid(_pix(ICON_START, 44)))
+	var hv := AK.vb(head, 1)
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	start_club = AK.b(hv, "", 16, null, AK.L, 0.0, true)
+	start_sub = AK.t(hv, "", 12, Tok.T3, AK.L, 0.0, true)
+	start_save = AK.t(hv, "", 12, Tok.T3, AK.L, 0.0, true)
+	AK.gap(v, 4)
 	v.add_child(_hsep())
-	for it in [["离开电脑，回到网咖", "room"], ["存档到槽位…", "save"], ["返回主菜单", "menu"]]:
-		var b := Kit.button(str(it[0]), "ButtonText", _start_pick.bind(str(it[1])))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		v.add_child(b)
-	start_save = Kit.label("", "LabelHint")
-	v.add_child(start_save)
+	AK.gap(v, 4)
+	for it in [["存档到槽位", "save", "save"], ["返回主菜单", "menu", "home"]]:
+		_menu_row(v, Kit.button(str(it[0]), "ButtonText", _start_pick.bind(str(it[1]))), str(it[2]))
+	AK.gap(v, 4)
 	v.add_child(_hsep())
+	AK.gap(v, 4)
 	var ab := Kit.button("放弃生涯并重开", "ButtonDanger", _start_pick.bind("abandon"))
-	Kit.tip(ab, "这一世的进度会被放弃，回到选人。要在 2.5 秒内再点一次才会执行。")
-	v.add_child(ab)
+	ab.tooltip_text = "这一世的进度会被放弃，回到选人。要在 2.5 秒内再点一次才会执行。"
+	_menu_row(v, ab, "restore", true)
+
+## one line of the start menu: a glyph and words from the left; bad = its words are red
+func _menu_row(v: Node, b: Button, glyph: String, bad := false) -> void:
+	b.add_theme_font_size_override("font_size", 14)
+	AK.dress(b, "text")
+	if bad:
+		b.set_meta("bad", true)
+	b.icon = load(AK.GL % glyph)
+	b.add_theme_constant_override("icon_max_width", 16)
+	b.add_theme_constant_override("h_separation", 12)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size.y = 38
+	_red(b)
+	v.add_child(b)
+
+func _red(b: Button) -> void:
+	if b.has_meta("bad"):
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+			b.add_theme_color_override(k, AK.ink(Tok.LOSE, 0.1))
 
 func _start_pick(id: String) -> void:
 	close_popups()
@@ -422,6 +613,7 @@ func _start_pick(id: String) -> void:
 
 func _build_notif_center(screen: Control) -> void:
 	notif_panel = Kit.panel("PanelGlass")
+	notif_panel.add_theme_stylebox_override("panel", _solid())
 	notif_panel.anchor_left = 1.0
 	notif_panel.anchor_right = 1.0
 	notif_panel.anchor_bottom = 1.0
@@ -462,6 +654,8 @@ func _toggle(p: Control) -> void:
 	close_popups()
 	p.visible = on
 	scrim.visible = on
+	if on:                                # what just popped up stands in the list too: never both, one over the other
+		AK.clear(toast_box)
 
 func close_popups() -> void:
 	if start_menu == null:
@@ -514,48 +708,40 @@ func _app_icon(app: String) -> String:
 		return ICON_START
 	return ICON % app
 
-## pinned app on the taskbar; returns its unread badge (set text and visible)
+## a desktop icon; returns its unread badge (set text and visible)
 func add_desktop_app(label: String, _icon: String, cb: Callable, id := "") -> Label:
 	var key := id if id != "" else label
-	var b := _icon_btn(ICON % key if id != "" else _icon, 32, label, cb)
-	var bar := ColorRect.new()                       # running indicator under the icon
-	bar.color = Tok.AMBER
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.visible = false
-	hd._place(bar, Control.PRESET_CENTER_BOTTOM, -8, -2, 16, 2)
-	b.add_child(bar)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(88, 84)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal", AK.sb(AK.a(Tok.T1, 0.0), 10))
+	b.add_theme_stylebox_override("hover", AK.sb(AK.a(Tok.T1, 0.10), 10, 0, AK.a(Tok.T1, 0.16)))
+	b.add_theme_stylebox_override("pressed", AK.sb(AK.a(Tok.T1, 0.16), 10, 0, AK.a(Tok.T1, 0.22)))
+	b.pressed.connect(cb)
+	var t := _pix(ICON % key if id != "" else _icon, 48)
+	hd._place(t, Control.PRESET_CENTER_TOP, -24, 6, 48, 48)
+	b.add_child(t)
+	var l := AK.t(b, label, 14, Tok.T1, AK.C)
+	l.add_theme_color_override("font_outline_color", AK.a(Tok.BG0, 0.9))
+	l.add_theme_constant_override("outline_size", 5)
+	l.anchor_right = 1.0
+	l.offset_top = 56
+	l.offset_bottom = 78
 	var badge := _badge()
-	hd._place(badge, Control.PRESET_TOP_RIGHT, -20, 0, 20, 16)
+	hd._place(badge, Control.PRESET_CENTER_TOP, 14, 2, 20, 16)
 	b.add_child(badge)
 	pc["icons"].add_child(b)
-	app_btns[key] = {"btn": b, "bar": bar}
+	app_btns[key] = {"btn": b, "bar": null, "name": label, "badge": badge}
 	return badge
-
-## which app the window shows ("" = no app: desktop, or a system page such as 选人 / 记忆空间)
-func set_active_app(id: String) -> void:
-	active_app = id
-	for k in app_btns:
-		(app_btns[k]["bar"] as ColorRect).visible = k == id and pc["win"].visible
-	win_icon.texture = _tex(_app_icon(id))
-
-func show_window(on: bool) -> void:
-	pc["win"].visible = on
-	desk_widget.visible = not on
-	if not on:
-		set_active_app("")
-
-func set_desktop_info(date: String, stage: String, hint: String) -> void:
-	desk_date.text = date
-	desk_stage.text = stage
-	desk_hint.text = hint
 
 ## tray: money (with the weekly net in the tooltip), pending count on the bell, the date
 func set_tray(money: int, net: int, pending: int, date: String) -> void:
-	tray_money.text = "资金 %s" % _thousands(money)
+	tray_money.text = _thousands(money)
 	if hd.app != null and hd.app.feel != null:
 		hd.app.feel.cash(money, tray_money)
 	tray_money.add_theme_color_override("font_color", Tok.T1 if money >= 0 else Tok.LOSE)
-	tray_money.tooltip_text = "每周净收入 %+d" % net
+	tray_money.tooltip_text = "俱乐部资金。每周净收入 %+d" % net
 	bell_badge.text = str(pending)
 	bell_badge.visible = pending > 0
 	pc["clock"].text = date.replace(" ", "\n")
@@ -585,19 +771,37 @@ func _draw_history() -> void:
 
 ## a notification: kept in the centre; shown as a toast on the PC, as a banner elsewhere (room, phone)
 func notify(app: String, title: String, body := "", cb: Callable = Callable()) -> void:
-	history.append({"app": app, "title": title, "body": body, "when": today.split(" ")[0] if today != "" else ""})
+	var e := {"app": app, "title": title, "body": body, "when": today.split(" ")[0] if today != "" else ""}
+	if history.slice(maxi(0, history.size() - 6)).has(e):      # said already
+		return
+	history.append(e)
 	if history.size() > 30:
 		history.pop_front()
 	_draw_history()
 	if root == null or not root.visible:
 		return
 	if device == "pc":
+		if app != "" and app == active_app and shown_wins().has(app):      # he is looking at it already
+			return
+		if notif_panel.visible:
+			return
 		_pop(toast_box, note_card(app, title, body, cb), 3)
 	else:
-		_pop(banner_box, note_card(app, title, body, cb), 2)
+		var held: bool = device == "phone" and not ph.is_empty()
+		if held and phone_view == "lock":            # the lock screen lists it itself
+			return
+		var half := 170.0 if held else 180.0
+		banner_box.offset_left = -half
+		banner_box.offset_right = half
+		banner_box.offset_top = (ph["screen"] as Control).global_position.y - root.global_position.y + 36.0 if held else float(Tok.SP_12)
+		_pop(banner_box, note_card(app, title, body, cb), 1 if held else 2, half * 2.0)
 
-func _pop(box: VBoxContainer, card: Control, keep: int) -> void:
-	card.custom_minimum_size = Vector2(360, 0)
+func _pop(box: VBoxContainer, card: Control, keep: int, w := 360.0) -> void:
+	card.custom_minimum_size = Vector2(w, 0)
+	var st := _solid()                    # nothing shines through
+	st.set_content_margin_all(12)
+	st.shadow_size = 12
+	card.add_theme_stylebox_override("panel", st)
 	card.modulate.a = 0.0
 	box.add_child(card)
 	while box.get_child_count() > keep:
@@ -618,256 +822,309 @@ static func _thousands(n: int) -> String:
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + s + out
 
-# ============================================================ phone (界面改版 2a: iOS structure)
-## status bar · lock screen with notifications · home (widget + dock) · app (navigation bar + content) · home indicator
-var phone_view := ""                  # "" (just picked up: the league UI decides) | lock | home | app
+# ============================================================ phone（对标安卓手机，2026-12-29）
+## 状态栏 · 锁屏通知 · 主屏（小组件 + 应用格子 + 底部常用栏）· 应用 · 最近任务 · 三个导航键。屏幕按圆角裁切，什么都不会伸到机身外面。
+## 主屏上按返回 = 放下手机；机身右边另有「放下手机」。应用内容由 ui/apps/phone.gd 排进 page。
+var phone_clock := "10:00"           # the hour of the day that is about to be lived (set by the league UI)
+var lock_line := ""                   # under the date on the lock screen: where the season stands
+var phone_view := ""                  # "" (just picked up: the league UI decides) | lock | home | app | recent
 var ph := {}                          # the phone's parts
+var phone_apps := {}                  # id -> {"name", "badge", "cb"}
+var recent: Array = []                # app ids, newest first
+signal phone_back                     # the back key inside an app: the page goes one step back, or the app closes
 
-func _make_phone() -> Dictionary:
-	var f := PanelContainer.new()
-	var sb: StyleBoxFlat = hd._panel_style(Tok.BG0, Tok.LINE)
-	sb.set_border_width_all(10)
-	sb.set_corner_radius_all(36)
-	sb.set_content_margin_all(10)
-	sb.shadow_color = Tok.a(Tok.CYAN, 0.2)
-	sb.shadow_size = 18
-	f.add_theme_stylebox_override("panel", sb)
-	f.anchor_left = 0.5
-	f.anchor_right = 0.5
-	f.anchor_top = 0.0
-	f.anchor_bottom = 1.0
-	f.offset_left = -210
-	f.offset_right = 210
-	f.offset_top = 12
-	f.offset_bottom = -12
-	root.add_child(f)
-	var screen := Control.new()
-	screen.clip_contents = true
-	f.add_child(screen)
-	var wall := _pix("res://art/m3/wallpaper.png", 0)
-	wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	screen.add_child(_fill(wall))
-	var dim := ColorRect.new()
-	dim.color = Tok.a(Tok.BG0, 0.6)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(_fill(dim))
-	var app_bg := ColorRect.new()                    # apps sit on a plain background, not the wallpaper
-	app_bg.color = Tok.BG0
-	app_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.add_child(_fill(app_bg))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", Tok.SP_4)
-	_fill(v)
-	v.offset_left = Tok.SP_12
-	v.offset_right = -Tok.SP_12
-	v.offset_top = Tok.SP_4
-	screen.add_child(v)
-	# status bar: date on the left, signal and battery on the right
-	var sbar := HBoxContainer.new()
-	sbar.add_theme_constant_override("separation", Tok.SP_8)
-	sbar.custom_minimum_size = Vector2(0, 24)
-	v.add_child(sbar)
-	var sdate := Kit.label("", "LabelHint")
-	sdate.add_theme_color_override("font_color", Tok.T1)
-	sdate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sbar.add_child(sdate)
-	var sig := HBoxContainer.new()
-	sig.add_theme_constant_override("separation", 2)
-	sig.alignment = BoxContainer.ALIGNMENT_END
+const PHONE := Vector2(388, 696)
+
+## the date, signal and battery along the top of a phone
+func _status_bar(v: Node) -> Dictionary:
+	var sbar := AK.pane(v, AK.pad(AK.sb(AK.a(Tok.BG0, 0.0)), 22, 0, 20, 0), 0.0, 6, true)
+	AK.box_of(sbar).custom_minimum_size.y = 30
+	var sdate := AK.t(sbar, "", 12, Tok.T1, AK.L, 0.0, true)
+	var sig := AK.hb(sbar, 2)
 	for i in 4:
 		var r := ColorRect.new()
 		r.color = Tok.T1
-		r.custom_minimum_size = Vector2(3, 4 + i * 3)
+		r.custom_minimum_size = Vector2(3, 3 + i * 3)
 		r.size_flags_vertical = Control.SIZE_SHRINK_END
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sig.add_child(r)
-	sbar.add_child(sig)
-	var batt := Kit.bar(100.0, 100.0)
-	batt.custom_minimum_size = Vector2(26, 12)
-	batt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sbar.add_child(batt)
-	var bpct := Kit.label("", "LabelHint")
-	bpct.add_theme_color_override("font_color", Tok.T1)
-	sbar.add_child(bpct)
+	sig.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return {"row": AK.box_of(sbar), "date": sdate, "batt": AK.meter(sbar, 1.0, Tok.T1, 10, 22), "bpct": AK.t(sbar, "", 12, Tok.T1)}
+
+func _hole(screen: Control) -> Control:
+	var hole := Panel.new()
+	hole.set_meta("bare", true)
+	hole.add_theme_stylebox_override("panel", AK.sb(AK.DARK, 6))
+	hd._place(hole, Control.PRESET_CENTER_TOP, -6, 9, 12, 12)
+	hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(hole)
+	return hole
+
+## back, home, recent. cbs empty = they do nothing now (a chat scene has to be finished)
+func _nav_keys(v: Node, cbs: Array) -> Control:
+	var keys := AK.pane(v, AK.pad(AK.sb(AK.a(Tok.BG0, 0.35)), 30, 0, 30, 0), 0.0, 0, true)
+	AK.box_of(keys).custom_minimum_size.y = 46
+	var i := 0
+	for q in [["tri", "返回"], ["ring", "主屏"], ["square", "最近任务"]]:
+		var kb := AK.ibtn(keys, q[0], q[1] if not cbs.is_empty() else "先把这段话聊完", cbs[i] if not cbs.is_empty() else Callable(), 40)
+		kb.disabled = cbs.is_empty()
+		AK.grow(kb)
+		i += 1
+	return AK.box_of(keys)
+
+func _phone_frame() -> StyleBoxFlat:
+	var sb := AK.sb(AK.DARK, 44, 10, Tok.LINE, 2)
+	sb.shadow_color = AK.shade(0.8)
+	sb.shadow_size = 26
+	return sb
+
+func _make_phone() -> Dictionary:
+	var all := Control.new()
+	all.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_fill(all))
+	var f := PanelContainer.new()
+	f.set_meta("bare", true)
+	f.add_theme_stylebox_override("panel", _phone_frame())
+	hd._place(f, Control.PRESET_CENTER, -PHONE.x * 0.5, -PHONE.y * 0.5, PHONE.x, PHONE.y)
+	all.add_child(f)
+	var out := AK.btn(all, "放下手机", set_device.bind("room"), "solid", 116, 40, "exit")
+	out.set_meta("off", true)
+	hd._place(out, Control.PRESET_CENTER, PHONE.x * 0.5 + 20, PHONE.y * 0.5 - 52, 116, 40)
+	var screen := Panel.new()
+	screen.set_meta("bare", true)
+	screen.add_theme_stylebox_override("panel", AK.sb(Tok.BG0, 34))
+	screen.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	f.add_child(screen)
+	var wall := _pix("res://art/m3/wallpaper_phone.png", 0)
+	wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	screen.add_child(_fill(wall))
+	var dim := ColorRect.new()
+	dim.color = AK.a(Tok.BG0, 0.86)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(_fill(dim))
+	var app_bg := ColorRect.new()                    # apps sit on a plain ground, not on the wallpaper
+	app_bg.color = Tok.BG1
+	app_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(_fill(app_bg))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	screen.add_child(_fill(v))
+	var bar := _status_bar(v)
+	_hole(screen)
 	var stack := Control.new()
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stack)
 	# lock screen
-	var lock := VBoxContainer.new()
-	lock.add_theme_constant_override("separation", Tok.SP_8)
+	var lock := MarginContainer.new()
 	lock.mouse_filter = Control.MOUSE_FILTER_STOP
+	for k in ["left", "right"]:
+		lock.add_theme_constant_override("margin_" + k, 14)
 	lock.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			phone_show("home"))
 	stack.add_child(_fill(lock))
-	lock.add_child(Kit.spacer(Tok.SP_32))
-	var lk_week := Kit.label("", "LabelBig", HORIZONTAL_ALIGNMENT_CENTER)
-	lk_week.add_theme_color_override("font_color", Tok.T1)
-	lock.add_child(lk_week)
-	var lk_date := Kit.label("", "LabelBody", HORIZONTAL_ALIGNMENT_CENTER)
-	lock.add_child(lk_date)
-	lock.add_child(Kit.spacer(Tok.SP_24))
-	var lk_list := VBoxContainer.new()
-	lk_list.add_theme_constant_override("separation", Tok.SP_8)
-	lock.add_child(lk_list)
-	var lk_gap := Control.new()
-	lk_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lk_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lock.add_child(lk_gap)
-	lock.add_child(Kit.label("轻点空白处解锁", "LabelHint", HORIZONTAL_ALIGNMENT_CENTER))
-	# home: a widget, then the dock
-	var home := VBoxContainer.new()
-	home.add_theme_constant_override("separation", Tok.SP_12)
+	var lv := AK.vb(lock, 8)
+	AK.gap(lv, 34)
+	var lk_week := AK.t(lv, "", 36, Tok.T1, AK.C)
+	var lk_date := AK.t(lv, "", 16, Tok.T1, AK.C)
+	var lk_line := AK.t(lv, "", 12, Tok.T2, AK.C)
+	AK.gap(lv, 20)
+	var lk_list := AK.vb(lv, 8)
+	AK.push(lv)
+	var tip := AK.pane(lv, AK.pad(AK.sb(Tok.a(Tok.BG0, 0.92), 16), 16, 0, 16, 0), 20, 6, true)     # on a plate of its own: the wallpaper has bright windows here
+	AK.box_of(tip).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	AK.box_of(tip).custom_minimum_size.y = 32
+	AK.box_of(tip).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	AK.gl(tip, "up", 14, Tok.T2)
+	AK.t(tip, "点空白处解锁", 14, Tok.T1)
+	AK.gap(lv, 14)
+	# home: widgets, the grid, the dock
+	var home := MarginContainer.new()
 	home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in ["left", "right"]:
+		home.add_theme_constant_override("margin_" + k, 14)
 	stack.add_child(_fill(home))
-	home.add_child(Kit.spacer(Tok.SP_8))
-	var wid := Kit.panel("PanelCard")
-	home.add_child(wid)
-	var wv := VBoxContainer.new()
-	wv.add_theme_constant_override("separation", Tok.SP_4)
-	wid.add_child(wv)
-	var hm_head := Kit.label("", "LabelHint")
-	wv.add_child(hm_head)
-	var hm_main := Kit.label("", "LabelH")
-	hm_main.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wv.add_child(hm_main)
-	var hm_sub := Kit.label("", "LabelT2")
-	hm_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wv.add_child(hm_sub)
-	var hm_gap := Control.new()
-	hm_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hm_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	home.add_child(hm_gap)
-	var dock := Kit.panel("PanelGlass")
-	home.add_child(dock)
-	var dock_row := HBoxContainer.new()
-	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock_row.add_theme_constant_override("separation", Tok.SP_8)
-	dock.add_child(dock_row)
-	# app: navigation bar (‹ 主屏 · title), content
-	var app := VBoxContainer.new()
-	app.add_theme_constant_override("separation", Tok.SP_8)
-	stack.add_child(_fill(app))
-	var nav := HBoxContainer.new()
-	app.add_child(nav)
-	var back := Kit.button("‹ 主屏", "ButtonText", phone_show.bind("home"))
-	back.custom_minimum_size = Vector2(76, 32)
-	nav.add_child(back)
-	var title := Kit.label("", "LabelH", HORIZONTAL_ALIGNMENT_CENTER)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nav.add_child(title)
-	var nav_pad := Control.new()
-	nav_pad.custom_minimum_size = Vector2(76, 0)
-	nav.add_child(nav_pad)
-	app.add_child(_hsep())
-	var status := Kit.label("", "LabelT2")
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	app.add_child(status)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	app.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 6)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", Tok.SP_8)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	app.add_child(actions)
-	var tabs := HBoxContainer.new()                  # kept for the page builders; a phone app has one page
-	tabs.visible = false
-	app.add_child(tabs)
-	# home indicator: back to the home screen from an app; put the phone down from home / lock
-	var ind := Kit.button("", "ButtonText", func() -> void:
-		if phone_view == "app":
-			phone_show("home")
-		else:
-			set_device("room"))
-	ind.custom_minimum_size = Vector2(0, 22)
-	ind.tooltip_text = "回主屏 / 放下手机"
-	var pill := ColorRect.new()
-	pill.color = Tok.a(Tok.T1, 0.7)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hd._place(pill, Control.PRESET_CENTER, -60, -2, 120, 5)
-	ind.add_child(pill)
-	v.add_child(ind)
-	ph = {"wall": wall, "dim": dim, "app_bg": app_bg, "date": sdate, "batt": batt, "bpct": bpct, "lock": lock, "lk_week": lk_week,
-		"lk_date": lk_date, "lk_list": lk_list, "home": home, "hm_head": hm_head, "hm_main": hm_main, "hm_sub": hm_sub,
-		"dock": dock_row, "app": app}
-	return {"root": f, "title": title, "status": status, "tabs": tabs, "scroll": scroll, "body": body, "actions": actions, "ground": app_bg}
+	var hv := AK.vb(home, 12)
+	AK.gap(hv, 2)
+	var wid := AK.pane(hv, AK.sb(Tok.BG1, 20, 16, AK.rim(0.12)), 0.0, 10)
+	AK.gap(hv, 0)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 0)
+	grid.add_theme_constant_override("v_separation", 10)
+	hv.add_child(grid)
+	AK.gap(hv, 0)
+	var hotw := AK.pane(hv, AK.sb(Tok.BG1, 20, 14, AK.rim(0.12)), 0.0, 4)
+	AK.push(hv)
+	var dock := AK.pane(hv, AK.pad(AK.sb(Tok.BG1, 26, 0, AK.rim(0.12)), 6, 8, 6, 8), 0.0, 0, true)
+	AK.gap(hv, 2)
+	# an app: the page builds everything itself
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 0)
+	stack.add_child(_fill(page))
+	# recent apps
+	var rec := MarginContainer.new()
+	rec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in ["top", "bottom"]:             # the cards run out over both sides of the screen
+		rec.add_theme_constant_override("margin_" + k, 18)
+	stack.add_child(_fill(rec))
+	var rv := AK.vb(rec, 10)
+	_nav_keys(v, [_key_back, phone_show.bind("home"), func() -> void: phone_show("home" if phone_view == "recent" else "recent")])
+	ph = {"wall": wall, "dim": dim, "app_bg": app_bg, "date": bar["date"], "batt": bar["batt"], "bpct": bar["bpct"], "hot": hotw, "lock": lock, "lk_week": lk_week, "lk_date": lk_date, "lk_line": lk_line, "lk_list": lk_list,
+		"home": home, "wid": wid, "grid": grid, "dock": dock, "app": page, "recent": rec, "rec_list": rv, "screen": screen, "frame": f, "out": out}
+	var title := Label.new()                         # the name of the open app, for whoever asks
+	title.visible = false
+	all.add_child(title)
+	return {"root": all, "title": title, "status": title, "page": page, "win": screen, "ground": app_bg}
+
+func _key_back() -> void:
+	match phone_view:
+		"app": phone_back.emit()
+		"recent": phone_show("home")
+		_: set_device("room")
 
 func phone_show(view: String) -> void:
 	phone_view = view
 	if ph.is_empty():
 		return
-	(ph["lock"] as Control).visible = view == "lock"
-	(ph["home"] as Control).visible = view == "home"
-	(ph["app"] as Control).visible = view == "app"
+	for k in ["lock", "home", "app", "recent"]:
+		(ph[k] as Control).visible = view == k
 	(ph["app_bg"] as Control).visible = view == "app"
+	if view == "recent":
+		_draw_recent()
 	if view != "app" and device == "phone":
 		device_changed.emit("phone")      # lets the league UI fill the lock / home screen
 
-## an app on the phone's dock (64 px = the 32 px icon at x2); returns its badge
-func add_phone_app(id: String, label: String, icon: String, cb: Callable) -> Label:
-	var b := Kit.button("", "ButtonTask", cb)
-	b.custom_minimum_size = Vector2(80, 92)
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(_fill(v))
-	var t := _pix(icon, 64)
-	t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(t)
-	v.add_child(Kit.label(label, "LabelHint", HORIZONTAL_ALIGNMENT_CENTER))
+func phone_opened(id: String) -> void:
+	recent.erase(id)
+	recent.push_front(id)
+	recent = recent.slice(0, 5)
+
+## the open apps as cards side by side, each with its page in small; the newest first
+const SHEET := Vector2(368, 600)
+const CARD_K := 0.62
+var phone_preview: Callable               # (app id, a Control to build the page into), set by the league UI
+func _draw_recent() -> void:
+	var v: Node = ph["rec_list"]
+	AK.clear(v)
+	if recent.is_empty():
+		AK.empty(v, "square", "没有打开过的应用")
+		return
+	AK.push(v)
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.custom_minimum_size.y = SHEET.y * CARD_K + 52.0
+	v.add_child(sc)
+	var row := AK.hb(sc, 14)
+	var g0 := Control.new()                  # the first card starts where every page starts
+	g0.custom_minimum_size.x = 18 - 14
+	row.add_child(g0)
+	for id in recent:
+		var c := AK.vb(row, 8)
+		c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		c.custom_minimum_size.x = SHEET.x * CARD_K
+		var h := AK.hb(c, 8)
+		h.custom_minimum_size.y = 36
+		h.add_child(AK.mid(_pix(_app_icon(id), 28)))
+		AK.t(h, str(phone_apps[id]["name"]), 14, null, AK.L, 0.0, true)
+		AK.ibtn(h, "x", "关闭 " + str(phone_apps[id]["name"]), func() -> void:
+			recent.erase(id)
+			if recent.is_empty():
+				phone_show("home")
+			else:
+				_draw_recent.call_deferred(), 30)
+		var box := Panel.new()
+		box.set_meta("bare", true)
+		box.add_theme_stylebox_override("panel", AK.sb(Tok.BG1, 4, 0, AK.a(Tok.T1, 0.30), 1))
+		box.custom_minimum_size = SHEET * CARD_K
+		box.clip_contents = true
+		c.add_child(box)
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 0)
+		page.position = Vector2(1, 1)
+		page.size = SHEET - Vector2(4, 4)
+		page.scale = Vector2(CARD_K, CARD_K)
+		box.add_child(page)
+		if phone_preview.is_valid():
+			phone_preview.call(id, page)
+		var over := Control.new()              # the page in small is a picture: one click opens the app
+		over.mouse_filter = Control.MOUSE_FILTER_STOP
+		over.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		box.add_child(_fill(over))
+		AK.click(over, phone_apps[id]["cb"])
+	row.add_child(g0.duplicate())
+	AK.push(v)
+	var x := AK.btn(v, "全部清除", func() -> void:
+		recent.clear()
+		phone_show("home"), "", 120, 36)
+	x.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	AK.push(v)
+
+## an app on the phone: in the dock (4 places) or in the grid; returns its badge
+func add_phone_app(id: String, label: String, icon: String, cb: Callable, in_dock := false) -> Label:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(80, 64 if in_dock else 84)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal", AK.sb(AK.a(Tok.T1, 0.0), 16))
+	b.add_theme_stylebox_override("hover", AK.sb(AK.a(Tok.T1, 0.08), 16))
+	b.add_theme_stylebox_override("pressed", AK.sb(AK.a(Tok.T1, 0.14), 16))
+	b.tooltip_text = label if in_dock else ""
+	b.pressed.connect(cb)
+	hd._place(_into(b, _pix(icon, 54)), Control.PRESET_CENTER_TOP, -27, 5, 54, 54)
+	if not in_dock:
+		var l := AK.t(b, label, 12, Tok.T1, AK.C)
+		l.add_theme_color_override("font_outline_color", AK.a(Tok.BG0, 0.9))
+		l.add_theme_constant_override("outline_size", 4)
+		l.anchor_right = 1.0
+		l.offset_top = 62
+		l.offset_bottom = 80
 	var badge := _badge()
-	hd._place(badge, Control.PRESET_TOP_RIGHT, -24, 2, 20, 16)
+	hd._place(badge, Control.PRESET_CENTER_TOP, 14, 2, 20, 16)
 	b.add_child(badge)
 	b.set_meta("app", id)
-	(ph["dock"] as HBoxContainer).add_child(b)
+	(ph["dock"] if in_dock else ph["grid"]).add_child(b)
+	phone_apps[id] = {"name": label, "badge": badge, "cb": cb}
 	return badge
 
+func _into(parent: Node, c: Control) -> Control:
+	parent.add_child(c)
+	return c
+
 func set_phone_status(date: String, battery: int) -> void:
-	(ph["date"] as Label).text = date
-	(ph["batt"] as ProgressBar).value = battery
-	(ph["batt"] as ProgressBar).theme_type_variation = "BarDanger" if battery <= 20 else ""
-	(ph["bpct"] as Label).text = "%d%%" % battery
-	var parts := date.split(" ")
-	(ph["lk_week"] as Label).text = parts[parts.size() - 1] if parts.size() > 0 else ""
-	(ph["lk_date"] as Label).text = parts[0] if parts.size() > 0 else ""
+	for q in [ph, chat_bar]:
+		(q["date"] as Label).text = phone_clock
+		(q["batt"] as ProgressBar).value = battery / 100.0
+		(q["bpct"] as Label).text = "%d%%" % battery
+	(ph["lk_week"] as Label).text = phone_clock
+	(ph["lk_date"] as Label).text = date
+	(ph["lk_line"] as Label).text = lock_line
 
 ## lock-screen notifications: [{app, title, body, cb}]
 func set_phone_lock(items: Array) -> void:
 	var l: VBoxContainer = ph["lk_list"]
-	for n in l.get_children():
-		n.queue_free()
-	for it in items.slice(0, 5):
+	AK.clear(l)
+	for it in items.slice(0, 4):
 		l.add_child(note_card(str(it.get("app", "")), str(it.get("title", "")), str(it.get("body", "")), it.get("cb", Callable()), "现在"))
-	if items.size() > 5:
-		l.add_child(Kit.label("还有 %d 条通知" % (items.size() - 5), "LabelHint", HORIZONTAL_ALIGNMENT_CENTER))
-
-func set_phone_home(head: String, main: String, sub: String) -> void:
-	(ph["hm_head"] as Label).text = head
-	(ph["hm_main"] as Label).text = main
-	(ph["hm_sub"] as Label).text = sub
-
-func add_app(frame: Dictionary, label: String, cb: Callable, w := 80.0) -> Button:
-	var b: Button = shp._small_btn(label, w)
-	b.pressed.connect(cb)
-	frame["tabs"].add_child(b)
-	return b
+	if items.size() > 4:
+		AK.t(l, "还有 %d 条通知" % (items.size() - 4), 12, Tok.T2, AK.C)
 
 func set_device(dev: String) -> void:
 	device = dev
 	if pc.is_empty():
 		return
 	close_popups()
+	AK.clear(banner_box)                  # what popped up over the room does not belong over the phone
 	if dev != "phone":
 		phone_view = ""
-	pc["root"].visible = dev == "pc"
+	pc["screen"].visible = dev == "pc"
 	phone["root"].visible = dev == "phone"
 	room.modulate = Color.WHITE if dev == "room" else Tok.MOD_DIM
+	for c in [room_info, room_goals, room_hint, badge] + room_tags:      # its words belong to the room, not behind a phone
+		c.visible = dev == "room"
 	device_changed.emit(dev)
 
 ## base upgrades show in the room: a picture layer per room and level (art/m3/base_<room><level>.png), when it exists
@@ -890,7 +1147,7 @@ func set_base_levels(lv: Dictionary) -> void:
 		(base_layers[r] as TextureRect).visible = t != null
 
 func set_room_info(info_bb: String, hint: String, unread: int) -> void:
-	room_info.text = info_bb
+	room_info.text = Tok.bb(info_bb)
 	room_hint.text = hint
 	badge.text = "（%d 条未读）" % unread if unread > 0 else ""
 
@@ -959,38 +1216,36 @@ func _build_cg() -> void:
 	cg_btns = VBoxContainer.new()
 	cg_btns.add_theme_constant_override("separation", 6)
 	v.add_child(cg_btns)
-	# phone scenes: a chat window in the middle
+	# chats: the talk pane of 飞讯 on the PC, a whole phone elsewhere (_style_chat)
 	chat_box = PanelContainer.new()
-	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.98), Tok.LINE)
-	sb.set_border_width_all(12)
-	sb.set_corner_radius_all(28)
-	sb.set_content_margin_all(16)
-	chat_box.add_theme_stylebox_override("panel", sb)
-	chat_box.anchor_left = 0.5
-	chat_box.anchor_right = 0.5
-	chat_box.anchor_top = 0.0
-	chat_box.anchor_bottom = 1.0
-	chat_box.offset_left = -230
-	chat_box.offset_right = 230
-	chat_box.offset_top = 14
-	chat_box.offset_bottom = -14
+	chat_box.set_meta("bare", true)
 	chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cg.add_child(chat_box)
+	chat_glass = Panel.new()
+	chat_glass.set_meta("bare", true)
+	chat_box.add_child(chat_glass)
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
-	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chat_box.add_child(cv)
+	cv.add_theme_constant_override("separation", 0)
+	chat_glass.add_child(_fill(cv))
+	chat_bar = _status_bar(cv)
+	chat_bar["hole"] = _hole(chat_glass)
+	chat_head = AK.strip(cv, 56, true, 18, 0.0)
 	chat_scroll = ScrollContainer.new()
 	chat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	chat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	chat_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	cv.add_child(chat_scroll)
-	chat_list = VBoxContainer.new()
-	chat_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chat_list.add_theme_constant_override("separation", 8)
-	chat_scroll.add_child(chat_list)
-	chat_btns = VBoxContainer.new()
-	chat_btns.add_theme_constant_override("separation", 6)
-	cv.add_child(chat_btns)
+	var cm := MarginContainer.new()
+	cm.mouse_filter = Control.MOUSE_FILTER_PASS
+	cm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for q in [["left", 18], ["right", 18], ["top", 14], ["bottom", 14]]:      # as in the 飞讯 window: nothing jumps when a scene starts
+		cm.add_theme_constant_override("margin_" + q[0], q[1])
+	chat_scroll.add_child(cm)
+	chat_list = AK.vb(cm, 10)
+	var st := AK.pad(AK.sb(AK.a(Tok.BG0, 0.45), 0, 0, AK.a(Tok.T1, 0.07), 0), 16, 12, 16, 14)
+	st.border_width_top = 1
+	chat_btns = AK.pane(cv, st, 0.0, 6) as VBoxContainer
+	chat_bar["keys"] = _nav_keys(cv, [])
 
 ## play a scene (Story.describe of a scene). on_choice(choice) resolves it and returns the reply beats; on_close()
 ## is called when the player has read everything.
@@ -1006,10 +1261,20 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 	var bg: String = str(desc.get("bg", ""))
 	var tex_path: String = CG_DIR % bg if bg != "" else BASE
 	cg_bg.texture = load(tex_path) if ResourceLoader.exists(tex_path) else load(BASE)
-	if is_chat and on_pc:
-		cg_bg.texture = load("res://art/m3/wallpaper.png")
-	cg_bg.modulate = Tok.MOD_DIM2 if is_chat else Color.WHITE
-	cg_title.text = (("飞讯 · " if on_pc else "手机 · ") if is_chat else "") + str(desc.get("title", ""))
+	cg_title.text = "" if is_chat else str(desc.get("title", ""))
+	(cg.get_child(0) as ColorRect).color = Tok.a(Tok.BG0, 0.0 if is_chat and on_pc else (0.78 if is_chat else 1.0))
+	cg_bg.visible = not is_chat
+	AK.clear(chat_head)
+	AK.t(chat_head, chat_name if chat_name != "" else str(desc.get("title", "")), 16)
+	if chat_note != "":
+		AK.t(chat_head, chat_note, 12, Tok.T3)
+	AK.push(chat_head)
+	if chat_name != "" and not chat_name.contains(str(desc.get("title", ""))):
+		AK.t(chat_head, str(desc.get("title", "")), 12, Tok.T3)
+	var held: bool = is_chat and not (on_pc and wins.has("chat"))      # one phone at a time
+	if held and not ph.is_empty():
+		(ph["frame"] as Control).visible = false
+		(ph["out"] as Control).visible = false
 	cg_box.visible = not is_chat
 	chat_box.visible = is_chat
 	for n in chat_list.get_children():
@@ -1017,18 +1282,24 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 	cg.visible = true
 	_show_beat()
 
-## phone chats in a phone; on the PC the same chat opens in the desktop chat app's window
+## on the PC the chat fills the talk pane of the 飞讯 window; elsewhere it is a phone held up
 func _style_chat(on_pc: bool) -> void:
-	var sb: StyleBoxFlat = hd._panel_style(Tok.a(Tok.BG0, 0.98), Tok.LINE if not on_pc else Tok.CYAN)
-	sb.set_border_width_all(12 if not on_pc else 3)
-	sb.set_corner_radius_all(28 if not on_pc else 18)
-	sb.set_content_margin_all(16)
-	chat_box.add_theme_stylebox_override("panel", sb)
-	var half: float = 230.0 if not on_pc else 400.0
-	chat_box.offset_left = -half
-	chat_box.offset_right = half
-	chat_box.offset_top = 14 if not on_pc else 60
-	chat_box.offset_bottom = -14 if not on_pc else -60
+	chat_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var pcw: bool = on_pc and wins.has("chat")
+	chat_box.add_theme_stylebox_override("panel", AK.sb(Tok.BG1) if pcw else _phone_frame())
+	chat_glass.add_theme_stylebox_override("panel", AK.sb(Tok.BG1, 0 if pcw else 34))
+	chat_glass.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED if pcw else CanvasItem.CLIP_CHILDREN_AND_DRAW
+	for k in ["row", "hole", "keys"]:
+		(chat_bar[k] as Control).visible = not pcw
+	if pcw:
+		var w: WinT = wins["chat"]
+		var r := Rect2(layer.global_position + w.position + Vector2(321, 41), w.size - Vector2(322, 42 + WinT.FOOT))
+		chat_box.position = r.position - cg.global_position
+		chat_box.size = r.size
+	else:
+		var full: Vector2 = cg.size if cg.size.x > 1.0 else Vector2(1280, 720)
+		chat_box.position = (full - PHONE) * 0.5
+		chat_box.size = PHONE
 
 func playing() -> bool:
 	return cg != null and cg.visible
@@ -1115,6 +1386,9 @@ func _choose(i: int) -> void:
 func _close() -> void:
 	cg.visible = false
 	_phase = ""
+	if not ph.is_empty():
+		(ph["frame"] as Control).visible = true
+		(ph["out"] as Control).visible = true
 	if _on_close.is_valid():
 		_on_close.call()
 
@@ -1124,60 +1398,35 @@ func _say(b: Dictionary) -> void:
 	var fp: String = FACE_DIR % spk
 	cg_face.texture = load(fp) if spk != "" and ResourceLoader.exists(fp) else null
 	cg_face.visible = cg_face.texture != null
-	cg_text.text = ("[color=#c3bbe8][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
+	cg_text.text = Tok.bb("[color=#c3bbe8][i]%s[/i][/color]" % b["t"]) if spk == "" else str(b["t"])
 
 func _chat_line(b: Dictionary) -> void:
 	var spk: String = str(b.get("s", ""))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var mine := spk == "hero_pc"
-	var txt: RichTextLabel = shp._rt(16)
-	txt.custom_minimum_size = Vector2(300, 0)
-	txt.size_flags_horizontal = Control.SIZE_SHRINK_END if mine else Control.SIZE_SHRINK_BEGIN
+	var lim: float = clampf(chat_box.size.x - 170.0, 180.0, 440.0)
 	if spk == "":
-		txt.text = "[center][color=#c3bbe8]%s[/color][/center]" % b["t"]
-		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(txt)
+		var l := AK.para(chat_list, str(b["t"]), 12, Tok.T3)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
-		var bubble := PanelContainer.new()
-		bubble.set_meta("bare", true)              # a bubble is not equipment: no frame (ui/fine/dress.gd)
-		bubble.add_theme_stylebox_override("panel", hd._panel_style(Tok.a(Tok.LINE, 0.95) if mine else Tok.a(Tok.BG2, 0.95), Tok.a(Tok.BG0, 0)))
-		var bv := VBoxContainer.new()
-		if not mine and str(b.get("name", "")) != "":
-			var nm: Label = hd._label(12, Tok.WARN)
-			nm.text = str(b["name"])
-			bv.add_child(nm)
-		bv.add_child(txt)
-		txt.text = str(b["t"])
-		bubble.add_child(bv)
-		var face := TextureRect.new()
 		var fp: String = FACE_DIR % spk
-		if ResourceLoader.exists(fp):
-			face.texture = load(fp)
-		face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.custom_minimum_size = Vector2(40, 40)
-		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		Art.round_off(face, 0.28)
-		if mine:
-			var pad := Control.new()
-			pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(pad)
-			row.add_child(bubble)
-			row.add_child(face)
-		else:
-			row.add_child(face)
-			row.add_child(bubble)
-	chat_list.add_child(row)
+		AK.bubble(chat_list, _tex(fp), str(b["t"]), spk == "hero_pc", Tok.CYAN, lim, str(b.get("name", "")) if spk != "hero_pc" else "")
 	await get_tree().process_frame
-	chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
+	await get_tree().process_frame
+	if is_instance_valid(chat_scroll):
+		chat_scroll.scroll_vertical = 1 << 20
 
 func _add_btn(text: String, cb: Callable) -> Button:
-	var b: Button = shp._small_btn(text, (chat_box.offset_right * 2.0 - 80.0) if _is_chat() else 520.0)
-	b.custom_minimum_size.y = 36
-	b.pressed.connect(cb)
-	(chat_btns if _is_chat() else cg_btns).add_child(b)
-	return b
+	if not _is_chat():
+		var b: Button = shp._small_btn(text, 520.0)
+		b.custom_minimum_size.y = 36
+		b.pressed.connect(cb)
+		cg_btns.add_child(b)
+		return b
+	var x := AK.btn(chat_btns, text, cb, "go" if text in ["继续", "结束"] else "", 0, 38)
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not text in ["继续", "结束"]:
+		x.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return x
 
 func _hint(text: String) -> Label:
 	var l: Label = hd._label(12, Tok.T2)

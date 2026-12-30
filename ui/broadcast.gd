@@ -7,6 +7,7 @@ extends RefCounted
 ## it in. When the countdown runs out the preview is locked, or the AI suggestion is played for the human club.
 ## Design: docs/design/比赛日转播设计.md, docs/design/赛事流程界面重构.md
 
+const AK = preload("res://ui/apps/ak.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Maps = preload("res://game/maps.gd")
 const Draft = preload("res://game/league/draft.gd")
@@ -427,14 +428,14 @@ func _fine_header(s: Dictionary, sub: String) -> void:
 			var col: Color = scol(side)
 			var f := func(x: float, y: float) -> Vector2: return Vector2(x if side == 0 else W - x, y)
 			var sl: float = 22.0 if side == 0 else -22.0
-			c.draw_polygon(PackedVector2Array([f.call(0, 0), f.call(470 + maxf(sl, 0.0), 0), f.call(470 + maxf(-sl, 0.0), 60), f.call(0, 60)]), PackedColorArray([col.darkened(0.58), Tok.a(col.darkened(0.88), 0.95), Tok.a(col.darkened(0.93), 0.95), col.darkened(0.78)]))
+			c.draw_polygon(PackedVector2Array([f.call(0, 0), f.call(470 + maxf(sl, 0.0), 0), f.call(470 + maxf(-sl, 0.0), 60), f.call(0, 60)]), P.band(col))
 			c.draw_line(f.call(0, 60), f.call(470 + maxf(-sl, 0.0), 60), col, 3.0, true)
 			for i in 5:                                              # strokes that fade towards the middle
 				var x: float = 400.0 - i * 13.0
 				c.draw_colored_polygon(PackedVector2Array([f.call(x + maxf(sl, 0.0) * 0.6, 8), f.call(x + 6 + maxf(sl, 0.0) * 0.6, 8), f.call(x + 6 + maxf(-sl, 0.0) * 0.6, 44), f.call(x + maxf(-sl, 0.0) * 0.6, 44)]), Tok.a(col, 0.10 - i * 0.018))
 			for i in need:
 				var x: float = 31.0 + i * 25.0 + (34.0 if side == 1 else 0.0)
-				preload("res://ui/fine/hud_skin.gd").slab(c, Rect2(f.call(x, 45) - Vector2(0 if side == 0 else 20, 0), Vector2(20, 7)), P.FLAME if i < int(s["score"][side]) else Tok.a(Color.WHITE, 0.16), 0.5))
+				preload("res://ui/fine/hud_skin.gd").slab(c, Rect2(f.call(x, 45) - Vector2(0 if side == 0 else 20, 0), Vector2(20, 7)), P.FLAME if i < int(s["score"][side]) else Tok.a(P.PALE, 0.16), 0.5))
 	for side in 2:
 		var right: bool = side == 1
 		P.text(content, lg._tname(Series.tid(s, side)), 30, P.PALE, Vector2(W - 62 - 300, 4) if right else Vector2(28, 4), 300, HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT, true)
@@ -639,7 +640,8 @@ func _roster_strip(s: Dictionary, side: int, x: float, y: float, w: float) -> vo
 		var px: float = x + 16.0 + float(i) * cw
 		_glyph(content, str(p["role"]), px, y + 40, 2)
 		_lbl(content, str(p["name"]), Tok.TX_14, Tok.T1, px + 20, y + 34, cw - 70)
-		_lbl(content, "%.1f" % World.rating(p), Tok.TX_14, Tok.AMBER, px + cw - 56, y + 34, 44, HORIZONTAL_ALIGNMENT_RIGHT)
+		var nw: float = minf(cw - 70.0, (Tok.sans if Tok.sans != null else ThemeDB.fallback_font).get_string_size(str(p["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, Tok.TX_14).x)
+		_lbl(content, "%.1f" % World.rating(p), Tok.TX_14, Tok.AMBER, px + 20 + nw + 8, y + 34, 44)      # right behind his own name, not in front of the next one
 		var fat: float = float(p.get("fatigue", 0.0))
 		_lbl(content, "疲劳 %d" % int(fat) if fat >= 60.0 else str(HeroesDB.ROLE_NAMES.get(str(p["role"]), "")), Tok.TX_12, Tok.LOSE if fat >= 60.0 else Tok.T3, px + 20, y + 56, cw - 30)
 
@@ -1341,7 +1343,7 @@ func _score_table(s: Dictionary, m: Dictionary, side: int, players: Dictionary, 
 			_lbl(content, "MVP", Tok.TX_12, Tok.AMBER, x + 96, ry + 59, 40, HORIZONTAL_ALIGNMENT_CENTER)
 		_lbl(content, "%d / %d / %d" % [int(e.get("k", 0)), int(e.get("d", 0)), int(e.get("a", 0))], Tok.TX_20, Tok.T1, x + 270, ry + 26, 120)
 		var dmg: float = float(e.get("dmg", 0.0))
-		_lbl(content, str(int(dmg)), Tok.TX_14, Tok.T1, x + 400, ry + 20, 120)
+		_lbl(content, AK.money(int(dmg)), Tok.TX_14, Tok.T1, x + 400, ry + 20, 120)
 		_rect(content, x + 400, ry + 46, 120, 6, Tok.LINE)
 		_rect(content, x + 400, ry + 46, 120.0 * clampf(dmg / max_dmg, 0.0, 1.0), 6, col)
 		var heal: float = float(e.get("heal", 0.0))
@@ -1377,7 +1379,9 @@ func _show_result(s: Dictionary) -> void:
 		_map_thumb(content, str(m["map"]), x + 8, y + 8, 112, 112)
 		_lbl(content, "第 %d 图  %s" % [i + 1, lg._map_name(str(m["map"]))], Tok.TX_14, Tok.T1, x + 132, y + 8, 200)
 		_lbl(content, {"full": "实机", "mixed": "实机+续算"}.get(str(m.get("mode", "")), "直接出结果"), Tok.TX_12, Tok.T3, x + mw - 100, y + 10, 90, HORIZONTAL_ALIGNMENT_RIGHT)
-		_lbl(content, "%d : %d" % [int(m["score"][0]), int(m["score"][1])], Tok.PX_24, scol(mside), x + 132, y + 32, 100)
+		_lbl(content, str(int(m["score"][0])), Tok.PX_24, scol(0), x + 132, y + 32, 24, HORIZONTAL_ALIGNMENT_CENTER)      # each number in the colour of its side
+		_lbl(content, ":", Tok.PX_24, Tok.T3, x + 156, y + 32, 14, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(content, str(int(m["score"][1])), Tok.PX_24, scol(1), x + 170, y + 32, 24, HORIZONTAL_ALIGNMENT_CENTER)
 		_lbl(content, "%s 获胜" % lg._tname(Series.tid(s, mside)), Tok.TX_12, scol(mside), x + 236, y + 40, 160)
 		for side in 2:
 			for j in 3:
@@ -1391,7 +1395,7 @@ func _show_result(s: Dictionary) -> void:
 	var my := 308.0
 	var mh: float = FOOT_Y - 12.0 - my
 	var keys: Array = Keys.for_series(lg.season, s) if hs >= 0 else []
-	var mvp_h: float = 150.0 if not keys.is_empty() else mh
+	var mvp_h: float = 144.0 if not keys.is_empty() else mh
 	_box(content, 16, my, 300, mvp_h, Tok.BG1, Tok.AMBER)
 	_lbl(content, "系列赛 MVP", Tok.TX_16, Tok.AMBER, 16, my + 8, 300, HORIZONTAL_ALIGNMENT_CENTER)
 	if mvp != "" and st.has(mvp):
@@ -1408,14 +1412,14 @@ func _show_result(s: Dictionary) -> void:
 			_lbl(content, Stories.player_name(lg.season, mvp), Tok.PX_24, Tok.T1, 16, my + 170, 300, HORIZONTAL_ALIGNMENT_CENTER)
 			_lbl(content, "%s · %s" % [lg._tname(Series.tid(s, int(e["side"]))), _hname(hid)], Tok.TX_12, Tok.T2, 16, my + 204, 300, HORIZONTAL_ALIGNMENT_CENTER)
 			_lbl(content, "%d / %d / %d" % [int(e["k"]), int(e["d"]), int(e["a"])], Tok.PX_24, Tok.AMBER, 16, my + 228, 300, HORIZONTAL_ALIGNMENT_CENTER)
-			_lbl(content, "伤害 %d%s" % [int(e["dmg"]), ("  治疗 %d" % int(e["heal"])) if float(e["heal"]) >= 1.0 else ""], Tok.TX_12, Tok.T2, 16, my + 266, 300, HORIZONTAL_ALIGNMENT_CENTER)
+			_lbl(content, "伤害 %s%s" % [AK.money(int(e["dmg"])), ("  治疗 " + AK.money(int(e["heal"]))) if float(e["heal"]) >= 1.0 else ""], Tok.TX_12, Tok.T2, 16, my + 266, 300, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_box(content, 28, my + 36, 100, 100, Tok.BG0, scol(int(e["side"])))
 			_portrait(content, hid, 30, my + 38, 96, 96, _row(int(e["side"])))
 			_lbl(content, Stories.player_name(lg.season, mvp), Tok.TX_20, Tok.T1, 140, my + 38, 170)
 			_lbl(content, "%s · %s" % [lg._tname(Series.tid(s, int(e["side"]))), _hname(hid)], Tok.TX_12, Tok.T2, 140, my + 66, 170)
 			_lbl(content, "%d / %d / %d" % [int(e["k"]), int(e["d"]), int(e["a"])], Tok.TX_20, Tok.AMBER, 140, my + 86, 170)
-			_lbl(content, "伤害 %d" % int(e["dmg"]), Tok.TX_12, Tok.T2, 140, my + 114, 170)
+			_lbl(content, "伤害 " + AK.money(int(e["dmg"])), Tok.TX_12, Tok.T2, 140, my + 114, 170)
 	else:
 		_lbl(content, "没有选手数据", Tok.TX_14, Tok.T3, 16, my + 60, 300, HORIZONTAL_ALIGNMENT_CENTER)
 	if not keys.is_empty():
@@ -1423,9 +1427,10 @@ func _show_result(s: Dictionary) -> void:
 		var kh: float = FOOT_Y - 12.0 - ky
 		_box(content, 16, ky, 300, kh, Tok.BG1, Tok.CYAN)
 		_lbl(content, "这场的关键", Tok.TX_16, Tok.CYAN, 30, ky + 8, 270)
-		var line_h: float = (kh - 40.0) / float(keys.size())
+		var line_h: float = (kh - 46.0) / float(keys.size())
 		for i in keys.size():
-			_wrap(content, "· " + str(keys[i]), Tok.TX_14, Tok.T1, 30, ky + 36.0 + float(i) * line_h, 272, line_h - 4.0)
+			_rect(content, 31, ky + 43.0 + float(i) * line_h, 5, 5, Tok.CYAN)          # the mark stands alone: the second line starts under the first
+			_wrap(content, str(keys[i]), Tok.TX_14, Tok.T1, 44, ky + 33.0 + float(i) * line_h, 258, line_h - 2.0)
 	# the stat table
 	var tx := 332.0
 	var tw: float = W - 16.0 - tx
@@ -1458,9 +1463,9 @@ func _show_result(s: Dictionary) -> void:
 				_portrait(content, str(h), tx + 16.0 + float(cols[1]) + float(j) * (isz + 4.0), ry - 2.0, isz, isz, _row(side))
 				j += 1
 			_lbl(content, "%d / %d / %d" % [int(e2["k"]), int(e2["d"]), int(e2["a"])], Tok.TX_14, ink, tx + 16.0 + float(cols[2]), ry + (rh - 24.0) * 0.5, 120)
-			_lbl(content, str(int(e2["dmg"])), Tok.TX_14, ink, tx + 16.0 + float(cols[3]), ry + (rh - 24.0) * 0.5, 110)
-			_lbl(content, str(int(e2["taken"])) if float(e2.get("taken", 0.0)) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[4]), ry + (rh - 24.0) * 0.5, 100)
-			_lbl(content, str(int(e2["heal"])) if float(e2["heal"]) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[5]), ry + (rh - 24.0) * 0.5, 100)
+			_lbl(content, AK.money(int(e2["dmg"])), Tok.TX_14, ink, tx + 16.0 + float(cols[3]), ry + (rh - 24.0) * 0.5, 110)
+			_lbl(content, AK.money(int(e2["taken"])) if float(e2.get("taken", 0.0)) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[4]), ry + (rh - 24.0) * 0.5, 100)
+			_lbl(content, AK.money(int(e2["heal"])) if float(e2["heal"]) >= 1.0 else "—", Tok.TX_14, ink, tx + 16.0 + float(cols[5]), ry + (rh - 24.0) * 0.5, 100)
 			_lbl(content, "%.1f" % float(e2["score"]), Tok.TX_14, ink, tx + 16.0 + float(cols[6]), ry + (rh - 24.0) * 0.5, 80)
 			ry += rh
 		ry += 6.0

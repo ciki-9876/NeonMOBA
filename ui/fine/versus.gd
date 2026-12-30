@@ -91,7 +91,7 @@ func _word() -> void:
 		Hud.stripes(c, Rect2(-w * 0.5 + 10, -56, w - 4, 8), P.FLAME, c.t * 34.0, 20.0, 0.9)
 		Hud.stripes(c, Rect2(-w * 0.5 - 6, 48, w - 4, 8), P.FLAME, -c.t * 34.0, 20.0, 0.9), true)
 	b.add_child(disc)
-	var l := P.text(b, "VS", 96, P.FLAME, Vector2(-120, -74), 240, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var l := P.text(b, "VS", 96, P.SUN, Vector2(-120, -74), 240, HORIZONTAL_ALIGNMENT_CENTER, true)
 	l.size = Vector2(240, 140)
 	if not M.ok():
 		stage.wall_m.set_shader_parameter("open", 1.0)
@@ -115,10 +115,10 @@ func _tag(side: int, role: String, hid: String, p: Dictionary, i: int) -> void:
 	c.put("pic_on", 0.0).put("side", col).put("own", 1.0).put("sel", 1.0 if me else 0.0)
 	P.role(c, Vector2(24, 12), 8, role)
 	P.text(c, bc._hname(hid), 24, P.PALE, Vector2(46, 2), 112, HORIZONTAL_ALIGNMENT_LEFT, true)
-	P.text(c, str(p["name"]) + ("  你" if me else ""), 15, P.FLAME if me else P.PALE, Vector2(18, 35), 130)
+	P.text(c, str(p["name"]) + ("  你" if me else ""), 15, P.SUN if me else P.PALE, Vector2(18, 35), 130)
 	var n := mastery(p, hid)
 	var sig: bool = (p.get("sig", {}) as Dictionary).has(hid)
-	P.text(c, str(Profiles.stage(p, hid)[1]) + ("  ★招牌" if sig else ""), 13, P.FLAME if sig or n == 3 else P.SOFT, Vector2(14, 57), 130)
+	P.text(c, str(Profiles.stage(p, hid)[1]) + ("  ★招牌" if sig else ""), 13, P.SUN if sig or n == 3 else P.SOFT, Vector2(14, 57), 130)
 	c.home = Vector2((TAG_X[i] if side == 0 else W - TAG_X[i]) - TAG_W * 0.5, 540)
 	c.position = c.home
 	if M.ok():

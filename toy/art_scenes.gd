@@ -18,6 +18,7 @@ func jobs() -> Array:
 		for l in 3:
 			out.append({"name": "base_%s%d" % [r, l + 1], "w": W, "h": H, "ss": 1, "line": 1.5, "fn": layer.bind(r, l + 1)})
 	out.append({"name": "wallpaper", "w": W, "h": H, "ss": 1, "line": 1.5, "fn": wall})
+	out.append({"name": "wallpaper_phone", "w": W, "h": H, "ss": 1, "line": 1.5, "fn": wall.bind(true)})
 	out.append({"name": "menu_bg", "w": 1600, "h": 900, "ss": 1, "line": 1.8, "fn": menu})
 	return out
 
@@ -215,16 +216,19 @@ static func post_lamp(q: Node3D, p: Vector3) -> void:
 	K.part(q, K.lathe([Vector2(0.10, 0.12), Vector2(0.20, -0.10)], 18), K.glow(Color("ffe0a0"), 1.5), p + Vector3(0, 1.2, 0))
 	K.part(q, K.lathe([Vector2(0, 0.03), Vector2(0.14, 0.02), Vector2(0.14, 0), Vector2(0, 0)], 18), Sets.m("8a5842"), p)
 
-func wall(w: Node3D, _sv) -> void:
+## the desktop: the things stand between the icons on the left and the two widgets on the right (x 210 .. 630 of 1280).
+## plain = the phone: only the sky and the town, its icons and widgets are everywhere
+func wall(w: Node3D, _sv, plain := false) -> void:
 	S.env(w, Color("2f2a78"), Color("b0a6f0"), 0.74, {"glow": 0.5, "ssao": false, "sat": 1.06, "curve": 1.35})
 	S.sun(w, Vector3(-40, 32, 0), Color("fff0da"), 1.1)
 	Sets.box(w, Vector3(40, 24, 0.1), K.glow(Color("3a3490"), 1.0), Vector3(0, 0, -9), Vector3.ZERO, 0.01)
 	for i in 5:
-		K.part(w, K.ell(Vector3(7.5 - i * 1.3, 5.0 - i * 0.85, 0.02), 40, 20), K.glow(Color("3a3490").lerp(Color("6a50c8"), (i + 1) / 5.0), 1.0), Vector3(2.6, -0.6, -8.8 + i * 0.1))
-	Sets.stars(w, -8, 60, Vector2(9, 9), -4.0, 12)
-	Sets.skyline(w, -7.2, -11, 11, 1.4, 3.6, "2a2468", ["ffc86b", "7fd6ff", "ff8fc0"], 31, -5.4, 0.7)
-	for q in [["cup", "ffc83a", "ff9f43", Vector3(2.7, 0.2, -3.0), 1.45, Vector3(6, -16, 4)], ["swords", "62d2ff", "ff6f7e", Vector3(-0.6, 1.45, -4.6), 0.80, Vector3(0, 12, -10)], ["crystal", "9a7bff", "c9b0ff", Vector3(4.6, 1.75, -4.8), 0.70, Vector3(0, 0, 14)],
-			["shield_star", "4aa8ff", "e8faff", Vector3(4.55, -1.15, -4.4), 0.72, Vector3(0, -20, -8)], ["heart", "ff6f7e", "ffffff", Vector3(0.75, -1.45, -4.2), 0.52, Vector3(0, 16, 10)]]:
+		K.part(w, K.ell(Vector3(7.5 - i * 1.3, 5.0 - i * 0.85, 0.02), 40, 20), K.glow(Color("3a3490").lerp(Color("6a50c8"), (i + 1) / 5.0), 1.0), Vector3(0.0 if plain else -3.6, 0.6, -8.8 + i * 0.1))
+	if not plain:                          # words of the lock screen stand in this sky
+		Sets.stars(w, -8, 60, Vector2(9, 9), -4.0, 12)
+	Sets.skyline(w, -7.2, -11, 11, 1.4, 3.6, "2a2468", ["ffc86b", "7fd6ff", "ff8fc0"] if not plain else ["4a4290", "443c88", "50489a"], 31, -5.4, 0.7)
+	for q in [["cup", "ffc83a", "ff9f43", Vector3(-2.27, 0.75, -3.0), 1.30, Vector3(6, 14, 4)], ["swords", "62d2ff", "ff6f7e", Vector3(-4.25, 2.75, -4.6), 0.72, Vector3(0, 12, -10)], ["crystal", "9a7bff", "c9b0ff", Vector3(-0.75, 2.75, -4.8), 0.62, Vector3(0, 0, 14)],
+			["shield_star", "4aa8ff", "e8faff", Vector3(-0.72, -0.75, -4.4), 0.62, Vector3(0, -20, -8)], ["heart", "ff6f7e", "ffffff", Vector3(-4.15, -0.65, -4.2), 0.48, Vector3(0, 16, 10)]] if not plain else []:
 		var n: Node3D = Pr.make(str(q[0]), q[1], q[2])
 		var h := K.pivot(w, q[3], q[5])
 		h.scale = Vector3.ONE * float(q[4])

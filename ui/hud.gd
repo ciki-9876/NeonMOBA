@@ -413,9 +413,13 @@ func _make_slot(root: Control, key: String, pos: Vector2, size: float) -> void:
 ## the HUD of the new look (ui/fine/hud_skin.gd), null = today's
 var skin = null
 func _skin() -> void:
-	Skins.use(Skins.ORDER[0] if GameSettings.fine_art else "", get_tree())
+	Skins.use(Skins.wanted(), get_tree())
 	if app != null and app.dress != null:
 		app.dress.again()
+	if app != null and app.get("lg") != null and app.lg != null and app.lg.shell != null:
+		app.lg.shell.restyle()
+		if app.lg.root != null and app.lg.root.visible:
+			app.lg.refresh()
 	if skin != null:
 		skin.recolor()
 	if GameSettings.fine_art and skin == null:
@@ -999,7 +1003,8 @@ func _update_subs() -> void:
 	for c in sub_box.get_children():
 		sub_box.remove_child(c)
 		c.queue_free()
-	var t := _label(15, Color(0.8, 0.9, 1.0))
+	var t := _label(15, Tok.T2)
+	t.label_settings.outline_size = 0
 	t.text = "换人（只在购买阶段）"
 	sub_box.add_child(t)
 	for bi in (gm.bench[0] as Array).size():

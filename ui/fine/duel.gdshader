@@ -12,6 +12,7 @@ uniform float open = 1.0;         // 0 .. 1 the seam opens
 uniform float blaze = 0.0;        // the seam flares up when something is decided
 uniform float seam_on = 1.0;
 uniform float power = 1.0;
+uniform float day = 0.0;          // light mode: two pale halves, the same drawing in shadow instead of light
 uniform float t = 0.0;
 uniform vec2 focus = vec2(0.5, 0.60);
 uniform vec2 size = vec2(26.0, 13.0);
@@ -41,7 +42,9 @@ void fragment() {
 	vec2 g = UV * size * 4.2; g.x += step(1.0, mod(g.y, 2.0)) * 0.5; vec2 w = fract(g) - 0.5;
 	float dr = 0.36 * smoothstep(1.5, 8.0, abs(d) + (h(floor(g)) - 0.5) * 1.6);
 	c += sc * 0.075 * (0.4 + mine) * smoothstep(dr, dr - 0.07, length(w));
-	c *= 0.30;                                                     // linear light: this is what keeps the halves deep
+	vec3 pale = mix(vec3(0.90), sc, 0.10 + 0.16 * mine + 0.14 * smoothstep(0.15, 1.05, far)) * mix(1.0, 0.86, smoothstep(1.0, 7.0, r));
+	pale *= 1.0 - (vec3(1.0) - sc * 0.8) * (0.10 * bd * smoothstep(7.0, 1.0, abs(d)) + 0.16 * ln * mine + 0.16 * smoothstep(dr, dr - 0.07, length(w)));
+	c = day > 0.5 ? pale * 1.25 : c * 0.30;                                                     // linear light: this is what keeps the halves deep
 	// the seam: a tear with light in it, sparks of light along it
 	float wd = (0.035 + 0.030 * n2(vec2(q.y * 2.0 - t * 2.2, 1.0)) + 0.16 * blaze) * open * seam_on + 0.0005;
 	float core = smoothstep(wd, wd * 0.35, abs(d));

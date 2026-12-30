@@ -12,6 +12,7 @@ extends RefCounted
 const World = preload("res://game/league/world.gd")
 const Training = preload("res://game/league/training.gd")
 const Finance = preload("res://game/league/finance.gd")
+const Desk = preload("res://game/league/desk.gd")
 const Weekend = preload("res://game/story/weekend.gd")
 const Coach = preload("res://game/league/coach.gd")
 const Growth = preload("res://game/league/growth.gd")
@@ -177,6 +178,9 @@ static func run_day(season: Dictionary) -> void:
 		for pid in ids:
 			var q: Dictionary = w["players"][pid]
 			q["form"] = clampf(float(q.get("form", 0.0)) + SCOUT_FORM * Coach.scout_mult(w, str(season["human"])), -3.0, 3.0)
+	var eve: String = Desk.live_plan(season, d)          # what the player put into the evening himself
+	if eve != "":
+		lines.append("晚上 · " + eve)
 	c["log"].append({"day": d, "text": "%s · %s%s" % [DAY_NAMES[d], "周末活动" if act == "weekend" else ACTS.get(act, {}).get("name", "休息"), ("：" + "；".join(PackedStringArray(lines))) if not lines.is_empty() else ""]})
 	c["day"] = d + 1
 

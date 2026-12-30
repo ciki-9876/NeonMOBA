@@ -7,6 +7,7 @@ const M := preload("res://ui/fine/motion.gd")
 const Result := preload("res://ui/fine/result.gd")
 const TokW := preload("res://ui/kit/tok_world.gd")
 const INK := Color(0.055, 0.04, 0.15)          # behind words that lie on the fight itself, in every colour scheme
+const AKT := preload("res://ui/apps/ak.gd")
 const OVER := Color("fff8f0")
 var plate: Color                               # the scheme in use: plates, the words on them, the empty part of a bar, the breath below
 var ink: Color
@@ -216,30 +217,30 @@ func _back_card(c: Control) -> void:
 	if p.revive_t >= 0.0:
 		var total: float = r.obj.RESPAWN if r.obj.scored else r.REVIVE_TIME
 		var k: float = clampf(p.revive_t / total, 0.0, 1.0)
-		c.draw_arc(Vector2(58, 52), 34.0, 0, TAU, 48, Color(1, 1, 1, 0.14), 7.0, true)
-		c.draw_arc(Vector2(58, 52), 34.0, -PI / 2, -PI / 2 + TAU * (1.0 - k), 48, Color("56dc86"), 7.0, true)
-		txt.call(Vector2(24, 64), str(int(ceil(p.revive_t))), 34, OVER, HORIZONTAL_ALIGNMENT_CENTER, 68.0)
-		txt.call(Vector2(116, 48), "马上归队", 26, OVER)
-		txt.call(Vector2(116, 78), "满血满蓝回到出生点，技能冷却不重置", 14, Color(1, 1, 1, 0.66))
+		c.draw_arc(Vector2(58, 52), 34.0, 0, TAU, 48, Color(ink, 0.14), 7.0, true)
+		c.draw_arc(Vector2(58, 52), 34.0, -PI / 2, -PI / 2 + TAU * (1.0 - k), 48, Tok.WIN, 7.0, true)
+		txt.call(Vector2(24, 64), str(int(ceil(p.revive_t))), 34, ink, HORIZONTAL_ALIGNMENT_CENTER, 68.0)
+		txt.call(Vector2(116, 48), "马上归队", 26, ink)
+		txt.call(Vector2(116, 78), "满血满蓝回到出生点，技能冷却不重置", 14, Color(ink, 0.66))
 		return
 	var why: String = "" if r.obj.scored else r.revive_block(p)
 	if r.obj.scored or not p.revive_wait or gm.autopilot:
-		txt.call(Vector2(0, 48), "已阵亡", 26, OVER, HORIZONTAL_ALIGNMENT_CENTER, w)
-		txt.call(Vector2(0, 78), "等下一回合归队", 14, Color(1, 1, 1, 0.66), HORIZONTAL_ALIGNMENT_CENTER, w)
+		txt.call(Vector2(0, 48), "已阵亡", 26, ink, HORIZONTAL_ALIGNMENT_CENTER, w)
+		txt.call(Vector2(0, 78), "等下一回合归队", 14, Color(ink, 0.66), HORIZONTAL_ALIGNMENT_CENTER, w)
 		return
 	var can: bool = why == ""
 	var beat: float = 0.5 + 0.5 * sin(tt * 5.0)
 	if can:
 		c.draw_style_box(hd._dsb(Color(P.FLAME, snappedf(0.20 + 0.18 * beat, 0.02)), 16), Rect2(20, 18, 68, 68))
-	c.draw_style_box(hd._dsb(P.FLAME if can else Color(1, 1, 1, 0.14), 13), Rect2(24, 22, 60, 60))
-	txt.call(Vector2(24, 65), "R", 36, INK if can else Color(1, 1, 1, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
+	c.draw_style_box(hd._dsb(P.FLAME if can else Color(ink, 0.14), 13), Rect2(24, 22, 60, 60))
+	txt.call(Vector2(24, 65), "R", 36, P.ON if can else Color(ink, 0.45), HORIZONTAL_ALIGNMENT_CENTER, 60.0)
 	var cost: int = int(r.revive_cost(p))
-	txt.call(Vector2(106, 46), "买活", 26, OVER)
-	txt.call(Vector2(172, 46), "免费" if cost == 0 else "%d 金" % cost, 26, P.FLAME if can else Color("ff6a78"))
-	txt.call(Vector2(106, 74), "%d 秒后满血归队 · 全队还剩 %d 次" % [int(r.REVIVE_TIME), int(r.revives_left[p.team])] if can else why, 14, Color(1, 1, 1, 0.70) if can else Color("ff8e98"))
-	c.draw_style_box(hd._dsb(Color(1, 1, 1, 0.14), 8), Rect2(w - 82, 36, 26, 26))
-	txt.call(Vector2(w - 82, 55), "X", 16, OVER, HORIZONTAL_ALIGNMENT_CENTER, 26.0)
-	txt.call(Vector2(w - 50, 55), "放弃", 14, Color(1, 1, 1, 0.70))
+	txt.call(Vector2(106, 46), "买活", 26, ink)
+	txt.call(Vector2(172, 46), "免费" if cost == 0 else "%d 金" % cost, 26, P.KEY if can else Tok.LOSE)
+	txt.call(Vector2(106, 74), "%d 秒后满血归队 · 全队还剩 %d 次" % [int(r.REVIVE_TIME), int(r.revives_left[p.team])] if can else why, 14, Color(ink, 0.70) if can else AKT.ink(Tok.LOSE))
+	c.draw_style_box(hd._dsb(Color(ink, 0.14), 8), Rect2(w - 82, 36, 26, 26))
+	txt.call(Vector2(w - 82, 55), "X", 16, ink, HORIZONTAL_ALIGNMENT_CENTER, 26.0)
+	txt.call(Vector2(w - 50, 55), "放弃", 14, Color(ink, 0.70))
 
 const TILES := {"w": 0, "q": 1, "e": 2, "r": 3}
 func _tile_rect(s: String) -> Rect2:
@@ -715,12 +716,12 @@ func numbers() -> void:
 		(c as Control).position.y -= 86.0
 		(c as Control).scale = (c as Control).scale
 	var line := "%s   %s  %d : %d  %s   用时 %s" % ["总分" if gm.rounds.obj.scored else "回合", gm.team_names[0], gm.rounds.score[0], gm.rounds.score[1], gm.team_names[1], hd._fmt(gm.t)]
-	P.text(end_box, line, 18, OVER, Vector2(-400, -166), 800, HORIZONTAL_ALIGNMENT_CENTER)
+	P.text(end_box, line, 18, Tok.T1, Vector2(-400, -166), 800, HORIZONTAL_ALIGNMENT_CENTER)
 	var pane: Color = P.s("glass")
 	pane.a = 0.96
 	P.glass(end_box, Rect2(-600, -132, 1200, h + 22), pane)
-	Table.build(end_box, Vector2(-Table.W * 0.5, -122), rows, [gm.team_names[0], gm.team_names[1]], [TokW.side(0, gm.viewer_team()), TokW.side(1, gm.viewer_team())], gm.TEX)
-	P.text(end_box, "[ R 再来一局    Esc 返回菜单 ]", 16, OVER, Vector2(-400, -132 + h + 34), 800, HORIZONTAL_ALIGNMENT_CENTER)
+	Table.build(end_box, Vector2(-Table.W * 0.5, -122), rows, [gm.team_names[0], gm.team_names[1]], [Tok.side(0, gm.viewer_team()), Tok.side(1, gm.viewer_team())], gm.TEX)
+	P.text(end_box, "[ R 再来一局    Esc 返回菜单 ]", 16, Tok.T2, Vector2(-400, -132 + h + 34), 800, HORIZONTAL_ALIGNMENT_CENTER)
 	M.slide(end_box, 0, Vector2(0, 30), 0.0)
 
 func clear_end() -> void:

@@ -69,8 +69,8 @@ func _process(_d: float) -> bool:
 		lg.shell.phone_show("home")
 	elif f == 30:
 		var sh = lg.shell
-		check("home screen: dock with 4 apps", (sh.ph["dock"] as Node).get_child_count() == 4)
-		check("home widget filled", (sh.ph["hm_main"] as Label).text != "")
+		check("home screen: dock with 4 apps, 4 more in the grid", (sh.ph["dock"] as Node).get_child_count() == 4 and (sh.ph["grid"] as Node).get_child_count() == 4)
+		check("home widget filled", (sh.ph["wid"] as Node).get_child_count() >= 2)
 		check("inbox badge follows pending", lg.phone_badge.visible == (Story.pending(t).size() > 0))
 		shot("phone_home")
 		lg._set_tab("notes")
@@ -82,7 +82,9 @@ func _process(_d: float) -> bool:
 		lg.shell.set_device("pc")
 	elif f == 50:
 		var sh = lg.shell
-		check("PC without an app: desktop widget, no window", sh.desk_widget.visible and not sh.pc["win"].visible)
+		check("PC without an app: the widgets, no window", sh.desk_widget.visible and sh.desk_notes.visible and sh.shown_wins().is_empty() and not sh.sys.visible)
+		check("ten apps on the desktop, nothing on the taskbar", (sh.pc["icons"] as Node).get_child_count() == 10 and (sh.pc["run"] as Node).get_child_count() == 0)
+		check("下机 stands at the left end of the taskbar", ((sh.pc["run"] as Node).get_parent().get_child(0) as Button).text == "下机")
 		var tray: Array = _texts(sh.pc["task"])
 		check("tray holds 下一件事 ▶", tray.has("下一件事 ▶"), str(tray))
 		check("no 主菜单 / 关机 on the taskbar", not tray.has("主菜单") and not tray.has("关机"))
@@ -91,17 +93,25 @@ func _process(_d: float) -> bool:
 		lg._open_app("team")
 	elif f == 60:
 		var sh = lg.shell
-		check("window open with the team app", sh.pc["win"].visible and sh.active_app == "team")
-		check("running indicator under 战队 only", (sh.app_btns["team"]["bar"] as ColorRect).visible and not (sh.app_btns["cal"]["bar"] as ColorRect).visible)
-		check("desktop widget hidden behind the window", not sh.desk_widget.visible)
+		check("window open with the team app", sh.shown_wins() == ["team"] and sh.active_app == "team")
+		check("a taskbar button for 战队 only", sh.app_btns["team"]["bar"] != null and sh.app_btns["cal"]["bar"] == null)
 		shot("pc_team")
 		lg._open_app("league")
 	elif f == 70:
 		var sh = lg.shell
-		var tabs: Array = []
-		for c in sh.pc["tabs"].get_children():
-			tabs.append([(c as Button).text, (c as Button).theme_type_variation])
-		check("league app pages as tabs (one active)", tabs.size() == 3 and str(tabs[0][1]) == "ButtonTabOn" and str(tabs[1][1]) == "ButtonTab", str(tabs))
+		check("two windows, the new one in front", sh.shown_wins() == ["team", "league"] and sh.active_app == "league" and (sh.pc["run"] as Node).get_child_count() == 2)
+		var lw = sh.wins["league"]
+		lw.toggle_max()
+		check("maximised: the whole desktop above the taskbar", lw.maxed and lw.size == sh.layer.size and lw.position == Vector2.ZERO, str(lw.size))
+		lw.toggle_max()
+		lw.put(Rect2(-9000, -9000, 10, 10))
+		check("a window cannot be lost or made too small", lw.position.x + lw.size.x >= 100.0 and lw.position.y >= 0.0 and lw.size.x >= lw.small.x and lw.size.y >= lw.small.y, str(lw.get_rect()))
+		sh._run_press("league")
+		check("a click on its taskbar button puts it down", sh.shown_wins() == ["team"] and sh.active_app == "team" and sh.wins.has("league"))
+		sh._run_press("league")
+		check("another click brings it back", sh.active_app == "league" and sh.shown_wins().size() == 2)
+		lg._close_app("team")
+		check("closed: off the taskbar", not sh.wins.has("team") and (sh.pc["run"] as Node).get_child_count() == 1)
 		check("放弃生涯 is no longer on the schedule page", not _texts(lg.actions).has("放弃生涯并重开"), str(_texts(lg.actions)))
 		shot("pc_league")
 		sh._toggle(sh.start_menu)
@@ -118,11 +128,14 @@ func _process(_d: float) -> bool:
 			ab.pressed.emit()
 			check("放弃生涯 needs a second click", lg.season == t and ab.text == "再点一次确认", ab.text)
 		sh.close_popups()
-		sh.notify("league", "比赛结果：星火 2:0", "3月8日")
+		sh.notify("finance", "比赛结果：星火 2:0", "3月8日")
+		check("toast on the PC", sh.toast_box.get_child_count() == 1)
+		sh.notify("finance", "比赛结果：星火 2:0", "3月8日")
+		check("the same thing is not said twice", sh.toast_box.get_child_count() == 1)
 		sh._toggle(sh.notif_panel)
 	elif f == 90:
 		var sh = lg.shell
-		check("toast on the PC", sh.toast_box.get_child_count() == 1)
+		check("no toast over the open centre", sh.toast_box.get_child_count() == 0)
 		check("notification kept in the centre", sh.notif_hist.get_child_count() >= 1)
 		shot("pc_notif")
 		sh.close_popups()

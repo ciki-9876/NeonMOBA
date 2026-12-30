@@ -78,6 +78,14 @@ func setup(a) -> void:
 	layer = 100
 	name = "GmPanel"
 
+## the corner belongs to the windows when the PC is on (their ✕ would lie under us): then the button hangs from the middle of the edge
+func home_btn(on_pc: bool) -> void:
+	btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP if on_pc else Control.PRESET_TOP_RIGHT)
+	btn.offset_left = -23 if on_pc else -52
+	btn.offset_right = 23 if on_pc else -6
+	btn.offset_top = 0 if on_pc else 5
+	btn.offset_bottom = 22 if on_pc else 31
+
 func _ready() -> void:
 	marks = Checks.load_marks()
 	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0}
@@ -87,11 +95,7 @@ func _ready() -> void:
 	btn.custom_minimum_size = Vector2(46, 26)
 	btn.add_theme_font_size_override("font_size", 13)
 	add_child(btn)
-	btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	btn.offset_left = -52
-	btn.offset_right = -6
-	btn.offset_top = 5
-	btn.offset_bottom = 31
+	home_btn(false)
 	drawer = Kit.panel("PanelFloat")
 	add_child(drawer)
 	drawer.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)

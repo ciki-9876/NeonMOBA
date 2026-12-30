@@ -6,6 +6,7 @@ extends Node
 ## Logic lives in game/league/*.gd; this file only shows it and turns clicks into calls.
 ## Design: docs/design/赛事层设计.md, docs/design/界面形态设计.md
 
+const AK = preload("res://ui/apps/ak.gd")
 const C = preload("res://game/consts.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Dress = preload("res://ui/fine/dress.gd")
@@ -42,6 +43,8 @@ const Coach = preload("res://game/league/coach.gd")
 const Growth = preload("res://game/league/growth.gd")
 const Goals = preload("res://game/league/goals.gd")
 const PagesT = preload("res://ui/pages.gd")
+const Widgets = preload("res://ui/desk/widgets.gd")
+const Desk = preload("res://game/league/desk.gd")
 var pg: PagesT                # the card pages (战队 / 日程 / 转会 / 笔记 …)
 var shell: ShellT
 var bc: BroadcastT            # M4-5: the full-screen broadcast screens of a series (禁选界面, 系列赛结算)
@@ -74,17 +77,24 @@ var my_lineup: Dictionary = {}   # the human lineup being edited before a map ({
 var tab := "calendar"      # the page on screen: a PC app page or a phone app page
 ## PC desktop apps: [id, name, [[page, page name]...]] — one app can hold several pages
 const PC_APPS := [
+	["chat", "飞讯", [["chat", "消息"]]],
 	["cal", "日历", [["calendar", "日程"]]],
 	["league", "联赛", [["schedule", "赛程"], ["table", "积分榜"], ["stats", "数据"]]],
-	["team", "战队", [["teams", "我们"], ["base", "基地"], ["rivals", "对手"]]],
+	["team", "战队", [["teams", "阵容"], ["base", "基地"], ["rivals", "对手"]]],
 	["market", "转会", [["market", "转会市场"]]],
+	["hire", "教练招聘", [["hire", "教练"]]],
 	["finance", "财务", [["finance", "财务"]]],
 	["web", "电竞网", [["news", "新闻"]]],
-	["chat", "飞讯", [["chat", "消息"]]],
 	["notes", "记事本", [["notes", "前世笔记"], ["people", "人物"]]],
+	["live", "直播助手", [["live", "直播间"]]],
 ]
-const PHONE_TABS := [["inbox", "消息"], ["notes", "笔记"], ["news", "论坛"], ["people", "人物"]]
-const PHONE_ICON := {"inbox": "chat", "notes": "notes", "news": "web", "people": "team"}
+const APP_SCRIPTS := {"chat": "chat", "cal": "cal", "league": "league", "team": "club", "market": "market", "hire": "hire", "finance": "bank", "web": "web", "notes": "notes", "live": "live"}
+## [id, name, icon, in the dock]
+const PHONE_TABS := [["inbox", "飞讯", "chat", true], ["hot", "热搜", "hot", true], ["album", "相册", "album", true], ["notes", "笔记", "notes", true],
+	["news", "论坛", "web", false], ["games", "赛程", "league", false], ["people", "人物", "people", false], ["agenda", "日历", "cal", false]]
+var apps := {}             # id -> ui/apps/app.gd
+var phone_ui               # ui/apps/phone.gd
+var _keep := {}            # where the scrolling columns of a page stood
 var pc_app := ""           # the open desktop app ("" = only the desktop)
 var pc_tab := "calendar"
 var chat_badge: Label
@@ -94,6 +104,7 @@ var _last_cal := ""
 var _last_pend := -1
 var skip_btn: Button
 var cal_msg := ""
+var cal_sub := ""          # its second line ("" = the date)
 var phone_tab := "inbox"
 var market_msg := ""
 var coach_fire_armed := false      # 解雇主教练 needs a second click
@@ -126,16 +137,44 @@ func build() -> void:
 	shell.build(hd.ui_root)
 	root = shell.root
 	shell.device_changed.connect(_on_device)
-	shell.close_window.connect(_close_app)
+	shell.close_app.connect(_close_app)
+	shell.win_front.connect(func(x: String) -> void:
+		pc_app = x
+		if x != "" and apps.has(x):
+			tab = str(apps[x].page)
+			pc_tab = tab
+			_use(shell.pc))
+	shell.win_laid.connect(func(x: String) -> void:
+		if view == "hub" and not season.is_empty():
+			draw_app(x))
 	for a in PC_APPS:
+		var ap = load("res://ui/apps/%s.gd" % APP_SCRIPTS[a[0]]).new()
+		ap.lg = self
+		ap.id = str(a[0])
+		ap.page = str(a[2][0][0])
+		apps[ap.id] = ap
+		shell.win_size[ap.id] = ap.SIZE
+		if ap.get("MIN") != null:
+			shell.win_min[ap.id] = ap.MIN
 		var badge: Label = shell.add_desktop_app(str(a[1]), "res://art/m3/app_%s.png" % a[0], _open_app.bind(str(a[0])), str(a[0]))
 		if str(a[0]) == "chat":
 			chat_badge = badge
 	for t in PHONE_TABS:
-		var pb: Label = shell.add_phone_app(str(t[0]), str(t[1]), "res://art/m3/app_%s.png" % PHONE_ICON[t[0]], _set_tab.bind(t[0]))
+		var pb: Label = shell.add_phone_app(str(t[2]), str(t[1]), "res://art/m3/app_%s.png" % t[2], _open_phone.bind(str(t[0])), bool(t[3]))
 		if str(t[0]) == "inbox":
 			phone_badge = pb
+	phone_ui = load("res://ui/apps/phone.gd").new()
+	phone_ui.lg = self
+	phone_ui.id = "phone"
+	shell.phone_preview = func(ic: String, into: Control) -> void:
+		for x in PHONE_TABS:
+			if x[2] == ic:
+				phone_ui.preview(str(x[0]), into)
+	shell.phone_back.connect(func() -> void:
+		if not phone_ui.back():
+			shell.phone_show("home"))
 	shell.start_action.connect(_on_start_action)
+	shell.light_switch.connect(func() -> void: set_light(not GameSettings.light))
 	_use(shell.pc)
 	bc = BroadcastT.new()
 	bc.lg = self
@@ -519,20 +558,24 @@ func _autosave() -> void:
 func _set_tab(t: String) -> void:
 	if t == "training":
 		t = "calendar"           # M3: training focus lives in the calendar
-	tab = t
 	view = "hub"
 	if _is_phone_tab(t) and (shell.device == "phone" or _app_of(t) == ""):
-		phone_tab = t
-		shell.phone_show("app")          # (only redraws the lock / home screens while the phone is in hand)
-		if shell.device != "phone":
-			shell.set_device("phone")    # keeps phone_view = "app"; _on_device refreshes
-			return
-	else:
-		pc_tab = t
-		pc_app = _app_of(t)
-		if shell.device != "pc":
-			shell.set_device("pc")
-			return
+		_open_phone(t)
+		return
+	_open_app(_app_of(t), t)
+
+func _open_phone(t: String) -> void:
+	tab = t
+	view = "hub"
+	phone_tab = t
+	phone_ui.open(t)
+	for x in PHONE_TABS:
+		if x[0] == t:
+			shell.phone_opened(str(x[2]))
+	shell.phone_show("app")          # (only redraws the lock / home screens while the phone is in hand)
+	if shell.device != "phone":
+		shell.set_device("phone")    # keeps phone_view = "app"; _on_device refreshes
+		return
 	refresh()
 
 ## the desktop app that holds a page ("" = none)
@@ -549,21 +592,43 @@ func _app_def(id: String) -> Array:
 			return a
 	return []
 
-func _open_app(id: String) -> void:
-	pc_app = id
+## open an app (or bring its window up); page = where to go inside it
+func _open_app(id: String, page := "") -> void:
+	if not apps.has(id):
+		return
+	_same_life()
 	view = "hub"
-	var a := _app_def(id)
-	pc_tab = str(a[2][0][0])
-	tab = pc_tab
+	pc_app = id
+	if page != "":
+		apps[id].go(page)
+	tab = str(apps[id].page)
+	pc_tab = tab
 	if shell.device != "pc":
 		shell.set_device("pc")
-		return
+		if season.is_empty():
+			return
+	if view == "hub":
+		shell.show_sys(false)
+	shell.open_win(id)
 	refresh()
 
-func _close_app() -> void:
+var _life := ""
+func _same_life() -> void:
+	var k := "%s/%s" % [season.get("seed", 0), season.get("no", 1)]
+	if k != _life and not season.is_empty():
+		_life = k
+		for a in apps.values() + [phone_ui]:
+			a.fresh()
+
+func _close_app(id := "") -> void:
 	if view == "series" or view == "pick" or view == "meta":
 		return
-	pc_app = ""
+	if id == "":
+		for k in shell.wins.keys():
+			shell.drop_win(str(k))
+	else:
+		shell.drop_win(id)
+	pc_app = shell.active_app
 	refresh()
 
 func _is_phone_tab(t: String) -> bool:
@@ -574,10 +639,12 @@ func _is_phone_tab(t: String) -> bool:
 
 ## the room's hotspots / a frame's close button
 func _on_device(dev: String) -> void:
-	if dev == "pc" and (_is_phone_tab(tab) or _app_of(tab) != pc_app):
-		tab = pc_tab
-		if _app_of(tab) != pc_app:
-			pc_app = ""
+	if hd.app != null and hd.app.get("gmp") != null:
+		hd.app.gmp.home_btn(dev == "pc")
+	if dev == "pc":
+		pc_app = shell.active_app
+		if pc_app != "":
+			tab = str(apps[pc_app].page)
 	elif dev == "phone" and not _is_phone_tab(tab):
 		tab = phone_tab
 	if dev == "phone" and shell.phone_view == "" and not season.is_empty():
@@ -590,10 +657,11 @@ func _on_device(dev: String) -> void:
 func _use(f: Dictionary) -> void:
 	title = f["title"]
 	status = f["status"]
-	tabs_box = f["tabs"]
-	scroll = f["scroll"]
-	body = f["body"]
-	actions = f["actions"]
+	body = f["body"] if f.has("body") else f["page"]
+	if f.has("tabs"):
+		tabs_box = f["tabs"]
+		scroll = f["scroll"]
+		actions = f["actions"]
 
 # ============================================================ helpers
 func _clear(c: Node) -> void:
@@ -603,7 +671,7 @@ func _clear(c: Node) -> void:
 
 func _rt(text: String, size := 15) -> RichTextLabel:
 	var r := shp._rt(size)
-	r.text = text
+	r.text = Tok.bb(text)
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return r
 
@@ -615,14 +683,6 @@ func _btn(text: String, cb: Callable, w := 120.0) -> Button:
 
 func _tname(tid: String) -> String:
 	return Stories.team_name(season, tid)
-
-func _tcol(tid: String) -> String:
-	if tid == str(season["human"]):
-		return "#ffd23f"
-	return "#c8d8ff"
-
-func _team_bb(tid: String) -> String:
-	return "[color=%s]%s[/color]" % [_tcol(tid), _tname(tid)]
 
 func _hero_name(hid: String) -> String:
 	return str(HeroesDB.HEROES[hid]["short"]) if HeroesDB.HEROES.has(hid) else hid
@@ -651,12 +711,14 @@ func refresh() -> void:
 	if view == "pick" or view == "series" or view == "meta":
 		if shell.device != "pc":
 			shell.device = "pc"
-			shell.pc["root"].visible = true
+			shell.pc["screen"].visible = true
 			shell.phone["root"].visible = false
-		_use(shell.pc)
 	if view == "pick" or view == "meta":
-		shell.show_window(true)
-		shell.set_active_app("")
+		for k in shell.wins.keys():
+			shell.drop_win(str(k))
+		pc_app = ""
+		shell.show_sys(true, "", "")
+		_use(shell.sys.frame)
 		_clear(tabs_box)
 		_clear(shell.pc["task"])
 		shell.pc["clock"].text = ""
@@ -667,6 +729,7 @@ func refresh() -> void:
 		return
 	if season.is_empty():
 		return
+	_same_life()
 	_update_room()
 	_update_taskbar()
 	if Finance.bankrupt(season["world"]):
@@ -674,77 +737,68 @@ func refresh() -> void:
 			bc.hide_all()
 		_show_bankrupt()
 		return
-	var me: Dictionary = World.team(season["world"], str(season["human"]))
 	if view == "series":
-		shell.show_window(true)
-		shell.set_active_app("league")
+		shell.show_sys(true, "比赛", "league")
+		_use(shell.sys.frame)
 		_clear(tabs_box)
-		title.text = "比赛"
 		_clear(body)
 		_clear(actions)
 		_show_series()
 		return
-	if shell.device == "room":
-		_autosave()
-		_play_pending_scene()
-		return
-	var on_phone: bool = shell.device == "phone"
-	_use(shell.phone if on_phone else shell.pc)
-	if on_phone and not _is_phone_tab(tab):
-		tab = phone_tab
-	if on_phone and shell.phone_view != "app":
+	shell.show_sys(false)
+	if shell.device == "phone":
+		_use(shell.phone)
+		if shell.phone_view == "app":
+			if not _is_phone_tab(tab):
+				tab = phone_tab
+			_draw(phone_ui, shell.phone["page"], "phone/" + tab)
+			title.text = _tab_name(tab)
 		_update_phone_screens()
-		_autosave()
-		_play_pending_scene()
-		return
-	if not on_phone:
-		if pc_app == "":
-			shell.show_window(false)
-			_autosave()
-			_play_pending_scene()
-			return
-		shell.show_window(true)
-		if _app_of(tab) != pc_app:
-			tab = str(_app_def(pc_app)[2][0][0])
-		pc_tab = tab
-		shell.set_active_app(pc_app)
-		_app_tabs()
-	title.text = _tab_name(tab) if on_phone else str(_app_def(pc_app)[1])
-	_clear(body)
-	_clear(actions)
-	status.text = "" if on_phone else _stage_label()
-	Dress.page = tab
-	Dress.ground(shell.phone["ground"] if on_phone else shell.pc["win"], tab)
-	_goal_bar(on_phone)
-	match tab:
-		"schedule": pg.schedule_page(body)
-		"calendar": pg.calendar_page(body)
-		"chat": _show_inbox()
-		"inbox": _show_inbox()
-		"notes": pg.notes_page(body, on_phone)
-		"table": pg.table_page(body)
-		"teams": pg.team_page(body)
-		"base": pg.base_page(body)
-		"rivals": pg.rivals_page(body)
-		"stats": pg.stats_page(body)
-		"news": pg.news_page(body, on_phone)
-		"market": pg.market_page(body)
-		"finance": pg.finance_page(body)
-		"people": pg.people_page(body, on_phone)
+	elif shell.device == "pc":
+		Widgets.calendar(shell.desk_widget, self)
+		Widgets.goals(shell.desk_notes, self)
+		for id in shell.shown_wins():
+			draw_app(str(id))
+		if shell.active_app != "":
+			_use(shell.wins[shell.active_app].frame)
 	_autosave()
-	if hd.app != null and hd.app.feel != null:
-		hd.app.feel.page(("phone/" if on_phone else "pc/") + tab, body, (shell.phone if on_phone else shell.pc)["win" if not on_phone else "root"])
-	if tab == "schedule":
-		_hub_actions()
-	if on_phone:
-		_update_phone_screens()
 	_play_pending_scene()
 
-## the goal bar (本周 / 本赛季 / 生涯 / 笔记): on top of every app page
-func _goal_bar(on_phone: bool) -> void:
-	if on_phone or (tab == "teams" and GameSettings.fine_art):      # the new page has one thing to look at
+## build the page of one open window again
+func draw_app(id: String) -> void:
+	if season.is_empty() or not shell.wins.has(id) or not shell.wins[id].visible:
 		return
-	pg.goal_bar(body, tab != "notes")
+	var f: Dictionary = shell.wins[id].frame
+	Dress.page = str(apps[id].ground())
+	Dress.ground(shell.wins[id], str(apps[id].ground()))
+	(f["status"] as Label).text = ""
+	AK.keep_words(season["world"]["teams"].map(func(t): return str(t["name"])))
+	apps[id].wide = shell.wins[id].size.x
+	_draw(apps[id], f["page"], "pc/" + id)
+	if hd.app != null and hd.app.feel != null and id == shell.active_app:
+		hd.app.feel.page("pc/" + id + "/" + str(apps[id].page), f["page"], shell.wins[id])
+
+func _draw(ap, into: Control, key: String) -> void:
+	for x in into.find_children("*", "ScrollContainer", true, false):
+		if x.has_meta("keep"):
+			_keep[key + "/" + str(x.get_meta("keep"))] = [x.scroll_vertical, x.scroll_horizontal]
+	_clear(into)
+	ap.build(into)
+	_put_back.call_deferred(into, key)
+
+func _put_back(into: Control, key: String) -> void:
+	if not is_instance_valid(into) or not into.is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(into):
+		return
+	for x in into.find_children("*", "ScrollContainer", true, false):
+		var k := key + "/" + str(x.get_meta("keep", ""))
+		if x.has_meta("end"):
+			x.scroll_vertical = 1 << 20
+		elif _keep.has(k):
+			x.scroll_vertical = int(_keep[k][0])
+			x.scroll_horizontal = int(_keep[k][1])
 
 ## 三选一: the reward window waits until no scene is playing; the page behind it is refreshed after the choice
 var _reward: Control = null
@@ -768,17 +822,6 @@ func _tab_name(t: String) -> String:
 				return str(pg[1])
 	return t
 
-## the page buttons of the open desktop app (only when it has more than one page)
-func _app_tabs() -> void:
-	_clear(tabs_box)
-	var pages: Array = _app_def(pc_app)[2]
-	if pages.size() < 2:
-		return
-	for pg in pages:
-		var b := Kit.button(str(pg[1]), "ButtonTabOn" if str(pg[0]) == tab else "ButtonTab", _set_tab.bind(str(pg[0])))
-		b.custom_minimum_size = Vector2(84, 32)
-		tabs_box.add_child(b)
-
 ## the taskbar (界面改版 2a): tray = money, the bell (pending), the date and the one action that moves the story on;
 ## calendar messages become notifications (toast on the PC, banner elsewhere); new messages too
 func _update_taskbar() -> void:
@@ -797,16 +840,11 @@ func _update_taskbar() -> void:
 	phone_badge.visible = pend > 0
 	var items := _pending_cards(pend_items)
 	shell.set_pending(items)
-	var hint := "从任务栏打开应用。"
-	if pend > 0:
-		hint = "有 %d 条消息等你处理（点右下角的铃铛，或打开飞讯）。" % pend
-	elif str(season["phase"]) == "done":
-		hint = "转会周：在「转会」里抢签自由身，处理完点任务栏的「结束转会周，开赛」。" if season.has("window") else "赛季结束了，点任务栏右侧的「进入休赛期 · 转会周」。"
-	shell.set_desktop_info(today.split(" ")[0], _stage_label(), hint)
 	# notifications: a calendar message (once), new pending messages
 	if cal_msg != "" and cal_msg != _last_cal:
-		shell.notify(cal_app if cal_app != "" else "cal", cal_msg, today, _open_app.bind(cal_app) if cal_app != "" else Callable())
+		shell.notify(cal_app if cal_app != "" else "cal", cal_msg, cal_sub if cal_sub != "" else today, _open_app.bind(cal_app) if cal_app != "" else Callable())
 	_last_cal = cal_msg
+	cal_sub = ""
 	if _last_pend >= 0 and pend > _last_pend and not items.is_empty():
 		var nw: Dictionary = items[items.size() - 1]
 		shell.notify("chat", str(nw["title"]), str(nw["body"]), nw["cb"])
@@ -820,7 +858,7 @@ func _update_taskbar() -> void:
 	elif str(season["phase"]) == "done":
 		task.add_child(_tray_btn("结束转会周，开赛 ▶" if season.has("window") else "进入休赛期 · 转会周 ▶", _next_season, true))
 	elif Calendar.day(season) == Calendar.MATCH_DAY and not Season.human_series(season).is_empty() and not Series.done(Season.human_series(season)):
-		task.add_child(_tray_btn("直接出结果", _quick_my_series, false))
+		task.add_child(_tray_btn("本场直接出结果", _quick_my_series, false))
 		task.add_child(_tray_btn("比赛日：进入系列赛 ▶", _open_series.bind(Season.human_series(season)), true))
 	else:
 		var d1 := _tray_btn("下一天", _next_day, false)
@@ -832,7 +870,8 @@ func _update_taskbar() -> void:
 
 func _tray_btn(text: String, cb: Callable, primary: bool) -> Button:
 	var b := Kit.button(text, "ButtonPrimary" if primary else "ButtonText", cb)
-	b.custom_minimum_size = Vector2(0, 36)
+	var f := b.get_theme_font("font")
+	b.custom_minimum_size = Vector2((f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x if f != null else 0.0) + (36.0 if primary else 16.0), 36)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return b
 
@@ -847,7 +886,12 @@ func _pending_cards(pend_items: Array) -> Array:
 				who = World.display_name(season["world"], str(pid))
 				break
 		var t: String = str(d.get("title", "")) if bool(d.get("scene", false)) else ("重要" if str(d.get("kind", "")) == "major" else "消息")
-		var body: String = who if bool(d.get("scene", false)) else str(d.get("text", "")).split("\n")[0]
+		var said := ""
+		for b in d.get("beats", []):
+			if str(b.get("s", "")) != "":
+				said = "%s：%s" % [World.display_name(season["world"], str(b["s"])), b["t"]]
+				break
+		var body: String = (said if said != "" else who) if bool(d.get("scene", false)) else str(d.get("text", "")).split("\n")[0]
 		var cb: Callable = _play_scene.bind(it) if bool(d.get("scene", false)) else _open_messages
 		out.append({"app": "chat", "title": t, "body": body, "cb": cb})
 	return out
@@ -861,17 +905,13 @@ func _open_messages() -> void:
 ## the phone's lock screen (pending messages) and home widget (today, the next match)
 func _update_phone_screens() -> void:
 	var today: String = Calendar.today_text(season)
+	shell.lock_line = _stage_label()
+	shell.phone_clock = "13:00" if Calendar.day(season) == Calendar.MATCH_DAY else "10:00"
 	shell.set_phone_status(today, clampi(100 - Calendar.day(season) * 12, 5, 100))
 	shell.set_phone_lock(_pending_cards(Story.pending(season)))
-	var hs: Dictionary = Season.human_series(season)
-	var main := _stage_label()
-	var sub := "今天没有安排。"
-	if not hs.is_empty() and not Series.done(hs):
-		var opp: String = str(hs["b"]) if str(hs["a"]) == str(season["human"]) else str(hs["a"])
-		sub = "下一场：对 %s（BO%d），%s" % [_tname(opp), int(hs.get("best_of", 3)), str(Calendar.date(season, Calendar.week_index(season), Calendar.MATCH_DAY)["text"])]
-	elif str(season["phase"]) == "done":
-		sub = "赛季结束了。"
-	shell.set_phone_home("星火 · " + today, main, sub)
+	phone_ui.home(shell.ph["wid"])
+	phone_ui.home_hot(shell.ph["hot"])
+	_autosave()
 
 ## the task bar's advance: days pass until something needs the player
 func _advance_cal() -> void:
@@ -883,11 +923,11 @@ func _advance_cal() -> void:
 		"messages": cal_msg = "周末到了，群里在约安排。" if str(Weekend.state(season)["state"]) == "offered" else "有新消息。"
 		"done": cal_msg = "赛季结束了。"
 		_: cal_msg = ""
-	if r == "week":
-		pc_app = "cal" if shell.device == "pc" else pc_app
-		tab = "calendar" if shell.device == "pc" else tab
 	_autosave()
-	refresh()
+	if r == "week" and shell.device == "pc":
+		_open_app("cal")
+	else:
+		refresh()
 
 ## one day only
 func _next_day() -> void:
@@ -907,7 +947,9 @@ func _quick_my_series() -> void:
 	Season.save_rng(season, rng)
 	Season.finish_series(season, hs)
 	cal_app = "league"
-	cal_msg = "比赛结果：%s %d:%d" % [_tname(str(hs["winner"])), maxi(int(hs["score"][0]), int(hs["score"][1])), mini(int(hs["score"][0]), int(hs["score"][1]))]
+	var me: int = 0 if str(hs["a"]) == str(season["human"]) else 1
+	cal_msg = "%s %d:%d %s %s" % [_tname(str(season["human"])), int(hs["score"][me]), int(hs["score"][1 - me]), "胜" if str(hs["winner"]) == str(season["human"]) else "负", _tname(str(hs["b" if me == 0 else "a"]))]
+	cal_sub = _stage_label()
 	_autosave()
 	refresh()
 
@@ -927,14 +969,20 @@ func _skip_live_map() -> void:
 	skip_btn.visible = false
 	on_match_done(true)
 
+## 亮色 / 暗色: every page of the game changes at once, and it is remembered (the switch is on the PC's taskbar and in the settings)
+func set_light(on: bool) -> void:
+	GameSettings.light = on
+	GameSettings.save_all()
+	hd._skin()
+
 ## the room: club, week, money; and what to do next
 func _update_room() -> void:
 	var w: Dictionary = season["world"]
 	var me: Dictionary = World.team(w, str(season["human"]))
 	var sh: Dictionary = Finance.weekly_sheet(season)
 	var money: int = Finance.money(w)
-	var info := "[b][color=#ffd76a]%s[/color][/b]  %s\n资金 [color=%s]%d[/color]（每周 %+d）" % [me.get("name", ""), _stage_label(),
-		"#6fe39a" if money >= 0 else "#ff6f7e", money, int(sh["net"])]
+	var info := "[b][color=#ffd76a]%s[/color][/b]  %s\n资金 [color=%s]%s[/color]（每周 %s）" % [me.get("name", ""), _stage_label(),
+		"#6fe39a" if money >= 0 else "#ff6f7e", AK.money(money), ("+" if int(sh["net"]) > 0 else "") + AK.money(int(sh["net"]))]
 	var pend: int = Story.pending(season).size()
 	var hint := "点电脑处理俱乐部事务、打比赛；点手机看消息和笔记。"
 	if pend > 0:
@@ -958,21 +1006,50 @@ func _play_pending_scene() -> void:
 			_play_scene(it)
 			return
 
+var _opening := false             # a scene is about to start: the refresh of its window must not start it again
 func _play_scene(it: Dictionary) -> void:
-	shell.play_scene(Story.describe(season, it), _scene_choice.bind(int(it["uid"])), refresh, shell.device == "pc")
+	if _opening:
+		return
+	var d: Dictionary = Story.describe(season, it)
+	if str(it["event"]).begins_with("wk_stream_"):        # the weekend's stream goes on in 直播助手
+		if shell.device == "pc" and pc_app == "live" and shell.shown_wins().has("live"):
+			return
+		_opening = true
+		_open_app("live")
+		_opening = false
+		return
+	var chat: bool = str(d.get("show", "cg")) == "phone"
+	var conv: String = Desk.conv_of(d.get("cast", [])) if chat else ""
+	shell.chat_name = apps["chat"].conv_name(conv) if chat else ""
+	shell.chat_note = apps["chat"].group_note() if conv == "group" else ""
+	if chat and shell.device == "pc":
+		apps["chat"].mode = "chat"
+		apps["chat"].conv = conv
+		_opening = true
+		_open_app("chat")
+		_opening = false
+	shell.play_scene(d, _scene_choice.bind(int(it["uid"]), d, conv), refresh, shell.device == "pc")
 
-func _scene_choice(ch: int, uid: int) -> Array:
+## the chat keeps what was said
+func _scene_choice(ch: int, uid: int, d: Dictionary, conv: String) -> Array:
 	var rep: Array = Story.resolve(season, uid, ch)
+	if conv != "":
+		for b in d["beats"]:
+			Desk.say(season, conv, str(b["s"]), str(b["t"]))
+		if ch >= 0:
+			Desk.say(season, conv, "hero_pc", str(d["choices"][ch]))
+		for b in rep:
+			Desk.say(season, conv, str(b["s"]), str(b["t"]))
 	_autosave()
 	return rep
 
 func _show_bankrupt() -> void:
 	if shell.device != "pc":
 		shell.device = "pc"
-		shell.pc["root"].visible = true
+		shell.pc["screen"].visible = true
 		shell.phone["root"].visible = false
-	_use(shell.pc)
-	shell.show_window(true)
+	shell.show_sys(true, "", "")
+	_use(shell.sys.frame)
 	_clear(tabs_box)
 	_clear(body)
 	_clear(actions)
@@ -987,10 +1064,10 @@ func _show_career_end() -> void:
 		return
 	if shell.device != "pc":
 		shell.device = "pc"
-		shell.pc["root"].visible = true
+		shell.pc["screen"].visible = true
 		shell.phone["root"].visible = false
-	_use(shell.pc)
-	shell.show_window(true)
+	shell.show_sys(true, "", "")
+	_use(shell.sys.frame)
 	_clear(tabs_box)
 	_clear(body)
 	_clear(actions)
@@ -1022,43 +1099,6 @@ func _career_body() -> void:
 	actions.add_child(_btn("开始新生涯", new_season, 150))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
 
-## 联赛 · 赛程: what this round looks like; time itself moves on the task bar (日历)
-func _hub_actions() -> void:
-	if not save_ok:
-		status.text += "  · 存档失败"
-	if str(season["phase"]) == "done":
-		var up: bool = (season["moves"]["up"] as Array).has(str(season["human"]))
-		var down: bool = (season["moves"]["down"] as Array).has(str(season["human"]))
-		var wp: String = Worlds.human_place(season)
-		status.text = "S%d 结束。%s%s 查看新闻里的赛季奖项，然后在任务栏进入休赛期：选手会成长、老将会退役、合同到期的人成为自由身，转会周里可以抢先签人。" % [int(season["no"]),
-			"我们升入了职业联赛！" if up else ("我们降入了次级联赛……" if down else ""), ("世界赛：%s。" % wp) if wp != "" else ""]
-		if season.has("window"):
-			status.text = "S%d 休赛期 · 转会周。打开「转会」看业内传闻、签自由身；处理完在任务栏点「结束转会周，开赛」。" % int(season["no"])
-		if Season.career_over(season):
-			status.text = "S%d 结束，这一世的生涯走到了终点。在任务栏打开「生涯结算」。" % int(season["no"])
-		return
-	var hs: Dictionary = Season.human_series(season)
-	var match_day: bool = Calendar.day(season) >= Calendar.MATCH_DAY
-	var when: String = str(Calendar.date(season, Calendar.week_index(season), Calendar.MATCH_DAY)["text"])
-	if not hs.is_empty() and not Series.done(hs):
-		var opp: String = str(hs["b"]) if str(hs["a"]) == str(season["human"]) else str(hs["a"])
-		var bo := "（BO%d）" % int(hs.get("best_of", 3))
-		status.text = ("今天是比赛日，对手：%s" + bo + "。" if match_day else "本周比赛：%s 对 %s" + bo + "。在日历里安排比赛前的日程。") % ([_tname(opp)] if match_day else [when, _tname(opp)])
-		if match_day:
-			actions.add_child(_btn("进入我的系列赛", _open_series.bind(hs), 170))
-	elif Season.stage_done(season):
-		status.text = "本轮所有比赛已经结束。"
-	elif not hs.is_empty():
-		var won: bool = str(hs["winner"]) == str(season["human"])
-		status.text = "我方本轮比赛已结束（%s %d:%d）。其他比赛可以逐场观战，也可以直接出结果。" % [
-			"胜" if won else "负", maxi(int(hs["score"][0]), int(hs["score"][1])) if won else mini(int(hs["score"][0]), int(hs["score"][1])),
-			mini(int(hs["score"][0]), int(hs["score"][1])) if won else maxi(int(hs["score"][0]), int(hs["score"][1]))]
-	else:
-		status.text = "我方本轮没有比赛（已被淘汰）。比赛日在 %s。" % when
-	if match_day and not Season.stage_done(season):
-		actions.add_child(_btn("其他比赛直接出结果", _skip_others, 190))
-	actions.add_child(_btn("模拟到赛季结束", _sim_to_end, 170))
-
 func _set_day_act(idx: int, d: int) -> void:
 	Calendar.set_activity(season, d, str(Calendar.ACT_ORDER[idx]))
 	_autosave()
@@ -1074,67 +1114,6 @@ func _set_focus(idx: int, pid: String, ob: OptionButton) -> void:
 	_autosave()
 
 # ------------------------------------------------------------ hub tabs
-func _show_worlds() -> void:
-	var W: Dictionary = season["worlds"]
-	var txt := "[b]S%d 世界赛[/b]（8 队：两组单循环 BO1，各组前两名进入 BO3 半决赛和总决赛）\n" % int(season["no"])
-	for g in 2:
-		txt += "\n[color=#74aeff]%s 组[/color]\n[table=4]" % "AB"[g]
-		for h in ["战队", "赛区", "胜-负", ""]:
-			txt += "[cell][color=#c3bbe8]%s[/color]   [/cell]" % h
-		var k := 0
-		for r in Worlds.group_table(season, g):
-			k += 1
-			txt += "[cell]%s   [/cell][cell]%s   [/cell][cell]%d-%d   [/cell][cell]%s[/cell]" % [_wname(str(r["id"])), Worlds.region_of(str(r["id"])), int(r["w"]), int(r["l"]),
-				"[color=#6fe39a]晋级[/color]" if k <= 2 and Worlds.round_no(season) >= 4 else ""]
-		txt += "[/table]\n"
-	for r in range(3, (W["rounds"] as Array).size()):
-		txt += "\n[color=#74aeff]%s[/color]\n" % Worlds.ROUND_NAMES[r]
-		for s in W["rounds"][r]:
-			var res := ""
-			if Series.done(s):
-				res = "   [color=#6fe39a]%s 胜[/color]  %d : %d" % [_wname(str(s["winner"])), int(s["score"][0]), int(s["score"][1])]
-			txt += "%s vs %s%s\n" % [_wname(str(s["a"])), _wname(str(s["b"])), res]
-	if str(W["champion"]) != "":
-		txt += "\n[b]冠军：%s[/b]   亚军：%s\n" % [_wname(str(W["champion"])), _wname(str(W["runner"]))]
-	var hp := Worlds.human_place(season)
-	if hp != "":
-		txt += "[color=#ffd76a]星火：%s[/color]\n" % hp
-	body.add_child(_rt(txt, 14))
-
-func _wname(tid: String) -> String:
-	var col := "#ffd23f" if tid == str(season["human"]) else ("#e8e8f0" if not Worlds.INTL.has(tid) else "#c8b8ff")
-	return "[color=%s]%s[/color]" % [col, Worlds.name_of(season, tid)]
-
-## 消息 (phone): story scenes (chats and pictures), choices waiting for the player, and what happened so far
-func _show_inbox() -> void:
-	var pend: Array = Story.pending(season)
-	if pend.is_empty():
-		body.add_child(_rt("[color=#c3bbe8]没有待处理的消息。[/color]", 14))
-	for it in pend:
-		var d: Dictionary = Story.describe(season, it)
-		if bool(d.get("scene", false)):
-			var who := ""
-			for pid in d.get("cast", []):
-				if str(pid) != "hero_pc":
-					who = World.display_name(season["world"], str(pid))
-					break
-			body.add_child(_rt("[color=#ffd76a]%s[/color]  [b]%s[/b]  [color=#c3bbe8]%s[/color]" % ["对话" if str(d["show"]) == "phone" else "剧情", str(d["title"]), who], 15))
-			body.add_child(_btn("打开", _play_scene.bind(it), 380))
-			continue
-		body.add_child(_rt("[color=%s]%s[/color]  %s" % ["#ffd23f" if str(d["kind"]) == "major" else "#8ad8ff", "重要" if str(d["kind"]) == "major" else "消息", str(d["text"])], 15))
-		for i in (d["choices"] as Array).size():
-			var avail: bool = bool((d.get("avail", []) as Array)[i]) if (d.get("avail", []) as Array).size() > i else true
-			if avail:
-				body.add_child(_btn(str(d["choices"][i]), _choose_event.bind(int(it["uid"]), i), 380))
-	var log: Array = Story.state(season)["log"]
-	if not log.is_empty():
-		var txt := "\n[b]最近发生的事[/b]\n"
-		var rows: Array = log.slice(maxi(0, log.size() - 20))
-		rows.reverse()
-		for e in rows:
-			txt += "[color=#c3bbe8]S%d 第 %d 周[/color]  %s\n" % [int(e["s"]), int(e["w"]), str(e["text"])]
-		body.add_child(_rt(txt, 12))
-
 func _coach_fire() -> void:
 	if not coach_fire_armed:
 		coach_fire_armed = true
@@ -1144,11 +1123,6 @@ func _coach_fire() -> void:
 	coach_fire_armed = false
 	market_msg = str(Coach.fire(season)["why"])
 	_autosave()
-	refresh()
-
-func _set_market_league(lg: String) -> void:
-	pg.market_view = "clubs"
-	market_league = lg
 	refresh()
 
 func _market_do(what: String, id: String) -> void:

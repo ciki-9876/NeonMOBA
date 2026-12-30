@@ -92,6 +92,7 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 	th.default_font_size = Tok.TX_14
 
 	# Labels
+	th.set_color("default_color", "RichTextLabel", Tok.T1)
 	th.set_font_size("font_size", "Label", Tok.TX_14)
 	th.set_color("font_color", "Label", Tok.T1)
 	_label(th, "LabelH", Tok.TX_20, Tok.T1)
@@ -103,7 +104,7 @@ static func build(sans: Font = null, pixel: Font = null) -> Theme:
 
 	# Buttons: secondary (default) / primary / danger / text
 	_btn(th, "Button", "", Tok.BTN, Tok.BTN_EDGE, Tok.T1, Tok.BTN.lightened(0.12), Tok.SEL)
-	_btn(th, "ButtonPrimary", "Button", Tok.AMBER, Tok.edge(Tok.AMBER), Tok.BG0, Tok.AMBER.lightened(0.18), Tok.edge(Tok.AMBER))
+	_btn(th, "ButtonPrimary", "Button", Tok.ACC, Tok.edge(Tok.ACC), Tok.ON, Tok.ACC.lightened(0.18), Tok.edge(Tok.ACC))
 	if pixel != null:
 		th.set_font("font", "ButtonPrimary", pixel)
 	_btn(th, "ButtonDanger", "Button", Tok.a(Tok.LOSE, 0.16), Tok.a(Tok.LOSE, 0.8), Tok.LOSE, Tok.a(Tok.LOSE, 0.3), Tok.LOSE)

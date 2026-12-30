@@ -31,6 +31,9 @@ func build() -> void:
 		GameSettings.fine_art = v
 		if mnu.vw.has_method("apply_look"):
 			mnu.vw.apply_look())
+	_toggle(col, "light", "亮色模式", "所有界面换成浅色底、深色字。电脑的任务栏上也有这个开关", func() -> bool: return GameSettings.light, func(v: bool) -> void:
+		GameSettings.light = v
+		mnu.vw.hd._skin())
 	_choice(col, "bar", "血条标记", "新画面里，血条左边显示什么", ["头像", "头像和名字", "职业图标"], func() -> int: return GameSettings.bar_mark, func(v: int) -> void: GameSettings.bar_mark = v)
 	_toggle(col, "reticle", "准星圈", "生涯里亲自上场时，显示主角「操作」能力带来的出手偏差；圈越小越准", func() -> bool: return GameSettings.reticle, func(v: bool) -> void: GameSettings.reticle = v)
 	_toggle(col, "shake", "屏幕震动", "受击、击倒、大招时镜头抖动；容易头晕可以关掉", func() -> bool: return FxPrefs.shake, func(v: bool) -> void: FxPrefs.shake = v)
@@ -90,8 +93,7 @@ func _row(col: VBoxContainer, label: String, hint: String) -> HBoxContainer:
 
 func _toggle(col: VBoxContainer, key: String, label: String, hint: String, get_v: Callable, set_v: Callable) -> void:
 	var row := _row(col, label, hint)
-	var b := Kit.button("", "")
-	b.custom_minimum_size = Vector2(84, 34)
+	var b := Switch.new()
 	b.pressed.connect(func() -> void:
 		set_v.call(not bool(get_v.call()))
 		_save()
@@ -167,7 +169,7 @@ func _sync() -> void:
 			continue
 		var on: bool = bool((b.get_meta("get") as Callable).call())
 		b.text = "开" if on else "关"
-		b.theme_type_variation = "ButtonPrimary" if on else ""
+		(b as Switch).on = on
 	for key in _pct:
 		var s: HSlider = find_child("slider_" + key, true, false)
 		if s == null:
@@ -194,3 +196,39 @@ func _delete_save() -> void:
 func _reset_meta() -> void:
 	if FileAccess.file_exists(Meta.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Meta.path))
+
+
+## a sliding switch with its word beside it. Blue = on: yellow means "do this now", and nothing here has to be done
+class Switch extends Button:
+	var k := 0.0
+	var on := false:
+		set(v):
+			on = v
+			if is_inside_tree() and DisplayServer.get_name() != "headless":
+				create_tween().tween_method(_at, k, 1.0 if v else 0.0, 0.12)
+			else:
+				_at(1.0 if v else 0.0)
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		custom_minimum_size = Vector2(84, 34)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var e := StyleBoxEmpty.new()
+		e.content_margin_right = 6
+		for q in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(q, e)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+	func _at(v: float) -> void:
+		k = v
+		queue_redraw()
+	func _draw() -> void:
+		var r := Rect2(0, size.y * 0.5 - 12.0, 46, 24)
+		var off := Tok.BG2.lerp(Tok.T3, 0.45 if is_hovered() else 0.30)
+		var hot := Tok.CYAN.lightened(0.10) if is_hovered() else Tok.CYAN
+		var s := StyleBoxFlat.new()
+		s.set_corner_radius_all(12)
+		s.bg_color = off.lerp(hot, k)
+		draw_style_box(s, r)
+		draw_circle(Vector2(r.position.x + lerpf(12.0, 34.0, k), size.y * 0.5), 9.0, Color("FFFFFF"), true, -1.0, true)

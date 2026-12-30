@@ -199,7 +199,7 @@ func _item_show(id: String) -> void:
 		for p in Builds.PLANS[hid]:
 			if (p["list"] as Array).has(id):
 				who.append("%s·%s" % [HeroesDB.HEROES[hid]["name"], p["name"]])
-	_item_info.text = ItemUI.full(id) + ("\n[color=#958cc4]推荐打法里用到它的：%s[/color]" % "、".join(PackedStringArray(who)) if not who.is_empty() else "")
+	_item_info.text = ItemUI.full(id) + (Tok.bb("\n[color=#958cc4]推荐打法里用到它的：%s[/color]" % "、".join(PackedStringArray(who))) if not who.is_empty() else "")
 
 func _set_item_fam(f: String) -> void:
 	item_fam = f
