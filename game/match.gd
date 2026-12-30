@@ -1053,8 +1053,12 @@ func _separate_heroes() -> void:
 					var dv: Vector2 = a.position - b.position
 					var dl := dv.length()
 					var minl: float = (a.radius + b.radius) * Tune.HERO_GAP * Tune.gap_k
-					if dl < minl and dl > 0.01:
-						v += dv / dl * (minl - dl) * _gives_way(a, b)
+					if dl >= minl:
+						continue
+					# one on top of the other (a dash that ends on its target): the direction would be a rounding error, so
+					# each goes back to his own side, and of two friends the later one in the list gives way backwards
+					var away: Vector2 = dv / dl if dl > 1.0 else Vector2.LEFT * turn(a.team) * (1.0 if mates and a.uid > b.uid or not mates else -1.0)
+					v += away * (minl - dl) * _gives_way(a, b)
 		push.append(v)
 	for k in heroes.size():
 		if push[k] != Vector2.ZERO:

@@ -243,7 +243,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 					continue
 				var away: Vector2 = (u.position - cpos).normalized()
 				if away == Vector2.ZERO:
-					away = Vector2.RIGHT
+					away = Vector2.LEFT * g.turn(u.team)     # exactly in the centre: back to his own side (never a fixed side of the screen)
 				var gap: float = (h.radius + float(u.radius) + 8.0) if to_caster else float(u.radius) * 0.6
 				g.displace(u, cpos + away * gap, val(e.get("speed", 1600.0)))
 				h.note_cc(u)

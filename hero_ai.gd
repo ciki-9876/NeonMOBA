@@ -390,17 +390,19 @@ func _try_dodge() -> bool:
 			var dist: float = h.position.distance_to(p)
 			if dist > float(th["r"]) + h.hit_r or float(th["t"]) > 1.0:
 				continue
-			away = (h.position - p).normalized() * (float(th["r"]) - dist + h.hit_r + 30.0)
+			# dead centre: any way out is as good, so back to his own side (the direction would be a rounding error)
+			var out: Vector2 = (h.position - p) / dist if dist > 1.0 else Vector2.LEFT * g.turn(h.team)
+			away = out * (float(th["r"]) - dist + h.hit_r + 30.0)
 		else:
 			var dir: Vector2 = th["dir"]
 			var rel: Vector2 = h.position - p
 			var along: float = rel.dot(dir)
 			if along < 0.0 or along > minf(float(th["left"]), float(th["speed"]) * 0.7):
 				continue
-			var side: float = rel.dot(dir.orthogonal())
+			var side: float = rel.dot(dir.orthogonal())     # about 0 = aimed right at him: he goes the way he strafes anyway
 			if absf(side) > float(th["w"]) * 0.5 + h.hit_r + 6.0:
 				continue
-			away = dir.orthogonal() * (signf(side) if side != 0.0 else 1.0) * (float(th["w"]) * 0.5 + h.hit_r + 40.0)
+			away = dir.orthogonal() * (signf(side) if absf(side) > 0.5 else _strafe) * (float(th["w"]) * 0.5 + h.hit_r + 40.0)
 		if away == Vector2.ZERO:
 			continue
 		var is_bolt: bool = bool(th.get("bolt", false))

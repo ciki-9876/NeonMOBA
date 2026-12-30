@@ -67,7 +67,11 @@ run_one() {  # $1 = "sim/x.gd" 或 "sim/x.gd:参数"
 	[ -z "$why" ] && grep -qE "^FAIL\b|RESULT FAIL|^FAILS: [1-9]|^fails: [1-9]" "$log" && why="$(grep -cE '^FAIL\b' "$log") 项 FAIL"
 	[ -z "$why" ] && [ -n "$args" ] && ! grep -q '"deterministic":true' "$log" && ! grep -q "DETERMINISM: OK" "$log" && why="确定性检查未通过"
 	if [ -z "$why" ]; then printf "通过  %-28s %4ds\n" "$name" $((t1 - t0)); echo "$name ok" >"$LOGDIR/$name.res"
-	else printf "失败  %-28s %4ds  %s  (日志 %s)\n" "$name" $((t1 - t0)) "$why" "$log"; echo "$name fail" >"$LOGDIR/$name.res"; fi
+	else
+		printf "失败  %-28s %4ds  %s  (日志 %s)\n" "$name" $((t1 - t0)) "$why" "$log"; echo "$name fail" >"$LOGDIR/$name.res"
+		# 直接写出原因：GitHub 上不用下载日志也能看到
+		grep -E '^FAIL|SCRIPT ERROR|SAVE SCHEMA|RESULT FAIL' "$log" | head -8 | cut -c1-400 | sed 's/^/        /'
+	fi
 }
 export -f run_one; export GODOT TIMEOUT LOGDIR
 
