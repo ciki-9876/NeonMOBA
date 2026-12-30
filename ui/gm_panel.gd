@@ -38,6 +38,7 @@ const Weekend = preload("res://game/story/weekend.gd")
 const TutDB = preload("res://game/story/tutorial_db.gd")
 const TutT = preload("res://game/story/tutorial.gd")
 const Checks = preload("res://game/gm_checks.gd")
+const CafeT = preload("res://game/league/cafe.gd")
 
 const TABS := [["check", "待测"], ["match", "对战"], ["live", "局内"], ["story", "剧情"], ["career", "生涯"], ["series", "赛事"], ["view", "画面"]]
 const W := 540.0
@@ -900,6 +901,19 @@ func _tab_career() -> void:
 			Growth.add_rune(s["world"], str(rid))
 		_after("背包里多了 %d 枚符文" % RunesDB.POOL.size()), "", has)
 	_add(f, "三选一奖励", _reward, "", has)
+	f = _section("网咖", "先回到网咖里看。小事点了就出现在店里，走过去按 E。")
+	for z in Growth.BASE_ORDER:
+		_add(f, "%s换一级" % Growth.BASE[z]["name"], func() -> void:
+			var b: Dictionary = Growth.club(s["world"])["base"]
+			b[z] = (int(b[z]) + 1) % (Growth.BASE_MAX + 1)
+			_after("%s %d 级" % [Growth.BASE[z]["name"], int(b[z])]), "0 → 1 → 2 → 3 → 0", has)
+	_add(f, "白天 / 晚上", func() -> void:
+		CafeT.force_day = {"": "day", "day": "night", "night": ""}[CafeT.force_day]
+		_after({"": "按日历来", "day": "一直是白天", "night": "一直是晚上"}[CafeT.force_day]), "", has)
+	for id in CafeT.DB.EVENTS:
+		_add(f, "小事 · " + CafeT.short(id), func() -> void:
+			CafeT.force(s, id)
+			_after(CafeT.short(id)), "", has)
 	f = _section("我方选手")
 	for v in [8, 12, 16, 20]:
 		_add(f, "能力全部设为 %d" % v, func() -> void:

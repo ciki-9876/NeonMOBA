@@ -85,13 +85,14 @@ static func tap(root: Window) -> void:
 		return
 	var sv := SubViewport.new()
 	sv.name = "tap"
-	sv.size = Vector2i(1280, 720)
+	sv.size = Vector2i(maxi(1280, root.size.x), maxi(720, root.size.y))
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	sv.use_hdr_2d = false
 	root.add_child(sv)
 	var tr := TextureRect.new()
 	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tr.texture = root.get_texture()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item; void fragment() { vec3 c = max(texture(TEXTURE, UV).rgb, vec3(0.0)); COLOR = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)), 1.0); }"
 	var m := ShaderMaterial.new()

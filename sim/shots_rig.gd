@@ -56,6 +56,8 @@ func _next() -> void:
 	else:
 		S.cam(g, Vector3(0, 1.9, 7.0), Vector3(0, 0.92, 0), 20.0)
 	ap = n.get_node_or_null("ap")
+	if ap != null and c[1].begins_with("cafe/") and not ap.has_animation_library("cafe"):
+		ap.add_animation_library("cafe", Rig.cafe_library())
 	if ap != null and ap.has_animation(c[1]):
 		ap.play(c[1])
 		ap.advance(maxf(0.0, float(c[2]) - 0.25))

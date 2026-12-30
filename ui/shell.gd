@@ -9,9 +9,6 @@ extends Node
 ## (status bar, lock screen, home with widget + dock, app with a navigation bar). docs/design/外壳设计_2a.md
 
 const Skins := preload("res://ui/kit/skins.gd")
-const BASE := "res://art/m3/base_spark.png"
-## hotspots of the base room as fractions of the 320x180 picture: [x0, y0, x1, y1, label]
-const BASE_HOT := {"pc": [0.288, 0.462, 0.558, 0.752, "电脑"], "phone": [0.642, 0.662, 0.702, 0.842, "手机"]}
 const FACE_DIR := "res://art/m3/face_%s.png"
 const CG_DIR := "res://art/m3/%s.png"
 
@@ -19,12 +16,9 @@ var hd: Node
 var shp: Node
 
 var root: Control                 # everything of the league screens
-var room: Control                 # the base room (16:9 picture + hotspots)
-var room_info: RichTextLabel      # club / week / money over the room
-var room_goals: VBoxContainer     # the goal bar over the room (filled by ui/pages.gd)
-var room_hint: Label              # what to do next, under the room picture
-var room_tags: Array = []
-var badge: Label                  # unread messages on the phone hotspot
+const CafeView := preload("res://ui/cafe/cafe.gd")
+var room: Control                 # what lies behind the devices
+var cafe: CafeView                 # the 3D cafe in it
 var pc := {}
 var phone := {}
 var device := "room"              # room | pc | phone
@@ -68,60 +62,14 @@ func build(parent: Control) -> void:
 	dark.color = Tok.BG0
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dark)
-	# the room: a 16:9 picture with hotspots placed by fractions
-	var arc := AspectRatioContainer.new()
-	arc.ratio = 16.0 / 9.0
-	arc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(arc)
+	# the room: the 3D cafe one walks in (ui/cafe/cafe.gd)
 	room = Control.new()
-	arc.add_child(room)
-	var pic := TextureRect.new()
-	pic.texture = load(BASE)
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_SCALE
-	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	room.add_child(pic)
-	for k in BASE_HOT:
-		var h: Array = BASE_HOT[k]
-		var b := Button.new()
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = str(h[4])
-		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var hover := StyleBoxFlat.new()
-		hover.bg_color = Tok.a(Tok.T1, 0.08)
-		hover.border_color = Tok.WARN
-		hover.set_border_width_all(2)
-		b.add_theme_stylebox_override("hover", hover)
-		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("pressed", hover)
-		_frac(b, h[0], h[1], h[2], h[3])
-		b.pressed.connect(set_device.bind(k))
-		room.add_child(b)
-		var tag: Label = hd._label(14, AK.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-		tag.text = "[ %s ]" % h[4]
-		tag.set_meta("arena", true)
-		_frac(tag, h[0] - 0.05, h[1] - 0.05, h[2] + 0.05, h[1])
-		room.add_child(tag)
-		room_tags.append(tag)
-	badge = hd._label(14, Tok.LOSE, HORIZONTAL_ALIGNMENT_CENTER)
-	_frac(badge, 0.60, 0.575, 0.745, 0.62)
-	room.add_child(badge)
-	room_info = shp._rt(16)
-	room_info.fit_content = true
-	_frac(room_info, 0.012, 0.115, 0.34, 0.2)
-	room_info.add_theme_stylebox_override("normal", AK.sb(Tok.a(Tok.BG1, 0.88), 10, 10))
-	room.add_child(room_info)
-	room_goals = VBoxContainer.new()
-	room_goals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frac(room_goals, 0.01, 0.012, 0.955, 0.1)
-	room.add_child(room_goals)
-	room_hint = hd._label(16, Tok.T1, HORIZONTAL_ALIGNMENT_CENTER)
-	room_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_frac(room_hint, 0.25, 0.925, 0.75, 0.98)
-	room_hint.add_theme_stylebox_override("normal", AK.sb(Tok.a(Tok.BG1, 0.88), 10, 8))
-	room.add_child(room_hint)
+	room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(room)
+	cafe = CafeView.new()
+	room.add_child(cafe)
+	cafe.open_pc.connect(func() -> void: _from_chair())
+	cafe.open_phone.connect(set_device.bind("phone"))
 	pc = _make_desktop()
 	phone = _make_phone()
 	phone_show("home")
@@ -138,16 +86,6 @@ func build(parent: Control) -> void:
 	root.add_child(banner_box)
 	restyle()
 	set_device("room")
-
-func _frac(c: Control, x0: float, y0: float, x1: float, y1: float) -> void:
-	c.anchor_left = x0
-	c.anchor_top = y0
-	c.anchor_right = x1
-	c.anchor_bottom = y1
-	c.offset_left = 0
-	c.offset_top = 0
-	c.offset_right = 0
-	c.offset_bottom = 0
 
 # ============================================================ PC（对标 Windows 桌面，2026-12-29）
 ## 桌面：左侧一列应用图标，右下四分之一是日历组件，右上是目标便签；任务栏最左是「下机」，中间只有开着的窗口。
@@ -358,6 +296,7 @@ func _glass(screen: Control, r: Rect2, m: float) -> PanelContainer:
 
 ## the mode was switched (Skins has repainted what it could): the parts that stay get their own colours again
 func restyle() -> void:
+	cafe.restyle.call_deferred()
 	mode_btn.icon = load(AK.GL % ("sun" if not Skins.light() else "moon"))
 	mode_btn.tooltip_text = "切换到亮色模式" if not Skins.light() else "切换到暗色模式"
 	AK.redress(root)
@@ -1116,40 +1055,57 @@ func set_device(dev: String) -> void:
 	device = dev
 	if pc.is_empty():
 		return
+	if dev == "room" and _was == "pc" and root.visible and (pc["screen"] as Control).visible:
+		_keep_desk()
 	close_popups()
 	AK.clear(banner_box)                  # what popped up over the room does not belong over the phone
 	if dev != "phone":
 		phone_view = ""
-	pc["screen"].visible = dev == "pc"
+	var was: String = _was
+	_was = dev
 	phone["root"].visible = dev == "phone"
-	room.modulate = Color.WHITE if dev == "room" else Tok.MOD_DIM
-	for c in [room_info, room_goals, room_hint, badge] + room_tags:      # its words belong to the room, not behind a phone
-		c.visible = dev == "room"
+	var scr: Control = pc["screen"]
+	if dev == "pc":
+		scr.visible = true
+		scr.modulate.a = 1.0
+		cafe.leave()
+	elif root.visible and was == "pc" and dev == "room" and scr.visible:
+		cafe.enter(true)                  # he gets up: the screen fades into the one that stands on the desk, the camera rises
+		scr.modulate.a = 1.0
+		var t := create_tween()
+		t.tween_property(scr, "modulate:a", 0.0, 0.22)
+		t.tween_callback(func() -> void:
+			if device != "pc":
+				scr.visible = false
+			scr.modulate.a = 1.0)
+	else:
+		scr.visible = false
+		if root.visible:
+			cafe.enter(false)
+			cafe.dim(dev == "phone")
 	device_changed.emit(dev)
 
-## base upgrades show in the room: a picture layer per room and level (art/m3/base_<room><level>.png), when it exists
-var base_layers := {}
-func set_base_levels(lv: Dictionary) -> void:
-	for r in lv:
-		var path := "res://art/m3/base_%s%d.png" % [r, int(lv[r])]
-		var t: Texture2D = _tex(path) if int(lv[r]) > 0 else null
-		if not base_layers.has(r):
-			var tr := TextureRect.new()
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_SCALE
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-			room.add_child(tr)
-			room.move_child(tr, 1)
-			base_layers[r] = tr
-		(base_layers[r] as TextureRect).texture = t
-		(base_layers[r] as TextureRect).visible = t != null
+## the monitor in the room goes on showing what was on the screen when he got up
+func _keep_desk() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var img: Image = get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	var w := mini(img.get_width(), img.get_height() * 16 / 9)
+	var h := w * 9 / 16
+	img = img.get_region(Rect2i((img.get_width() - w) / 2, (img.get_height() - h) / 2, w, h))
+	img.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	preload("res://toy/cafe/cafe3.gd").desk(ImageTexture.create_from_image(img))
 
-func set_room_info(info_bb: String, hint: String, unread: int) -> void:
-	room_info.text = Tok.bb(info_bb)
-	room_hint.text = hint
-	badge.text = "（%d 条未读）" % unread if unread > 0 else ""
+var _was := ""
+## the camera has reached the screen of his own machine
+func _from_chair() -> void:
+	set_device("pc")
+	var scr: Control = pc["screen"]
+	scr.modulate.a = 0.0
+	create_tween().tween_property(scr, "modulate:a", 1.0, 0.2)
 
 # ============================================================ story scenes
 func _build_cg() -> void:
@@ -1259,8 +1215,8 @@ func play_scene(desc: Dictionary, on_choice: Callable, on_close: Callable, on_pc
 	_phase = "beats"
 	var is_chat: bool = str(desc.get("show", "cg")) == "phone"
 	var bg: String = str(desc.get("bg", ""))
-	var tex_path: String = CG_DIR % bg if bg != "" else BASE
-	cg_bg.texture = load(tex_path) if ResourceLoader.exists(tex_path) else load(BASE)
+	var tex_path: String = CG_DIR % (bg if bg != "" else "cg_cafe_night")
+	cg_bg.texture = load(tex_path) if ResourceLoader.exists(tex_path) else load(CG_DIR % "cg_cafe_night")
 	cg_title.text = "" if is_chat else str(desc.get("title", ""))
 	(cg.get_child(0) as ColorRect).color = Tok.a(Tok.BG0, 0.0 if is_chat and on_pc else (0.78 if is_chat else 1.0))
 	cg_bg.visible = not is_chat
@@ -1312,6 +1268,9 @@ func _cg_input(ev: InputEvent) -> void:
 		_next()
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if not playing() and root != null and root.visible and device == "room" and cafe.key_input(ev):
+		get_viewport().set_input_as_handled()
+		return
 	if playing() and ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_SPACE or ev.keycode == KEY_ENTER):
 		_next()
 		get_viewport().set_input_as_handled()

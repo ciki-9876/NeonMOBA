@@ -48,6 +48,8 @@ def paint_all(H, mod, name, ob, P, N, M):
         k = M == i
         if not k.any(): continue
         p, n, a, af = P[k], N[k], np.clip(ao[k], 0, 1), np.clip(fine[k], 0, 1)
+        so = getattr(mod, "SOFT", {}).get(q["name"])
+        if so is not None: so = so(p); a = a + (1 - a) * so; af = af + (1 - af) * so      # what was hidden while it was modelled and comes to light when he moves
         c, gloss, glow = mod.paint(q["name"], p, n, a)
         pp = p * np.array([-1, 1, 1]) if q["m"] else p
         e = 0.009; f = q["f"]; lap = -6 * f(pp)
@@ -68,7 +70,7 @@ def paint_all(H, mod, name, ob, P, N, M):
         if q["name"] in getattr(mod, "LEG", ("boot", "greave", "thigh", "cape", "toecap")):
             c = c * (0.80 + 0.20 * kit.ss(0.0, 0.55, p[:, 2]))[:, None]
         g = glow[:, None]; c = c * (1 - g) + mod.paint(q["name"], p, n, a)[0] * g
-        col[k] = c; mask[k] = np.stack([gloss * (0.55 + 0.45 * lit), glow, np.zeros(len(p))], -1)
+        col[k] = c; mask[k] = np.stack([gloss * (0.55 + 0.45 * lit), glow, np.full(len(p), mod.zone(q["name"]) if hasattr(mod, "zone") else 0.0)], -1)
     kit.finish(col, mask, M, name + "_x2", "/tmp/pipe")
     os.makedirs(OUT, exist_ok=True)
     for s in ("col", "mask"):
@@ -76,7 +78,9 @@ def paint_all(H, mod, name, ob, P, N, M):
 
 def hero(name):
     t0 = time.time()
-    if name.startswith("p_"):
+    import folk
+    if name in folk.SPEC: mod = folk.Folk(name)
+    elif name.startswith("p_"):
         import players; mod = players.Player(name)
     else: mod = importlib.import_module(name)
     H = mod.build()
@@ -103,6 +107,7 @@ def prop(name):
     t0 = time.time(); import stage_props as mod, mode_props, fx_things, fx_things2
     if hasattr(mode_props, name) and not hasattr(mod, name): mod = mode_props
     if name.startswith("fx_"): mod = fx_things if hasattr(fx_things, name) else fx_things2
+    if name.startswith("cat_"): import cafe_things as mod; mod.NAME[0] = name
     H = getattr(mod, name)(); kit.cull(H)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob, part = kit.build_object(H, None)

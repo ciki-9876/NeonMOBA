@@ -13,18 +13,23 @@ SPEC = {
     "rock": dict(skin="c08860", hair="332c2c", hair2="6a5a54", style="crop", b=1.28, tee="d8d2c4", brow=.018, mouth="flat", eyes=("3a2a20", "9a6a3c", "221a18")),
     "mute": dict(skin="f6dccf", hair="4a4076", hair2="8f7cd0", style="bangs", b=0.92, tee="6a55a8", hood="7259b8", mask="2f2950", brow=.010, mouth="none", eyes=("7a66d0", "d0c0ff", "2a2244")),
 }
+EAR = S(ell((0.440, 0.03, 1.66), (0.052, 0.074, 0.098)), ell((0.500, 0.020, 1.668), (0.026, 0.040, 0.056)), k=0.012)
 SKULL = U(ell((0, 0.02, 1.72), (0.445, 0.425, 0.425)), ell((0, -0.06, 1.52), (0.335, 0.325, 0.245)), k=0.16)
 def band(v, c, w, s=0.006): return 1 - ss(w, w + s, np.abs(v - c))
 FL = smooth_poly([(0.02, 1.0), (0.30, 0.52), (0.36, 0.60), (0.62, 0.06), (0.50, -0.55), (0.0, -0.86), (-0.50, -0.55), (-0.60, 0.02), (-0.34, 0.42), (-0.24, 0.20)], 2)
 FL2 = smooth_poly([(0.02, 0.24), (0.24, -0.20), (0.18, -0.54), (0.0, -0.66), (-0.20, -0.54), (-0.24, -0.24), (-0.08, -0.08)], 2)
 def flame(u, v, r):
     q = np.stack([u, v], -1) / r; return 1 - ss(0, 0.05, poly2(q, FL)), 1 - ss(0, 0.05, poly2(q, FL2))
+def strands(p):
+    """the furrows of the hair: a few broad locks of uneven width that begin away from the crown"""
+    t = np.arctan2(p[:, 0], -(p[:, 1] - 0.05)); return np.sin(t * 11 + 1.5 * np.sin(t * 3 + 1.0) + 0.8 * np.sin(t * 5 - 0.6) + p[:, 2] * 3), ss(0.14, 0.36, np.hypot(p[:, 0], p[:, 1] - 0.05))
 def body_w(v):
     k1 = ss(0.58, 0.72, v[:, 2]); k2 = ss(0.90, 1.04, v[:, 2])
     return {"hips": 1 - k1, "spine": k1 * (1 - k2), "chest": k1 * k2}
 
 class Player:
     LEG = ("shoe", "pants")
+    SOFT = {"sleeve": lambda p: 0.92 * (1 - ss(0.33, 0.43, np.abs(p[:, 0]))), "jacket": lambda p: 0.75 * ss(0.20, 0.27, np.abs(p[:, 0])) * ss(0.90, 1.00, p[:, 2]), "ear": lambda p: np.full(len(p), 0.5)}
     def __init__(self, name):
         self.id = name[2:]; self.name = name; self.s = SPEC[self.id]
         self.EYES = {"kind": "face", "x": 0.170, "z": 1.668, "w": 0.150, "h": 0.150, "lift": 0.006, "f": SKULL}
@@ -81,26 +86,26 @@ class Player:
         s = self.s; st = s["style"]
         lock = lambda pts, r, sq=0.64, ax=(0, 1, 0): path(pts, r, 0.02, (ax, sq))
         H.add("face", SKULL, (-.5, -.5, 1.22), (.5, .5, 2.2), "head", 0.014, 1500, uvk=1.3)
-        if "hood" not in s: H.add("ear", ell((0.440, 0.03, 1.66), (0.052, 0.074, 0.098)), (.36, -.08, 1.5), (.54, .14, 1.8), "head", 0.010, 200, True)
+        if "hood" not in s: H.add("ear", EAR, (.36, -.08, 1.5), (.54, .14, 1.8), "head", 0.008, 320, True)
         if "mask" not in s: H.add("nose", ell((0, -0.402, 1.585), (0.027, 0.024, 0.020)), (-.05, -.45, 1.54), (.05, -.36, 1.63), "head", 0.007, 90)
-        box = ((-.70, -.64, 1.20), (.70, .74, 2.52)); fine = 0.0035
+        box = ((-.70, -.64, 1.20), (.70, .74, 2.52 if st != "messy" else 2.72)); fine = 0.0035
         if st in ("buzz", "crop"):
             t = 0.016 if st == "buzz" else 0.050
             line_ = lambda p: 1.945 - 0.14 * ss(0.20, 0.40, np.abs(p[:, 0])) * (p[:, 1] < -0.02) - 0.34 * ss(-0.10, 0.16, p[:, 1]) - p[:, 2]
             hair = I(off(SKULL, t), line_, k=0.02)
-            if st == "crop": hair = U(hair, *[lock([(x, -0.20, 2.13), (x * 1.15, -0.36, 2.12), (x * 1.2 + 0.03, -0.44, 2.02)], [0.09, 0.065, 0.010]) for x in (-0.22, -0.08, 0.07, 0.21)], k=0.03)
-            fine = 0.0018
+            if st == "crop": hair = U(hair, *[lock([(x, -0.20, 2.13), (x * 1.15, -0.36, 2.12), (x * 1.2 + 0.03, -0.44, 2.02)], [0.10, 0.085, 0.030]) for x in (-0.22, -0.08, 0.07, 0.21)], k=0.075)
+            fine = 0.0018 if st == "crop" else 0.0
         else:
             low = {"messy": 1.46, "bangs": 1.44, "ponytail": 1.50}[st]
             scalp = I(off(SKULL, 0.050), U(half((0, 0.55, -1), -1.80), half((0, -1, 0), -0.13), k=0.06), half((0, 0, -1), -low), k=0.03)
             L = []
             if st == "messy":
-                for az, el, l in ((-62, 24, .34), (62, 24, .34), (-30, 48, .38), (26, 50, .40), (-78, 52, .36), (76, 50, .36), (-4, 72, .40), (-150, 60, .36), (150, 58, .38), (-118, 34, .34), (118, 34, .34), (-160, 22, .34), (160, 20, .34), (-128, 2, .28), (128, 0, .28), (180, -6, .30), (180, 44, .34)):
+                for az, el, l in ((-60, 26, .34), (62, 26, .34), (-24, 60, .43), (36, 58, .43), (-96, 44, .38), (96, 42, .38), (-152, 54, .38), (150, 52, .38), (180, 28, .36), (-126, 8, .30), (126, 8, .30), (180, -6, .30)):      # few and broad, swept back to one side
                     A, E = np.deg2rad(az), np.deg2rad(el); d = np.array([np.sin(A) * np.cos(E), -np.cos(A) * np.cos(E), np.sin(E)]); c = np.array([0, 0.03, 1.78]) + d * 0.36
-                    g = d * 0.80 + np.array([0.10 * np.sin(az * 1.7), 0.10, 0.34 if el > 10 else -0.55]); g /= np.linalg.norm(g); m = c + d * l * 0.30 + g * l * 0.26; e = m + (g * 0.75 + d * 0.15 + np.array([0, 0, 0.20 if el > 10 else -0.25])) * l * 0.66
-                    L.append(path([tuple(c), tuple(m), tuple(e)], [0.150, 0.088, 0.006], 0.02))
-                for x0, x1, x2, z2 in ((-0.16, -0.27, -0.345, 1.765), (-0.06, -0.105, -0.150, 1.800), (0.05, 0.075, 0.035, 1.790), (0.16, 0.235, 0.260, 1.765), (0.28, 0.385, 0.415, 1.640), (-0.28, -0.390, -0.425, 1.610)):
-                    L.append(lock([(x0, -0.22, 2.12), (x1, -0.42 + 0.5 * abs(x1) ** 2, 1.97), (x2, -0.485 + 0.95 * abs(x2) ** 2, z2)], [0.125, 0.090, 0.010]))
+                    g = d * 0.78 + np.array([0.16 + 0.05 * np.sin(az * 1.7), 0.14, 0.34 if el > 10 else -0.55]); g /= np.linalg.norm(g); m = c + d * l * 0.30 + g * l * 0.26; e = m + (g * 0.75 + d * 0.15 + np.array([0, 0, 0.20 if el > 10 else -0.25])) * l * 0.66
+                    L.append(path([tuple(c), tuple(m), tuple(e)], [0.172, 0.104, 0.008], 0.03))
+                for x0, x1, x2, z2 in ((-0.15, -0.25, -0.330, 1.872), (0.02, 0.02, -0.060, 1.905), (0.17, 0.245, 0.235, 1.876), (0.28, 0.390, 0.425, 1.690), (-0.28, -0.395, -0.435, 1.670)):
+                    L.append(lock([(x0, -0.22, 2.12), (x1, -0.42 + 0.5 * abs(x1) ** 2, 1.97), (x2, -0.485 + 0.95 * abs(x2) ** 2, z2)], [0.138, 0.102, 0.012]))
             elif st == "bangs":
                 for x0, x1, x2, z2 in ((-0.20, -0.300, -0.350, 1.740), (-0.10, -0.170, -0.215, 1.770), (-0.01, -0.050, -0.090, 1.755), (0.08, 0.080, 0.050, 1.780), (0.17, 0.200, 0.190, 1.760), (0.25, 0.320, 0.345, 1.730)):
                     L.append(lock([(x0, -0.20, 2.13), (x1, -0.42 + 0.5 * abs(x1) ** 2, 1.98), (x2, -0.492 + 0.95 * abs(x2) ** 2, z2)], [0.125, 0.088, 0.010]))
@@ -110,7 +115,7 @@ class Player:
             else:
                 L += [lock([(-0.03, -0.24, 2.14), (-0.20, -0.425, 1.97), (-0.330, -0.385, 1.70), (-0.385, -0.330, 1.42)], [0.125, 0.092, 0.070, 0.008]), lock([(0.04, -0.24, 2.14), (0.18, -0.430, 1.98), (0.310, -0.395, 1.74), (0.385, -0.330, 1.44)], [0.125, 0.092, 0.070, 0.008]),
                     lock([(-0.02, -0.25, 2.14), (-0.06, -0.465, 1.98), (-0.02, -0.505, 1.78)], [0.11, 0.065, 0.008])]
-                for q in (1, -1): L.append(lock([(0.28 * q, 0.02, 2.04), (0.455 * q, -0.02, 1.82), (0.455 * q, -0.10, 1.42)], [0.15, 0.105, 0.010], 0.6, (1, 0, 0)))
+                for q in (1, -1): L.append(lock([(0.28 * q, 0.02, 2.04), (0.455 * q, -0.02, 1.82), (0.455 * q, -0.10, 1.42)], [0.15, 0.105, 0.010], 0.6, (1, 0, 0))); L.append(lock([(0.27 * q, -0.13, 2.08), (0.440 * q, -0.20, 1.86), (0.455 * q, -0.215, 1.60)], [0.15, 0.115, 0.012], 0.6, (1, 0, 0)))      # the temples
                 pony = U(lock([(0, 0.42, 2.04), (0, 0.62, 2.06), (0.02, 0.80, 1.84), (0.0, 0.80, 1.50), (0.04, 0.70, 1.20)], [0.060, 0.115, 0.135, 0.110, 0.010], 0.78, (1, 0, 0)), lock([(0, 0.55, 2.04), (-0.08, 0.76, 1.84), (-0.08, 0.76, 1.50), (-0.10, 0.70, 1.30)], [0.08, 0.10, 0.08, 0.010], 0.75, (1, 0, 0)), k=0.03)
                 def pw(v):
                     t = np.clip((v[:, 1] - 0.45) / 0.30, 0, 1) * 0.8 + np.clip((1.92 - v[:, 2]) / 0.40, 0, 1.2) * (v[:, 1] > 0.55); t = np.clip(t, 0, 2); return {f"pony{i + 1}": np.clip(1 - np.abs(t - i), 0, 1) for i in range(3)}
@@ -121,7 +126,7 @@ class Player:
             H.add("hood", hood, (-.68, -.56, 1.10), (.68, .74, 2.40), "head", 0.0135, 2600, uvk=1.0)
             for q in (1, -1): H.add("hood", ell((0.300 * q, 0.02, 2.215), (0.105, 0.080, 0.115)), (.3 * q - .16, -.12, 2.05), (.3 * q + .16, .16, 2.38), "head", 0.010, 260)      # two small ears on the hood
             hair = I(hair, ell((0, -0.44, 1.70), (0.43, 0.40, 0.42)), k=0.02)
-        H.add("hair", lambda p: hair(p) + fine * np.sin(np.arctan2(p[:, 0], -(p[:, 1] - 0.05)) * 32 + p[:, 2] * 5), *box, "head", 0.0135, 3800 if st not in ("buzz", "crop") else 1700, uvk=1.1)
+        H.add("hair", lambda p: hair(p) + fine * 2.0 * np.prod(strands(p), 0), *box, "head", 0.0135, 3800 if st not in ("buzz", "crop") else 1700, uvk=1.1)
         if "band" in s:
             hb = I(shell(off(SKULL, 0.052), 0.020), lambda p: np.abs(p[:, 2] - (1.935 + 0.12 * p[:, 1])) - 0.034, k=0.012)
             H.add("band", hb, (-.56, -.54, 1.80), (.56, .56, 2.06), "head", 0.0095, 1000)
@@ -139,6 +144,7 @@ class Player:
         SK, HA, H2 = hexc(s["skin"]), hexc(s["hair"]), hexc(s["hair2"]); TEE = hexc(s["tee"])
         if name in ("face", "ear", "nose", "hand"):
             c[:] = SK
+            if name == "ear": k = 1 - ss(0.75, 1.0, np.sqrt(((y - 0.020) / 0.046) ** 2 + ((z - 1.668) / 0.062) ** 2)); c += (SK * np.array([.86, .62, .60]) - c) * (k * 0.75)[:, None]
             if name == "face":
                 k = np.exp(-(((np.abs(x) - 0.268) / 0.088) ** 2 + ((z - 1.565) / 0.045) ** 2)) * (y < 0); c += (SK * np.array([1.0, .66, .62]) - c) * (k * 0.75)[:, None]
                 k = ss(1.84, 1.98, z) * (y < 0) * (s["style"] not in ("buzz",)); c += (SK * np.array([.84, .70, .76]) - c) * (k * 0.6)[:, None]
@@ -155,16 +161,17 @@ class Player:
             hi = 1.965 + 0.030 * np.sin(np.arctan2(x, -y) * 12); k = np.exp(-((z - hi) / 0.055) ** 2) * ss(0.1, 0.6, np.hypot(x, y) / 0.6)
             c += (HA * 0.35 + H2 * 0.65 - c) * (k * (0.75 if s["style"] not in ("buzz", "crop") else 0.35))[:, None]
             if s["style"] == "messy": c += (H2 - c) * (ss(0.52, 0.72, np.sqrt(x ** 2 + (y - 0.03) ** 2 + (z - 1.78) ** 2)) * ss(1.9, 2.1, z) * 0.75)[:, None]
-            c += (HA * 0.6 - c) * (ss(0.6, 0.98, np.sin(np.arctan2(x, -(y - 0.05)) * 32 + z * 5)) * 0.28)[:, None]
+            st_, fa_ = strands(p); c += (HA * 0.62 - c) * (ss(0.72, 0.99, st_) * fa_ * (0.30 if s["style"] != "buzz" else 0.0))[:, None]
         elif name in ("band", "armband", "tie"): c[:] = hexc(s.get("band", "ff7430")); k = band(z if name == "band" else x, (1.935 + 0.12 * y) if name == "band" else 0.40, 0.007); c += (WHITE - c) * k[:, None]
         elif name in ("jacket", "sleeve"):
             c[:] = NAVY; gloss[:] = 0.10
             c += (NAVY2 - c) * (ss(0.62, 1.16, z) * 0.35)[:, None] if name == "jacket" else 0
             if name == "jacket":
-                yk = 1.075 + 0.05 * np.abs(x) / 0.3; k = ss(yk, yk + 0.006, z); c += (FLAME - c) * k[:, None]; k = band(z, yk - 0.012, 0.008); c += (WHITE - c) * k[:, None]
+                yk = 1.075 + 0.05 * np.abs(x) / 0.3 - 0.150 * ss(0.17, 0.27, np.abs(x));       # the yoke runs down to the arm pit: the ball of the shoulder does not show
+                k = ss(yk, yk + 0.006, z); c += (FLAME - c) * k[:, None]; k = band(z, yk - 0.012, 0.008); c += (WHITE - c) * k[:, None]
                 g = np.abs(x) - (0.050 + 0.105 * ss(0.82, 1.20, z) + 0.012 * np.cos(z * 9)); k = (1 - ss(0.016, 0.021, g)) * (y < -0.05) * (g > -0.03); c += (WHITE - c) * k[:, None]
-                a, a2 = flame(x, z - 0.865, 0.150); k = a * (y > 0.05); c += (FLAME - c) * k[:, None]; k = a2 * (y > 0.05); c += (SUNNY - c) * k[:, None]
-                a, a2 = flame(x - 0.175 * w, z - 0.985, 0.050); k = a * (y < -0.05); c += (FLAME - c) * k[:, None]; k = a2 * (y < -0.05); c += (SUNNY - c) * k[:, None]
+                a, a2 = flame(x, z - 0.865, 0.165); k = a * (y > 0.05); c += (FLAME - c) * k[:, None]; k = a2 * (y > 0.05); c += (NAVY * 0.55 - c) * k[:, None]
+                a, a2 = flame(x - 0.175 * w, z - 0.985, 0.050); k = a * (y < -0.05); c += (FLAME - c) * k[:, None]; k = a2 * (y < -0.05); c += (NAVY * 0.55 - c) * k[:, None]
             else:
                 ax = np.abs(x); c += (FLAME - c) * (1 - ss(0.335, 0.341, ax))[:, None]; c += (WHITE - c) * band(ax, 0.350, 0.009)[:, None]
                 k = (np.abs(y) < 0.030) * (n[:, 2] > 0) * (ax > 0.36); c = np.where(k[:, None], FLAME, c); k = band(np.abs(y), 0.036, 0.005) * (n[:, 2] > 0) * (ax > 0.36); c += (WHITE - c) * k[:, None]

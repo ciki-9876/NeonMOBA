@@ -125,6 +125,10 @@ func _show(k: String) -> void:
 			lg.shell.set_device("room")
 			Story.offer(s5, "sc_bear_breakfast")
 			lg._play_scene(Story.pending(s5)[0])
+		"scene_cafe", "scene_empty":
+			lg.shell.set_device("room")
+			Story.offer(s5, "sc_rin_cold" if k == "scene_cafe" else "sc_coach_intro")
+			lg._play_scene(Story.pending(s5).back())
 		"chat":
 			lg.shell._close()
 			Story.auto_resolve(s5)

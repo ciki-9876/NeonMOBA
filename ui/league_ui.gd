@@ -137,6 +137,7 @@ func build() -> void:
 	shell.build(hd.ui_root)
 	root = shell.root
 	shell.device_changed.connect(_on_device)
+	shell.cafe.lg = self
 	shell.close_app.connect(_close_app)
 	shell.win_front.connect(func(x: String) -> void:
 		pc_app = x
@@ -640,7 +641,7 @@ func _is_phone_tab(t: String) -> bool:
 ## the room's hotspots / a frame's close button
 func _on_device(dev: String) -> void:
 	if hd.app != null and hd.app.get("gmp") != null:
-		hd.app.gmp.home_btn(dev == "pc")
+		hd.app.gmp.home_btn(dev in ["pc", "room"])
 	if dev == "pc":
 		pc_app = shell.active_app
 		if pc_app != "":
@@ -651,6 +652,8 @@ func _on_device(dev: String) -> void:
 		shell.phone_show("lock" if not Story.pending(season).is_empty() else "home")
 	if dev != "pc" and view == "series":
 		view = "hub"
+	if dev == "room":
+		shell.cafe.lg = self
 	refresh()
 
 ## point the page builders at a frame
@@ -851,22 +854,26 @@ func _update_taskbar() -> void:
 	_last_pend = pend
 	if view == "series" or in_match:
 		return
+	for x in next_actions(false):
+		var b := _tray_btn(str(x[0]) + (" ▶" if x[2] and pend == 0 else ""), x[1], x[2])
+		Kit.tip(b, str(x[3]))
+		task.add_child(b)
+
+## what moves the story on now: [[text, what it does, the main one?, a word more]]. The taskbar and the card in the cafe show it
+func next_actions(in_room: bool) -> Array:
+	var pend: int = Story.pending(season).size()
 	if pend > 0:
-		task.add_child(_tray_btn("先回消息（%d）" % pend, _open_app.bind("chat"), true))
-	elif Season.career_over(season):
-		task.add_child(_tray_btn("生涯结算 ▶", _show_career_end, true))
-	elif str(season["phase"]) == "done":
-		task.add_child(_tray_btn("结束转会周，开赛 ▶" if season.has("window") else "进入休赛期 · 转会周 ▶", _next_season, true))
-	elif Calendar.day(season) == Calendar.MATCH_DAY and not Season.human_series(season).is_empty() and not Series.done(Season.human_series(season)):
-		task.add_child(_tray_btn("本场直接出结果", _quick_my_series, false))
-		task.add_child(_tray_btn("比赛日：进入系列赛 ▶", _open_series.bind(Season.human_series(season)), true))
-	else:
-		var d1 := _tray_btn("下一天", _next_day, false)
-		Kit.tip(d1, "只过一天")
-		task.add_child(d1)
-		var nx := _tray_btn("下一件事 ▶", _advance_cal, true)
-		Kit.tip(nx, "一直过到有事需要你处理：比赛日、新的一周、新消息")
-		task.add_child(nx)
+		return [["先回消息（%d）" % pend, _open_messages if not in_room else func() -> void:
+			shell.set_device("phone")
+			_open_messages(), true, "有人在等你回话"]]
+	if Season.career_over(season):
+		return [["生涯结算", _show_career_end, true, ""]]
+	if str(season["phase"]) == "done":
+		return [["结束转会周，开赛" if season.has("window") else "进入休赛期 · 转会周", _next_season, true, ""]]
+	var hs: Dictionary = Season.human_series(season)
+	if Calendar.day(season) == Calendar.MATCH_DAY and not hs.is_empty() and not Series.done(hs):
+		return [["直接出结果" if in_room else "本场直接出结果", _quick_my_series, false, "不看也不打，直接算出比分"], ["去比赛" if in_room else "比赛日：进入系列赛", _open_series.bind(hs), true, ""]]
+	return [["下一天", _next_day, false, "只过一天"], ["下一件事", _advance_cal, true, "一直过到有事需要你处理：比赛日、新的一周、新消息"]]
 
 func _tray_btn(text: String, cb: Callable, primary: bool) -> Button:
 	var b := Kit.button(text, "ButtonPrimary" if primary else "ButtonText", cb)
@@ -956,6 +963,9 @@ func _quick_my_series() -> void:
 func _process(_d: float) -> void:
 	if bc != null:
 		bc.tick(_d)
+	if shell != null and shell.cafe != null:
+		shell.cafe.watch(root.visible and shell.device != "pc", shell.playing())
+		shell.cafe.step(_d)
 	if pg != null and pg.fine_team != null:
 		pg.fine_team.step(_d)
 	if skip_btn == null:
@@ -975,24 +985,11 @@ func set_light(on: bool) -> void:
 	GameSettings.save_all()
 	hd._skin()
 
-## the room: club, week, money; and what to do next
+## the room: who is there today, what it says in its corners
 func _update_room() -> void:
-	var w: Dictionary = season["world"]
-	var me: Dictionary = World.team(w, str(season["human"]))
-	var sh: Dictionary = Finance.weekly_sheet(season)
-	var money: int = Finance.money(w)
-	var info := "[b][color=#ffd76a]%s[/color][/b]  %s\n资金 [color=%s]%s[/color]（每周 %s）" % [me.get("name", ""), _stage_label(),
-		"#6fe39a" if money >= 0 else "#ff6f7e", AK.money(money), ("+" if int(sh["net"]) > 0 else "") + AK.money(int(sh["net"]))]
-	var pend: int = Story.pending(season).size()
-	var hint := "点电脑处理俱乐部事务、打比赛；点手机看消息和笔记。"
-	if pend > 0:
-		hint = "手机上有 %d 条消息等你处理。" % pend
-	elif str(season["phase"]) == "done":
-		hint = "赛季结束了。打开电脑进入下一赛季。"
-	shell.set_room_info(info, hint, pend)
-	_clear(shell.room_goals)
-	pg.goal_bar(shell.room_goals)
-	shell.set_base_levels({"gym": Growth.level(w, "gym"), "lounge": Growth.level(w, "lounge"), "data": Growth.level(w, "data"), "studio": Growth.level(w, "studio")})
+	if shell.device != "pc":
+		shell.cafe.lg = self
+		shell.cafe.refresh()
 
 ## story scenes with a picture, and the weekend's cards and mini-game rounds (auto), start by themselves; the other
 ## phone chats wait in 消息

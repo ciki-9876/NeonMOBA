@@ -18,6 +18,10 @@ const DEF := {
 	"blade": {"scale": 0.66, "glow": 1.8, "eye_glow": 1.0, "springs": [["scarfa1", "scarfa4", 0.45, 0.28, 0.30], ["scarfb1", "scarfb4", 0.45, 0.28, 0.35], ["pony1", "pony3", 1.0, 0.3, 0.4]]},
 	"p_hero_pc": {"scale": 0.66, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_bear": {"scale": 0.70, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_fish": {"scale": 0.62, "glow": 1.4, "eye_glow": 1.0, "springs": []},
 	"p_rin": {"scale": 0.64, "glow": 1.2, "eye_glow": 1.0, "springs": [["pony1", "pony3", 1.0, 0.3, 0.5]]}, "p_rock": {"scale": 0.68, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_mute": {"scale": 0.62, "glow": 1.2, "eye_glow": 1.0, "springs": []},
+	# people of the cafe and players without a face of their own (tools/hero3d/folk.py): recolour() dresses them differently
+	"p_zhou": {"scale": 0.68, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_qin": {"scale": 0.65, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_oldman": {"scale": 0.63, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "p_coach": {"scale": 0.67, "glow": 1.2, "eye_glow": 1.0, "springs": []},
+	"f_hood": {"scale": 0.65, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "f_tie": {"scale": 0.67, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "f_girl": {"scale": 0.62, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "f_track": {"scale": 0.63, "glow": 1.2, "eye_glow": 1.0, "springs": []},
+	"tm_slick": {"scale": 0.66, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "tm_bangs": {"scale": 0.64, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "tm_crop": {"scale": 0.68, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "tf_bob": {"scale": 0.62, "glow": 1.2, "eye_glow": 1.0, "springs": []}, "tf_pony": {"scale": 0.64, "glow": 1.2, "eye_glow": 1.0, "springs": [["pony1", "pony3", 1.0, 0.3, 0.5]]},
 	"lumen": {"scale": 0.66, "glow": 1.7, "eye_glow": 1.0, "springs": [["cloak1", "cloak3", 0.9, 0.35, 0.5]]},
 	"frost": {"scale": 0.71, "glow": 1.4, "eye_glow": 1.5, "springs": [["cape1", "cape3", 1.1, 0.35, 0.55]]},
 	"ember": {"scale": 0.66, "glow": 1.6, "eye_glow": 1.0, "springs": [["flame1", "flame3", 3.2, 0.3, -0.8]]},
@@ -56,6 +60,47 @@ static func library() -> AnimationLibrary:
 		n.free()
 	return _lib
 
+## the moves of the cafe (tools/hero3d/cafe_moves.py), as "cafe/cf_walk" ...
+static var _cafe: AnimationLibrary
+static func cafe_library() -> AnimationLibrary:
+	if _cafe == null:
+		var n: Node = (load(DIR + "anims_cafe.glb") as PackedScene).instantiate()
+		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+		_cafe = ap.get_animation_library("").duplicate(true)
+		for a in _cafe.get_animation_list():
+			var an := _cafe.get_animation(a)
+			an.loop_mode = Animation.LOOP_NONE if str(a).ends_with("1") else Animation.LOOP_LINEAR
+			for t in range(an.get_track_count() - 1, -1, -1):
+				if an.track_get_type(t) == Animation.TYPE_SCALE_3D:
+					an.remove_track(t)
+		n.free()
+	return _cafe
+
+## what the folk models were painted with (tools/hero3d/folk.py): skin, hair, cloth
+const PAINT := {
+	"p_zhou": ["e3ac86", "b9b4c4", "7a5236"], "p_qin": ["f6d0b2", "2a1f2e", "a22a42"], "p_oldman": ["d8a985", "e4e2ea", "4f5f4c"], "p_coach": ["efc4a0", "3a3440", "3f4f78"],
+	"f_hood": ["f4cfae", "4a3a34", "6f9a5e"], "f_tie": ["ecc09a", "2c2834", "dfe6f2"], "f_girl": ["fadcc6", "7a4634", "e8a0a8"], "f_track": ["e2b088", "2c2628", "3a62b8"],
+	"tm_slick": ["f2caa8", "3a3446", "ffffff"], "tm_bangs": ["f2caa8", "6a4a3a", "ffffff"], "tm_crop": ["d8a67e", "33292a", "ffffff"], "tf_bob": ["f8dcc6", "4a3040", "ffffff"], "tf_pony": ["f4d0b2", "b07a42", "ffffff"],
+}
+## other skin, hair and cloth on a folk model; "" keeps what it has
+static func recolour(n: Node3D, id: String, skin: String, hair: String, cloth := "") -> void:
+	if not PAINT.has(id):
+		return
+	var to := [skin, hair, cloth]
+	var key := id + str(to)
+	if not _mats.has(key):
+		var m: ShaderMaterial = _mat(id, "body").duplicate()
+		for i in 3:
+			if to[i] != "":
+				var a := Color(PAINT[id][i]).srgb_to_linear()
+				var b := Color(to[i]).srgb_to_linear()
+				m.set_shader_parameter(["to_skin", "to_hair", "to_cloth"][i], Vector3(b.r / maxf(a.r, 0.01), b.g / maxf(a.g, 0.01), b.b / maxf(a.b, 0.01)))
+		m.set_shader_parameter("zones", 1.0)
+		_mats[key] = m
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if not str(mi.name).begins_with("eyes"):
+			(mi as MeshInstance3D).material_override = _mats[key]
+
 static func _mat(id: String, kind: String, front := false) -> ShaderMaterial:
 	var key := "%s %s %.2f %s" % [id, kind, line_px, front]
 	if not _mats.has(key):
@@ -84,6 +129,21 @@ static func _mat(id: String, kind: String, front := false) -> ShaderMaterial:
 			m.render_priority = FRONT
 		_mats[key] = m
 	return _mats[key]
+
+## a thing without bones made by the same tools (a cat)
+static func thing(id: String) -> ShaderMaterial:
+	if not _mats.has("thing " + id):
+		var m := ShaderMaterial.new()
+		m.shader = BODY
+		m.set_shader_parameter("tex", load(DIR + id + "_col.png"))
+		m.set_shader_parameter("mask", load(DIR + id + "_mask.png"))
+		var l := ShaderMaterial.new()
+		l.shader = LINE
+		l.set_shader_parameter("tex", load(DIR + id + "_col.png"))
+		l.set_shader_parameter("px", line_px)
+		m.next_pass = l
+		_mats["thing " + id] = m
+	return _mats["thing " + id]
 
 static func make(id: String, front := false) -> Node3D:
 	var n: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()

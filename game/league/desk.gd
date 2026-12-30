@@ -97,7 +97,8 @@ static func mood(season: Dictionary, pid: String) -> String:
 	var s: float = float(w["players"][pid].get("sat", 70.0))
 	return "good" if s >= 65.0 else ("mid" if s >= 40.0 else "bad")
 
-static func talk(season: Dictionary, pid: String, topic: String, text: String) -> String:
+## in_person = said in the cafe, face to face: it counts the same, only the phone keeps no record of it
+static func talk(season: Dictionary, pid: String, topic: String, text: String, in_person := false) -> String:
 	if talk_block(season, pid) != "":
 		return ""
 	_talk(season)["who"].append(pid)
@@ -107,8 +108,9 @@ static func talk(season: Dictionary, pid: String, topic: String, text: String) -
 	if DB.REPLY.has(pid) and m != "bad" and m != "away":
 		pool = DB.REPLY[pid][topic]
 	var ans: String = str(pool[r.randi() % pool.size()])
-	say(season, pid, "hero_pc", text)
-	say(season, pid, pid, ans)
+	if not in_person:
+		say(season, pid, "hero_pc", text)
+		say(season, pid, pid, ans)
 	var w: Dictionary = season["world"]
 	if is_mate(season, pid):
 		var p: Dictionary = w["players"][pid]

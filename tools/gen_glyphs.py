@@ -9,6 +9,7 @@ D = lambda x, y, r: '<circle cx="%s" cy="%s" r="%s" fill="#fff" stroke="none"/>'
 R = lambda x, y, w, h, r=2: '<rect x="%s" y="%s" width="%s" height="%s" rx="%s"/>' % (x, y, w, h, r)
 G = {
  "search": C(10.5, 10.5, 6.5) + P("M15.5 15.5 L21 21"),
+ "pc": R(3.5, 4.5, 17, 11.5, 2) + P("M12 16 V19.5") + P("M8 19.8 H16"),
  "power": P("M12 3 V11") + P("M6.6 6.6 A8 8 0 1 0 17.4 6.6"),
  "home": P("M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"),
  "tri": P("M16.5 4.5 L6 12 L16.5 19.5 Z"), "ring": C(12, 12, 7), "square": R(5.5, 5.5, 13, 13, 2),
