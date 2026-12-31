@@ -22,7 +22,9 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 const C = preload("res://game/consts.gd")
 const Tune = preload("res://game/tuning.gd")
 const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd"),
-	"throne": preload("res://game/objectives/throne.gd")}
+	"throne": preload("res://game/objectives/throne.gd"), "zone": preload("res://game/objectives/zone.gd"),
+	"rails": preload("res://game/objectives/rails.gd"), "charge": preload("res://game/objectives/charge.gd"),
+	"towers": preload("res://game/objectives/towers.gd"), "crates": preload("res://game/objectives/crates.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]
@@ -41,8 +43,6 @@ const START_GOLD := 3000.0
 const WIN_PAY := 2000.0
 const LOSS_PAY_BASE := 1500.0     # loss payout: 1500 / 2000 / 2500 / ... (+500 per consecutive loss)
 const LOSS_PAY_STEP := 500.0
-const QUARTER_PAY := 3500.0       # 乱战: both sides after every quarter; the side that trails gets QUARTER_HELP more
-const QUARTER_HELP := 300.0
 
 static func loss_pay(streak: int) -> float:
 	return LOSS_PAY_BASE + LOSS_PAY_STEP * float(maxi(streak, 1) - 1)
@@ -120,7 +120,7 @@ func buy_time() -> float:
 		return 0.6
 	if g.rewind != null and g.rewind.again:
 		return g.rewind.BUY_TIME
-	return FIRST_BUY_TIME if round_n == 1 else BUY_TIME
+	return FIRST_BUY_TIME if round_n == 1 else (BUY_TIME if obj == null else float(obj.buy_time))
 
 func spawn_pos(tm: int, i: int) -> Vector2:
 	if practice and tm == 1:           # the dummies stand in front of the player from the first second
@@ -204,6 +204,7 @@ func update(d: float) -> void:
 				g.round_live.emit(round_n)
 		"live":
 			if obj.scored:
+				_update_packs(d)
 				obj.update(d)
 				_check_quarter_end()
 			else:
@@ -270,17 +271,18 @@ func _check_quarter_end() -> void:
 	if practice:
 		return
 	if obj.decided() >= 0:
-		_end_quarter("加时决胜" if obj.overtime else "先到 %d 分" % obj.GOAL)
+		_end_quarter("加时决胜" if obj.overtime else obj.goal_words())
 	elif phase_t >= obj.live_max():
-		if obj.last_quarter() and int(score[0]) == int(score[1]):
+		var why: String = obj.settle() if obj.last_quarter() and not obj.overtime else ""
+		if obj.last_quarter() and obj.level():
 			if not obj.overtime:
 				obj.overtime = true
 				g.announce_brawl("overtime", -1, null)
 			elif phase_t >= obj.live_max() + obj.OT_MAX:
-				score[maxi(0, _stronger())] += 1
+				obj.settle_overtime()
 				_end_quarter("加时决胜")
 		else:
-			_end_quarter("时间到")
+			_end_quarter(why if why != "" else "时间到")
 
 func _end_quarter(reason: String) -> void:
 	var pts := [obj.quarter_points(0), obj.quarter_points(1)]
@@ -290,7 +292,7 @@ func _end_quarter(reason: String) -> void:
 	for h in g.heroes:
 		h.refund_tokens = 0
 		if not over:
-			h.gold += QUARTER_PAY + (QUARTER_HELP if obj.ahead() == 1 - h.team else 0.0)
+			h.gold += obj.pay + (obj.pay_help if obj.ahead() == 1 - h.team else 0.0)
 	g.round_ended.emit(round_n, w, reason)
 
 func _record(w: int, reason: String, more := {}) -> void:
@@ -403,7 +405,7 @@ func _update_orb(d: float) -> void:
 
 # ------------------------------------------------------------ 场地道具
 func has_packs() -> bool:
-	return obj.id == "core" and not practice
+	return (obj.id == "core" or obj.has_method("pack_spot")) and not practice
 
 func _update_packs(d: float) -> void:
 	if not has_packs():
@@ -433,8 +435,18 @@ func _update_packs(d: float) -> void:
 			_take_pack(who, p)
 	packs = keep
 
+## life and mana in turn, every third one is one of the three buffs
+func _pack_kind() -> String:
+	return PACK_BUFFS[g.rng.randi() % 3] if pack_n % 3 == 2 else ["heal", "mana"][(pack_n - pack_n / 3) % 2]
+
 ## the sector that has waited longest on the side whose turn it is; never in front of a spawn
 func _spawn_pack() -> void:
+	if obj.has_method("pack_spot"):
+		var spot: Dictionary = obj.pack_spot()
+		if not spot.is_empty():
+			packs.append({"pos": spot["pos"], "kind": _pack_kind(), "t": 0.0, "sec": spot["sec"]})
+			pack_n += 1
+		return
 	if pack_seen.is_empty():
 		for i in PACK_SECTORS:
 			pack_seen.append(-1)
@@ -462,8 +474,7 @@ func _spawn_pack() -> void:
 	if g.terrain != null:
 		pos = g.terrain.push_out(pos, 70.0)
 	pos *= g.turn(g.first_side)          # the match turned by 180° has to see the same thing
-	# life and mana in turn, every third one is one of the three buffs
-	var kind: String = PACK_BUFFS[g.rng.randi() % 3] if pack_n % 3 == 2 else ["heal", "mana"][(pack_n - pack_n / 3) % 2]
+	var kind: String = _pack_kind()
 	pack_seen[sec] = pack_n
 	pack_n += 1
 	packs.append({"pos": pos, "kind": kind, "t": 0.0, "sec": sec})

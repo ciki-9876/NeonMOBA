@@ -43,6 +43,9 @@ var under: Node2D
 var fx: Node2D
 var overlay: Node2D
 var cam: Camera2D
+const MODES := {"rails": preload("res://view/modes/rails_view.gd"), "charge": preload("res://view/modes/charge_view.gd"),
+	"towers": preload("res://view/modes/towers_view.gd"), "crates": preload("res://view/modes/crates_view.gd")}
+var mv = null                # view/modes/: the picture of a long map's rules; null = drawn here and in view3d.gd
 var popups := 0
 var snd_cd := {}
 var _heal_label: LabelSettings
@@ -643,7 +646,11 @@ func _draw_minimap() -> void:
 	var c := Vector2(92, 92)
 	var k := 86.0 / C.ARENA_R
 	var painted: bool = hd.skin != null and hd.skin.minimap(m, c, k)
-	if not painted:
+	var F: Vector2 = gm.terrain.field * k if gm.terrain != null else Vector2.ZERO           # a long map
+	if not painted and F != Vector2.ZERO:
+		m.draw_rect(Rect2(c - F, F * 2.0).grow(5.0), TokW.LINE)
+		m.draw_rect(Rect2(c - F, F * 2.0).grow(2.0), TokW.BG1)
+	elif not painted:
 		m.draw_circle(c + Vector2(0, 3), 92.0, TokW.LINE)
 		m.draw_circle(c, 91.0, TokW.LINE)
 		m.draw_circle(c, 88.0, Color(TokW.BG1, 0.96))
@@ -666,20 +673,33 @@ func _draw_minimap() -> void:
 				var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 				m.draw_arc(at, 9.0 + 3.0 * beat, 0, TAU, 20, Color(TokW.WARN, 1.0 - 0.5 * beat), 2.0)
 				m.draw_rect(Rect2(at - Vector2(4, 4), Vector2(8, 8)), TokW.WARN)
+		if gm.rounds.obj.id == "zone":
+			var oz = gm.rounds.obj
+			for z in oz.zones:
+				m.draw_arc(c + oz.zone_pos(z) * k, float(oz.zones[z][2]) * k, 0, TAU, 24, Tok.a(TokW.T1, 0.28), 1.5)
+			var zc: Color = TokW.WARN if oz.who in [-1, 2] else TokW.side(oz.who, _viewer())
+			m.draw_circle(c + oz.pos() * k, oz.radius() * k, Tok.a(zc, 0.65))
+			if oz.warned() and fmod(oz.moves_in(), 1.0) > 0.4:
+				m.draw_arc(c + oz.zone_pos(oz.next_id()) * k, oz.radius() * k + 1.0, 0, TAU, 24, TokW.WARN, 3.0)
 		if gm.rounds.obj.id == "core":
 			for tm in ([0, 1] if gm.rounds.obj.progress(0) >= gm.rounds.obj.progress(1) else [1, 0]):
 				var sh: float = gm.rounds.obj.progress(tm)
 				if sh > 0.01:
 					m.draw_circle(c, sqrt(sh) * gm.rounds.obj.radius() * k, Tok.a(TokW.side(tm, _viewer()), 0.85))
-		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
+		if mv == null:
+			m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
 			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(BRUSH_FILL, 0.5))
 		for pl in gm.terrain.circles:
 			m.draw_circle(c + pl[0] * k, maxf(2.0, float(pl[1]) * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
 		for rc in gm.terrain.rects:
-			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
+			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), BREAKS if gm.terrain.breaks.has(rc) else Color(0.78, 0.78, 0.74, 0.9) if painted else Color(0.7, 0.75, 1.0, 0.9))
+		for rc in gm.terrain.water:
+			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), WATER)
 	if gm.rounds != null:
+		if mv != null:
+			mv.mini(m, c, k)
 		for p in gm.rounds.packs:                # 场地道具
 			var pp: Vector2 = c + (p["pos"] as Vector2) * k
 			m.draw_circle(pp, 5.5, Tok.a(Tok.BG0, 0.9))
@@ -967,6 +987,10 @@ func _v_world_cleared() -> void:
 
 func _v_match_started() -> void:
 	popups = 0
+	mv = null
+	if gm.rounds != null and MODES.has(gm.rounds.obj.id):
+		mv = MODES[gm.rounds.obj.id].new()
+		mv.setup(self)
 	Engine.time_scale = 1.0
 	cam_mode = "director"
 	follow_i = 0
@@ -1042,14 +1066,24 @@ func frame(delta: float) -> void:
 
 # ============================================================ round mode drawing
 # brush is a dark, unlit green: it must never compete with healing (mint) or the side colours
+const BREAKS := Color("#ff9a3c")         # a wall an ultimate can smash
+const WATER := Color("#3f8fb0")
 const BRUSH_FILL := Color("#1F4A36")
 const BRUSH_EDGE := Color("#3F7F5C")
 
 func _draw_rounds_floor() -> void:
 	var o := floor_layer
-	o.draw_circle(Vector2.ZERO, C.ARENA_R, Color(TokW.BG0, 0.7))
-	o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, TokW.LINE, 6.0)
-	o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Color(TokW.LINE, 0.5), 2.0)
+	if gm.terrain != null and gm.terrain.field != Vector2.ZERO:
+		var box := Rect2(-gm.terrain.field, gm.terrain.field * 2.0)
+		o.draw_rect(box, Tok.a(TokW.BG0, 0.7))
+		o.draw_rect(box, TokW.LINE, false, 6.0)
+		for rc in gm.terrain.water:
+			o.draw_rect(rc, WATER.darkened(0.5))
+			o.draw_rect(rc, WATER, false, 3.0)
+	else:
+		o.draw_circle(Vector2.ZERO, C.ARENA_R, Tok.a(TokW.BG0, 0.7))
+		o.draw_arc(Vector2.ZERO, C.ARENA_R, 0, TAU, 160, TokW.LINE, 6.0)
+		o.draw_arc(Vector2.ZERO, C.ARENA_R + 14.0, 0, TAU, 160, Tok.a(TokW.LINE, 0.5), 2.0)
 	if gm.terrain != null:
 		# shadows of the obstacles on the floor (the solid blocks are drawn in the overlay)
 		for pl in gm.terrain.circles:
@@ -1087,7 +1121,7 @@ func _draw_terrain(o: Node2D, tick: float) -> void:
 	for rc in t.rects:
 		o.draw_rect(rc, TokW.BG1)
 		o.draw_rect((rc as Rect2).grow(-10.0), TokW.BG2)
-		o.draw_rect(rc, TokW.T3, false, 3.0)
+		o.draw_rect(rc, BREAKS if t.breaks.has(rc) else TokW.T3, false, 3.0)
 
 ## 推车: the track, the gates and the cart (classic view)
 func _draw_cart2(o: Node2D, ob) -> void:
@@ -1132,12 +1166,25 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		o.draw_circle(r.orb["pos"], r.ORB_R, Color(oc, 0.15))
 		o.draw_arc(r.orb["pos"], r.ORB_R, -PI / 2, -PI / 2 + TAU * ok, 40, oc, 4.0)
 		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), TokW.WARN)
+	if r.phase == "buy":
+		for tm in 2:
+			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, Color(TokW.side(tm, _viewer()), 0.8), 3.0)
+	if mv != null:
+		mv.flat(o, tick)
+		return
 	var p: Vector2 = r.obj.pos()
 	var rad: float = r.obj.radius()
 	if r.obj.id == "cart":
 		_draw_cart2(o, r.obj)
 	if r.obj.id == "throne":
 		_draw_throne2(o, r.obj, tick)
+	if r.obj.id == "zone":
+		for z in r.obj.zones:
+			o.draw_arc(r.obj.zone_pos(z), float(r.obj.zones[z][2]), 0, TAU, 64, Tok.a(TokW.T3, 0.5), 2.0)
+		if r.obj.who in [0, 1]:
+			o.draw_circle(p, rad, Tok.a(TokW.side(r.obj.who, _viewer()), 0.16))
+		if r.obj.warned():
+			o.draw_arc(r.obj.zone_pos(r.obj.next_id()), rad, -PI / 2, -PI / 2 + TAU * (1.0 - r.obj.moves_in() / r.obj.WARN), 64, TokW.WARN, 6.0)
 	if r.obj.is_open():
 		var pulse := 0.5 + 0.5 * sin(tick * 4.0)
 		o.draw_circle(p, rad, Color(TokW.T1, 0.06 + 0.04 * pulse))
@@ -1155,8 +1202,4 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		if cap > 0.0:
 			var col: Color = TokW.side(tm, _viewer())
 			o.draw_arc(p, rad + 10.0 + tm * 9.0, -PI / 2, -PI / 2 + TAU * cap, 96, col, 6.0)
-	if r.phase == "buy":
-		for tm in 2:
-			var c := Color(TokW.side(tm, _viewer()), 0.8)
-			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, c, 3.0)
 

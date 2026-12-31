@@ -272,17 +272,65 @@ func slot(h) -> Vector2:
 			return front + back * maxf(120.0, rng) + side * 90.0 * Tune.field * float(idx)
 	return front + back * 360.0 * Tune.field + side * 70.0 * Tune.field * float(idx)
 
+## 移动据点: who does what, simple on purpose (the mode is a prototype). [job, where, the centre of the circle for "hold"]:
+##   "hold"  in the circle: the tank, or whoever is closest while he is down or runs
+##   "front" outside it, on the side the opponents come from
+##   "side"  outside it, across from the front man; he leaves first for the next point
+var _side_of := ""          # the point the side was picked for
+var _side := 1.0
+var _holder := -1           # uid of the one in the circle; he keeps the job unless somebody is clearly closer
+func zone_post(h) -> Array:
+	var o = g.rounds.obj
+	var brief: Dictionary = g.objective(team)
+	var c: Vector2 = brief["pos"]
+	var r: float = o.radius()
+	var up: Array = _alive(team)
+	var holder = null
+	var best := 1e9
+	for a in up:
+		var cost: float = a.position.distance_to(c) - (100000.0 if a.role() == "tank" else 0.0) - (120.0 if a.uid == _holder else 0.0)
+		if a.ai != null and a.ai.retreating:
+			cost += 1000000.0
+		if cost < best:
+			best = cost
+			holder = a
+	_holder = holder.uid if holder != null else -1
+	var key := "%d %s" % [g.rounds.round_n, o.zone_id()]
+	if key != _side_of:                # which way round changes from point to point
+		_side_of = key
+		_side = -1.0 if rnd.randf() < 0.5 else 1.0
+	if h == holder:
+		if up.size() > 1:
+			c = o.pos()             # the side man is already on his way to the next one: he takes the last points here
+		return ["hold", _off_walls(c + (g.home_pos(team) - c).normalized() * r * 0.3), c]
+	# the carry in front, the support at the side; with two of a kind the order in the team decides
+	var rest: Array = up.filter(func(a): return a != holder)
+	rest.sort_custom(func(a, b): return a.uid < b.uid if (a.role() == "support") == (b.role() == "support") else b.role() == "support")
+	var dir: Vector2 = (g.home_pos(1 - team) - c).normalized()
+	if rest[0] == h:
+		return ["front", _off_walls(c + dir.rotated(_side * 0.7) * (r + 150.0))]
+	if o.moves_in() >= 0.0 and o.moves_in() < 8.0:
+		c = o.zone_pos(o.next_id())
+		return ["side", _off_walls(c + (g.home_pos(team) - c).normalized() * r * 0.5)]
+	return ["side", _off_walls(c + dir.rotated(-_side * 1.75) * (r + 110.0))]
+
+## worked out as if for the left side, so both sides step out of a wall the same way (zone.gd brief)
+func _off_walls(p: Vector2) -> Vector2:
+	var k: float = g.turn(team)
+	return g.terrain.bound(g.terrain.push_out(p * k, 40.0), 40.0) * k
+
 func _core_slot(h, core: Vector2) -> Vector2:
 	var back := -enemy_dir
 	var side := back.orthogonal()
 	var idx: int = int(h.uid % 3) - 1
 	var r: float = g.rounds.obj.radius() * 0.55
+	var p: Vector2 = core + back * r + side * r * 0.5 * float(idx)
 	match h.role():
 		"tank":
-			return core + enemy_dir * r * 0.5
+			p = core + enemy_dir * r * 0.5
 		"carry":
-			return core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
-	return core + back * r + side * r * 0.5 * float(idx)
+			p = core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
+	return g.terrain.push_out(p, 30.0) if g.terrain != null else p
 
 ## where a team mate who follows the captain's order `id` stands (gather / back / core / protect).
 ## No random numbers here: _stage() draws one, so the core order uses the map's default staging point.

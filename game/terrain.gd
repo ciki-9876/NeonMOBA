@@ -12,6 +12,10 @@ var covers: Array = []          # [Vector2, ...]
 var stages: Array = []
 var mains := 1                # how many of them, from the first, are the front ways in (game/maps.gd)
 var arena_r := 1250.0
+var field := Vector2.ZERO        # half size of a rectangular arena; ZERO = the circle of arena_r
+var water: Array = []            # [Rect2, ...] stops whoever walks, not shots and not the view
+var breaks: Array = []           # [Rect2, ...] the walls (also in rects) that an ultimate can smash: smash()
+var broken := 0                  # how many are gone (the picture looks at it)
 var astar: AStarGrid2D
 var _half := 0
 var symmetric := true         # the map looks the same turned by 180° (every map should: both teams then get the same game)
@@ -20,6 +24,11 @@ func setup(def: Dictionary, arena_radius: float) -> void:
 	arena_r = arena_radius
 	circles = def.get("pillars", []).duplicate(true)
 	rects = def.get("walls", []).duplicate()
+	breaks = def.get("breaks", []).duplicate()
+	rects.append_array(breaks)
+	water = def.get("water", []).duplicate()
+	field = def.get("field", Vector2.ZERO)
+	broken = 0
 	brush = def.get("brush", []).duplicate(true)
 	stages = def.get("stages", []).duplicate()
 	mains = int(def.get("mains", 1))
@@ -48,9 +57,41 @@ func blocked(p: Vector2, r := 0.0) -> bool:
 			return true
 	return false
 
+## ... or anything a hero cannot stand on (walls and water)
+func no_ground(p: Vector2, r := 0.0) -> bool:
+	for rc in water:
+		if (rc as Rect2).grow(r).has_point(p):
+			return true
+	return blocked(p, r)
+
+## p back inside the arena
+func bound(p: Vector2, r: float) -> Vector2:
+	if field != Vector2.ZERO:
+		return p.clamp(-field + Vector2(r, r), field - Vector2(r, r))
+	if p.length() > arena_r - r:
+		p = p.normalized() * (arena_r - r)
+	return p
+
+## the breakable walls a circle touches are gone; returns them
+func smash(p: Vector2, r: float) -> Array:
+	var out := []
+	for rc in breaks:
+		var q: Rect2 = rc
+		if p.distance_to(p.clamp(q.position, q.end)) < r:
+			out.append(q)
+	if out.is_empty():
+		return out
+	for q in out:
+		breaks.erase(q)
+		rects.erase(q)
+	broken += out.size()
+	_make_covers()
+	_build_grid()
+	return out
+
 ## move a circle (p, r) out of every obstacle it overlaps (slides along walls)
 func push_out(p: Vector2, r: float) -> Vector2:
-	for _i in 3:
+	for _i in 3 if water.is_empty() else 5:
 		var moved := false
 		for c in circles:
 			var dv: Vector2 = p - c[0]
@@ -59,7 +100,7 @@ func push_out(p: Vector2, r: float) -> Vector2:
 			if dl < need:
 				p = c[0] + (dv / dl if dl > 0.001 else Vector2.RIGHT) * (need + 0.5)
 				moved = true
-		for rc in rects:
+		for rc in (rects if water.is_empty() else rects + water):
 			var g: Rect2 = (rc as Rect2).grow(r)
 			if g.has_point(p):
 				var dl := p.x - g.position.x
@@ -121,18 +162,26 @@ func seg_blocked(a: Vector2, b: Vector2, pad := 0.0) -> bool:
 			return true
 	return false
 
+## ... for somebody of radius pad who walks: water counts too
+func walk_blocked(a: Vector2, b: Vector2, pad := 0.0) -> bool:
+	for rc in water:
+		if _seg_rect(a, b, (rc as Rect2).grow(pad)):
+			return true
+	return seg_blocked(a, b, pad)
+
 func has_los(a: Vector2, b: Vector2) -> bool:
 	return not seg_blocked(a, b, 0.0)
 
-## furthest point along a->b a circle of radius r can travel before touching an obstacle (dashes)
-func sweep(a: Vector2, b: Vector2, r: float) -> Vector2:
-	if not seg_blocked(a, b, r):
+## furthest point along a->b a circle of radius r can travel before touching an obstacle (shots; walk = a dash, stops at water)
+func sweep(a: Vector2, b: Vector2, r: float, walk := false) -> Vector2:
+	var stop: Callable = walk_blocked if walk and not water.is_empty() else seg_blocked
+	if not stop.call(a, b, r):
 		return b
 	var lo := 0.0
 	var hi := 1.0
 	for _i in 12:
 		var mid := (lo + hi) * 0.5
-		if seg_blocked(a, a.lerp(b, mid), r):
+		if stop.call(a, a.lerp(b, mid), r):
 			hi = mid
 		else:
 			lo = mid
@@ -148,7 +197,7 @@ func brush_at(p: Vector2) -> int:
 
 # ------------------------------------------------------------ pathfinding (AStarGrid2D on a 40px grid)
 func _build_grid() -> void:
-	_half = int(ceil(arena_r / CELL)) + 1
+	_half = int(ceil((arena_r if field == Vector2.ZERO else maxf(field.x, field.y)) / CELL)) + 1
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(-_half, -_half, _half * 2 + 1, _half * 2 + 1)
 	astar.cell_size = Vector2(CELL, CELL)
@@ -160,7 +209,8 @@ func _build_grid() -> void:
 	for y in range(-_half, _half + 1):
 		for x in range(-_half, _half + 1):
 			var p := Vector2(x, y) * CELL
-			if p.length() > arena_r - AGENT_R or blocked(p, AGENT_R - 0.05):      # a hair less: a cell right on the edge of a wall counts the same on both sides
+			var out: bool = p.length() > arena_r - AGENT_R if field == Vector2.ZERO else (absf(p.x) > field.x - AGENT_R or absf(p.y) > field.y - AGENT_R)
+			if out or no_ground(p, AGENT_R - 0.05):      # a hair less: a cell right on the edge of a wall counts the same on both sides
 				astar.set_point_solid(Vector2i(x, y), true)
 	symmetric = true
 	for y in range(-_half, _half + 1):
@@ -201,7 +251,7 @@ func path(a: Vector2, b: Vector2, r: float, flip := false) -> PackedVector2Array
 		for q in path(-a, -b, r):
 			out.append(-q)
 		return out
-	if not seg_blocked(a, b, r):
+	if not walk_blocked(a, b, r):
 		out.append(b)
 		return out
 	var pts := astar.get_point_path(_free_cell(a), _free_cell(b))
@@ -213,7 +263,7 @@ func path(a: Vector2, b: Vector2, r: float, flip := false) -> PackedVector2Array
 	var i := 0
 	while i < pts.size():
 		var j := pts.size() - 1
-		while j > i and seg_blocked(cur, pts[j], r):
+		while j > i and walk_blocked(cur, pts[j], r):
 			j -= 1
 		out.append(pts[j])
 		cur = pts[j]
@@ -242,7 +292,7 @@ func best_cover(p: Vector2, threats: Array, max_d: float, prefer: Vector2) -> Ve
 	var bs := -1e9
 	for cp in covers:
 		var d: float = p.distance_to(cp)
-		if d > max_d or blocked(cp, 18.0):
+		if d > max_d or no_ground(cp, 18.0):
 			continue
 		var hidden := 0
 		for tp in threats:
