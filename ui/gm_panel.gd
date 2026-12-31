@@ -301,6 +301,7 @@ func _reset_stage() -> void:
 	lg.in_match = false
 	lg._step_timer.stop()
 	lg.tut.running = false
+	lg.tut.stop_opening()
 	lg.tut.queue = []
 	lg.tut._match_id = ""
 	lg.tut._bar.visible = false
@@ -375,7 +376,9 @@ func _mark(id: String, m: String) -> void:
 
 ## one jump target (Checks.LIST "go")
 func _go(what: String) -> void:
-	if what.begins_with("tut_"):
+	if what.begins_with("op_"):
+		_opening(int(what.substr(3)))
+	elif what.begins_with("tut_"):
 		_tutorial(int(what.substr(4)))
 	elif what.begins_with("career_"):
 		_career(what.substr(7))
@@ -831,7 +834,11 @@ func _freeze() -> void:
 
 # ============================================================ 剧情
 func _tab_story() -> void:
-	var f := _section("新手流程", "从选中的一幕开始往下走，每场对战都能跳过。")
+	var f := _section("开篇", "从选中的一段开始往下演。对战先用黑屏字幕顶替。")
+	var Op = load("res://ui/story/opening.gd")
+	for i in Op.LIST.size():
+		_add(f, "%d %s" % [i + 1, Op.LIST[i][1]], _opening.bind(i))
+	f = _section("旧版新手流程", "开篇接上真对战以前，教学提示、选拔赛和禁选还在这里。每场对战都能跳过。")
 	for i in ACTS.size():
 		_add(f, str(ACTS[i][0]), _tutorial.bind(i))
 	_add(f, "第二世的「前世 · 回顾」", _tutorial.bind(-1))
@@ -866,6 +873,17 @@ func _scene_groups() -> Array:
 	out.append(["周末事件", WeekendDB.EVENTS.keys()])
 	return out
 
+func _opening(i: int) -> void:
+	_reset_stage()
+	_enter_sandbox()
+	Meta.save_archive(Meta.empty())
+	var lg = app.lg
+	lg.season = {}
+	lg._enter()
+	lg._begin_pick()
+	lg.tut.begin(Meta.load_archive(), Callable(lg, "_after_intro"), i)
+	close()
+
 func _tutorial(i: int) -> void:
 	_reset_stage()
 	_enter_sandbox()
@@ -878,7 +896,10 @@ func _tutorial(i: int) -> void:
 	lg.season = {}
 	lg._enter()
 	lg._begin_pick()
+	var was: bool = lg.tut.plain
+	lg.tut.plain = true
 	lg.tut.begin(Meta.load_archive(), Callable(lg, "_after_intro"))
+	lg.tut.plain = was
 	if i >= 0:
 		lg.shell._on_close = Callable()
 		lg.shell._close()

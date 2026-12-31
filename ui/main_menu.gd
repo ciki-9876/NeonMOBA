@@ -29,6 +29,7 @@ var _have_save := false
 var _bad_save := false
 var _any_slot := false
 var _arch := {}
+var tag: Label
 
 const MENU_W := 344.0
 
@@ -96,7 +97,7 @@ func _build_left() -> void:
 	col.add_child(title)
 	var sub := Kit.label("霓 虹 漂 移", "LabelTitle")
 	col.add_child(sub)
-	var tag := Kit.label("带着前世的记忆，重新打一遍电竞生涯。", "LabelT2")
+	tag = Kit.label("", "LabelT2")
 	col.add_child(tag)
 	col.add_child(Kit.spacer(18))
 	list = VBoxContainer.new()
@@ -160,6 +161,9 @@ func refresh() -> void:
 		{"id": "settings", "text": "设置", "enabled": true, "note": ""},
 		{"id": "quit", "text": "退出游戏", "enabled": true, "note": ""},
 	]
+	if not memory_open:                                   # nobody has lived a life yet: nothing here may tell what comes after it
+		items = items.filter(func(x) -> bool: return x["id"] != "memory")
+	tag.text = "带着前世的记忆，重新打一遍电竞生涯。" if memory_open else "从网吧到世界赛。"
 	_build_list()
 	_build_career()
 	sel = 0 if _have_save else 1
@@ -249,7 +253,7 @@ func _build_career() -> void:
 		career_box.add_child(Page.text("这份存档来自不兼容的版本。开始新游戏后，旧存档会在你选定第四名队员时被覆盖。", "LabelT2"))
 	else:
 		career_box.add_child(Kit.label("还没有存档", "LabelH"))
-		career_box.add_child(Page.text("点「开始新游戏」，回到星火网咖，重新打一遍。", "LabelT2"))
+		career_box.add_child(Page.text("点「开始新游戏」，回到星火网咖，重新打一遍。" if not Meta.is_new(_arch) else "点「开始新游戏」，从星火网咖打起。", "LabelT2"))
 	if int(_arch["lives"]) > 0:
 		career_box.add_child(Kit.label("前世记忆 %d 点 · 已走过 %d 世 · 结局 %d / %d" % [int(_arch["memory"]), int(_arch["lives"]), int(Meta.records(_arch)["endings_seen"]), Meta.ENDING_ORDER.size()], "LabelHint"))
 

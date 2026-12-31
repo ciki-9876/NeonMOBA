@@ -190,6 +190,8 @@ static func describe(season: Dictionary, it: Dictionary) -> Dictionary:
 	for c in sc.get("choices", []):
 		labels.append(Rules.fill(season, str(c["label"]), ctx))
 		avail.append(Rules.all(season, c.get("if", []), ctx))
+	if sc.has("title1") and Rules.all(season, [["flag", "first_life"]], ctx):      # nobody has come back from anywhere yet
+		sc = sc.merged({"title": sc["title1"]}, true)
 	return {"scene": true, "id": id, "title": str(sc.get("title", "")), "show": str(sc.get("show", "cg")), "bg": str(sc.get("bg", "")),
 		"cast": sc.get("cast", []), "beats": beats(season, sc.get("beats", []), id, ctx), "choices": labels, "avail": avail, "kind": "major",
 		"text": str(sc.get("title", "")), "auto": bool(sc.get("auto", WK.EVENTS.has(id))),

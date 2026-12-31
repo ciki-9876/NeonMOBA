@@ -280,14 +280,19 @@ func refresh_pick() -> void:
 	title.text = "新生涯 · 星火网咖"
 	Dress.page = "pick"
 	Dress.ground(shell.pc["win"], "pick")
-	status.text = "队里还缺一个人。前世记得的几个名字，现在还没人注意到他们。"
+	status.text = "队里还缺一个人。前世记得的几个名字，现在还没人注意到他们。" if not first_life() else "城市赛要报四个人，队里还缺一个。周叔打听来几个名字，都还没人要。"
 	pg.pick_page(body, pick_world, meta_nodes.has("eye"))
 	actions.add_child(_btn("返回主菜单", _to_menu, 150))
+
+## nothing of an earlier life yet: whatever speaks of one stays out of sight
+func first_life() -> bool:
+	return not TutorialUIT.plain and int(Meta.load_archive().get("lives", 0)) == 0
 
 func _choose_pick(pid: String) -> void:
 	var arch := Meta.load_archive()
 	season = Season.create(pick_seed, {"pick": pid, "prologue": true, "meta": meta_nodes,
-		"flags": TutorialT.flags(TutorialT.record(arch), TutorialT.was_seen(arch)),
+		"flags": TutorialT.flags(TutorialT.record(arch), TutorialT.was_seen(arch)) + (["first_life"] if first_life() else []),
+		"name": str(TutorialT.block(arch).get("name", "")),
 		"career_id": "%d-%d" % [pick_seed, int(Time.get_unix_time_from_system())]})
 	pick_world = {}
 	view = "hub"

@@ -15,7 +15,9 @@ extends RefCounted
 ## 没玩过新手剧情时按原本历史：x2 win、x5 lose、ban_falcon false、replied false、chen false、vow city。
 ## 说话人 id 用 cast_db 里的 id；hero_pc 显示为玩家的 ID。前世里唐骁还不叫 Prince，显示真名。
 
-const PAST := {"x2": "win", "x5": "lose", "ban_falcon": false, "replied": false, "chen": false, "vow": "city"}
+##   开篇（game/story/plays）另外记：told 告诉过陈一帆青训的事（yes / no / dodge）；asked 赛后问了他什么（press / forgive / silent）；
+##   reply 在论坛回了什么（shield / clean / none）；saw 看见了「星语的盾是好的」；joke 听到去打职业的玩笑时怎么答；gu 怎么回顾文博
+const PAST := {"x2": "win", "x5": "lose", "ban_falcon": false, "replied": false, "chen": false, "vow": "city", "told": "no", "asked": "silent", "reply": "none", "saw": false, "joke": "ask", "gu": "dare"}
 
 ## 新人物（第 2 步加进 cast_db 的 STAFF）与前世里的显示名
 const NAMES := {
