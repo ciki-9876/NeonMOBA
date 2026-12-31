@@ -34,6 +34,7 @@ var me: Person
 var grid := AStarGrid2D.new()
 var walls := []
 var seats := {}
+var stands := {}                      # places of a scene of the story, besides those of the plan
 var lv := {}
 var day := 0.0
 var day_to := 0.0
@@ -61,7 +62,8 @@ var hot := ""                         # the person or thing in reach
 var strolls := 6.0
 var passer := 4.0
 
-func _init() -> void:
+## chunks: another place than the cafe (ui/story/set3.gd); rig: what the player looks like
+func _init(chunks := [], rig := "p_hero_pc") -> void:
 	own_world_3d = true
 	size = Vector2i(1280, 720)
 	msaa_3d = Viewport.MSAA_4X
@@ -73,7 +75,8 @@ func _init() -> void:
 	positional_shadow_atlas_size = 0
 	w3 = Node3D.new()
 	add_child(w3)
-	room = C3.new()
+	var cafe: bool = chunks.is_empty()
+	room = C3.new() if cafe else C3.new(chunks)
 	w3.add_child(room)
 	env = St.env(w3, Color("0a0914"), Color("c9c4ea"), 0.46, {"ssao": false, "glow": 0.30, "curve": 1.0, "sat": 1.06, "con": 1.05})
 	env.glow_hdr_threshold = 1.0
@@ -88,11 +91,12 @@ func _init() -> void:
 	var rim := St.sun(w3, Vector3(-22, 196, 0), Color("a9b6ff"), 0.16, false)
 	rim.light_cull_mask = 1
 	cam = St.cam(w3, SCR[0], SCR[1], SCR[2])
-	_ceiling()
 	lv = {"gym": 0, "lounge": 0, "data": 0, "studio": 0}
-	seats = L.seats(lv)
-	hire_me()
-	for i in 2:
+	if cafe:
+		_ceiling()
+		seats = L.seats(lv)
+	hire_me(rig)
+	for i in 2 if cafe else 0:
 		var p: String = C3.DIR + "probe_%s.png" % ["n", "d"][i]
 		if ResourceLoader.exists(p):
 			probe[i] = (load(p) as Texture2D).get_image()
@@ -194,7 +198,7 @@ func _person(x: Dictionary) -> void:
 func spot(x: Dictionary) -> Array:            # [x, z, turn, seat height, out x, out z]
 	if x.has("seat") and seats.has(x["seat"]):
 		return seats[x["seat"]]
-	var s: Array = L.STANDS.get(str(x.get("stand", "hall")), L.STANDS["hall"])
+	var s: Array = stands.get(str(x.get("stand", "hall")), L.STANDS.get(str(x.get("stand", "hall")), L.STANDS["hall"]))
 	return [s[0], s[1], s[2], 0.0, s[0], s[1]]
 
 func _settle(p: Person, x: Dictionary) -> void:
@@ -265,7 +269,7 @@ func _cat(x: Dictionary) -> void:
 
 ## what he holds: a phone, a cup, a cloth
 func _prop(p: Person, anim: String) -> void:
-	var want: String = {"cf_phone": "phone", "cf_sphone": "phone", "cf_drink": "cup", "cf_eat": "noodles", "cf_wipe": "cloth"}.get(anim, "")
+	var want: String = {"cf_phone": "phone", "cf_sphone": "phone", "cf_steps": "phone", "cf_film": "phone", "cf_seatfilm": "phone", "cf_mic": "mic", "cf_give1": "cup", "band": "band", "cf_drink": "cup", "cf_eat": "noodles", "cf_wipe": "cloth"}.get(anim, "")
 	if p.hold != null:
 		if str(p.hold.get_meta("kind")) == want:
 			return
@@ -289,6 +293,10 @@ func _prop(p: Person, anim: String) -> void:
 		"noodles":
 			K.part(n, K.lathe([Vector2(0, 0.15), Vector2(0.098, 0.15), Vector2(0.066, 0.0), Vector2(0, 0)], 16), K.mat(Color("d8362c"), {"line": 0.6}), Vector3(0, -0.02, 0))
 			K.part(n, K.lathe([Vector2(0, 0.152), Vector2(0.088, 0.152)], 16), K.mat(Color("f0c060"), {"line": 0.0}), Vector3(0, -0.018, 0))
+		"band":
+			K.part(n, K.lathe([Vector2(0.046, 0.0), Vector2(0.058, 0.0), Vector2(0.058, 0.07), Vector2(0.046, 0.07)], 16), K.mat(Color("d8402c"), {"line": 0.6}), Vector3(0, 0.02, 0.02), Vector3(0, 0, 80))
+		"mic":
+			K.part(n, K.lathe([Vector2(0, 0.24), Vector2(0.036, 0.22), Vector2(0.040, 0.18), Vector2(0.020, 0.14), Vector2(0.016, -0.04), Vector2(0, -0.05)], 12), dark, Vector3(0, 0, 0))
 		"cloth":
 			K.part(n, K.rbox(Vector3(0.24, 0.03, 0.17), 0.014), K.mat(Color("e8e2d0"), {"line": 0.6}), Vector3(0, 0.0, 0.02))
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
@@ -423,7 +431,7 @@ func light(p: Vector2) -> Color:
 
 # ============================================================ the player
 func sit_down(now := false) -> void:
-	var s: Array = L.SEATS["me"]
+	var s: Array = seats.get("me", L.SEATS["me"])
 	me.put(Vector2(s[0], s[1]), s[2], ground(Vector2(s[0], s[1])), s[3])
 	me.play("cf_type", 0.0 if now else 0.2)
 	me.lit = light(Vector2(s[0], s[1]))

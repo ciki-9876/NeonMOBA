@@ -47,6 +47,9 @@ func start() -> void:
 	_chatter(4)
 	redraw()
 
+func _me() -> String:
+	return str(s["world"]["players"]["hero_pc"]["name"])
+
 func _chatter(n: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(s["seed"]), said.size(), i, _key])
@@ -56,7 +59,7 @@ func _chatter(n: int) -> void:
 func _answer(k: int) -> void:
 	var a: Array = qs[i]["a"][k]
 	said.append({"who": "弹幕提问", "t": str(qs[i]["q"]), "mine": false, "hot": true})
-	said.append({"who": "Ash", "t": str(a[0]), "mine": true})
+	said.append({"who": _me(), "t": str(a[0]), "mine": true})
 	score += int(a[1])
 	_chatter(2)
 	i += 1
@@ -72,7 +75,7 @@ func _wk_answer(it: Dictionary, k: int) -> void:
 	var d: Dictionary = Story.describe(s, it)
 	if k >= 0:
 		said.append({"who": "弹幕提问", "t": str(d["beats"][1]["t"]), "mine": false, "hot": true})
-		said.append({"who": "Ash", "t": str(d["choices"][k]), "mine": true})
+		said.append({"who": _me(), "t": str(d["choices"][k]), "mine": true})
 	else:
 		said = []
 	Story.resolve(s, int(it["uid"]), k)

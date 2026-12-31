@@ -39,10 +39,12 @@ def visor(col, core):
             stroke(c, 0.24, col); body(); stroke(c, 0.09, core)
     return f
 
-def anime(iris, iris2, lash, white="fbf7ff", old=False):
+def anime(iris, iris2, lash, white="fbf7ff", old=False, sad=False):
+    # sad: people of the story get a downcast look in the cell of the dizzy spiral
     """big stylised eye: thick upper lash with a flick, two-tone iris, two lights"""
     I1, I2, L, W = rgb(iris), rgb(iris2), rgb(lash), rgb(white)
     def f(c, k):
+        if k == "dizzy" and sad: k = "sad"
         if k in ("closed", "happy", "hurt", "dizzy"):
             if k == "closed": c.move_to(-0.62, 0.20); c.curve_to(-0.30, 0.46, 0.34, 0.46, 0.72, 0.12)
             if k == "happy": c.move_to(-0.62, 0.34); c.curve_to(-0.34, -0.36, 0.34, -0.40, 0.68, 0.30)
@@ -52,18 +54,18 @@ def anime(iris, iris2, lash, white="fbf7ff", old=False):
                     a = i / 59 * 4.4 * math.pi; r = 0.05 + 0.58 * i / 59
                     (c.move_to if i == 0 else c.line_to)(r * math.cos(a), r * math.sin(a))
             stroke(c, 0.17, L); return
-        top = {"open": -0.66, "half": -0.10, "angry": -0.52, "wide": -0.82}[k] * (0.74 if old else 1.0)
-        inner = {"angry": 0.34}.get(k, 0.0)
+        top = {"open": -0.66, "half": -0.10, "angry": -0.52, "wide": -0.82, "sad": -0.44}[k] * (0.74 if old else 1.0)
+        inner = {"angry": 0.34, "sad": -0.12}.get(k, 0.0); low = 0.40 if k == "sad" else 0.0; dy = 0.14 if k == "sad" else 0.0      # low: the outer corner hangs
         def shape():
             c.move_to(-0.60, 0.10 + inner * 0.2)
-            c.curve_to(-0.52, top + inner * 1.5, 0.28, top - 0.12, 0.68, top * 0.32 - 0.04)
-            c.curve_to(0.70, 0.40, 0.36, 0.76, 0.02, 0.76); c.curve_to(-0.34, 0.76, -0.60, 0.50, -0.60, 0.10 + inner * 0.2); c.close_path()
+            c.curve_to(-0.52, top + inner * 1.5, 0.28, top - 0.12 + low * 0.5, 0.68, top * 0.32 - 0.04 + low)
+            c.curve_to(0.70, 0.40 + low * 0.4, 0.36, 0.76, 0.02, 0.76); c.curve_to(-0.34, 0.76, -0.60, 0.50, -0.60, 0.10 + inner * 0.2); c.close_path()
         c.save(); shape(); c.clip(); c.set_source_rgb(*W); c.paint()
         g = cairo.LinearGradient(0, -0.7, 0, 0.0); g.add_color_stop_rgba(0, 0.42, 0.30, 0.55, 0.75); g.add_color_stop_rgba(1, 0.42, 0.30, 0.55, 0.0); c.set_source(g); c.paint()
-        c.save(); c.translate(0.03, 0.08); c.scale(0.40, 0.60); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+        c.save(); c.translate(0.03, 0.08 + dy); c.scale(0.40, 0.60); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
         g = cairo.LinearGradient(0, -0.5, 0, 0.68); g.add_color_stop_rgb(0, *[x * 0.45 for x in I1]); g.add_color_stop_rgb(0.45, *I1); g.add_color_stop_rgb(1, *I2); c.set_source(g); c.fill_preserve(); stroke(c, 0.07, [x * 0.30 for x in I1])
-        c.save(); c.translate(0.03, 0.06); c.scale(0.16, 0.28); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgb(*[x * 0.22 for x in I1]); c.fill()
-        c.save(); c.translate(-0.14, -0.20); c.scale(0.15, 0.20); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgb(1, 1, 1); c.fill()
+        c.save(); c.translate(0.03, 0.06 + dy); c.scale(0.16, 0.28); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgb(*[x * 0.22 for x in I1]); c.fill()
+        c.save(); c.translate(-0.14, -0.20 + dy * 2.2); c.scale(0.15, 0.20); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgb(1, 1, 1); c.fill()
         c.save(); c.translate(0.20, 0.42); c.scale(0.08, 0.10); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source_rgba(1, 1, 1, 0.85); c.fill()
         c.restore()
         if old:                                                      # an old man: a plain lid, crow's feet
@@ -72,8 +74,8 @@ def anime(iris, iris2, lash, white="fbf7ff", old=False):
             c.move_to(-0.30, 0.86); c.curve_to(-0.10, 0.95, 0.24, 0.94, 0.42, 0.82); stroke(c, 0.045, (0.66, 0.38, 0.30))
             return
         # upper lash: thick in the middle, a flick at the outer corner
-        c.move_to(-0.68, 0.16 + inner * 0.2); c.curve_to(-0.56, top - 0.10 + inner * 1.5, 0.28, top - 0.26, 0.92, top * 0.32 - 0.24)
-        c.curve_to(0.84, top * 0.32 + 0.02, 0.74, top * 0.32 + 0.06, 0.66, top * 0.32 + 0.04); c.curve_to(0.28, top + 0.06, -0.44, top + 0.12 + inner * 1.5, -0.56, 0.16 + inner * 0.2); c.close_path()
+        c.move_to(-0.68, 0.16 + inner * 0.2); c.curve_to(-0.56, top - 0.10 + inner * 1.5, 0.28, top - 0.26 + low * 0.5, 0.92, top * 0.32 - 0.24 + low * 1.25)
+        c.curve_to(0.84, top * 0.32 + 0.02 + low * 1.1, 0.74, top * 0.32 + 0.06 + low, 0.66, top * 0.32 + 0.04 + low); c.curve_to(0.28, top + 0.06 + low * 0.5, -0.44, top + 0.12 + inner * 1.5, -0.56, 0.16 + inner * 0.2); c.close_path()
         c.set_source_rgb(*L); c.fill_preserve(); stroke(c, 0.05, L)
         c.move_to(0.30, 0.70); c.curve_to(0.10, 0.80, -0.14, 0.80, -0.30, 0.70); stroke(c, 0.05, [min(1, x + 0.25) for x in L])
     return f
@@ -97,5 +99,13 @@ if __name__ == "__main__":
     cells(anime("b8246a", "ffa0b8", "33183e"), "banner")
     cells(anime("e0213f", "ff8a5c", "1d1430"), "blade")
     cells(anime("e08a1e", "ffd869", "5a3320"), "lumen")
+    import sys
+    from unittest import mock
+    for m_ in ("bpy", "bmesh", "mathutils"):                              # only the tables are needed here, not Blender
+        try: __import__(m_)
+        except ImportError: sys.modules[m_] = mock.MagicMock()
     import players
     for k, q in players.SPEC.items(): cells(anime(*q["eyes"]), "p_" + k)
+    import folk
+    for k, q in folk.SPEC.items():
+        if not os.path.exists(f"{OUT}/{k}_eyes.png"): cells(anime(*q["eyes"], old=q.get("old", False), sad=k in ("p_chen", "p_guwb", "p_prince", "p_tang", "p_me0", "p_bear0", "p_fish0")), k)

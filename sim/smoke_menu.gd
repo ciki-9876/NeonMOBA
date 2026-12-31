@@ -54,16 +54,16 @@ func _process(_d: float) -> bool:
 	match f:
 		5:
 			check("menu shows at start", main.gm.state == C.S.MENU and mm.visible)
-			check("list: continue new load free codex memory settings quit", ids(mm) == ["continue", "new", "load", "free", "codex", "memory", "settings", "quit"], str(ids(mm)))
+			check("list of a first game: nothing about a memory yet", ids(mm) == ["continue", "new", "load", "free", "codex", "settings", "quit"], str(ids(mm)))
 			check("no save: 读取存档 off", not enabled(mm, "load"))
 			check("no save: continue off, new on", not enabled(mm, "continue") and enabled(mm, "new"))
-			check("fresh archive: 记忆空间 locked", not enabled(mm, "memory"))
+			check("fresh archive: no 记忆空间", not ids(mm).has("memory") and not str(mm.tag.text).contains("前世"))
 			check("selection starts on 开始新游戏", mm.sel == 1)
 			mm.handle_key(KEY_DOWN)
 			check("down skips the disabled 读取存档 to 自由对战", mm.sel == 3, str(mm.sel))
 			mm.handle_key(KEY_UP)
 			mm.handle_key(KEY_UP)
-			check("up skips the disabled 继续游戏 (wraps to 退出游戏)", mm.sel == 7, str(mm.sel))
+			check("up skips the disabled 继续游戏 (wraps to 退出游戏)", mm.sel == 6, str(mm.sel))
 			check("continue with no save does nothing", not lg.open_continue())
 		6:
 			# the real keyboard path: 5 = 图鉴
@@ -142,7 +142,7 @@ func _process(_d: float) -> bool:
 			arch["endings_seen"] = ["pro_champ"]
 			Meta.save_archive(arch)
 			m._show_menu()
-			check("after a life: 记忆空间 unlocked", enabled(mm, "memory"))
+			check("after a life: 记忆空间 unlocked", enabled(mm, "memory") and ids(mm) == ["continue", "new", "load", "free", "codex", "memory", "settings", "quit"])
 			mm._activate(5)
 			check("记忆空间 opens the unlock page", lg.view == "meta" and lg.meta_from_menu and not lg.meta_new, lg.view)
 		26:
