@@ -127,6 +127,7 @@ func _clear_world() -> void:
 		m.free()
 	mobs = []
 	fallen = []
+	_big_told = -99.0
 	_order_a = []
 	_order_b = []
 	for c in layer_trails.get_children():
@@ -1087,6 +1088,7 @@ func announce_charge(what: String, tm: int, h, p: Vector2, n: int) -> void:
 			if not mine:
 				toast("有人在拔我方大炮的电池！", TokW.LOSE, 2.5)
 
+var _big_told := -99.0
 ## 双路推塔 (game/objectives/towers.gd). what = "tower" | "base" (has fallen, tm = who did it) | "big" (tm sends one) | "shot"
 func announce_towers(what: String, tm: int, p: Vector2, l: int) -> void:
 	var mine: bool = tm == viewer_team()
@@ -1099,9 +1101,10 @@ func announce_towers(what: String, tm: int, p: Vector2, l: int) -> void:
 		"big":
 			var w: String = rounds.obj.lane_word(tm, l)
 			if mine:
-				toast("%s的小兵推到了塔下，这一波多一个大兵" % w, TokW.WARN, 2.5)
-			else:
-				toast("对手%s多了一个大兵" % w, TokW.T2, 2.5)
+				_popup(p, "%s多一个大兵" % w, "gold", true)
+				if hd != null and t - _big_told > 45.0:         # the first time in a while in words
+					_big_told = t
+					toast("%s的小兵推到了塔下，这一波多一个大兵" % w, TokW.WARN, 2.5)
 		"tower", "base":
 			sfx("boom", 0.7, 1.0)
 			add_shake(14.0, null)

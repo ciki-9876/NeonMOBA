@@ -35,6 +35,14 @@ func build() -> void:
 	balls = []
 	ways_done = {}
 	gone = {}
+	if not fine:                                # the painted ground of the new look has the lanes already
+		var bed := K.mat(Color("4a4390"), {"rim": 0.0, "line": 0.0})
+		for l in 2:
+			var w: Array = o.ways[0][l]
+			for i in range(1, w.size()):
+				var seg := K.part(vw.arena, K.rbox(Vector3(w[i].distance_to(w[i - 1]) * U + 0.3, 0.012, 1.9), 0.004), bed, vw.p3((w[i] + w[i - 1]) * 0.5, 0.007))
+				seg.rotation.y = -(w[i] - w[i - 1]).angle()
+				seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for b in o.towers[0] + o.towers[1] + o.bases:
 		var c: Color = vw.side_col(b.team)
 		var tw: bool = b.kind == "tower"
