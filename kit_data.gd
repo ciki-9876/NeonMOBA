@@ -138,7 +138,7 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 				return [t]
 			return []
 		"enemies":
-			return g.foes_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
+			return g.blast(h.team, _center(e, ctx), val(e.get("r", 200.0)), str(ctx.get("s", "")))
 		"allies":
 			return g.allies_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
 		"all_allies":
@@ -292,6 +292,8 @@ func tick_world(d: float) -> void:
 			for k in n:
 				var p: Vector2 = p0 + dir * step * float(k + 1) / float(n)
 				if g.blocked_at(p):
+					if str(sh["ctx"].get("s", "")) == "r":
+						g.smash(p, 30.0)
 					done = true
 					break
 				for u in g.foes_in(h.team, p, float(sh["w"]) / 2.0):

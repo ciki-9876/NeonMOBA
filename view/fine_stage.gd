@@ -7,6 +7,8 @@ const St := preload("res://toy/stage.gd")
 const DIR := "res://art/hero3d/"
 const PROP := preload("res://toy/rig.gdshader")
 const U := 0.01
+const Maps := preload("res://game/maps.gd")
+const WALL_TOP := 0.80
 
 var vw
 var arena: Node3D
@@ -21,6 +23,8 @@ var gem: Node3D
 var rings: Array = []
 var lift := 0.0
 var motes: GPUParticles3D
+var water_m: Array = []
+var break_n: Array = []          # [[Rect2, node], ...] the walls an ultimate can smash
 
 static func has(map_id: String) -> bool:
 	return ResourceLoader.exists(DIR + "floor_%s.webp" % map_id)
@@ -55,12 +59,24 @@ func build(view) -> void:
 	floor_m.shader = preload("res://toy/fine/floor.gdshader")
 	floor_m.set_shader_parameter("tex", load(DIR + "floor_%s.webp" % gm.map_id))
 	floor_m.set_shader_parameter("neon", load(DIR + "neon_%s.png" % gm.map_id))
+	var F: Vector2 = gm.terrain.field * U           # a long map: a rectangle (tools/hero3d/floor_long.py)
 	floor_m.set_shader_parameter("ext", 13.0 * R / 12.5)
+	if F != Vector2.ZERO:
+		var pic: Vector2 = F + Vector2.ONE * F.x / float(Maps.MAPS[gm.map_id]["field"].x * U)      # field + 1 m before sizing
+		floor_m.set_shader_parameter("ext", pic.x)
+		floor_m.set_shader_parameter("ratio", pic.y / pic.x)
 	floor_m.set_shader_parameter("ally", vw.side_col(0))
 	floor_m.set_shader_parameter("foe", vw.side_col(1))
-	var fl := K.part(arena, K.disc(R + 0.45, 96), floor_m)
+	var ground: Mesh = K.disc(R + 0.45, 96)
+	if F != Vector2.ZERO:
+		ground = PlaneMesh.new()
+		ground.size = (F + Vector2(0.45, 0.45)) * 2.0
+	var fl := K.part(arena, ground, floor_m)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rim(R)
+	if F != Vector2.ZERO:
+		_rim_box(F)
+	else:
+		_rim(R)
 	_crowd(R)
 	var t = gm.terrain
 	var pm := _prop_mat("pillar")
@@ -69,14 +85,23 @@ func build(view) -> void:
 		_prop("pillar", vw.p3(pl[0]), 0.4 * i, Vector3.ONE * (float(pl[1]) * U / 0.62), pm)
 		vw.arena_lights.append(St.omni(vw.w3, vw.p3(pl[0], 1.7), Color("ffe6b0"), 0.30, 2.4))
 	var wm := _prop_mat("wall")
+	var weak := _prop_mat("wall")            # the ones that break: warm brick, cracks that glow
+	weak.set_shader_parameter("bright", 0.74)
+	weak.set_shader_parameter("shade", Color(0.80, 0.42, 0.26))
+	break_n = []
 	for rc in t.rects:
 		var along: bool = rc.size.x >= rc.size.y
 		var ln: float = (rc.size.x if along else rc.size.y) * U
-		_prop("wall", vw.p3(rc.get_center()), 0.0 if along else PI / 2, Vector3(ln / 6.0, 1, (rc.size.y if along else rc.size.x) * U / 0.6), wm)
+		var can: bool = t.breaks.has(rc)
+		var wn := _prop("wall", vw.p3(rc.get_center()), 0.0 if along else PI / 2, Vector3(ln / 6.0, 1, (rc.size.y if along else rc.size.x) * U / 0.6), weak if can else wm)
+		if can:
+			break_n.append([rc, wn, _cracks(rc), _rubble(rc)])
+	_pools(t.water)
 	_bushes(t.brush)
 	match str(gm.rounds.obj.id):
 		"cart": vw._cart()
 		"throne": vw._throne()
+		"zone": vw._zone()
 		_: _core()
 	_motes(R)
 	for tm in 2:
@@ -106,6 +131,94 @@ func _rim(R: float) -> void:
 	mi.multimesh = stud
 	mi.material_override = K.mat(Color("b39a4e"), {"rim": 0.2, "gloss": 0.5, "line": 0.0})
 	arena.add_child(mi)
+
+## ... of a long map: the same three materials as straight pieces
+func _rim_box(F: Vector2) -> void:
+	var stone := K.mat(Color("77787e"), {"rim": 0.15, "line": 0.0, "shade": Color(0.50, 0.51, 0.58)})
+	var dark := K.mat(Color("2a2b30"), {"rim": 0.1, "line": 0.0})
+	for sg in [-1.0, 1.0]:
+		K.part(arena, K.rbox(Vector3(F.x * 2 + 2.1, 0.30, 0.66), 0.05), stone, Vector3(0, 0.02, sg * (F.y + 0.73)))
+		K.part(arena, K.rbox(Vector3(0.66, 0.30, F.y * 2 + 2.1), 0.05), stone, Vector3(sg * (F.x + 0.73), 0.02, 0))
+		K.part(arena, K.rbox(Vector3(F.x * 2 + 2.0, 2.4, 0.5), 0.05), dark, Vector3(0, -1.3, sg * (F.y + 0.72)))
+		K.part(arena, K.rbox(Vector3(0.5, 2.4, F.y * 2 + 2.0), 0.05), dark, Vector3(sg * (F.x + 0.72), -1.3, 0))
+	for tm in 2:
+		var sx: float = -1.0 if tm == 0 else 1.0
+		var g := K.glow(vw.side_col(tm), 1.45)
+		var bits := [K.part(arena, K.rbox(Vector3(0.09, 0.05, F.y * 2 + 1.5), 0.02), g, Vector3(sx * (F.x + 0.75), 0.185, 0))]
+		for sg in [-1.0, 1.0]:
+			bits.append(K.part(arena, K.rbox(Vector3(F.x + 0.35, 0.05, 0.09), 0.02), g, Vector3(sx * (F.x + 1.1) * 0.5, 0.185, sg * (F.y + 0.75))))
+		for b in bits:
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## glowing cracks on top and on the near face of a wall that breaks
+func _cracks(rc: Rect2) -> Node3D:
+	var n := K.pivot(arena, vw.p3(rc.get_center()))
+	var m := K.glow(Color("ff8a2c"), 1.5)
+	var along: bool = rc.size.x >= rc.size.y
+	var ln: float = (rc.size.x if along else rc.size.y) * U
+	var rg := RandomNumberGenerator.new()
+	rg.seed = int(rc.position.x * 7.0 + rc.position.y)
+	var a := Vector2(-ln * 0.42, 0.0)
+	var i := 0
+	var bits := []
+	while a.x < ln * 0.40:
+		var b := Vector2(a.x + rg.randf_range(0.16, 0.30), (0.24 if i % 2 == 0 else -0.24) * rg.randf_range(0.5, 1.0))
+		var c: Vector2 = (a + b) * 0.5
+		var tf := Transform3D(Basis(Vector3.UP, -(b - a).angle()).scaled_local(Vector3(a.distance_to(b) + 0.04, 1, 1)), Vector3(c.x, 0.0, c.y))
+		bits.append(tf if along else Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO) * tf)
+		a = b
+		i += 1
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = K.rbox(Vector3(1.0, 0.03, 0.08), 0.010)
+	mm.instance_count = bits.size()
+	for q in bits.size():
+		mm.set_instance_transform(q, bits[q])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	n.position.y = WALL_TOP
+	return n
+
+## what is left of it: flat stones nobody trips over
+func _rubble(rc: Rect2) -> Node3D:
+	var n := K.pivot(arena, vw.p3(rc.get_center()))
+	var m := K.mat(Color("8a6f60"), {"rim": 0.1, "line": 0.0, "shade": Color(0.50, 0.46, 0.50)})
+	var rg := RandomNumberGenerator.new()
+	rg.seed = int(rc.position.x * 3.0 - rc.position.y)
+	var h: Vector2 = rc.size * U * 0.5
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = K.rbox(Vector3(0.2, 0.07, 0.15), 0.02)
+	mm.instance_count = int(h.x * h.y * 4.0 * 9.0)
+	for i in mm.instance_count:
+		var b := Basis.from_euler(Vector3(rg.randf_range(-0.14, 0.14), rg.randf() * PI, rg.randf_range(-0.14, 0.14))).scaled(Vector3.ONE * rg.randf_range(0.5, 1.3))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(rg.randf_range(-h.x, h.x), 0.03, rg.randf_range(-h.y, h.y))))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	n.add_child(mi)
+	n.visible = false
+	return n
+
+func _pools(list: Array) -> void:
+	water_m = []
+	var stone := K.mat(Color("6d6e75"), {"rim": 0.15, "line": 0.0, "shade": Color(0.50, 0.51, 0.58)})
+	for rc in list:
+		var n := K.pivot(arena, vw.p3(rc.get_center()))
+		var h: Vector2 = rc.size * U * 0.5
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://toy/fine/water.gdshader")
+		m.set_shader_parameter("half_size", h - Vector2(0.12, 0.12))
+		water_m.append(m)
+		var pm := PlaneMesh.new()
+		pm.size = (h - Vector2(0.10, 0.10)) * 2.0
+		K.part(n, pm, m, Vector3(0, 0.03, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for sg in [-1.0, 1.0]:
+			K.part(n, K.rbox(Vector3(h.x * 2, 0.16, 0.16), 0.04), stone, Vector3(0, 0.05, sg * (h.y - 0.08)))
+			K.part(n, K.rbox(Vector3(0.16, 0.16, h.y * 2), 0.04), stone, Vector3(sg * (h.x - 0.08), 0.05, 0))
 
 func _crowd(R: float) -> void:
 	vw._stands(R)
@@ -310,6 +423,13 @@ func step(d: float) -> void:
 	tt += d
 	hype = maxf(0.0, hype - d * 0.35)
 	floor_m.set_shader_parameter("t", tt)
+	for m in water_m:
+		m.set_shader_parameter("t", tt)
+	for e in break_n:                    # smashed (or whole again: a new map)
+		var there: bool = gm.terrain.breaks.has(e[0])
+		(e[1] as Node3D).visible = there
+		(e[2] as Node3D).visible = there
+		(e[3] as Node3D).visible = not there
 	var who := PackedVector3Array()
 	for h in gm.heroes:
 		who.append(Vector3(h.position.x * U, h.position.y * U, 0.0 if h.dead else 1.0))

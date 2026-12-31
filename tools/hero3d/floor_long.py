@@ -1,0 +1,70 @@
+"""Paints the ground of a long map (a rectangle, game/maps.gd "field"): the same quiet grey as floor.py, the circles of the points, a
+breath of colour on each side, soil under the brush, soft shadows under the walls.   python3 tools/hero3d/floor_long.py zone_yard
+The picture covers field + PAD metres on every side (view/fine_stage.gd reads it that way)."""
+import os, re, sys, math
+import numpy as np, cv2
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "../..")
+PAD = 1.0; PX = 96
+def hx(s): return np.array([int(s[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
+def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+num = r"(-?[\d.]+)"
+def main(mid):
+    s = open(os.path.join(ROOT, "game/maps.gd")).read(); s = s[s.index(f'"{mid}": {{'):]; s = s[:s.index("\n\t},")]
+    def body(k):
+        i = s.index(f'"{k}": ') + len(k) + 4; o = s[i]; c = {"[": "]", "{": "}"}[o]; d = 0
+        for j in range(i, len(s)):
+            d += (s[j] == o) - (s[j] == c)
+            if d == 0: return s[i:j]
+    rects = lambda k: [tuple(float(v) / 100 for v in x) for x in re.findall(rf"Rect2\({num}, {num}, {num}, {num}\)", body(k))]
+    discs = lambda k: [tuple(float(v) / 100 for v in x) for x in re.findall(rf"Vector2\({num}, {num}\), {num}", body(k))]
+    FX, FY = (float(v) / 100 for v in re.search(rf'"field": Vector2\({num}, {num}\)', s).groups()); HOME = float(re.search(rf'"home": {num}', s).group(1)) / 100
+    W, WET, B, Z, P = rects("walls"), rects("water"), discs("brush"), discs("zones"), discs("pillars")
+    w, h = int((FX + PAD) * 2 * PX), int((FY + PAD) * 2 * PX)
+    X, Y = np.meshgrid((np.arange(w) + .5) / PX - FX - PAD, (np.arange(h) + .5) / PX - FY - PAD); X, Y = X.astype(np.float32), Y.astype(np.float32)
+    def noise(cell, seed, oct=3):
+        r = np.random.default_rng(seed); out = np.zeros((h, w), np.float32); amp, tot = 1.0, 0
+        for _ in range(oct):
+            g = r.random((int(h / PX / cell) + 3, int(w / PX / cell) + 3)).astype(np.float32); out += amp * cv2.resize(g, (w, h), interpolation=cv2.INTER_CUBIC); tot += amp; amp *= .5; cell /= 2.1
+        return out / tot
+    n1, n2, n3 = noise(5, 1), noise(.65, 2), noise(.10, 3, 2)
+    def ring(x, y, r, lw): return 1 - ss(lw / 2, lw / 2 + 1.5 / PX, np.abs(np.hypot(X - x, Y - y) - r))
+    def rect_d(q):
+        x, y, a, b = q; qx, qy = np.abs(X - x - a / 2) - a / 2, np.abs(Y - y - b / 2) - b / 2
+        return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)
+    # slabs
+    S = 2.5; cx, cy = np.floor(X / S), np.floor(Y / S); fx, fy = np.abs(X / S - cx - .5) * S, np.abs(Y / S - cy - .5) * S
+    hh = np.sin(cx * 127.1 + cy * 311.7 + 1.0) * 43758.5453; hh -= np.floor(hh)
+    col = hx("5b5c61")[None, None] * (1 + (hh - .5) * .055)[..., None]
+    col *= (1 - .30 * (1 - ss(.010, .030, S / 2 - np.maximum(fx, fy))))[..., None]
+    side = ss(4.0, 14.0, np.abs(X))[..., None] * .18; col = col * (1 - side) + np.where((X < 0)[..., None], hx("4f7fa8"), hx("a8596a")) * side
+    for x, y, r in Z:                                        # the five points: a plain lighter disc
+        m = (1 - ss(r - .02, r, np.hypot(X - x, Y - y)))[..., None]; col = col * (1 - m) + hx("6b6c72") * m
+    col *= (1 + (n1 - .5) * .07 + (n3 - .5) * .025)[..., None]
+    line = np.zeros((h, w), np.float32)
+    for x, y, r in Z:
+        line = np.maximum(line, ring(x, y, r, .07))
+        a = np.degrees(np.arctan2(Y - y, X - x)) % 90; line = np.maximum(line, ring(x, y, r - .22, .16) * (np.abs(a - 45) < 9))
+    line = np.maximum(line, (1 - ss(.03, .045, np.abs(rect_d((-FX + .45, -FY + .45, 2 * FX - .9, 2 * FY - .9))))) * .8)
+    line = np.maximum(line, (1 - ss(.025, .04, np.abs(X))) * (np.abs(Y) > Z[0][2] + .3) * .7)
+    b = line * .5 * (1 - .5 * ss(.52, .75, n2)); col = col * (1 - .5 * b[..., None]) + hx("d8d4c8") * .5 * b[..., None]
+    # shadows, soil, the bed of the water
+    d = np.full((h, w), 9., np.float32)
+    for q in W: d = np.minimum(d, rect_d(q))
+    for x, y, r in P: d = np.minimum(d, np.hypot(X - x, Y - y) - r)
+    db = np.full((h, w), 9., np.float32)
+    for x, y, r in B: db = np.minimum(db, np.hypot(X - x, Y - y) - r)
+    dw = np.full((h, w), 9., np.float32)
+    for q in WET: dw = np.minimum(dw, rect_d(q))
+    soil = (1 - ss(-.10, .16, db + (n2 - .5) * .5))[..., None]; col = col * (1 - soil) + hx("39463c") * (.85 + .3 * n2)[..., None] * soil
+    wet = (1 - ss(-.02, .02, dw))[..., None]; col = col * (1 - wet) + hx("16384a") * wet
+    occ = 1 - .50 * np.exp(-np.maximum(d, 0) / .20) - .16 * np.exp(-np.maximum(d, 0) / .75)
+    occ *= 1 - .30 * np.exp(-np.maximum(db, 0) / .28); occ *= 1 - .18 * (1 - ss(0, 1.6, np.minimum(FX - np.abs(X), FY - np.abs(Y))))
+    occ = np.clip(occ, 0, 1)[..., None]; col = col * (hx("1c1d22") * (1 - occ) + occ)
+    ne = np.zeros((h, w), np.float32)
+    for sg in (-1, 1): ne = np.maximum(ne, ring(sg * HOME, 0, 1.76, .05))
+    ne *= ss(.03, .1, d)
+    a = os.path.join(ROOT, "art/hero3d"); rgb = (np.clip(col, 0, 1)[..., ::-1] * 255 + .5).astype(np.uint8)
+    cv2.imwrite(os.path.join(a, f"floor_{mid}.webp"), rgb, [cv2.IMWRITE_WEBP_QUALITY, 92])
+    cv2.imwrite(os.path.join(a, f"neon_{mid}.png"), cv2.resize((ne * 255).astype(np.uint8), (w // 2, h // 2), interpolation=cv2.INTER_AREA))
+    cv2.imwrite("/tmp/floor_long.jpg", cv2.resize(rgb, (1650, int(1650 * h / w)), interpolation=cv2.INTER_AREA)); print(mid, w, h, len(W), len(WET), len(B), len(Z))
+main(sys.argv[1])

@@ -230,6 +230,8 @@ func update(d: float) -> void:
 	if g.rounds != null and g.rounds.obj.scored and target != null and not (_mark.get("id", "") == "focus" and target == _mark["unit"]) \
 			and target.position.distance_to(g.home_pos(1 - h.team)) < 420.0 * Tune.field and float(target.hp) > float(target.max_hp) * 0.25:
 		target = null            # 乱战: nobody is chased onto his fountain, the gold is in the middle
+	if _hold_zone(foes, foe_heroes, brain):
+		return
 	if not (_mark.get("id", "") == "focus" and target == _mark["unit"]) and _objective_leash(brain):
 		return
 	if target == null:
@@ -259,6 +261,16 @@ func meta(s: String) -> Dictionary:
 				keep.append(r)
 		m2["roles"] = keep
 	return m2
+
+## 移动据点 (zone.gd): a point a second for whoever has more heroes in the circle, so the fight belongs into it. The same
+## behaviour as the captain's order "占据点", unless the team waits for the others or runs
+func _hold_zone(foes: Array, foe_heroes: Array, brain) -> bool:
+	if g.rounds == null or g.rounds.obj.id != "zone" or g.rounds.phase != "live" or brain == null or brain.intent in ["regroup", "retreat"] or _mark.get("id", "") == "focus":
+		return false
+	var o: Dictionary = g.objective(h.team)
+	var r: float = g.rounds.obj.radius()
+	_hold_area(o["pos"], brain.slot(h), r - 20.0, r + CORE_ZONE, foes, foe_heroes, brain)
+	return true
 
 ## awareness (objective play, round mode): once the core is open, don't chase far away from it;
 ## walk back in when outside it. Returns true when it issued the order.
@@ -1334,6 +1346,6 @@ func _kite(u, d: float) -> void:
 		mv += dirn * 0.6
 	h.ctl_move = mv.limit_length(1.0)
 	# don't strafe into a wall
-	if g.terrain != null and g.terrain.blocked(h.position + h.ctl_move * 40.0, h.radius):
+	if g.terrain != null and g.terrain.no_ground(h.position + h.ctl_move * 40.0, h.radius):
 		_strafe = -_strafe
 		h.ctl_move = (dirn.orthogonal() * _strafe).limit_length(1.0)

@@ -807,7 +807,7 @@ func _update_board() -> void:
 			qs.append("%d : %d" % [int(e["points"][0]), int(e["points"][1])])
 		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 小节 · 总分 %d : %d%s[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1],
 			(" · 前面几节 " + "，".join(PackedStringArray(qs))) if not qs.is_empty() else ""]
-		txt += "[center][font_size=12][color=#c3bbe8]%s。每节结束双方各 +%d 金，落后的一方多 %d。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.QUARTER_PAY), int(gm.rounds.QUARTER_HELP)]
+		txt += "[center][font_size=12][color=#c3bbe8]%s。每节结束双方各 +%d 金%s。[/color][/font_size][/center]\n" % [gm.rounds.obj.rule_line(), int(gm.rounds.obj.pay), "，落后的一方多 %d" % int(gm.rounds.obj.pay_help) if gm.rounds.obj.pay_help > 0.0 else ""]
 	elif gm.rounds != null:
 		txt = "[center][b][color=#ffd76a]计分板[/color][/b]   [color=#c3bbe8]第 %d 回合 · 回合比分 %d : %d · 先赢 %d 回合获胜 · 买活次数 %d / %d[/color][/center]\n" % [gm.rounds.round_n, gm.rounds.score[0], gm.rounds.score[1], gm.rounds.to_win, int(gm.rounds.revives_left[0]), int(gm.rounds.revives_left[1])]
 		# the round rules live here instead of two long toasts over the battlefield (A6)
@@ -904,8 +904,8 @@ func _draw_top() -> void:
 	o.draw_style_box(_dsb(Tok.LINE, 18), Rect2(W / 2 - 104, 2, 208, 58))
 	o.draw_style_box(_dsb(Tok.BG1, 17), Rect2(W / 2 - 102, 2, 204, 53))
 	var clock: String = _fmt(maxf(0.0, r.time_left()))
-	o.draw_string(f, Vector2(W / 2 - 100, 34), str(int(r.score[0])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(0, gm.viewer_team()))
-	o.draw_string(f, Vector2(W / 2 + 48, 34), str(int(r.score[1])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32, Tok.side(1, gm.viewer_team()))
+	o.draw_string(f, Vector2(W / 2 - 100, 34), str(int(r.score[0])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32 if int(r.score[0]) < 100 else 23, Tok.side(0, gm.viewer_team()))
+	o.draw_string(f, Vector2(W / 2 + 48, 34), str(int(r.score[1])), HORIZONTAL_ALIGNMENT_CENTER, 52, 32 if int(r.score[1]) < 100 else 23, Tok.side(1, gm.viewer_team()))
 	o.draw_string(f, Vector2(W / 2 - 52, 28), clock, HORIZONTAL_ALIGNMENT_CENTER, 104, 24, Tok.T1)
 	o.draw_string(Tok.sans, Vector2(W / 2 - 60, 46), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Tok.T2)
 	_draw_capture(o, W / 2, 62.0)
@@ -1045,7 +1045,7 @@ func _hud_round_ended(_n: int, w: int, reason: String) -> void:
 			comment("第 %d 节打完，%s总分 %d 比 %d。" % [r.round_n, (_short(who) + " 拿下这一节，") if w >= 0 else "", int(r.score[0]), int(r.score[1])])
 		elif gm.player != null and not r.map_over():
 			var trail: bool = r.obj.ahead() == 1 - gm.player.team
-			toast("小节收入 +%d 金%s" % [int(r.QUARTER_PAY + (r.QUARTER_HELP if trail else 0.0)), "（落后方多 %d）" % int(r.QUARTER_HELP) if trail else ""], Color(1.0, 0.85, 0.3), 4.0)
+			toast("小节收入 +%d 金%s" % [int(r.obj.pay + (r.obj.pay_help if trail else 0.0)), "（落后方多 %d）" % int(r.obj.pay_help) if trail and r.obj.pay_help > 0.0 else ""], Color(1.0, 0.85, 0.3), 4.0)
 		return
 	_announce("%s 赢下本回合（%s）" % [who, reason] if w >= 0 else "平局（%s）" % reason, col, 2.0)
 	if bc_watch:

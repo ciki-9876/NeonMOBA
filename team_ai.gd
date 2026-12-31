@@ -277,12 +277,13 @@ func _core_slot(h, core: Vector2) -> Vector2:
 	var side := back.orthogonal()
 	var idx: int = int(h.uid % 3) - 1
 	var r: float = g.rounds.obj.radius() * 0.55
+	var p: Vector2 = core + back * r + side * r * 0.5 * float(idx)
 	match h.role():
 		"tank":
-			return core + enemy_dir * r * 0.5
+			p = core + enemy_dir * r * 0.5
 		"carry":
-			return core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
-	return core + back * r + side * r * 0.5 * float(idx)
+			p = core + back * r * 0.6 + side * r * 0.7 * float(idx if idx != 0 else 1)
+	return g.terrain.push_out(p, 30.0) if g.terrain != null else p
 
 ## where a team mate who follows the captain's order `id` stands (gather / back / core / protect).
 ## No random numbers here: _stage() draws one, so the core order uses the map's default staging point.

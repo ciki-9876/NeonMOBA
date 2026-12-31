@@ -14,6 +14,10 @@ var id := ""
 ## the map is won by points over a few quarters instead of rounds, the fallen come back on their own (throne.gd):
 ## rounds.gd then leaves out wipes, revives, the energy orb and the last stand, and asks decided() / last_quarter()
 var scored := false
+## what rounds.gd uses between two quarters of such a map: seconds to buy, gold for both sides, more for the one that trails
+var buy_time := 10.0
+var pay := 3500.0
+var pay_help := 300.0
 
 func setup(rounds) -> void:
 	r = rounds

@@ -68,7 +68,7 @@ static func of(h, s: String, aim: Vector2, chg := 0.0) -> Dictionary:
 			var d: float = mx if s == "w" and str(h.hid) == "blade" else minf(mx, h.position.distance_to(aim))
 			o["b"] = h.g.clamp_pos(h.position + dir * d, h.radius)
 			if ind == "dash" and h.g.terrain != null:
-				o["b"] = h.g.terrain.sweep(h.position, o["b"], h.radius)
+				o["b"] = h.g.terrain.sweep(h.position, o["b"], h.radius, true)
 			o["w"] = float(st["width"]) if st.has("width") else h.radius * 2.0
 			o["body"] = not st.has("width")          # only a body moving: the path itself hurts nobody
 			o["c"] = o["b"]
@@ -119,10 +119,10 @@ static func _hits(h, o: Dictionary, foe_r: float, ally_r: float, all_r: float) -
 				if struck == null or cp.distance_squared_to(a0) < struck.position.distance_squared_to(a0):
 					struck = u
 				continue
-		if foe_r > 0.0 and float(o["r"]) > 0.0 and (o["c"] as Vector2).distance_to(u.position) < foe_r + u.hit_r:
+		if foe_r > 0.0 and float(o["r"]) > 0.0 and (o["c"] as Vector2).distance_to(u.position) < foe_r + u.hit_r and (not g.cover_blasts or g.has_los(o["c"], u.position)):
 			out.append(u)
 	if struck != null and float(o.get("splash", 0.0)) > 0.0:
 		for u in g.heroes:
-			if not u.dead and u.team != h.team and not (u in out) and u.targetable() and g.visible_to(u, h.team) and struck.position.distance_to(u.position) < float(o["splash"]) + u.hit_r:
+			if not u.dead and u.team != h.team and not (u in out) and u.targetable() and g.visible_to(u, h.team) and struck.position.distance_to(u.position) < float(o["splash"]) + u.hit_r and (not g.cover_blasts or g.has_los(struck.position, u.position)):
 				out.append(u)
 	return out

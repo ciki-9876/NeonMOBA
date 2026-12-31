@@ -114,7 +114,7 @@ func _cast_blink(p: Vector2) -> void:
 	var det: float = h.sv("q", "det")
 	var stun: float = h.sv("q", "stun")
 	var detonated := 0
-	for e in g.foes_in(h.team, dest, r):
+	for e in g.blast(h.team, dest, r):
 		var dmg := nova
 		if float(e.charged) > 0.0:
 			dmg += det
@@ -136,7 +136,7 @@ func _cast_blink(p: Vector2) -> void:
 func _cast_r(p: Vector2) -> void:
 	var r := r_radius()
 	sings.append({"pos": p, "t": 0.0, "dur": 3.0, "r": r, "scepter": h.has_scepter()})
-	for e in g.foes_in(h.team, p, r):
+	for e in g.blast(h.team, p, r):
 		e.charged = 5.0
 	g.sfx("drift_r1", 1.0, -2.0)
 	if not g.skill_fx(h, "r", "open", p, r):
@@ -153,7 +153,7 @@ func tick_world(d: float) -> void:
 		var p: Vector2 = s["pos"]
 		var r: float = float(s["r"])
 		var dps: float = float(rsk["dps"])
-		for e in g.foes_in(h.team, p, r * 1.3):
+		for e in g.blast(h.team, p, r * 1.3):
 			var to: Vector2 = p - e.position
 			var dist: float = to.length()
 			var k := 1.0
@@ -167,7 +167,7 @@ func tick_world(d: float) -> void:
 			if not g.skill_fx(h, "r", "feed", p):
 				g._burst(p + Vector2.RIGHT.rotated(a) * r, Color(1.6, 0.6, 2.4), 2, 60.0, 0.4, 2.0)
 		if float(s["t"]) >= float(s["dur"]):
-			var inside: Array = g.foes_in(h.team, p, r)
+			var inside: Array = g.blast(h.team, p, r, "r")
 			var charged_n := 0
 			for e in inside:
 				if float(e.charged) > 0.0:

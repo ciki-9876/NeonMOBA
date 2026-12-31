@@ -9,6 +9,13 @@ extends RefCounted
 ##   stages  : where a team may wait before the objective opens (team AI picks one each round); the first "mains" (1 if
 ##             not given) are the front ways in, taken half of the time, the others are ambush spots
 ## Cover points are generated from pillars and wall ends (game/terrain.gd).
+## Only on the long maps (GM_ORDER, docs/design/长局与新地图设计案.md):
+##   field   : Vector2 half size of a rectangular arena (without it the arena is the circle)
+##   home    : how far the spawns are from the middle
+##   water   : [Rect2, ...]                     stops whoever walks, not shots and not the view
+##   breaks  : [Rect2, ...]                     walls an ultimate can smash for the rest of the map
+##   zones   : {id: [name, centre, radius]}     the points of game/objectives/zone.gd
+##   cover   : true = a wall between a blast and its victim protects him (match.gd blast)
 
 const MAPS := {
 	"core_pillars": {
@@ -66,11 +73,37 @@ const MAPS := {
 		"stages": [Vector2(-470, 0), Vector2(-430, -640), Vector2(-430, 640)],
 		"drops": [Vector2(0, -680)],       # or the same point below (throne.gd)
 	},
+	# the first long map: a prototype, only in the GM panel. 3600 × 2280 after sizing; the second half of each list is the
+	# first one turned by 180°
+	"zone_yard": {
+		"name": "移动据点 · 货场", "mechanic": "zone",
+		"desc": "长方形场地，三条路用断开的矮墙隔开。五个据点轮流亮起，站进去的人多的一方得分。",
+		"field": Vector2(1500, 950), "home": 1350.0, "cover": true,
+		"pillars": [[Vector2(0, -722), 43.0], [Vector2(0, 722), 43.0], [Vector2(-582, -537), 43.0], [Vector2(582, 537), 43.0],
+			[Vector2(-762, 637), 43.0], [Vector2(762, -637), 43.0], [Vector2(-622, 727), 43.0], [Vector2(622, -727), 43.0]],
+		"walls": [
+			Rect2(-1130, -170, 75, 340), Rect2(1055, -170, 75, 340),
+			Rect2(-960, -375, 300, 75), Rect2(660, 300, 300, 75), Rect2(225, -375, 225, 75), Rect2(-450, 300, 225, 75),
+			Rect2(660, -375, 300, 75), Rect2(-960, 300, 300, 75), Rect2(-420, -75, 75, 150), Rect2(345, -75, 75, 150),
+			Rect2(-340, -800, 75, 225), Rect2(265, 575, 75, 225), Rect2(-820, -700, 75, 225), Rect2(745, 475, 75, 225), Rect2(-960, 500, 75, 150), Rect2(885, -650, 75, 150), Rect2(-560, 470, 150, 75), Rect2(410, -545, 150, 75),
+			Rect2(-1180, 430, 75, 150), Rect2(1105, -580, 75, 150)],
+		"breaks": [Rect2(-190, -75, 75, 150), Rect2(115, -75, 75, 150), Rect2(-450, -375, 225, 75), Rect2(225, 300, 225, 75),
+			Rect2(265, -650, 75, 150), Rect2(-340, 500, 75, 150)],
+		"water": [Rect2(-750, -60, 225, 120), Rect2(525, -60, 225, 120), Rect2(560, -900, 225, 120), Rect2(-785, 780, 225, 120)],
+		"brush": [[Vector2(-450, -855), 95.0], [Vector2(450, 855), 95.0], [Vector2(480, -640), 95.0], [Vector2(-480, 640), 95.0],
+			[Vector2(-150, -220), 90.0], [Vector2(150, 220), 90.0], [Vector2(-915, -800), 105.0], [Vector2(915, 800), 105.0],
+			[Vector2(-565, 215), 85.0], [Vector2(565, -215), 85.0]],
+		"stages": [],
+		"zones": {"mid": ["中", Vector2(0, 0), 200.0], "top": ["上", Vector2(0, -650), 191.7], "low": ["下", Vector2(0, 650), 191.7],
+			"left": ["左角", Vector2(-720, 640), 191.7], "right": ["右角", Vector2(720, -640), 191.7]},
+	},
 }
 const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street", "throne_court"]
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"
+## prototypes: only the GM panel knows them (not in the career, the menu, the codex or the pool)
+const GM_ORDER := ["zone_yard"]
 
 ## a map k times as large (game/tuning.gd field)
 static func sized(id: String, k: float) -> Dictionary:
@@ -79,7 +112,15 @@ static func sized(id: String, k: float) -> Dictionary:
 	var m: Dictionary = (MAPS[id] as Dictionary).duplicate(true)
 	for q in ["pillars", "brush"]:
 		m[q] = (m[q] as Array).map(func(e): return [e[0] * k, float(e[1]) * k])
-	m["walls"] = (m["walls"] as Array).map(func(rc): return Rect2(rc.position * k, rc.size * k))
+	for q in ["walls", "water", "breaks"]:
+		if m.has(q):
+			m[q] = (m[q] as Array).map(func(rc): return Rect2(rc.position * k, rc.size * k))
+	for q in ["field", "home"]:
+		if m.has(q):
+			m[q] = m[q] * k
+	for z in m.get("zones", {}).values():
+		z[1] *= k
+		z[2] *= k
 	for q in ["stages", "track", "drops"]:
 		if m.has(q):
 			m[q] = (m[q] as Array).map(func(p): return p * k)

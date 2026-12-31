@@ -43,6 +43,8 @@ var seed_used := 0
 var next_uid := 0
 ## round-mode rules (game/rounds.gd); null in the other modes
 var rounds = null
+var home_x := 1200.0             # how far the spawns are from the middle
+var cover_blasts := false        # a wall protects from a blast behind it: blast()
 ## terrain of the current map (game/terrain.gd); null = open ground (survival / old arena)
 var terrain = null
 var map_id := ""
@@ -209,7 +211,12 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 	if not Maps.MAPS.has(map_id):
 		map_id = Maps.DEFAULT
 	terrain = Terrain.new()
-	terrain.setup(map_def(), C.ARENA_R)
+	var mdef: Dictionary = map_def()
+	if mdef.has("field"):
+		C.ARENA_R = maxf(mdef["field"].x, mdef["field"].y)
+	terrain.setup(mdef, C.ARENA_R)
+	home_x = float(mdef.get("home", 1000.0 * Tune.field))
+	cover_blasts = bool(mdef.get("cover", false))
 	_vis = [{}, {}]
 	var human: bool = bool(setup.get("human", true))
 	team_names = setup.get("team_names", ["霓虹队", "赤潮队"])
@@ -423,6 +430,9 @@ func _end(win: bool) -> void:
 
 # ============================================================ hero API (used by hero.gd, kits and the AI)
 func clamp_pos(p: Vector2, r := 16.0) -> Vector2:
+	if terrain != null and terrain.field != Vector2.ZERO:
+		# out of a wall may mean out of the arena, and back in into the next wall
+		return terrain.bound(terrain.push_out(terrain.bound(p, r), r), r)
 	if p.length() > C.ARENA_R - r:
 		p = p.normalized() * (C.ARENA_R - r)
 	if terrain != null:
@@ -567,7 +577,7 @@ func seen_foes(tm: int, p: Vector2, r: float) -> Array:
 	return out
 
 func home_pos(tm: int) -> Vector2:
-	return Vector2((-1000.0 if tm == 0 else 1000.0) * Tune.field, 0.0)
+	return Vector2(-home_x if tm == 0 else home_x, 0.0)
 
 ## the two sides are the same map turned by 180°: +1 for team 0, -1 for team 1 (spawn order, random offsets)
 func turn(tm: int) -> float:
@@ -582,6 +592,24 @@ func foes_in(tm: int, p: Vector2, r: float) -> Array:
 		if h.team != tm and h.targetable() and p.distance_to(h.position) < r + h.hit_r:
 			out.append(h)
 	return out
+
+## ... whom a blast around p reaches: on the maps with "cover" not the ones behind a wall. An ultimate (by = "r") first smashes the breakable walls in the inner half
+func blast(tm: int, p: Vector2, r: float, by := "") -> Array:
+	if not cover_blasts:
+		return foes_in(tm, p, r)
+	if by == "r":
+		smash(p, r * 0.5)
+	var o: Vector2 = terrain.push_out(p, 2.0) if terrain.blocked(p) else p
+	return foes_in(tm, p, r).filter(func(u): return terrain.has_los(o, u.position))
+
+func smash(p: Vector2, r: float) -> void:
+	if terrain == null or terrain.breaks.is_empty():
+		return
+	for rc in terrain.smash(p, r):
+		var c: Vector2 = (rc as Rect2).get_center()
+		sfx("boom", 1.1, -4.0)
+		_burst(c, Tok.hdr(TokW.WARN), 26, 320.0)
+		add_shake(6.0, null)
 
 ## does something half wide (a bolt, a skill shot, a beam) passing through p hit u? The ring counts, but not through a wall
 func touches(u, p: Vector2, half: float) -> bool:
@@ -994,6 +1022,27 @@ func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> 
 		"overtime":
 			sfx("warning", 0.9)
 			_announce("加时！下一分决胜", Color(1.0, 0.85, 0.3), 2.0)
+
+## 移动据点 (game/objectives/zone.gd). what = "open" | "warn" | "moved"; name / p = the point it is about
+func announce_zone(what: String, name: String, p: Vector2) -> void:
+	var gold: Color = Tok.hdr(TokW.WARN)
+	match what:
+		"open":
+			_announce("「%s」据点亮起" % name, Color(1.0, 0.85, 0.3), 1.6)
+		"warn":
+			sfx("warning", 1.1, -6.0)
+			toast("%d 秒后换到「%s」据点" % [int(rounds.obj.WARN), name], TokW.WARN, 3.0)
+			if hd != null:
+				hd.comment("下一个据点在「%s」，该动身了。" % name)
+		"moved":
+			sfx("rune", 0.9)
+			_ring(p, 40, rounds.obj.radius(), 0.6, gold, 8)
+			_announce("据点换到「%s」" % name, Color(1.0, 0.85, 0.3), 1.6)
+
+## one side has scored a second at the point
+func zone_tick(tm: int, p: Vector2) -> void:
+	if tm == viewer_team():
+		_popup(p + Vector2(0, -40), "+1", "gold", true)
 
 ## a hero stands at the throne: his gold of this second
 func throne_tick(h, gold: float) -> void:

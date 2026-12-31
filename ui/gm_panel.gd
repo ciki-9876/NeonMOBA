@@ -382,8 +382,9 @@ func _go(what: String) -> void:
 		match what:
 			"look": _sample("fight")
 			"duel": _sample("draft")
-			"cart": _start_match({"map": Maps.ORDER.find("cart_street")})
-			"brawl": _start_match({"map": Maps.ORDER.find("throne_court")})
+			"cart": _start_match({"map": ALL_MAPS.find("cart_street")})
+			"brawl": _start_match({"map": ALL_MAPS.find("throne_court")})
+			"zone": _start_match({"map": ALL_MAPS.find("zone_yard")})
 			"nolevel": _start_match({"map": 0})
 			"space": _start_match({"map": 0, "mode": 0})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
@@ -400,6 +401,7 @@ func _go(what: String) -> void:
 			"weekend": _weekend("")
 
 # ============================================================ 对战
+const ALL_MAPS := Maps.ORDER + Maps.GM_ORDER       # the prototypes too
 const SKILL := [6, 11, 15, 18]
 const OPTS := [
 	["map", "地图", []], ["hero", "我的英雄", []],
@@ -484,7 +486,7 @@ func _tab_match() -> void:
 		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var names: Array = o[2]
 		if id == "map":
-			names = Maps.ORDER.map(func(m): return str(Maps.MAPS[m]["name"]))
+			names = ALL_MAPS.map(func(m): return str(Maps.MAPS[m]["name"]))
 		elif id == "hero":
 			names = HeroesDB.ORDER.map(func(h): return "%s · %s" % [HeroesDB.HEROES[h]["short"], HeroesDB.ROLE_NAMES[HeroesDB.HEROES[h]["role"]]])
 		for n in names:
@@ -496,8 +498,8 @@ func _tab_match() -> void:
 	v.add_child(_text("战斗空间（新数值已经是正式值；这里换档只影响从这里开的对局，会记住你的选择）", "LabelHint"))
 	_knobs(v)
 	var f := _section("常用")
-	for m in Maps.ORDER:
-		_add(f, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
+	for m in ALL_MAPS:
+		_add(f, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": ALL_MAPS.find(m)}))
 	_add(f, "木桩练习", _practice, "站着不动、不会倒的对手")
 	_add(f, "特效巡演", _parade.bind(false), "18 个英雄的右键、Q、R 逐个放一遍")
 	_add(f, "六人齐放大招", _parade.bind(true), "看团战乱不乱、掉不掉帧")
@@ -527,7 +529,7 @@ func _start_match(over := {}) -> void:
 		for i in 3:
 			l.append(Profiles.make(["我", "队友甲", "队友乙"][i] if side == 0 else "对手%s" % ["甲", "乙", "丙"][i], SKILL[int(o["me" if side == 0 else "them"])], {str((a if side == 0 else b)[i]): 70.0}, {}))
 		prof.append(l)
-	var mid: String = str(Maps.ORDER[int(o["map"])])
+	var mid: String = str(ALL_MAPS[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
 	setup["pace"] = pace.duplicate()
 	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
@@ -624,8 +626,8 @@ func _tab_live() -> void:
 	if not _playing():
 		_section("现在没有对局", "先开一局，再回到这一页。")
 		var f0 := _section("快速开一局")
-		for m in Maps.ORDER:
-			_add(f0, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": Maps.ORDER.find(m)}))
+		for m in ALL_MAPS:
+			_add(f0, str(Maps.MAPS[m]["name"]), _start_match.bind({"map": ALL_MAPS.find(m)}))
 		return
 	if app.lg.in_match and not Save.sandbox:
 		_own_note()
@@ -677,16 +679,24 @@ func _tab_live() -> void:
 	_add(f, "跳到决战时间", func() -> void:
 		r.phase_t = r.OVERTIME_AT - 2.0
 		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0 and not r.obj.scored)
-	if r.obj.scored:
+	if r.obj.id == "zone":
+		_add(f, "马上预告换点", func() -> void:
+			r.phase_t = r.obj.MOVE - r.obj.WARN - 0.5
+			close(), "10 秒后换到下一个据点", live and r.phase_t < r.obj.MOVE - r.obj.WARN - 0.5)
+		_add(f, "跳到第 2 节", func() -> void:
+			r.phase_t = r.obj.live_max() - 1.0
+			close(), "这一节只剩 1 秒", live and r.round_n == 1)
+	if r.obj.id == "throne":
 		_add(f, "空投马上来", func() -> void:
 			r.phase_t = r.obj.DROP_WARN
 			r.obj.drop = {}
 			r.obj._dropped = false
 			close(), "", live and r.phase_t < 60.0)
+	if r.obj.scored:
 		_add(f, "这一节只剩 5 秒", func() -> void:
 			r.phase_t = r.obj.live_max() - 5.0
 			close(), "", live)
-	for s in ([[0, 0], [12, 12], [8, 15], [15, 8]] if r.obj.scored else [[0, 0], [3, 3], [0, 2], [2, 0]]):
+	for s in ([[0, 0], [100, 100], [60, 100], [140, 100]] if r.obj.id == "zone" else [[0, 0], [12, 12], [8, 15], [15, 8]] if r.obj.scored else [[0, 0], [3, 3], [0, 2], [2, 0]]):
 		_add(f, "比分 %d : %d" % s, func() -> void:
 			r.score = s.duplicate()
 			refresh(), "", not r.practice)
@@ -704,7 +714,7 @@ func _tab_live() -> void:
 	_add(f, "买活次数补满", func() -> void:
 		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
 		say("双方买活次数都是 %d" % r.REVIVES_PER_MAP))
-	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战：改总分。")
+	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战和移动据点：改总分。")
 	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
 		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)
 	f = _section("对手和速度")

@@ -900,7 +900,7 @@ func _tick_items(d: float) -> void:
 			burn = {}
 	var im: Array = x.get("immolate", [])
 	if not im.is_empty():
-		for u in g.foes_in(team, position, float(im[1])):
+		for u in g.blast(team, position, float(im[1])):
 			g.damage(self, u, float(im[0]) * 0.5, "heat", "magic")
 	chase_on = false
 	if float(x.get("chase", 0.0)) > 0.0 and ctl_move.length() > 0.1:
@@ -909,14 +909,14 @@ func _tick_items(d: float) -> void:
 
 ## next point to walk toward on the way to p: straight when the line is clear, otherwise the path
 func steer_point(p: Vector2) -> Vector2:
-	if g.terrain == null or not g.terrain.seg_blocked(position, p, radius):
+	if g.terrain == null or not g.terrain.walk_blocked(position, p, radius):
 		_path = PackedVector2Array()
 		return p
 	if _path.is_empty() or _path_goal.distance_to(p) > 48.0 or g.t - _path_t > 0.8:
 		_path = g.terrain.path(position, p, radius + 2.0, team == 1)
 		_path_goal = p
 		_path_t = g.t
-	while _path.size() > 1 and (position.distance_to(_path[0]) < 14.0 or not g.terrain.seg_blocked(position, _path[1], radius)):
+	while _path.size() > 1 and (position.distance_to(_path[0]) < 14.0 or not g.terrain.walk_blocked(position, _path[1], radius)):
 		_path.remove_at(0)
 	return _path[0] if not _path.is_empty() else p
 
@@ -971,7 +971,7 @@ func cast_point_total() -> float:
 func start_dash(to: Vector2, speed: float, cb: Callable) -> void:
 	var dest: Vector2 = g.clamp_pos(to, radius)
 	if g.terrain != null:
-		dest = g.terrain.sweep(position, dest, radius)   # dashes stop at walls and pillars
+		dest = g.terrain.sweep(position, dest, radius, true)   # dashes stop at walls and pillars
 	dash = {"to": dest, "speed": speed, "cb": cb}
 	atk_phase = 0
 	cast_t = -1.0
