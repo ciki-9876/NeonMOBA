@@ -441,6 +441,8 @@ func recalc() -> void:
 					if spx.get(k) is Array:            # [how much, how long / how far]: the stronger one
 						if spx[k].is_empty() or float(spc[k][0]) > float(spx[k][0]): spx[k] = spc[k]
 					elif spx.has(k): spx[k] = maxf(float(spx[k]), float(spc[k]))
+	if (spx["frenzy"] as Array).is_empty():         # 狂热芯片 turned into one without stacks in the middle of a fight (a crate, the shop at home)
+		frenzy_n = 0
 	var base: Dictionary = def["stats"]
 	var melee: bool = bool(def["melee"])
 	var n := {}

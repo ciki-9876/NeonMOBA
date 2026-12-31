@@ -286,6 +286,13 @@ func _attack_items() -> void:
 		d._tick_items(MatchT.DT)
 	check("... gone after 5 s without a hit", d.frenzy_n == 0)
 	clean()
+	wear(d, ["chip2b"])
+	d.frenzy_n = 0
+	hit(d, e, 1.0)
+	var had: int = d.frenzy_n
+	wear(d, ["chip3d"])            # what a crate does in the middle of a fight
+	check("狂热芯片 upgraded to one without stacks: they are gone", had == 1 and d.frenzy_n == 0 and d.atk_rate() > 0.0, "%d %d" % [had, d.frenzy_n])
+	clean()
 	wear(d, ["chip3d"])
 	hit(d, e)
 	check("寒流芯片: slowed", near(e.slow, num("chip3d", "chill", 1)) and near(e.slow_pct, num("chip3d", "chill", 0)))
