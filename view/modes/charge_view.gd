@@ -72,7 +72,7 @@ func sync(d: float) -> void:
 		if not there.has(id):
 			(ground[id][0] as Node).queue_free()
 			ground.erase(id)
-	# on the backs: one, two or three beside each other above the hero's head, so that everybody can count them
+	# on the backs; words() counts them once more under the feet
 	for h in gm.heroes:
 		var n: int = o.carried(h)
 		if not backs.has(h.uid):
@@ -81,7 +81,7 @@ func sync(d: float) -> void:
 			var list := []
 			for i in 3:
 				var b := _cell(p)
-				b.scale = Vector3.ONE * 0.80
+				b.scale = Vector3.ONE * 1.05
 				list.append(b)
 			backs[h.uid] = [p, list, 0]
 		var e: Array = backs[h.uid]
@@ -90,12 +90,13 @@ func sync(d: float) -> void:
 		if p.visible:
 			# behind his shoulders as the camera sees it: a little up the screen and higher than his hands
 			var dir := Vector2.from_angle(h.face)
-			p.position = vw.p3(h.position - dir * 26.0, 0.62 + 0.03 * sin(t * 7.0) * (1.0 if h.vel.length() > 30.0 else 0.0))
+			p.position = vw.p3(h.position - dir * 34.0, 0.45 + 0.03 * sin(t * 7.0) * (1.0 if h.vel.length() > 30.0 else 0.0))
 			p.rotation.y = -h.face + PI / 2.0
 			for i in 3:
 				(e[1][i] as Node3D).visible = i < n
-				(e[1][i] as Node3D).position = Vector3((i - (n - 1) * 0.5) * 0.34, 0.0, 0.0)
-				(e[1][i] as Node3D).rotation.z = -(i - (n - 1) * 0.5) * 0.16
+				# lying across, one on top of the other: from above the whole length shows
+				(e[1][i] as Node3D).position = Vector3(0.27, 0.36 * i, 0.10 * i)
+				(e[1][i] as Node3D).rotation = Vector3(0, 0, PI / 2.0)
 		# somebody is pulling one out
 		var st: float = float(o.theft.get(h.uid, 0.0))
 		if st > 0.05 and not bars_q.has(h.uid):
@@ -158,6 +159,16 @@ func words() -> void:
 	for tm in [me(), 1 - me()]:
 		list.append([o.cannon(tm), "我方" if tm == me() else "对手", vw.side_col(tm).lightened(0.2), "电量 %d/%d" % [int(o.power[tm]), o.FULL], o.spot_r])
 	vw._mark_points(list)
+	for h in gm.heroes:
+		var n: int = o.carried(h)
+		if n == 0 or h.dead or not vw._seen(h):
+			continue
+		var at: Vector2 = vw.to_screen(h.position, 0.0) + Vector2(-n * 8.0 + 1.0, 26)
+		for i in n:
+			vw.bars.draw_rect(Rect2(at + Vector2(i * 16.0 - 2.0, -2.0), Vector2(18, 20)), Tok.a(Tok.BG0, 0.9))
+		for i in n:
+			vw.bars.draw_rect(Rect2(at + Vector2(i * 16.0, 2.0), Vector2(14, 14)), GOLD)
+			vw.bars.draw_rect(Rect2(at + Vector2(i * 16.0 + 4.0, 0.0), Vector2(6, 2)), Tok.T1)
 
 func mini(m: Control, c: Vector2, k: float) -> void:
 	for tm in 2:

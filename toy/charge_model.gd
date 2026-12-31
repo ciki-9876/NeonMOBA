@@ -12,16 +12,16 @@ static func _m(c: String, fine: bool, o := {}) -> ShaderMaterial:
 ## a fat toy battery standing on its end, 0.6 high
 static func cell(fine: bool) -> Node3D:
 	var n := Node3D.new()
-	K.part(n, K.lathe([Vector2(0, 0.42), Vector2(0.17, 0.42), Vector2(0.20, 0.39), Vector2(0.20, 0.05), Vector2(0.17, 0.0), Vector2(0, 0.0)], 18), _m("ffc21f", fine, {"emit": 0.22, "emit_col": Color("ffb400"), "gloss": 0.7}))
+	K.part(n, K.lathe([Vector2(0, 0.42), Vector2(0.17, 0.42), Vector2(0.20, 0.39), Vector2(0.20, 0.05), Vector2(0.17, 0.0), Vector2(0, 0.0)], 18), _m("e0a312" if fine else "ffc21f", fine, {"gloss": 0.4} if fine else {"emit": 0.22, "emit_col": Color("ffb400"), "gloss": 0.7}))
 	K.part(n, K.lathe([Vector2(0.203, 0.17), Vector2(0.207, 0.16), Vector2(0.207, 0.05), Vector2(0.18, 0.0), Vector2(0, -0.004)], 18), _m("26272d", fine, {"gloss": 0.7}))
-	K.part(n, K.lathe([Vector2(0, 0.50), Vector2(0.075, 0.50), Vector2(0.085, 0.48), Vector2(0.085, 0.41)], 14), _m("d9dbe2", fine, {"gloss": 0.9}))
-	K.part(n, K.plate([Vector2(0.02, 0.13), Vector2(-0.07, -0.01), Vector2(-0.005, -0.01), Vector2(-0.02, -0.13), Vector2(0.07, 0.02), Vector2(0.005, 0.02)], 0.02, 0.004), K.glow(Color("ffffff"), 1.2), Vector3(0, 0.28, 0.205))
+	K.part(n, K.lathe([Vector2(0, 0.50), Vector2(0.075, 0.50), Vector2(0.085, 0.48), Vector2(0.085, 0.41)], 14), _m("8f919a" if fine else "d9dbe2", fine, {"gloss": 0.6}))
+	K.part(n, K.plate([Vector2(0.02, 0.13), Vector2(-0.07, -0.01), Vector2(-0.005, -0.01), Vector2(-0.02, -0.13), Vector2(0.07, 0.02), Vector2(0.005, 0.02)], 0.02, 0.004), K.glow(Color("fff6d8"), 0.9 if fine else 1.2), Vector3(0, 0.28, 0.205), Vector3.ZERO, Vector3.ONE * 1.25)
 	return n
 
 ## faces +x. Children the view moves: barrel (kicks back), slot0..3 (the lamps of the charge; the material is set there)
 static func cannon(c: Color, fine: bool) -> Node3D:
 	var n := Node3D.new()
-	var steel := _m("8b8d96", fine)
+	var steel := _m("6c6e77" if fine else "8b8d96", fine)
 	var dark := _m("3a3b42", fine)
 	var brass := _m("c9a24a", fine, {"gloss": 0.7})
 	var paint := K.mat(c.darkened(0.12), {"rim": 0.25, "gloss": 0.5, "shade": Color(0.50, 0.51, 0.58)} if fine else {"rim": 0.45, "gloss": 0.5})

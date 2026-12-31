@@ -387,6 +387,7 @@ func _go(what: String) -> void:
 			"brawl": _start_match({"map": ALL_MAPS.find("throne_court")})
 			"zone": _start_match({"map": ALL_MAPS.find("zone_yard")})
 			"rails": _start_match({"map": ALL_MAPS.find("twin_rails")})
+			"charge_works": _start_match({"map": ALL_MAPS.find("charge_works")})
 			"nolevel": _start_match({"map": 0})
 			"space": _start_match({"map": 0, "mode": 0})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
@@ -694,6 +695,13 @@ func _tab_live() -> void:
 		_add(f, "跳到下一节", func() -> void:
 			r.phase_t = r.obj.live_max() - 1.0
 			close(), "这一节只剩 1 秒", live and not r.obj.last_quarter())
+	if r.obj.id == "charge":
+		_add(f, "给我 3 节电池", func() -> void:
+			r.obj.bag[gm.player.uid] = r.obj.CARRY
+			close(), "看背着的样子、变慢多少、倒下怎么掉", live and not gm.player.dead)
+		_add(f, "双方大炮各装 3 节", func() -> void:
+			r.obj.power = [3, 3]
+			close(), "再装一节就开火；也可以去拔对面的", live)
 	if r.obj.id == "throne":
 		_add(f, "空投马上来", func() -> void:
 			r.phase_t = r.obj.DROP_WARN
@@ -723,7 +731,7 @@ func _tab_live() -> void:
 	_add(f, "买活次数补满", func() -> void:
 		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
 		say("双方买活次数都是 %d" % r.REVIVES_PER_MAP))
-	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战和移动据点：改总分。双路推车：把车挪过去。")
+	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战和移动据点：改总分。双路推车：把车挪过去。充能战：改比分，炮里装 3 节。")
 	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
 		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)
 	f = _section("对手和速度")
