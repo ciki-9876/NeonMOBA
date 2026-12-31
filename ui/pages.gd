@@ -354,7 +354,10 @@ func pick_page(body: Node, world: Dictionary, eye: bool) -> void:
 			av.mouse_filter = Control.MOUSE_FILTER_PASS
 			av.tooltip_text = "%s · %s" % [HeroesDB.HEROES[hid]["name"], Profiles.stage(p, hid)[1]]
 			h3.add_child(av)
-		wrapl(lab(v, ("前世记忆：%s" % str(p.get("tagline", ""))) if known else "不在记忆里的面孔", "LabelHint", Tok.WARN if known else Tok.T2))
+		var line: String = "前世记忆：%s" % str(p.get("tagline", "")) if known else "不在记忆里的面孔"
+		if lg.first_life():
+			line = {"rin": "单排天梯前三十，没人知道她是谁", "rock": "在工地上班，下班来网吧打两把", "mute": "从不开麦，录像被人转了三百次"}.get(str(pid), "周叔的朋友介绍来的") if known else "自己找上门来的"
+		wrapl(lab(v, line, "LabelHint", Tok.T2 if lg.first_life() or not known else Tok.WARN))
 		if eye:
 			var pr: Array = p.get("pot_range", [0, 0])
 			lab(v, "潜力 %.1f – %.1f" % [float(pr[0]), float(pr[1])], "LabelHint", Tok.WIN)

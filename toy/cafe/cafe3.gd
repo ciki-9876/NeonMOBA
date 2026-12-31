@@ -11,8 +11,8 @@ static var _day_off := Vector2.ZERO
 var parts := {}                       # chunk -> Node3D
 var level := {"gym": -1, "lounge": -1, "data": -1, "studio": -1}
 
-func _init() -> void:
-	for c in ["around", "street", "room"]:
+func _init(chunks := ["around", "street", "room"]) -> void:
+	for c in chunks:
 		_chunk(c)
 
 static func day(k: float) -> void:

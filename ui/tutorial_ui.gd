@@ -11,6 +11,8 @@ const Meta = preload("res://game/league/meta.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const Builds = preload("res://game/builds.gd")
 
+const Opening = preload("res://ui/story/opening.gd")
+
 const OK_SHOW := 1.2            # seconds a ticked-off step stays on the bar
 const DUMMY_DONE_SHOW := 3.0
 const COND_STEPS := ["buy_late", "down", "orb"]     # popups that are not part of the ordered list
@@ -23,6 +25,9 @@ var pl: Dictionary = {}         # the prelife record being written
 var queue: Array = []
 var on_finish: Callable
 var running := false
+## the old story in pictures and text (tests without a screen; GM: its matches wait there until the fights are put into the opening)
+static var plain := DisplayServer.get_name() == "headless"
+var opening: Opening
 var skipped_all := false
 
 var _bar: PanelContainer
@@ -67,7 +72,8 @@ func build(parent: Control) -> void:
 
 # ============================================================ entry
 ## `a` = the archive (user://meta.sav); `done` is called when the story has run and the pick page may take over
-func begin(a: Dictionary, done: Callable) -> void:
+## from: GM starts the opening at this scene
+func begin(a: Dictionary, done: Callable, from := -1) -> void:
 	arch = a
 	on_finish = done
 	running = true
@@ -79,10 +85,58 @@ func begin(a: Dictionary, done: Callable) -> void:
 	var blk := T.block(arch)
 	pl = T.record(arch)
 	hints.learnt = (blk["steps"] as Dictionary).duplicate()
-	if T.is_done(arch):
+	if from >= 0:
+		play_opening(from, 99, false)
+	elif plain:
+		if T.is_done(arch):
+			_review_prompt()
+		else:
+			_first_prompt()
+	elif int(arch.get("lives", 0)) > 0:                     # a life is over: he comes back
 		_review_prompt()
 	else:
-		_first_prompt()
+		play_opening(int(blk.get("op", 0)) if not T.is_done(arch) else 0)
+
+# ============================================================ 开篇（ui/story/opening.gd）
+func play_opening(from: int, to := 99, ask := true) -> void:
+	var blk := T.block(arch)
+	if opening != null and is_instance_valid(opening):
+		opening.queue_free()
+	opening = Opening.new()
+	lg.hd.ui_root.add_child(opening)
+	opening.last = to
+	opening.step.connect(func(i: int) -> void:
+		if to == 99:
+			blk["op"] = i
+			blk["op_rec"] = opening.rec.duplicate()
+			Meta.save_archive(arch))
+	opening.ended.connect(_opening_over)
+	opening.left.connect(func() -> void:
+		stop_opening()
+		running = false
+		lg.prologue_stage = 0
+		lg._to_menu())
+	opening.begin(from, (blk.get("op_rec", {}) as Dictionary).duplicate() if from > 0 else {}, ask)
+
+func stop_opening() -> void:
+	if opening != null and is_instance_valid(opening):
+		opening.queue_free()
+	opening = null
+
+func _opening_over(_whole: bool) -> void:
+	var rec: Dictionary = opening.rec
+	for k in rec:
+		if pl.has(k):
+			pl[k] = str(rec[k]) in ["true", "yes"] if typeof(pl[k]) == TYPE_BOOL else str(rec[k])
+	pl["x2"] = "win"
+	pl["x5"] = "lose"
+	pl["ban_falcon"] = true
+	var blk := T.block(arch)
+	blk["name"] = str(rec.get("name", "Ash"))
+	blk.erase("op")
+	blk.erase("op_rec")
+	stop_opening()
+	_finish()
 
 func _say(text: String) -> Array:
 	return [{"s": "", "name": "", "t": text}]
@@ -178,7 +232,7 @@ func _finish() -> void:
 	if not skipped_all:
 		blk["seen"] = true
 		blk["prelife"] = pl.duplicate()
-		Meta.note_met(arch, ["hero_pc", "chen", "guwb", "prince", "bear", "fish", "zhou"], "前世 · 开端")   # D45
+		Meta.note_met(arch, ["hero_pc", "chen", "guwb", "prince", "bear", "fish", "zhou"], "前世 · 开端" if plain else "开篇")   # D45
 	blk["steps"] = hints.learnt.duplicate()
 	Meta.save_archive(arch)
 	lg.prologue_stage = 0

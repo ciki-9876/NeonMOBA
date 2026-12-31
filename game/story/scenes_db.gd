@@ -78,7 +78,7 @@ const CALLBACKS := {
 
 const SCENES := {
 	# ------------------------------------------------------------------ 开季
-	"sc_rebirth": {"who": "hero_pc", "cast": ["hero_pc", "zhou"], "show": "cg", "bg": "cg_cafe_night", "title": "五年前的凌晨",
+	"sc_rebirth": {"who": "hero_pc", "cast": ["hero_pc", "zhou"], "show": "cg", "bg": "cg_cafe_night", "title": "五年前的凌晨", "title1": "星火的第一天",
 		"s": 1, "from": 0, "to": 1, "prio": 100,
 		# the dawn, the date and the 4th-player scene come before this (game/story/tutorial_db.gd: rebirth, pick4); this is the end of that night
 		"beats": [

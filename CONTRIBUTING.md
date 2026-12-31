@@ -31,6 +31,7 @@
 | 符文 | `game/runes_db.gd`（`RUNES` 和 `POOL`） | [养成重做](docs/design/养成重做.md) | `test_growth` |
 | 角色、战队 | `game/league/cast_db.gd` | [角色设计规范](docs/design/角色设计规范.md)、[台词风格方案](docs/design/台词风格方案.md) | `test_cast` |
 | 周末卡、网咖小事 | `game/story/weekend_db.gd`、`game/league/cafe_db.gd` | [周末事件设计](docs/design/周末事件设计.md) | `test_cast`、`test_m3`、`test_cafe` |
+| 剧情现场戏 | `game/story/plays/*.txt`，机位 `ui/story/shots.gd`，人物和动作 `ui/story/cast.gd`，地点 `ui/story/sets.gd` | [剧情演绎制作规范](docs/design/剧情演绎制作规范.md)、[剧本格式](docs/design/剧本格式.md) 第七节、[台词风格方案](docs/design/台词风格方案.md) | `test_plays`，再用 `sim/play_rec.gd` 逐个机位看图 |
 | 存档新键 | `game/league/save_schema.gd` | [存档结构](docs/design/存档结构.md) | `test_save_schema` |
 | 待真人试的功能 | `game/gm_checks.gd` 的 `LIST` | [架构说明](docs/架构说明.md)「GM 测试台」 | `smoke_gm` |
 
@@ -47,8 +48,8 @@
 | 模块 | 原因 | 看哪份文档 |
 |---|---|---|
 | 赛制、回合经济、地图布局 | 已定：取消小回合，一局 = 一张图约 5–6 分钟，BO3、总决赛 BO5。代码还是旧赛制，新地图在原型阶段 | [长局与新地图设计案](docs/design/长局与新地图设计案.md)、[荒野乱斗模式调研](docs/design/荒野乱斗模式调研与借鉴.md) |
-| 剧情演出和长场景 | 正在换成剧本格式（第 0 版），播放器还没写 | [剧情迭代开发计划](docs/design/剧情迭代开发计划.md)、[剧本格式](docs/design/剧本格式.md) |
-| 新手流程 | 开篇重新设计中，现有 `tutorial*.gd` 会被替换 | [开篇流程案](docs/design/开篇流程案.md)、[开篇分镜](docs/design/开篇分镜_校际赛.md) |
+| 剧情播放器和生涯接入 | `ui/story/play.gd` 由剧情开发会话一个人改；剧本还不能从生涯里触发，手机和大屏页面还写死在代码里。**写新戏、补机位、做人物和地点可以做，见第三节** | [剧情演绎制作规范](docs/design/剧情演绎制作规范.md) 第六节 |
+| 新手流程 | 剧情部分已换成新开篇；`tutorial*.gd` 里还留着教学提示、选拔赛、简化禁选，等对战接进开篇时一起搬 | [开篇流程案](docs/design/开篇流程案.md)、[开篇分镜](docs/design/开篇分镜_校际赛.md) |
 | 对战 AI | 「战术」待做 | [待决策事项](docs/design/待决策事项.md) D70 |
 | 可走动的网咖 | 刚做完，未实机验收 | [可走动的网吧](docs/design/可走动的网吧.md) |
 

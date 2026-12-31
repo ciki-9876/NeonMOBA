@@ -275,7 +275,7 @@ static func _lines(season: Dictionary, src: Array, who: String) -> Array:
 	var out := []
 	for l in src:
 		var s: String = who if str(l[0]) == "$m" or str(l[0]) == "coach" else str(l[0])
-		out.append({"who": s, "name": who_name(season, s), "t": str(l[1]).replace("$cat", cat_name(season)).replace("$m", who_name(season, who))})
+		out.append({"who": s, "name": who_name(season, s), "t": str(l[1]).replace("$cat", cat_name(season)).replace("$m", who_name(season, who)).replace("Ash", who_name(season, "hero_pc"))})
 	return out
 
 static func tell(season: Dictionary, id: String, who: String, done := false) -> Dictionary:

@@ -53,6 +53,8 @@ static func create(seed: int, opts := {}) -> Dictionary:
 		if str(season["phase"]) == "city":
 			season["news"] = []       # the league preview comes when the city cup is over
 	Story.start_career(season)
+	if str(opts.get("name", "")) != "" and season["world"]["players"].has("hero_pc"):      # the account he opened at the beginning of this life
+		season["world"]["players"]["hero_pc"]["name"] = str(opts["name"])
 	for f in opts.get("flags", []):
 		Story.state(season)["flags"][str(f)] = true
 	var nodes: Array = (opts.get("meta", []) as Array).duplicate()
