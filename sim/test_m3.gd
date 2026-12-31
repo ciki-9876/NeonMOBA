@@ -250,6 +250,9 @@ func _initialize() -> void:
 		for cnd in e.get("if", []):
 			if not Rules.CONDITIONS.has(str(cnd[0])):
 				bad_wk.append("%s: condition %s" % [id, cnd[0]])
+		for wt in e.get("weight", []):                     # [[condition...], factor]: a misspelled condition is silently never true
+			if not Rules.CONDITIONS.has(str(wt[0][0])):
+				bad_wk.append("%s: weight condition %s" % [id, wt[0][0]])
 		if str(e.get("title", "")) == "" or (e.get("beats", []) as Array).is_empty():
 			bad_wk.append(str(id) + ": no title or beats")
 	check("weekend events: vocabulary, one past choice each", bad_wk.is_empty(), str(bad_wk))

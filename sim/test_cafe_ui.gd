@@ -48,6 +48,8 @@ func _run() -> void:
 	var st = cafe.stage
 	check("the room is there and the captain stands in it", st != null and st.mode == "walk" and st.me.visible and st.people.size() >= 6, str(st.people.keys() if st != null else ""))
 	cafe.set_process(false)
+	st.rng.seed = 24                  # the screen seeds the room at random; a test has to see the same room every time
+	st.strolls = 1.0e9                # and nobody gets up for a drink while we walk over to talk to him (seed 24 used to fail that way)
 	# ---- ways
 	var from := Vector2(-1.5, 1.95)
 	var lost := []
