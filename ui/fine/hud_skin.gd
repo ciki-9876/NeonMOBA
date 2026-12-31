@@ -216,7 +216,7 @@ func _back_card(c: Control) -> void:
 	var txt := func(at: Vector2, t: String, size: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT, ww := -1.0) -> void:
 		c.draw_string(f, at, t, al, ww, size, col)
 	if p.revive_t >= 0.0:
-		var total: float = r.obj.RESPAWN if r.obj.scored else r.REVIVE_TIME
+		var total: float = r.obj.respawn if r.obj.scored else r.REVIVE_TIME
 		var k: float = clampf(p.revive_t / total, 0.0, 1.0)
 		c.draw_arc(Vector2(58, 52), 34.0, 0, TAU, 48, Color(ink, 0.14), 7.0, true)
 		c.draw_arc(Vector2(58, 52), 34.0, -PI / 2, -PI / 2 + TAU * (1.0 - k), 48, Tok.WIN, 7.0, true)

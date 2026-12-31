@@ -24,7 +24,7 @@ const Tune = preload("res://game/tuning.gd")
 const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd"),
 	"throne": preload("res://game/objectives/throne.gd"), "zone": preload("res://game/objectives/zone.gd"),
 	"rails": preload("res://game/objectives/rails.gd"), "charge": preload("res://game/objectives/charge.gd"),
-	"towers": preload("res://game/objectives/towers.gd")}
+	"towers": preload("res://game/objectives/towers.gd"), "crates": preload("res://game/objectives/crates.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]

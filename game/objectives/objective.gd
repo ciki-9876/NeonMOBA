@@ -18,6 +18,7 @@ var scored := false
 var buy_time := 10.0
 var pay := 3500.0
 var pay_help := 300.0
+var respawn := 6.0          # seconds a fallen hero of such a map is out
 
 func setup(rounds) -> void:
 	r = rounds

@@ -158,13 +158,35 @@ const MAPS := {
 		"stages": [],
 		"packs": [Vector2(-560, 60), Vector2(560, -60), Vector2(-120, -800), Vector2(120, 800), Vector2(-1250, 560), Vector2(1250, -560)],
 	},
+	# 空投大乱斗 (docs/design/空投大乱斗_设计案.md). drops = where the upper crate lands and the big one (the lower one is the upper one turned by 180°)
+	"crate_docks": {
+		"name": "空投大乱斗 · 码头", "mechanic": "crates",
+		"desc": "击倒对手得分。上、中、下三块空地会轮流落下空投，矮墙和水池把它们隔开，可碎墙后面是最近的路。",
+		"field": Vector2(1500, 950), "home": 1150.0, "cover": true,
+		"drops": [Vector2(0, -660), Vector2(0, 0)],
+		"pillars": [[Vector2(-200, -800), 45.0], [Vector2(200, 800), 45.0], [Vector2(-200, 800), 45.0], [Vector2(200, -800), 45.0],
+			[Vector2(-545, -165), 45.0], [Vector2(545, 165), 45.0], [Vector2(-545, 165), 45.0], [Vector2(545, -165), 45.0]],
+		"walls": [Rect2(-900, -370, 280, 75), Rect2(620, 295, 280, 75), Rect2(-900, 295, 280, 75), Rect2(620, -370, 280, 75),
+			Rect2(-880, -190, 75, 130), Rect2(805, 60, 75, 130), Rect2(-880, 60, 75, 130), Rect2(805, -190, 75, 130),
+			Rect2(-430, -880, 75, 170), Rect2(355, 710, 75, 170), Rect2(-430, 710, 75, 170), Rect2(355, -880, 75, 170),
+			Rect2(-780, -700, 75, 180), Rect2(705, 520, 75, 180), Rect2(-780, 520, 75, 180), Rect2(705, -700, 75, 180),
+			Rect2(-1180, -560, 150, 75), Rect2(1030, 485, 150, 75), Rect2(-1180, 485, 150, 75), Rect2(1030, -560, 150, 75),
+			Rect2(-420, -100, 75, 200), Rect2(345, -100, 75, 200)],
+		"breaks": [Rect2(-470, -370, 170, 75), Rect2(300, 295, 170, 75), Rect2(-470, 295, 170, 75), Rect2(300, -370, 170, 75)],
+		"water": [Rect2(-170, -450, 340, 90), Rect2(-170, 360, 340, 90), Rect2(-700, -60, 150, 120), Rect2(550, -60, 150, 120)],
+		"brush": [[Vector2(-590, -490), 95.0], [Vector2(590, 490), 95.0], [Vector2(-590, 490), 95.0], [Vector2(590, -490), 95.0],
+			[Vector2(-250, -210), 80.0], [Vector2(250, 210), 80.0], [Vector2(300, -560), 85.0], [Vector2(-300, 560), 85.0],
+			[Vector2(-640, -850), 95.0], [Vector2(640, 850), 95.0], [Vector2(-1250, 780), 100.0], [Vector2(1250, -780), 100.0]],
+		"stages": [],
+		"packs": [Vector2(-590, -640), Vector2(590, 640), Vector2(-590, 640), Vector2(590, -640), Vector2(-1330, -420), Vector2(1330, 420)],
+	},
 }
 const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street", "throne_court"]
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"
 ## prototypes: only the GM panel knows them (not in the career, the menu, the codex or the pool)
-const GM_ORDER := ["zone_yard", "twin_rails", "charge_works", "twin_towers"]
+const GM_ORDER := ["zone_yard", "twin_rails", "charge_works", "twin_towers", "crate_docks"]
 
 ## a map k times as large (game/tuning.gd field)
 static func sized(id: String, k: float) -> Dictionary:

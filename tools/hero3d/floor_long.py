@@ -20,7 +20,7 @@ def main(mid):
     discs = lambda k: [tuple(float(v) / 100 for v in x) for x in re.findall(rf"Vector2\({num}, {num}\), {num}", body(k))]
     FX, FY = (float(v) / 100 for v in re.search(rf'"field": Vector2\({num}, {num}\)', s).groups()); HOME = float(re.search(rf'"home": {num}', s).group(1)) / 100
     dots = lambda k: [np.array([float(x) / 100, float(y) / 100]) for x, y in re.findall(rf"Vector2\({num}, {num}\)", body(k))]
-    TRACK, GUN, LANE, TOWER, BASE = dots("track"), discs("cannon"), dots("lane"), dots("tower"), dots("base")
+    TRACK, GUN, LANE, TOWER, BASE, DROPS = dots("track"), discs("cannon"), dots("lane"), dots("tower"), dots("base"), dots("drops")
     W, WET, B, Z, P = rects("walls"), rects("water"), discs("brush"), discs("zones"), discs("pillars")
     w, h = int((FX + PAD) * 2 * PX), int((FY + PAD) * 2 * PX)
     X, Y = np.meshgrid((np.arange(w) + .5) / PX - FX - PAD, (np.arange(h) + .5) / PX - FY - PAD); X, Y = X.astype(np.float32), Y.astype(np.float32)
@@ -75,6 +75,10 @@ def main(mid):
         tape = (np.abs(dd - r + .12) < .10) * ((np.degrees(np.arctan2(Y - y, X - x)) % 20) < 10); line = np.maximum(line, tape * .9); line = np.maximum(line, ring(x, y, r, .05))
         for x2 in np.arange(1.3, abs(x) - r - 1.2, .9): line = np.maximum(line, (np.abs(np.abs(X - np.sign(x) * (.9 + x2)) - .13 + np.abs(Y) * .6) < .05) * (np.abs(Y) < .32) * .55)   # arrows towards it
     if GUN: line = np.maximum(line, ring(0, 0, 1.7, .05)); line = np.maximum(line, ring(0, 0, 1.5, .10) * (np.abs(np.degrees(np.arctan2(Y, X)) % 60 - 30) < 12))
+    for x, y, r in ([(*DROPS[0], .92), (*-DROPS[0], .92), (*DROPS[1], 1.30)] if DROPS else ()):       # 空投大乱斗: a landing pad where a crate comes down, the big one's larger
+        dd = np.hypot(X - x, Y - y); m = (1 - ss(r - .02, r, dd))[..., None]; col = col * (1 - m) + hx("66676d") * m; line *= 1 - m[..., 0]
+        tape = (np.abs(dd - r + .11) < .09) * ((np.degrees(np.arctan2(Y - y, X - x)) % 24) < 12); line = np.maximum(line, tape * .9); line = np.maximum(line, ring(x, y, r, .05))
+        a, b = np.abs(X - x + Y - y) / 2 ** .5, np.abs(X - x - Y + y) / 2 ** .5; line = np.maximum(line, (np.minimum(a, b) < .05) * (np.maximum(a, b) < r * .42) * .8)
     for sg in ((1, -1) if TRACK else ()):                       # gravel, sleepers, two rails; a diamond at every third of the way
         d, a, L = along([q * sg for q in bend(TRACK)])
         bed = (1 - ss(.36, .44, d + (n2 - .5) * .10))[..., None]; line *= 1 - bed[..., 0]

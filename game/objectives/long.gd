@@ -37,8 +37,8 @@ func quarter_points(tm: int) -> int:
 	return int(r.score[tm]) - int(q_from[tm])
 
 func on_kill(v, _k) -> void:
-	v.revive_t = RESPAWN
-	v.respawn_t = RESPAWN
+	v.revive_t = respawn
+	v.respawn_t = respawn
 
 ## the fallen come back, whoever stands at home is healed
 func home_step(d: float) -> void:

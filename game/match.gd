@@ -1088,6 +1088,26 @@ func announce_charge(what: String, tm: int, h, p: Vector2, n: int) -> void:
 			if not mine:
 				toast("有人在拔我方大炮的电池！", TokW.LOSE, 2.5)
 
+var _drop_told := -99.0
+## 空投大乱斗 (game/objectives/crates.gd). what = "drop" (text = "pair" | "big") | "opened" (tm, h did it, text = what was in it); points and
+## the crown: announce_brawl
+func announce_crates(what: String, tm: int, h, p: Vector2, text: String) -> void:
+	var gold: Color = Tok.hdr(TokW.WARN)
+	match what:
+		"drop":
+			sfx("warning", 1.1, -7.0)
+			if t < _drop_told or t - _drop_told > 45.0:          # the line under the clock says it every time
+				_drop_told = t
+				toast("%d 秒后%s" % [int(rounds.obj.WARN), "中间落下大空投" if text == "big" else "上下各落一个空投"], TokW.WARN, 3.0)
+			if hd != null:
+				hd.comment("大空投要落在正中间了！" if text == "big" else "上下两边都有空投，得分兵。")
+		"opened":
+			sfx("levelup", 1.15, 0.0 if tm == viewer_team() else -6.0)
+			_burst(p, gold, 26, 280.0)
+			_feed("%s 的 %s 打开空投：%s" % [str(team_names[tm]).trim_suffix("队"), h.display_name(), text], gold)
+			if h.is_player and not autopilot:
+				toast("空投：%s" % text, TokW.WARN, 3.5)
+
 var _big_told := -99.0
 ## 双路推塔 (game/objectives/towers.gd). what = "tower" | "base" (has fallen, tm = who did it) | "big" (tm sends one) | "shot"
 func announce_towers(what: String, tm: int, p: Vector2, l: int) -> void:

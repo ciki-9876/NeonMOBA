@@ -650,7 +650,7 @@ func _mark_points(list: Array) -> void:
 		bars.draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, tip + dir.orthogonal() * 9.0 - dir * 5.0, tip - dir.orthogonal() * 9.0 - dir * 5.0]), q[2])
 		_label(p + Vector2(-30, 6), str(q[1]), 60, 15, q[2])
 		if str(q[3]) != "":
-			_label(p + Vector2(-50, 40), str(q[3]), 100, 13, Color.WHITE)
+			_label(p + Vector2(-60, 40 if dir.y < 0.6 else -30), str(q[3]), 120, 13, Color.WHITE)          # at the lower edge above it: below are the buffs
 
 ## the venue around the platform: stands with a crowd and light sticks, big screens, light cones
 func _stands(R: float) -> void:

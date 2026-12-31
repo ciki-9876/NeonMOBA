@@ -243,7 +243,7 @@ func play(id: String, games: int) -> void:
 	var F: Vector2 = gm.terrain.field
 	var area: float = 4.0 * F.x * F.y if F != Vector2.ZERO else PI * gm.terrain.arena_r * gm.terrain.arena_r
 	print("---- %d 局 AI 对打（只看结构，不是平衡测试）" % games)
-	say("ok  " if len[len.size() / 2] >= 240.0 and len[-1] <= 330.0 else "WARN", "一局多长（中位至少 240 秒，最长 330）", "%d–%d 秒，中位 %d" % [len[0], len[-1], len[len.size() / 2]])
+	say("ok  " if len[len.size() / 2] >= 250.0 and len[len.size() / 2] <= 315.0 else "WARN", "一局多长（中位 250–315 秒，和其他长局同一档）", "%d–%d 秒，中位 %d" % [len[0], len[-1], len[len.size() / 2]])
 	print("     怎么结束的：", ends, "；左边赢 %d 局" % side)
 	var pm: float = 60.0 * kills[kills.size() / 2] / len[len.size() / 2]
 	say("ok  " if pm >= 1.5 else "WARN", "每分钟双方共击倒（至少 1.5）", "%.1f" % pm)
