@@ -1,11 +1,13 @@
 # NeonMOBA
 
+类 MOBA 体验的电竞经营 + 3V3 对战游戏（Godot 4.7.2）。**要加入开发，先读 [CONTRIBUTING.md](CONTRIBUTING.md)。**
+
 ## 测试
 
 无画面测试一键运行（需要 Godot 4.7.2，`godot` 在 PATH 里；GitHub Actions 每次推送自动跑）：
 
 ```
-sim/run_all.sh          # 全部 34 个脚本，约 6 分钟（2 核）
+sim/run_all.sh          # 全部脚本（test_*、smoke_*、确定性检查），约 9 分钟（2 核）
 sim/run_all.sh -q       # 只跑 test_*，约 1.5 分钟
 sim/run_all.sh tutorial m46   # 只跑名字里带这些词的
 ```
