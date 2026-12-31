@@ -351,6 +351,7 @@ func _tab_check() -> void:
 		_add(h, "去测", _go.bind(str(it["go"])), "", true, "ButtonPrimary")
 		_add(h, "通过", _mark.bind(id, "ok"), "", true, "ButtonTabOn" if m == "ok" else "ButtonTab")
 		_add(h, "有问题", _mark.bind(id, "bad"), "", true, "ButtonTabOn" if m == "bad" else "ButtonTab")
+		v.add_child(Kit.label("发布日期 " + str(it["date"]), "LabelHint"))       # a line of its own: next to the buttons the longest title grows out of the drawer
 		var how := _text(str(it["how"]), "LabelHint")
 		how.custom_minimum_size.x = W - 90
 		v.add_child(how)
