@@ -15,6 +15,7 @@ extends RefCounted
 ##   water   : [Rect2, ...]                     stops whoever walks, not shots and not the view
 ##   breaks  : [Rect2, ...]                     walls an ultimate can smash for the rest of the map
 ##   zones   : {id: [name, centre, radius]}     the points of game/objectives/zone.gd
+##   packs   : [Vector2, ...]                   where 场地道具 lie, left and right in turn (long.gd pack_spot; zone.gd has its own)
 ##   cover   : true = a wall between a blast and its victim protects him (match.gd blast)
 
 const MAPS := {
@@ -97,20 +98,61 @@ const MAPS := {
 		"zones": {"mid": ["中", Vector2(0, 0), 200.0], "top": ["上", Vector2(0, -650), 191.7], "low": ["下", Vector2(0, 650), 191.7],
 			"left": ["左角", Vector2(-720, 640), 191.7], "right": ["右角", Vector2(720, -640), 191.7]},
 	},
+	# 充能战 (docs/design/四种玩法设计案.md 三). cannon = the one of side 0 and its circle; the other one is the same turned by 180°
+	"charge_works": {
+		"name": "充能战 · 工厂", "mechanic": "charge",
+		"desc": "电池从正中间出来，两队的大炮在自己家门口。中间开阔，上下两侧有立柱和草丛，适合截人和绕过去拔电池。",
+		"field": Vector2(1500, 950), "home": 1350.0, "cover": true,
+		"cannon": [[Vector2(-820, 0), 150.0]],
+		"pillars": [[Vector2(0, -690), 45.0], [Vector2(0, 690), 45.0], [Vector2(-200, -560), 45.0], [Vector2(200, 560), 45.0], [Vector2(-200, 600), 45.0], [Vector2(200, -600), 45.0]],
+		"walls": [Rect2(-760, -430, 260, 75), Rect2(500, 355, 260, 75), Rect2(-760, 355, 260, 75), Rect2(500, -430, 260, 75),
+			Rect2(-1130, -330, 75, 200), Rect2(1055, 130, 75, 200), Rect2(-1130, 130, 75, 200), Rect2(1055, -330, 75, 200),
+			Rect2(-420, -800, 75, 200), Rect2(345, 600, 75, 200), Rect2(-420, 560, 75, 200), Rect2(345, -760, 75, 200),
+			Rect2(-960, -760, 75, 150), Rect2(885, 610, 75, 150), Rect2(-960, 610, 75, 150), Rect2(885, -760, 75, 150)],
+		"breaks": [Rect2(-600, -110, 75, 220), Rect2(525, -110, 75, 220), Rect2(-330, -340, 180, 75), Rect2(150, 265, 180, 75),
+			Rect2(-330, 265, 180, 75), Rect2(150, -340, 180, 75)],
+		"water": [Rect2(-140, -500, 280, 95), Rect2(-140, 405, 280, 95)],
+		"brush": [[Vector2(-620, -640), 105.0], [Vector2(620, 640), 105.0], [Vector2(-620, 650), 105.0], [Vector2(620, -650), 105.0],
+			[Vector2(-200, -800), 95.0], [Vector2(200, 800), 95.0], [Vector2(190, -820), 95.0], [Vector2(-190, 820), 95.0],
+			[Vector2(-1000, -470), 85.0], [Vector2(1000, 470), 85.0]],
+		"stages": [],
+		"packs": [Vector2(-500, -540), Vector2(500, 540), Vector2(-500, 520), Vector2(500, -520), Vector2(-760, 780), Vector2(760, -780)],
+	},
+	# 双路推车 (docs/design/四种玩法设计案.md 四). track = the way of side 0's cart, start -> end; side 1's is the same turned by 180°
+	"twin_rails": {
+		"name": "双路推车 · 铁道", "mechanic": "rails",
+		"desc": "每队一辆车：左边的队走上路，右边的队走下路，方向相反。两条轨道在中段离得很近，中间有几条小路能随时过去拦车。",
+		"field": Vector2(1500, 950), "home": 1350.0, "cover": true,
+		"track": [Vector2(-1020, -540), Vector2(-720, -600), Vector2(-360, -430), Vector2(0, -230), Vector2(360, -430), Vector2(720, -600), Vector2(1020, -540)],
+		"pillars": [[Vector2(0, -760), 45.0], [Vector2(0, 760), 45.0], [Vector2(-900, -250), 45.0], [Vector2(900, 250), 45.0], [Vector2(-900, 250), 45.0], [Vector2(900, -250), 45.0]],
+		"walls": [Rect2(-1130, -150, 75, 300), Rect2(1055, -150, 75, 300), Rect2(-700, -330, 250, 75), Rect2(450, 255, 250, 75),
+			Rect2(-700, 150, 75, 150), Rect2(625, -300, 75, 150), Rect2(-430, -90, 75, 180), Rect2(355, -90, 75, 180),
+			Rect2(-560, -860, 75, 130), Rect2(485, 730, 75, 130), Rect2(-150, -620, 300, 75), Rect2(-150, 545, 300, 75),
+			Rect2(-300, -860, 75, 130), Rect2(225, 730, 75, 130), Rect2(225, -860, 75, 130), Rect2(-300, 730, 75, 130),
+			Rect2(485, -860, 75, 130), Rect2(-560, 730, 75, 130)],
+		"breaks": [Rect2(-250, -60, 75, 120), Rect2(175, -60, 75, 120)],
+		"water": [Rect2(-640, -130, 170, 110), Rect2(470, 20, 170, 110)],
+		"brush": [[Vector2(-392, -790), 85.0], [Vector2(392, 790), 85.0], [Vector2(392, -790), 85.0], [Vector2(-392, 790), 85.0],
+			[Vector2(0, -450), 80.0], [Vector2(0, 450), 80.0], [Vector2(-860, -760), 100.0], [Vector2(860, 760), 100.0]],
+		"stages": [],
+		"packs": [Vector2(-560, 60), Vector2(560, -60), Vector2(-120, -800), Vector2(120, 800), Vector2(-1250, 560), Vector2(1250, -560)],
+	},
 }
 const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_street", "throne_court"]
 ## the map pool of league series (BO3 map veto, docs/design/赛事层设计.md)
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"
 ## prototypes: only the GM panel knows them (not in the career, the menu, the codex or the pool)
-const GM_ORDER := ["zone_yard"]
+const GM_ORDER := ["zone_yard", "twin_rails", "charge_works"]
 
 ## a map k times as large (game/tuning.gd field)
 static func sized(id: String, k: float) -> Dictionary:
 	if is_equal_approx(k, 1.0):
 		return MAPS[id]
 	var m: Dictionary = (MAPS[id] as Dictionary).duplicate(true)
-	for q in ["pillars", "brush"]:
+	for q in ["pillars", "brush", "cannon"]:
+		if not m.has(q):
+			continue
 		m[q] = (m[q] as Array).map(func(e): return [e[0] * k, float(e[1]) * k])
 	for q in ["walls", "water", "breaks"]:
 		if m.has(q):
@@ -121,7 +163,7 @@ static func sized(id: String, k: float) -> Dictionary:
 	for z in m.get("zones", {}).values():
 		z[1] *= k
 		z[2] *= k
-	for q in ["stages", "track", "drops"]:
+	for q in ["stages", "track", "drops", "packs"]:
 		if m.has(q):
 			m[q] = (m[q] as Array).map(func(p): return p * k)
 	return m

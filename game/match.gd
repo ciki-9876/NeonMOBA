@@ -1021,7 +1021,7 @@ func announce_brawl(what: String, tm: int, h, p := Vector2.ZERO, text := "") -> 
 				toast("空投：%s" % text, TokW.WARN, 3.5)
 		"overtime":
 			sfx("warning", 0.9)
-			_announce("加时！下一分决胜", Color(1.0, 0.85, 0.3), 2.0)
+			_announce(rounds.obj.overtime_words(), Color(1.0, 0.85, 0.3), 2.0)
 
 ## 移动据点 (game/objectives/zone.gd). what = "open" | "warn" | "moved"; name / p = the point it is about
 func announce_zone(what: String, name: String, p: Vector2) -> void:
@@ -1038,6 +1038,40 @@ func announce_zone(what: String, name: String, p: Vector2) -> void:
 			sfx("rune", 0.9)
 			_ring(p, 40, rounds.obj.radius(), 0.6, gold, 8)
 			_announce("据点换到「%s」" % name, Color(1.0, 0.85, 0.3), 1.6)
+
+## 双路推车 (game/objectives/rails.gd): a cart has passed a third of its way
+func announce_rails(tm: int, third: int) -> void:
+	var mine: bool = tm == viewer_team()
+	sfx("rune", 1.1 if mine else 0.85, -3.0)
+	var words := "走完三分之%s" % ["", "一", "二"][third]
+	toast(("我方小车%s" if mine else "对手的小车%s，去拦住它") % words, TokW.WARN, 2.5)
+	if hd != null:
+		hd.comment("%s 的车%s了。" % [str(team_names[tm]).trim_suffix("队"), words])
+
+## 充能战 (game/objectives/charge.gd). what = "pick" | "load" | "fire" | "steal"; n = how many he carries / has put in / the score
+func announce_charge(what: String, tm: int, h, p: Vector2, n: int) -> void:
+	var mine: bool = tm == viewer_team()
+	var side: String = str(team_names[tm]).trim_suffix("队")
+	var own: bool = h != null and h.is_player and not autopilot
+	match what:
+		"pick":
+			sfx("pickup", 0.9 + 0.12 * n, -4.0 if own else -15.0)
+			_popup(h.position + Vector2(0, -50), "电池 %d/%d" % [n, rounds.obj.CARRY], "gold", own)
+		"load":
+			sfx("fuse", 1.1, -5.0 if mine else -10.0)
+			_popup(p + Vector2(0, -70), "+%d 节" % n, "big", true)
+		"fire":
+			sfx("boom", 0.75, 0.0)
+			add_shake(10.0, null)
+			_ring(p, 30, 320, 0.5, Tok.hdr(TokW.WARN), 10)
+			_announce("%s开炮！  %d : %d" % ["我方" if mine else "对手", int(rounds.score[0]), int(rounds.score[1])], Color(1.0, 0.85, 0.3) if mine else Color(2.0, 0.55, 0.55), 1.6)
+			if hd != null:
+				hd.comment("%s 的大炮响了，%d 比 %d。" % [side, int(rounds.score[0]), int(rounds.score[1])])
+		"steal":
+			sfx("zap", 0.9, -3.0)
+			_feed("%s 的 %s 拔走一节电池" % [side, h.display_name()], Tok.hdr(TokW.WARN))
+			if not mine:
+				toast("有人在拔我方大炮的电池！", TokW.LOSE, 2.5)
 
 ## one side has scored a second at the point
 func zone_tick(tm: int, p: Vector2) -> void:

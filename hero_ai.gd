@@ -262,11 +262,23 @@ func meta(s: String) -> Dictionary:
 		m2["roles"] = keep
 	return m2
 
-## 移动据点 (zone.gd): a point a second for whoever has more heroes in the circle, so the fight belongs into it. The same
+## the long maps: everybody has a job at the objective and fights from there. 移动据点: team_ai.gd zone_post. The same
 ## behaviour as the captain's order "占据点", unless the team waits for the others or runs
 func _hold_zone(foes: Array, foe_heroes: Array, brain) -> bool:
-	if g.rounds == null or g.rounds.obj.id != "zone" or g.rounds.phase != "live" or brain == null or brain.intent in ["regroup", "retreat"] or _mark.get("id", "") == "focus":
+	if g.rounds == null or not g.rounds.obj.has_method("post") or g.rounds.phase != "live" or brain == null or brain.intent in ["regroup", "retreat"] or _mark.get("id", "") == "focus":
 		return false
+	if g.rounds.obj.id != "zone":              # the other long maps: the rules hand out the jobs themselves (long.gd post)
+		var job: Dictionary = g.rounds.obj.post(brain, h)
+		if job.is_empty():
+			return false
+		if job.has("go"):
+			_hold_ground = true
+			if target != null and _reachable(target) and _try_skills(target, foes, brain):
+				return true
+			_guard(job["go"], target)
+		else:
+			_hold_area(job["centre"], job["at"], float(job["inner"]), float(job["zone"]), foes, foe_heroes, brain)
+		return true
 	var o: Dictionary = g.objective(h.team)
 	var r: float = g.rounds.obj.radius()
 	if g.rounds.obj.rule == "any":

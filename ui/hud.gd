@@ -915,6 +915,9 @@ func _draw_capture(o: Control, cx: float, y: float) -> void:
 	var r = gm.rounds
 	if r.phase != "live" or not r.obj.is_open():
 		return
+	if gm.vw != null and gm.vw.mv != null:
+		gm.vw.mv.bar(o, cx, y)
+		return
 	if r.obj.id == "cart":
 		_draw_cart_bar(o, cx, y)
 		return
@@ -1192,6 +1195,9 @@ func _broadcast_start() -> void:
 	else:
 		event_lbl.offset_top = 76.0
 		event_lbl.offset_bottom = 100.0
+	if gm.vw != null and gm.vw.mv != null:            # the bars of a long map are taller than the one it was made for
+		event_lbl.offset_top = 100.0
+		event_lbl.offset_bottom = 124.0
 	banner_box.offset_top = event_lbl.offset_bottom + 6.0
 	banner_box.offset_bottom = banner_box.offset_top + 40.0
 	kf_entries.clear()

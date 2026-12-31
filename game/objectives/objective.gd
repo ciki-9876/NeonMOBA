@@ -22,6 +22,26 @@ var pay_help := 300.0
 func setup(rounds) -> void:
 	r = rounds
 
+# ---- scored maps: what rounds.gd asks when the last quarter runs out
+## something else than the points may decide a level map: gives the point and returns why, "" = nothing does
+func settle() -> String:
+	return ""
+
+## still level: the last quarter goes on as overtime
+func level() -> bool:
+	return int(r.score[0]) == int(r.score[1])
+
+## overtime has run out too
+func settle_overtime() -> void:
+	r.score[maxi(0, r._stronger())] += 1
+
+func overtime_words() -> String:
+	return "加时！下一分决胜"
+
+## why a map that is decided is over
+func goal_words() -> String:
+	return "先到 %d 分" % self.GOAL
+
 func round_start() -> void:
 	pass
 
@@ -99,6 +119,14 @@ func heading() -> Vector2:
 ## GM 测试台: put team tm at k (0..1) of the way, the other side at nothing; tm = -1: back to the start
 func gm_set(_tm: int, _k: float) -> void:
 	pass
+
+## ... it has just written another score into r.score
+func gm_score() -> void:
+	pass
+
+## the scores it offers
+func gm_scores() -> Array:
+	return [[0, 0], [12, 12], [8, 15], [15, 8]] if scored else [[0, 0], [3, 3], [0, 2], [2, 0]]
 
 # ------------------------------------------------------------ the team AI's view
 ## {} outside the live phase, else {"pos", "open", "urgency": 0..1 (1 = contest it now), "stage": where to wait before it opens}

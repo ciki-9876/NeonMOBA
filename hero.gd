@@ -49,6 +49,7 @@ var _pulse := 0.0            # burn, 灼热器 and the chase check work twice a 
 var skill_now := ""          # the skill whose effects are being worked out (right-click / ultimate bonuses)
 # what the auras of others give this hero in this step (match.gd _apply_auras)
 var aur := {"as": 0.0, "ms": 0.0, "def": 0.0, "res": 0.0}
+var load_slow := 0.0      # game/objectives/charge.gd
 var mire := 0.0
 var guard_by = null          # 守护电池 of a team mate: he takes guard_v of the damage
 var guard_v := 0.0
@@ -302,6 +303,8 @@ func move_speed() -> float:
 		ms *= 1.0 - slow_pct * sr
 	if mire > 0.0:
 		ms *= 1.0 - mire * sr
+	if load_slow > 0.0:                    # 充能战: he carries batteries
+		ms *= 1.0 - load_slow
 	return minf(ms, 550.0)
 
 ## physical defense right now (buffs, 破甲 debuff)

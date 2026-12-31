@@ -217,6 +217,7 @@ func _build_arena() -> void:
 	_pick_fx()
 	fine = null
 	fover = null
+	wall_n = []
 	if GameSettings.fine_art:
 		fover = FineOver.new()
 		fover.vw = self
@@ -275,7 +276,7 @@ func _build_arena() -> void:
 		"cart": _cart()
 		"throne": _throne()
 		"zone": _zone()
-		_: _core()
+		_: _core() if mv == null else mv.build()
 
 func _pillar(p: Vector3, r: float) -> void:
 	var n := K.pivot(arena, p)
@@ -586,8 +587,6 @@ func _zone() -> void:
 
 func _sync_zone(d: float) -> void:
 	var o = gm.rounds.obj
-	for e in wall_n:
-		(e[1] as Node3D).visible = gm.terrain.breaks.has(e[0])
 	if o.pos() != _zone_at:
 		_zone_at = o.pos()
 		_zone_pop = 0.0
@@ -626,14 +625,18 @@ func _zone_state(o) -> String:
 ## an arrow at the edge of the screen when one of them is out of sight
 func _zone_words() -> void:
 	var o = gm.rounds.obj
-	var list := [[o.pos(), o.zone_name(o.zone_id()), Color("ffd23c") if o.who in [-1, 2] else side_col(o.who).lightened(0.2), _zone_state(o) if gm.rounds.phase == "live" else ""]]
+	var list := [[o.pos(), o.zone_name(o.zone_id()), Color("ffd23c") if o.who in [-1, 2] else side_col(o.who).lightened(0.2), _zone_state(o) if gm.rounds.phase == "live" else "", o.radius()]]
 	if o.warned():
-		list.append([o.zone_pos(o.next_id()), o.zone_name(o.next_id()), Color("ffd23c"), "%d 秒后" % int(ceil(o.moves_in()))])
+		list.append([o.zone_pos(o.next_id()), o.zone_name(o.next_id()), Color("ffd23c"), "%d 秒后" % int(ceil(o.moves_in())), o.radius()])
+	_mark_points(list)
+
+## [[place, its short name, colour, what goes on there, radius], ...]: a line under each circle in sight, an arrow at the edge for the others
+func _mark_points(list: Array) -> void:
 	var box := Rect2(Vector2(120, 140), Vector2(1280 - 330, 720 - 350))
 	for q in list:
 		var at: Vector2 = to_screen(q[0], 0.0)
 		if box.grow(60.0).has_point(at):
-			var low: Vector2 = to_screen(q[0] + Vector2(0, o.radius()), 0.0) + Vector2(0, 26)
+			var low: Vector2 = to_screen(q[0] + Vector2(0, float(q[4])), 0.0) + Vector2(0, 26)
 			_label(low + Vector2(-90, 0), ("%s   %s" % [q[1], q[3]]).strip_edges(), 180, 20, q[2])
 			continue
 		var c: Vector2 = box.get_center()
@@ -1245,6 +1248,8 @@ func _draw_bars() -> void:
 		_core_share()
 	if gm.rounds.obj.id == "zone" and gm.rounds.phase != "post" and gm.state == C.S.PLAY:
 		_zone_words()
+	if mv != null and gm.rounds.phase != "post" and gm.state == C.S.PLAY:
+		mv.words()
 	if gm.rounds.obj.id == "throne" and not gm.rounds.obj.drop.is_empty():
 		var o2 = gm.rounds.obj
 		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
@@ -1726,7 +1731,11 @@ func frame(delta: float) -> void:
 	_sync_memory()
 	fxl.step(delta)
 	var r = gm.rounds
-	if r.obj.id == "cart":
+	for e in wall_n:                     # smashed by an ultimate
+		(e[1] as Node3D).visible = gm.terrain.breaks.has(e[0])
+	if mv != null:
+		mv.sync(maxf(delta, 0.0001))
+	elif r.obj.id == "cart":
 		_sync_cart(maxf(delta, 0.0001))
 	elif r.obj.id == "throne":
 		_sync_throne(maxf(delta, 0.0001))

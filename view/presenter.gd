@@ -43,6 +43,8 @@ var under: Node2D
 var fx: Node2D
 var overlay: Node2D
 var cam: Camera2D
+const MODES := {"rails": preload("res://view/modes/rails_view.gd"), "charge": preload("res://view/modes/charge_view.gd")}
+var mv = null                # view/modes/: the picture of a long map's rules; null = drawn here and in view3d.gd
 var popups := 0
 var snd_cd := {}
 var _heal_label: LabelSettings
@@ -683,7 +685,8 @@ func _draw_minimap() -> void:
 				var sh: float = gm.rounds.obj.progress(tm)
 				if sh > 0.01:
 					m.draw_circle(c, sqrt(sh) * gm.rounds.obj.radius() * k, Tok.a(TokW.side(tm, _viewer()), 0.85))
-		m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
+		if mv == null:
+			m.draw_arc(c + gm.rounds.obj.pos() * k, gm.rounds.obj.radius() * k, 0, TAU, 24, Color(1.8, 1.8, 1.8, 0.9) if gm.rounds.obj.is_open() else Color(0.6, 0.6, 0.8, 0.6), 2.0)
 	if gm.terrain != null:
 		for b in gm.terrain.brush:
 			m.draw_circle(c + b[0] * k, float(b[1]) * k, Color(BRUSH_FILL, 0.5))
@@ -694,6 +697,8 @@ func _draw_minimap() -> void:
 		for rc in gm.terrain.water:
 			m.draw_rect(Rect2(c + rc.position * k, rc.size * k), WATER)
 	if gm.rounds != null:
+		if mv != null:
+			mv.mini(m, c, k)
 		for p in gm.rounds.packs:                # 场地道具
 			var pp: Vector2 = c + (p["pos"] as Vector2) * k
 			m.draw_circle(pp, 5.5, Tok.a(Tok.BG0, 0.9))
@@ -981,6 +986,10 @@ func _v_world_cleared() -> void:
 
 func _v_match_started() -> void:
 	popups = 0
+	mv = null
+	if gm.rounds != null and MODES.has(gm.rounds.obj.id):
+		mv = MODES[gm.rounds.obj.id].new()
+		mv.setup(self)
 	Engine.time_scale = 1.0
 	cam_mode = "director"
 	follow_i = 0
@@ -1156,6 +1165,12 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		o.draw_circle(r.orb["pos"], r.ORB_R, Color(oc, 0.15))
 		o.draw_arc(r.orb["pos"], r.ORB_R, -PI / 2, -PI / 2 + TAU * ok, 40, oc, 4.0)
 		o.draw_circle(r.orb["pos"], 20.0 * (0.4 + 0.6 * ok) + 2.0 * sin(tick * 6.0), TokW.WARN)
+	if r.phase == "buy":
+		for tm in 2:
+			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, Color(TokW.side(tm, _viewer()), 0.8), 3.0)
+	if mv != null:
+		mv.flat(o, tick)
+		return
 	var p: Vector2 = r.obj.pos()
 	var rad: float = r.obj.radius()
 	if r.obj.id == "cart":
@@ -1186,8 +1201,4 @@ func _draw_rounds_overlay(o: Node2D, tick: float) -> void:
 		if cap > 0.0:
 			var col: Color = TokW.side(tm, _viewer())
 			o.draw_arc(p, rad + 10.0 + tm * 9.0, -PI / 2, -PI / 2 + TAU * cap, 96, col, 6.0)
-	if r.phase == "buy":
-		for tm in 2:
-			var c := Color(TokW.side(tm, _viewer()), 0.8)
-			o.draw_arc(gm.home_pos(tm), r.SPAWN_R, 0, TAU, 64, c, 3.0)
 

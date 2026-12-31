@@ -102,7 +102,7 @@ func build(view) -> void:
 		"cart": vw._cart()
 		"throne": vw._throne()
 		"zone": vw._zone()
-		_: _core()
+		_: _core() if vw.mv == null else vw.mv.build()
 	_motes(R)
 	for tm in 2:
 		var c: Color = vw.side_col(tm)

@@ -22,7 +22,8 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 const C = preload("res://game/consts.gd")
 const Tune = preload("res://game/tuning.gd")
 const MECHANICS := {"core": preload("res://game/objectives/core.gd"), "cart": preload("res://game/objectives/cart.gd"),
-	"throne": preload("res://game/objectives/throne.gd"), "zone": preload("res://game/objectives/zone.gd")}
+	"throne": preload("res://game/objectives/throne.gd"), "zone": preload("res://game/objectives/zone.gd"),
+	"rails": preload("res://game/objectives/rails.gd"), "charge": preload("res://game/objectives/charge.gd")}
 
 const ROUNDS_TO_WIN := 4
 ## rounds needed to win this map; the tutorial matches (docs/design/新手流程设计.md) lower it, set by match.gd from setup["to_win"]
@@ -269,17 +270,18 @@ func _check_quarter_end() -> void:
 	if practice:
 		return
 	if obj.decided() >= 0:
-		_end_quarter("加时决胜" if obj.overtime else "先到 %d 分" % obj.GOAL)
+		_end_quarter("加时决胜" if obj.overtime else obj.goal_words())
 	elif phase_t >= obj.live_max():
-		if obj.last_quarter() and int(score[0]) == int(score[1]):
+		var why: String = obj.settle() if obj.last_quarter() and not obj.overtime else ""
+		if obj.last_quarter() and obj.level():
 			if not obj.overtime:
 				obj.overtime = true
 				g.announce_brawl("overtime", -1, null)
 			elif phase_t >= obj.live_max() + obj.OT_MAX:
-				score[maxi(0, _stronger())] += 1
+				obj.settle_overtime()
 				_end_quarter("加时决胜")
 		else:
-			_end_quarter("时间到")
+			_end_quarter(why if why != "" else "时间到")
 
 func _end_quarter(reason: String) -> void:
 	var pts := [obj.quarter_points(0), obj.quarter_points(1)]
@@ -402,7 +404,7 @@ func _update_orb(d: float) -> void:
 
 # ------------------------------------------------------------ 场地道具
 func has_packs() -> bool:
-	return obj.id in ["core", "zone"] and not practice
+	return (obj.id == "core" or obj.has_method("pack_spot")) and not practice
 
 func _update_packs(d: float) -> void:
 	if not has_packs():
@@ -438,7 +440,7 @@ func _pack_kind() -> String:
 
 ## the sector that has waited longest on the side whose turn it is; never in front of a spawn
 func _spawn_pack() -> void:
-	if obj.id == "zone":
+	if obj.has_method("pack_spot"):
 		var spot: Dictionary = obj.pack_spot()
 		if not spot.is_empty():
 			packs.append({"pos": spot["pos"], "kind": _pack_kind(), "t": 0.0, "sec": spot["sec"]})

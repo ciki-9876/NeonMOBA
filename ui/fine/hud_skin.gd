@@ -611,7 +611,9 @@ func top(o: Control) -> void:
 	var hot: bool = left < 10.5 and r.phase == "live"
 	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(9.0 * tick) if hot else 0), (Color("ff6a6a") if not bool(P.skin()["light"]) else Color("d9162f")) if hot else ink)
 	o.draw_string(Tok.sans, Vector2(cx - 60, 48), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 13, inks)
-	if r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
+	if gm.vw != null and gm.vw.mv != null:
+		gm.vw.mv.bar(o, cx, 70.0)
+	elif r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
 		for tm in 2:
 			var c: Color = TokW.side(tm, gm.viewer_team())
 			var k: float = clampf(r.obj.progress(tm), 0.0, 1.0)

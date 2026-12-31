@@ -1,43 +1,29 @@
-extends "res://game/objectives/objective.gd"
+extends "res://game/objectives/long.gd"
 ## 移动据点 (prototype, docs/design/长局与新地图设计案.md 五): three quarters of QUARTER s. One of five points is lit at a time, the light
 ## moves on every MOVE s and says WARN s before where to. A side with anybody in the circle gets a point a second, both sides at
 ## the same time if both are there; more heroes do not count for more, so the others are free to hold the ways in
 ## (2026-12-30, as in Brawl Stars). rule = "more" is the first version, kept for comparison in the GM panel: only the side with more
 ## heroes in the circle scores, which packed all six into it. The fallen come back at home after RESPAWN s. First to GOAL wins at once; after three
 ## quarters the higher total wins; level = overtime: only a side that is alone in the circle scores, the first point wins.
-## Uses the same names as throne.gd where rounds.gd, the HUD and the AI ask for them (obj.scored maps).
+## The quarters, the way back after a knock-out and the fountain: long.gd.
 
-const QUARTERS := 3
-const QUARTER := 90.0
 const MOVE := 45.0
 const WARN := 10.0
 const LEAVE := 4.0                # the AI sets off for the next point this long before the light moves
 const PLAN := [["mid", "top"], ["left", "right"], ["low", "mid"]]
-const OT_MAX := 60.0
 const GOALS := {"any": 180, "more": 150}      # "any" pays both sides at once: with 150 every map ended early in the last quarter
-const RESPAWN := 6.0
-const SAFE := 1.5
-const FOUNTAIN := 0.20
 
-var overtime := false
-var crown = null                  # nobody wears one here
-var drop := {}                    # and nothing falls from the sky
 var who := -1                     # who scores now: a side, -1 nobody, 2 both sides ("any") / as many on both, so nobody ("more")
 var rule := "any"                 # "any" | "more" (setup["zone_rule"])
-var GOAL := 180
 var inside_n := [0, 0]
-var q_from := [0, 0]
 var zones := {}                   # id -> [name, centre, radius] (sized)
 var _acc := [0.0, 0.0]            # the part of the next point each side has
 var _said := -1
 var _pack_last := {}
 
 func _init() -> void:
+	super()
 	id = "zone"
-	scored = true
-	buy_time = 12.0               # with the 3 s of the result: 15 s between two quarters
-	pay = 5000.0
-	pay_help = 0.0
 
 func setup(rounds) -> void:
 	super(rounds)
@@ -49,12 +35,11 @@ func set_rule(v: String) -> void:
 	GOAL = int(GOALS[v])
 
 func round_start() -> void:
-	overtime = false
+	super()
 	who = -1
 	inside_n = [0, 0]
 	_acc = [0.0, 0.0]
 	_said = -1
-	q_from = r.score.duplicate()
 
 # ------------------------------------------------------------ which point is lit
 func _step() -> int:
@@ -92,41 +77,19 @@ func pos() -> Vector2:
 func radius() -> float:
 	return float(zones[zone_id()][2]) if r != null and not zones.is_empty() else 230.0 * Tune.field
 
-func unlock_time() -> float:
-	return 0.0
-
-func live_max() -> float:
-	return QUARTER
-
-func progress(tm: int) -> float:
-	return clampf(float(r.score[tm]) / float(GOAL), 0.0, 1.0)
-
 func gm_set(tm: int, k: float) -> void:
 	r.score = [0, 0]
 	if tm >= 0:
 		r.score[tm] = int(k * GOAL)
 
-func quarter_points(tm: int) -> int:
-	return int(r.score[tm]) - int(q_from[tm])
+func gm_scores() -> Array:
+	return [[0, 0], [100, 100], [60, 100], [140, 100]]
 
 # ------------------------------------------------------------ rules
-func on_kill(v, _k) -> void:
-	v.revive_t = RESPAWN
-	v.respawn_t = RESPAWN
-
 func update(d: float) -> void:
+	home_step(d)
 	inside_n = [0, 0]
 	for h in r.g.heroes:
-		if h.dead:
-			h.revive_t -= d
-			h.respawn_t = maxf(0.0, h.revive_t)
-			if h.revive_t <= 0.0:
-				r.come_back(h)
-				h.invuln = SAFE
-			continue
-		if h.position.distance_to(r.g.home_pos(h.team)) <= r.SPAWN_R:
-			h.hp = minf(h.max_hp, h.hp + h.max_hp * FOUNTAIN * d)
-			h.mana = minf(h.mana_max, h.mana + h.mana_max * FOUNTAIN * d)
 		if inside(h):
 			inside_n[h.team] += 1
 			h.stat_add("core_time", d)
@@ -180,33 +143,13 @@ func pack_spot() -> Dictionary:
 	p = r.g.terrain.bound(r.g.terrain.push_out(p, 70.0), 70.0)
 	return {"pos": p * r.g.turn(r.g.first_side), "sec": z}
 
-func drop_landed() -> bool:
-	return false
-
 # ------------------------------------------------------------ when a quarter and the map are over
-func decided() -> int:
-	for tm in 2:
-		if int(r.score[tm]) >= GOAL and int(r.score[tm]) > int(r.score[1 - tm]):
-			return tm
-	if overtime and int(r.score[0]) != int(r.score[1]):
-		return 0 if int(r.score[0]) > int(r.score[1]) else 1
-	return -1
-
-func last_quarter() -> bool:
-	return r.round_n >= QUARTERS
-
 func match_point() -> bool:
 	var gap: int = absi(int(r.score[0]) - int(r.score[1]))
 	return overtime or maxi(int(r.score[0]), int(r.score[1])) >= GOAL - 10 or (last_quarter() and r.phase_t >= QUARTER - 20.0 and gap <= 15)
 
 func far_behind(tm: int) -> bool:
 	return int(r.score[1 - tm]) - int(r.score[tm]) >= 40
-
-func ahead() -> int:
-	return -1 if int(r.score[0]) == int(r.score[1]) else (0 if int(r.score[0]) > int(r.score[1]) else 1)
-
-func critical(_tm: int) -> bool:
-	return false
 
 func brief(tm: int) -> Dictionary:
 	if r.phase != "live":
@@ -226,12 +169,6 @@ func brief(tm: int) -> Dictionary:
 # ------------------------------------------------------------ words
 func order_words() -> Array:
 	return ["占据点", "占据点！"]
-
-func win_reason() -> String:
-	return "得分"
-
-func unit_word() -> String:
-	return "节"
 
 func hud_line(na: String, nb: String, _air: bool) -> String:
 	if overtime:

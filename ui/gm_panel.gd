@@ -386,6 +386,7 @@ func _go(what: String) -> void:
 			"cart": _start_match({"map": ALL_MAPS.find("cart_street")})
 			"brawl": _start_match({"map": ALL_MAPS.find("throne_court")})
 			"zone": _start_match({"map": ALL_MAPS.find("zone_yard")})
+			"rails": _start_match({"map": ALL_MAPS.find("twin_rails")})
 			"nolevel": _start_match({"map": 0})
 			"space": _start_match({"map": 0, "mode": 0})
 			"rewind": _start_match({"map": 0, "mode": 0, "rewind": 2, "them": 2})
@@ -689,9 +690,10 @@ func _tab_live() -> void:
 		_add(f, "马上预告换点", func() -> void:
 			r.phase_t = r.obj.MOVE - r.obj.WARN - 0.5
 			close(), "10 秒后换到下一个据点", live and r.phase_t < r.obj.MOVE - r.obj.WARN - 0.5)
-		_add(f, "跳到第 2 节", func() -> void:
+	if r.obj.has_method("pack_spot"):         # the long maps
+		_add(f, "跳到下一节", func() -> void:
 			r.phase_t = r.obj.live_max() - 1.0
-			close(), "这一节只剩 1 秒", live and r.round_n == 1)
+			close(), "这一节只剩 1 秒", live and not r.obj.last_quarter())
 	if r.obj.id == "throne":
 		_add(f, "空投马上来", func() -> void:
 			r.phase_t = r.obj.DROP_WARN
@@ -702,9 +704,10 @@ func _tab_live() -> void:
 		_add(f, "这一节只剩 5 秒", func() -> void:
 			r.phase_t = r.obj.live_max() - 5.0
 			close(), "", live)
-	for s in ([[0, 0], [100, 100], [60, 100], [140, 100]] if r.obj.id == "zone" else [[0, 0], [12, 12], [8, 15], [15, 8]] if r.obj.scored else [[0, 0], [3, 3], [0, 2], [2, 0]]):
+	for s in r.obj.gm_scores():
 		_add(f, "比分 %d : %d" % s, func() -> void:
 			r.score = s.duplicate()
+			r.obj.gm_score()
 			refresh(), "", not r.practice)
 	f = _section("倒下和复活", "用来看买活、能量球、人数劣势补偿。要在交战阶段。")
 	var me = gm.player
@@ -720,7 +723,7 @@ func _tab_live() -> void:
 	_add(f, "买活次数补满", func() -> void:
 		r.revives_left = [r.REVIVES_PER_MAP, r.REVIVES_PER_MAP]
 		say("双方买活次数都是 %d" % r.REVIVES_PER_MAP))
-	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战和移动据点：改总分。")
+	f = _section("目标", "核心：直接改占领进度。推车：把车挪过去。乱战和移动据点：改总分。双路推车：把车挪过去。")
 	for k in [["我方快完成", 0, 0.9], ["对手快完成", 1, 0.9], ["回到开头", -1, 0.0]]:
 		_add(f, str(k[0]), _set_goal.bind(int(k[1]), float(k[2])), "", live)
 	f = _section("对手和速度")
@@ -755,6 +758,7 @@ func _end_round(w: int) -> void:
 	var r = app.gm.rounds
 	if r.obj.scored:             # 乱战: this quarter ends with that side one point ahead of the other in it
 		r.score[w] = maxi(int(r.score[w]), int(r.obj.q_from[w]) + r.obj.quarter_points(1 - w) + 1)
+		r.obj.gm_score()
 		r._end_quarter("GM")
 	else:
 		r.end_round(w, "GM")
@@ -764,6 +768,7 @@ func _end_map(w: int) -> void:
 	var r = app.gm.rounds
 	if r.obj.scored:
 		r.score[w] = maxi(r.obj.GOAL, int(r.score[1 - w]) + 1)
+		r.obj.gm_score()
 		r._end_quarter("GM")
 		close()
 		return
