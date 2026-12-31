@@ -61,8 +61,11 @@ func _go() -> void:
 					i += 1
 				RenderingServer.render_loop_enabled = false
 	else:
+		RenderingServer.render_loop_enabled = from <= 0.0        # from=88：前面不画（很快），从这一秒起才真画，剪掉前面就能接上
 		while not done[0]:
 			await process_frame
+			if play.t >= from:
+				RenderingServer.render_loop_enabled = true
 	print("MARKS ", play.marks.map(func(m): return "%s %.1f" % m), " END %.1f" % play.t)
 	quit()
 
