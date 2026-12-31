@@ -19,6 +19,7 @@ func _process(_d: float) -> bool:
 	if n == 5:                        # not earlier: the settings file is read first
 		GameSettings.fine_art = true
 		GameSettings.classic_view = a.has("classic")
+		m.vw.apply_style()
 		m.gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": a[0]})
 	if n == 12:
 		RenderingServer.render_loop_enabled = false

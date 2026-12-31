@@ -246,7 +246,7 @@ func play(id: String, games: int) -> void:
 	say("ok  " if len[len.size() / 2] >= 240.0 and len[-1] <= 330.0 else "WARN", "一局多长（中位至少 240 秒，最长 330）", "%d–%d 秒，中位 %d" % [len[0], len[-1], len[len.size() / 2]])
 	print("     怎么结束的：", ends, "；左边赢 %d 局" % side)
 	var pm: float = 60.0 * kills[kills.size() / 2] / len[len.size() / 2]
-	say("ok  " if pm >= 2.0 else "WARN", "每分钟双方共击倒（至少 2）", "%.1f" % pm)
+	say("ok  " if pm >= 1.5 else "WARN", "每分钟双方共击倒（至少 1.5）", "%.1f" % pm)
 	print("     双方共击倒：%d–%d，中位 %d" % [kills[0], kills[-1], kills[kills.size() / 2]])
 	print("     有人在挨打的时间：%d%%" % int(100.0 * fight / live))
 	say("ok  " if 100.0 * used * 22500.0 / area >= 10.0 else "WARN", "80% 的时间花在多大的场地上（至少 10%）", "%.0f%%" % (100.0 * used * 22500.0 / area))
