@@ -118,6 +118,27 @@ const MAPS := {
 		"stages": [],
 		"packs": [Vector2(-500, -540), Vector2(500, 540), Vector2(-500, 520), Vector2(500, -520), Vector2(-760, 780), Vector2(760, -780)],
 	},
+	# 双路推塔 (docs/design/四种玩法设计案.md 五). lane = the upper lane as side 0 walks it (the lower one is mirrored), tower / base = the ones
+	# of side 0 on it; side 1 has the same turned by 180°
+	"twin_towers": {
+		"name": "双路推塔 · 城墙", "mechanic": "towers",
+		"desc": "上下两条路，每路双方各有一座塔，后面是基地。小兵沿着路走，中间有几条小路可以换路，矮墙能挡住塔的射击。",
+		"field": Vector2(1500, 950), "home": 1350.0, "cover": true,
+		"lane": [Vector2(-1000, 0), Vector2(-960, -560), Vector2(960, -560), Vector2(1000, 0)],
+		"tower": [Vector2(-560, -645)], "base": [Vector2(-1000, 0)],
+		"pillars": [],
+		"walls": [Rect2(-760, -390, 380, 75), Rect2(380, 315, 380, 75), Rect2(-760, 315, 380, 75), Rect2(380, -390, 380, 75),
+			Rect2(-180, -390, 360, 75), Rect2(-180, 315, 360, 75), Rect2(-560, -120, 75, 240), Rect2(485, -120, 75, 240),
+			Rect2(-400, -850, 75, 130), Rect2(325, 720, 75, 130), Rect2(325, -850, 75, 130), Rect2(-400, 720, 75, 130),
+			Rect2(-800, -850, 75, 130), Rect2(725, 720, 75, 130), Rect2(-800, 720, 75, 130), Rect2(725, -850, 75, 130)],
+		"breaks": [Rect2(-330, -60, 75, 120), Rect2(255, -60, 75, 120), Rect2(-75, -250, 150, 60), Rect2(-75, 190, 150, 60)],
+		"water": [Rect2(-200, -60, 130, 120), Rect2(70, -60, 130, 120)],
+		"brush": [[Vector2(0, -780), 105.0], [Vector2(0, 780), 105.0], [Vector2(-330, -220), 85.0], [Vector2(330, 220), 85.0],
+			[Vector2(-330, 220), 85.0], [Vector2(330, -220), 85.0], [Vector2(-600, -800), 90.0], [Vector2(600, 800), 90.0],
+			[Vector2(600, -800), 90.0], [Vector2(-600, 800), 90.0]],
+		"stages": [],
+		"packs": [Vector2(-420, 0), Vector2(420, 0), Vector2(-60, -880), Vector2(60, 880), Vector2(0, -130), Vector2(0, 130)],
+	},
 	# 双路推车 (docs/design/四种玩法设计案.md 四). track = the way of side 0's cart, start -> end; side 1's is the same turned by 180°
 	"twin_rails": {
 		"name": "双路推车 · 铁道", "mechanic": "rails",
@@ -143,7 +164,7 @@ const ORDER := ["core_pillars", "core_ring", "core_gate", "core_open", "cart_str
 const POOL := ["core_pillars", "core_ring", "core_gate", "core_open"]
 const DEFAULT := "core_pillars"
 ## prototypes: only the GM panel knows them (not in the career, the menu, the codex or the pool)
-const GM_ORDER := ["zone_yard", "twin_rails", "charge_works"]
+const GM_ORDER := ["zone_yard", "twin_rails", "charge_works", "twin_towers"]
 
 ## a map k times as large (game/tuning.gd field)
 static func sized(id: String, k: float) -> Dictionary:
@@ -163,7 +184,7 @@ static func sized(id: String, k: float) -> Dictionary:
 	for z in m.get("zones", {}).values():
 		z[1] *= k
 		z[2] *= k
-	for q in ["stages", "track", "drops", "packs"]:
+	for q in ["stages", "track", "drops", "packs", "lane", "tower", "base"]:
 		if m.has(q):
 			m[q] = (m[q] as Array).map(func(p): return p * k)
 	return m

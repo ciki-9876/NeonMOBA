@@ -908,7 +908,7 @@ func _tick_items(d: float) -> void:
 	chase_on = false
 	if float(x.get("chase", 0.0)) > 0.0 and ctl_move.length() > 0.1:
 		var f = g.nearest_foe(team, position, 1000.0)
-		chase_on = f != null and ctl_move.normalized().dot((f.position - position).normalized()) > 0.4
+		chase_on = f != null and f.is_hero and ctl_move.normalized().dot((f.position - position).normalized()) > 0.4
 
 ## next point to walk toward on the way to p: straight when the line is clear, otherwise the path
 func steer_point(p: Vector2) -> Vector2:

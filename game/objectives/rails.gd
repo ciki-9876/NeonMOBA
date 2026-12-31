@@ -32,18 +32,6 @@ func setup(rounds) -> void:
 	super(rounds)
 	load_track(r.g.map_def()["track"])
 
-static func bend(raw: Array, cut: float) -> Array:
-	var out := [raw[0]]
-	for i in range(1, raw.size() - 1):
-		var c: Vector2 = raw[i]
-		var a: Vector2 = c + ((raw[i - 1] as Vector2) - c).limit_length(cut)
-		var b: Vector2 = c + ((raw[i + 1] as Vector2) - c).limit_length(cut)
-		for k in 9:
-			var u: float = k / 8.0
-			out.append(a.lerp(c, u).lerp(c.lerp(b, u), u))
-	out.append(raw[-1])
-	return out
-
 func load_track(raw: Array) -> void:
 	pts = bend(raw, BEND * Tune.field)
 	at = PackedFloat32Array([0.0])

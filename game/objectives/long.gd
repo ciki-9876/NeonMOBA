@@ -85,6 +85,19 @@ func unit_word() -> String:
 func win_reason() -> String:
 	return "得分"
 
+## a way of points with its corners rounded, from `cut` before a corner to `cut` after it (tools/hero3d/floor_long.py paints the same)
+static func bend(raw: Array, cut: float, steps := 8) -> Array:
+	var out := [raw[0]]
+	for i in range(1, raw.size() - 1):
+		var c: Vector2 = raw[i]
+		var a: Vector2 = c + ((raw[i - 1] as Vector2) - c).limit_length(cut)
+		var b: Vector2 = c + ((raw[i + 1] as Vector2) - c).limit_length(cut)
+		for k in steps + 1:
+			var u: float = float(k) / steps
+			out.append(a.lerp(c, u).lerp(c.lerp(b, u), u))
+	out.append(raw[-1])
+	return out
+
 # ------------------------------------------------------------ 场地道具
 ## where the next pack goes: one of the map's "packs" (point pairs, the second turned by 180°), the half whose turn it is, the spot
 ## that has waited longest

@@ -16,7 +16,7 @@ static func cell(fine: bool) -> Node3D:
 	K.part(n, K.lathe([Vector2(0.203, 0.17), Vector2(0.207, 0.16), Vector2(0.207, 0.05), Vector2(0.18, 0.0), Vector2(0, -0.004)], 18), _m("26272d", fine, {"gloss": 0.7}))
 	K.part(n, K.lathe([Vector2(0, 0.50), Vector2(0.075, 0.50), Vector2(0.085, 0.48), Vector2(0.085, 0.41)], 14), _m("8f919a" if fine else "d9dbe2", fine, {"gloss": 0.6}))
 	K.part(n, K.plate([Vector2(0.02, 0.13), Vector2(-0.07, -0.01), Vector2(-0.005, -0.01), Vector2(-0.02, -0.13), Vector2(0.07, 0.02), Vector2(0.005, 0.02)], 0.02, 0.004), K.glow(Color("fff6d8"), 0.9 if fine else 1.2), Vector3(0, 0.28, 0.205), Vector3.ZERO, Vector3.ONE * 1.25)
-	return n
+	return K.fuse(n)
 
 ## faces +x. Children the view moves: barrel (kicks back), slot0..3 (the lamps of the charge; the material is set there)
 static func cannon(c: Color, fine: bool) -> Node3D:
@@ -42,7 +42,7 @@ static func cannon(c: Color, fine: bool) -> Node3D:
 		var s := K.part(n, K.lathe([Vector2(0, 0.385), Vector2(0.135, 0.385), Vector2(0.135, 0.07), Vector2(0, 0.07)], 12), K.glow(Color("4a4b52"), 0.5), p)
 		s.name = "slot%d" % i
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
+	return K.fuse(n, ["slot0", "slot1", "slot2", "slot3"])
 
 ## the shell of the cannon
 static func shell(c: Color) -> Node3D:
@@ -61,4 +61,4 @@ static func hatch(fine: bool) -> Node3D:
 		K.part(n, K.rbox(Vector3(0.10, 0.02, 0.05), 0.008), K.glow(Color("ffc21f"), 1.1), Vector3(cos(a) * 0.44, 0.058, sin(a) * 0.44), Vector3(0, -rad_to_deg(a), 0))
 	var l := K.part(n, K.lathe([Vector2(0, 0.012), Vector2(0.30, 0.012), Vector2(0.32, 0.0)], 24), K.glow(Color("ffb400"), 0.8), Vector3(0, 0.05, 0))
 	l.name = "lid"
-	return n
+	return K.fuse(n, ["lid"])

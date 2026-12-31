@@ -224,7 +224,7 @@ func _chain(first) -> void:
 			cur.charged = 5.0
 		var was_alive: bool = not cur.dead
 		g.damage(h, cur, amount, "chain", "magic")
-		if was_alive and cur.dead:
+		if was_alive and cur.dead and cur.is_hero:
 			h.cds["q"] = maxf(0.0, float(h.cds["q"]) - 1.0)
 		prev = cur.position
 		var nxt = null

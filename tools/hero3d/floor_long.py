@@ -20,7 +20,7 @@ def main(mid):
     discs = lambda k: [tuple(float(v) / 100 for v in x) for x in re.findall(rf"Vector2\({num}, {num}\), {num}", body(k))]
     FX, FY = (float(v) / 100 for v in re.search(rf'"field": Vector2\({num}, {num}\)', s).groups()); HOME = float(re.search(rf'"home": {num}', s).group(1)) / 100
     dots = lambda k: [np.array([float(x) / 100, float(y) / 100]) for x, y in re.findall(rf"Vector2\({num}, {num}\)", body(k))]
-    TRACK, GUN = dots("track"), discs("cannon")
+    TRACK, GUN, LANE, TOWER, BASE = dots("track"), discs("cannon"), dots("lane"), dots("tower"), dots("base")
     W, WET, B, Z, P = rects("walls"), rects("water"), discs("brush"), discs("zones"), discs("pillars")
     w, h = int((FX + PAD) * 2 * PX), int((FY + PAD) * 2 * PX)
     X, Y = np.meshgrid((np.arange(w) + .5) / PX - FX - PAD, (np.arange(h) + .5) / PX - FY - PAD); X, Y = X.astype(np.float32), Y.astype(np.float32)
@@ -61,6 +61,15 @@ def main(mid):
         a = np.degrees(np.arctan2(Y - y, X - x)) % 90; line = np.maximum(line, ring(x, y, r - .22, .16) * (np.abs(a - 45) < 9))
     line = np.maximum(line, (1 - ss(.03, .045, np.abs(rect_d((-FX + .45, -FY + .45, 2 * FX - .9, 2 * FY - .9))))) * .8)
     line = np.maximum(line, (1 - ss(.025, .04, np.abs(X))) * (np.abs(Y) > (Z[0][2] + .3 if Z else 0)) * .7)
+    for my in ((1, -1) if LANE else ()):                        # 双路推塔: the two lanes, worn stone with a kerb
+        d, a, L = along([q * np.array([1, my]) for q in bend(LANE, 1.6)])
+        m = (1 - ss(.92, 1.0, d + (n2 - .5) * .08))[..., None]; tile = (np.abs(a % 1.0 - .5) > .47) | ((np.abs(d - .45) < .02) & (np.floor(a) % 2 == 0))
+        col = col * (1 - m) + hx("6c675e") * (.88 + .24 * n3 - .16 * tile)[..., None] * m; line *= 1 - m[..., 0]
+        line = np.maximum(line, (np.abs(d - 1.0) < .035) * .6)
+        chev = (np.abs((a - L / 2) % 2.4 - 1.2 + d * .8 * np.sign(L / 2 - a)) < .06) * (d < .42) * (np.abs(a - L / 2) > .8) * (np.abs(a - L / 2) < L / 2 - 1.6); line = np.maximum(line, chev * .45)
+    for q, r in [(q, .86) for q in TOWER] + [(q * np.array([1, -1]), .86) for q in TOWER] + [(q, 1.35) for q in BASE]:
+        for sg in (1, -1):
+            dd = np.hypot(X - sg * q[0], Y - sg * q[1]); m = (1 - ss(r - .02, r, dd))[..., None]; col = col * (1 - m) + hx("55565c") * m; line = np.maximum(line * (dd > r - .1), ring(sg * q[0], sg * q[1], r, .05))
     for x, y, r in [(sg * x, sg * y, r) for sg in (1, -1) for x, y, r in GUN]:          # 充能战: a round plate under each cannon, with a hazard rim
         dd = np.hypot(X - x, Y - y); m = (1 - ss(r - .02, r, dd))[..., None]; col = col * (1 - m) + hx("66676d") * m
         tape = (np.abs(dd - r + .12) < .10) * ((np.degrees(np.arctan2(Y - y, X - x)) % 20) < 10); line = np.maximum(line, tape * .9); line = np.maximum(line, ring(x, y, r, .05))

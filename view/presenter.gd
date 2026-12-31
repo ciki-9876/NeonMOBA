@@ -43,7 +43,8 @@ var under: Node2D
 var fx: Node2D
 var overlay: Node2D
 var cam: Camera2D
-const MODES := {"rails": preload("res://view/modes/rails_view.gd"), "charge": preload("res://view/modes/charge_view.gd")}
+const MODES := {"rails": preload("res://view/modes/rails_view.gd"), "charge": preload("res://view/modes/charge_view.gd"),
+	"towers": preload("res://view/modes/towers_view.gd")}
 var mv = null                # view/modes/: the picture of a long map's rules; null = drawn here and in view3d.gd
 var popups := 0
 var snd_cd := {}

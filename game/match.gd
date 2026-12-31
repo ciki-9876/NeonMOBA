@@ -61,6 +61,8 @@ var layer_trails: Node2D
 var layer_heroes: Node2D
 var player: Hero = null
 var heroes: Array = []
+var mobs: Array = []              # 双路推塔: soldiers and buildings that stand (game/mob.gd); empty on every other map
+var fallen: Array = []            # ... the ones that are gone; freed with the match, somebody may still look at them
 ## 3C: ranged basic attacks — straight projectiles, not homing: {owner, team, pos, dir, speed, left, dmg, info, r, trail}
 var bolts: Array = []
 var team0: Array = []
@@ -121,6 +123,10 @@ func _clear_world() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	heroes.clear()
+	for m in mobs + fallen:
+		m.free()
+	mobs = []
+	fallen = []
 	_order_a = []
 	_order_b = []
 	for c in layer_trails.get_children():
@@ -591,6 +597,9 @@ func foes_in(tm: int, p: Vector2, r: float) -> Array:
 	for h in heroes:
 		if h.team != tm and h.targetable() and p.distance_to(h.position) < r + h.hit_r:
 			out.append(h)
+	for m in mobs:
+		if m.team != tm and m.targetable() and p.distance_to(m.position) < r + m.hit_r:
+			out.append(m)
 	return out
 
 ## ... whom a blast around p reaches: on the maps with "cover" not the ones behind a wall. An ultimate (by = "r") first smashes the breakable walls in the inner half
@@ -618,7 +627,7 @@ func touches(u, p: Vector2, half: float) -> bool:
 
 func foes_all(tm: int) -> Array:
 	var out := []
-	for h in heroes:
+	for h in heroes + mobs:
 		if h.team != tm and h.targetable():
 			out.append(h)
 	return out
@@ -831,6 +840,11 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	# 反应装甲: a share of a basic attack goes back
 	if is_attack and src_hero and tgt.is_hero and float(tgt.sp().get("thorns", 0.0)) > 0.0:
 		damage(tgt, src, raw * float(tgt.sp()["thorns"]), "thorns", "magic")
+	if not tgt.is_hero:                         # a soldier or a building (game/mob.gd)
+		a = tgt.take(src, a, is_attack)
+		if src_hero and src.is_player and a >= 1.0 and not kind in ["dot", "burn", "heat"]:
+			_popup(tgt.position + Vector2(0, -tgt.radius), str(int(a)), "crit" if kind == "crit" else "set", true, 12.0)
+		return a
 	if tgt.barrier > 0.0:
 		var absorbed: float = minf(a, tgt.barrier)
 		tgt.barrier -= absorbed
@@ -1072,6 +1086,33 @@ func announce_charge(what: String, tm: int, h, p: Vector2, n: int) -> void:
 			_feed("%s 的 %s 拔走一节电池" % [side, h.display_name()], Tok.hdr(TokW.WARN))
 			if not mine:
 				toast("有人在拔我方大炮的电池！", TokW.LOSE, 2.5)
+
+## 双路推塔 (game/objectives/towers.gd). what = "tower" | "base" (has fallen, tm = who did it) | "big" (tm sends one) | "shot"
+func announce_towers(what: String, tm: int, p: Vector2, l: int) -> void:
+	var mine: bool = tm == viewer_team()
+	var side: String = str(team_names[tm]).trim_suffix("队")
+	match what:
+		"shot":
+			sfx_origin = p
+			sfx("shoot", 0.7, -12.0, 0.05)
+			sfx_origin = Vector2.INF
+		"big":
+			var w: String = rounds.obj.lane_word(tm, l)
+			if mine:
+				toast("%s的小兵推到了塔下，这一波多一个大兵" % w, TokW.WARN, 2.5)
+			else:
+				toast("对手%s多了一个大兵" % w, TokW.T2, 2.5)
+		"tower", "base":
+			sfx("boom", 0.7, 1.0)
+			add_shake(14.0, null)
+			_ring(p, 30, 420, 0.7, Tok.hdr(TokW.WARN), 12)
+			_burst(p, Tok.hdr(TokW.WARN), 60, 520.0, 0.9, 4.0)
+			var it: String = "塔" if what == "tower" else "基地"
+			_announce(("拆掉一座塔！" if mine else "我方一座塔倒了") if what == "tower" else ("拆掉基地！" if mine else "我方基地倒了"), Color(1.0, 0.85, 0.3) if mine else Color(2.0, 0.55, 0.55), 1.8)
+			if what == "tower":
+				toast("对手的基地可以打了" if mine else "我方基地没有保护了", TokW.WARN if mine else TokW.LOSE, 3.0)
+			if hd != null:
+				hd.comment("%s 拆掉了对手的%s！" % [side, it])
 
 ## one side has scored a second at the point
 func zone_tick(tm: int, p: Vector2) -> void:
