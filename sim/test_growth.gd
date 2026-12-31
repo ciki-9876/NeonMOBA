@@ -7,6 +7,8 @@ const Growth = preload("res://game/league/growth.gd")
 const Goals = preload("res://game/league/goals.gd")
 const Hands = preload("res://game/hands.gd")
 const RunesDB = preload("res://game/runes_db.gd")
+const Draft = preload("res://game/league/draft.gd")
+const Rig = preload("res://toy/rig.gd")
 const HeroesDB = preload("res://heroes_db.gd")
 const ItemsDB = preload("res://items_db.gd")
 const Profiles = preload("res://game/profiles.gd")
@@ -55,11 +57,19 @@ func _growth() -> void:
 	# every hero has a signature ability, and it switches on at 大师
 	for id in HeroesDB.ORDER:
 		check("signature of %s" % id, RunesDB.default_signature(str(id)) != "")
+		check("draft prior of %s (game/league/draft.gd, HERO_PRIOR; 0.0 until measured)" % id, Draft.HERO_PRIOR.has(id))
+		check("rigged model of %s (toy/rig.gd DEF and art/hero3d)" % id, Rig.has(str(id)) and ResourceLoader.exists(Rig.DIR + str(id) + "_col.png") and ResourceLoader.exists(Rig.DIR + str(id) + "_mask.png"))
+	for id in Draft.HERO_PRIOR:
+		check("draft prior %s belongs to a hero" % id, HeroesDB.ORDER.has(id))
 	p["prof"][hid] = 80.0
 	var off: bool = Growth.sig_ready(p, hid)
 	p["prof"][hid] = 91.0
 	check("the signature needs mastery", not off and Growth.sig_ready(p, hid))
-	check("18 wearable runes", RunesDB.POOL.size() == 18, str(RunesDB.POOL.size()))
+	var bad_runes := []
+	for id in RunesDB.POOL:
+		if not RunesDB.RUNES.has(id) or RunesDB.POOL.count(id) != 1:
+			bad_runes.append(id)
+	check("every wearable rune is in RUNES, once", bad_runes.is_empty() and RunesDB.POOL.size() >= 3, str(bad_runes))
 	# specialisation pays: the same total, concentrated on the key abilities, is worth more
 	var a: Dictionary = p.duplicate(true)
 	var b: Dictionary = p.duplicate(true)

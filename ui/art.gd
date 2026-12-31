@@ -5,6 +5,9 @@ extends RefCounted
 
 static var _c := {}
 
+## shown where a picture has not been made yet (a new hero or map), so that the screen still works; sim/test_growth.gd names what is missing
+const MISSING := "res://art/ui/missing.png"
+
 static func tex(path: String) -> Texture2D:
 	if not _c.has(path):
 		_c[path] = load(path) if ResourceLoader.exists(path) else null
@@ -16,7 +19,8 @@ static func hero_path(hid: String, full := false) -> String:
 		var p := "res://art/ui/%s_%s.png" % ["full" if full else "face", hid]
 		if ResourceLoader.exists(p):
 			return p
-	return "res://art/toy/%s_%s.png" % ["full" if full else "hero", hid]
+	var t := "res://art/toy/%s_%s.png" % ["full" if full else "hero", hid]
+	return t if ResourceLoader.exists(t) else MISSING
 
 ## only the head, for small places (a health bar, a list, the feed of knock-outs); where there is none, the portrait
 static func head(hid: String) -> Texture2D:
@@ -29,7 +33,9 @@ static func hero(hid: String, full := false) -> Texture2D:
 ## the map seen from above, in the look that is on
 static func map(mid: String) -> Texture2D:
 	var t := tex("res://art/toy/map_fine_%s.png" % mid) if GameSettings.fine_art else null
-	return t if t != null else tex("res://art/toy/map_%s.png" % mid)
+	if t == null:
+		t = tex("res://art/toy/map_%s.png" % mid)
+	return t if t != null else tex(MISSING)
 
 static func status(id: String) -> Texture2D:
 	return tex("res://art/toy/status_%s.png" % id)

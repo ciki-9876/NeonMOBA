@@ -83,7 +83,7 @@ func _process(_d: float) -> bool:
 	elif f == 50:
 		var sh = lg.shell
 		check("PC without an app: the widgets, no window", sh.desk_widget.visible and sh.desk_notes.visible and sh.shown_wins().is_empty() and not sh.sys.visible)
-		check("ten apps on the desktop, nothing on the taskbar", (sh.pc["icons"] as Node).get_child_count() == 10 and (sh.pc["run"] as Node).get_child_count() == 0)
+		check("every app is on the desktop, nothing on the taskbar", (sh.pc["icons"] as Node).get_child_count() == lg.PC_APPS.size() and (sh.pc["run"] as Node).get_child_count() == 0)
 		check("下机 stands at the left end of the taskbar", ((sh.pc["run"] as Node).get_parent().get_child(0) as Button).text == "下机")
 		var tray: Array = _texts(sh.pc["task"])
 		check("tray holds 下一件事 ▶", tray.has("下一件事 ▶"), str(tray))
