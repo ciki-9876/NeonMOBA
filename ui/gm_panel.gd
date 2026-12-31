@@ -89,7 +89,7 @@ func home_btn(on_pc: bool) -> void:
 
 func _ready() -> void:
 	marks = Checks.load_marks()
-	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0}
+	opts = {"map": 0, "hero": HeroesDB.ORDER.find("ember"), "foe": 0, "me": 1, "them": 1, "diff": 1, "mode": 0, "score": 0, "gear": 0, "hands": 0, "rewind": 0, "zone": 0}
 	_load_pace()
 	btn = Kit.button("GM", "", toggle)
 	btn.tooltip_text = "GM 测试台（快捷键 `）"
@@ -413,6 +413,7 @@ const OPTS := [
 	["score", "开局比分", ["0 : 0", "3 : 3 决胜回合", "0 : 2 落后", "2 : 0 领先"]],
 	["gear", "装备", ["正常起步", "全身成装", "给两万金自己配"]],
 	["rewind", "回合重来", ["不开", "每张图 1 次", "不限次数"]],
+	["zone", "据点规则", ["圈里有人就得分", "圈里人多才得分（第一版）"]],
 ]
 ## 战斗空间 (docs/design/实机反馈_2026-12-29.md point 2): every knob goes into the match as setup["pace"] (game/tuning.gd). The
 ## first choice of every knob in SPACE_NEW is what every match uses; other values only count for matches started from here.
@@ -533,6 +534,7 @@ func _start_match(over := {}) -> void:
 	var mid: String = str(ALL_MAPS[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
 	setup["pace"] = pace.duplicate()
+	setup["zone_rule"] = ["any", "more"][int(o["zone"])]
 	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
 	if int(o["mode"]) == 2:
 		setup["league_watch"] = true
@@ -681,6 +683,9 @@ func _tab_live() -> void:
 		r.phase_t = r.OVERTIME_AT - 2.0
 		close(), "2 秒后占领和推车加速", live and r.phase_t < r.OVERTIME_AT - 2.0 and not r.obj.scored)
 	if r.obj.id == "zone":
+		_add(f, "据点规则：%s" % ("有人就得分" if r.obj.rule == "any" else "人多才得分"), func() -> void:
+			r.obj.set_rule("more" if r.obj.rule == "any" else "any")
+			refresh(), "点一下换成另一种，马上生效，AI 的站法也跟着变")
 		_add(f, "马上预告换点", func() -> void:
 			r.phase_t = r.obj.MOVE - r.obj.WARN - 0.5
 			close(), "10 秒后换到下一个据点", live and r.phase_t < r.obj.MOVE - r.obj.WARN - 0.5)

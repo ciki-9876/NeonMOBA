@@ -269,6 +269,14 @@ func _hold_zone(foes: Array, foe_heroes: Array, brain) -> bool:
 		return false
 	var o: Dictionary = g.objective(h.team)
 	var r: float = g.rounds.obj.radius()
+	if g.rounds.obj.rule == "any":
+		# one in the circle is enough: the others stand where the opponents come from and at the side, and fight from there
+		var post: Array = brain.zone_post(h)
+		if str(post[0]) != "hold":
+			_hold_area(post[1], post[1], 200.0, 560.0, foes, foe_heroes, brain)
+			return true
+		_hold_area(post[2], post[1], r - 20.0, r + CORE_ZONE, foes, foe_heroes, brain)
+		return true
 	_hold_area(o["pos"], brain.slot(h), r - 20.0, r + CORE_ZONE, foes, foe_heroes, brain)
 	return true
 

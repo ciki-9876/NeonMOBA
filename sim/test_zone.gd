@@ -15,8 +15,8 @@ func check(name: String, ok: bool, detail := "") -> void:
 		fails += 1
 	print("%s %s%s" % ["ok  " if ok else "FAIL", name, ("  (" + detail + ")") if detail != "" else ""])
 
-func fresh(first := 0) -> void:
-	gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": "zone_yard", "first": first})
+func fresh(first := 0, rule := "any") -> void:
+	gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": "zone_yard", "first": first, "zone_rule": rule})
 	for h in gm.heroes:
 		h.ai = null
 	r = gm.rounds
@@ -102,6 +102,32 @@ func _initialize() -> void:
 	check("... but not an ordinary wall", t.rects.has(solid))
 	# ---- points
 	fresh()
+	check("anybody inside scores, 180 wins", o.rule == "any" and o.GOAL == 180)
+	put([0, 1, 2])
+	run(5.05)
+	check("three in the circle: a point a second all the same", r.score == [5, 0], str(r.score))
+	put([0, 3, 4])
+	run(4.0)
+	check("both sides inside: both score", r.score == [9, 4] and o.who == 2, str(r.score))
+	r.round_n = 3
+	r.phase_t = 89.9
+	r.score = [50, 50]
+	run(3.0)
+	check("overtime: nobody scores while both are inside", o.overtime and r.phase == "live" and r.score == [50, 50], str(r.score))
+	put([4])
+	run(1.2)
+	check("... alone in the circle wins", r.map_over() and r.score == [50, 51], str(r.score))
+	# the AI: one holds the circle, the others stand outside
+	gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": "zone_yard"})
+	r = gm.rounds
+	o = r.obj
+	live()
+	for tm in 2:
+		var jobs: Array = gm.team_heroes(tm).map(func(x): return str(gm.brains[tm].zone_post(x)[0]))
+		jobs.sort()
+		check("side %d: one job each, the tank holds" % tm, jobs == ["front", "hold", "side"] and gm.team_heroes(tm).any(func(x): return x.role() == "tank" and gm.brains[tm].zone_post(x)[0] == "hold"), str(jobs))
+	# the first version of the rule, still in the GM panel
+	fresh(0, "more")
 	put([0])
 	run(5.05)
 	check("alone in the circle: a point a second", r.score == [5, 0], str(r.score))
@@ -140,7 +166,7 @@ func _initialize() -> void:
 	r.score = [149, 100]
 	put([0])
 	run(1.5)
-	check("150 wins at once", r.phase == "post" and r.map_over())
+	check("150 wins at once (first version)", r.phase == "post" and r.map_over())
 	fresh()
 	r.round_n = 3
 	r.phase_t = 89.5

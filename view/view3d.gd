@@ -614,11 +614,19 @@ func _sync_zone(d: float) -> void:
 		next_mat.set_shader_parameter("k", 1.0 - o.moves_in() / o.WARN)
 		next_mat.set_shader_parameter("t", tt)
 
+func _zone_state(o) -> String:
+	if o.rule != "any":
+		return "%d : %d" % [o.inside_n[_viewer()], o.inside_n[1 - _viewer()]]
+	match o.who:
+		-1: return "没人"
+		2: return "争夺中" if o.overtime else "双方得分"
+	return "我方得分" if o.who == _viewer() else "对手得分"
+
 ## what the player has to know about the points, wherever he is: the head count under the lit one, the countdown at the next one,
 ## an arrow at the edge of the screen when one of them is out of sight
 func _zone_words() -> void:
 	var o = gm.rounds.obj
-	var list := [[o.pos(), o.zone_name(o.zone_id()), Color("ffd23c") if o.who in [-1, 2] else side_col(o.who).lightened(0.2), "%d : %d" % [o.inside_n[_viewer()], o.inside_n[1 - _viewer()]] if gm.rounds.phase == "live" else ""]]
+	var list := [[o.pos(), o.zone_name(o.zone_id()), Color("ffd23c") if o.who in [-1, 2] else side_col(o.who).lightened(0.2), _zone_state(o) if gm.rounds.phase == "live" else ""]]
 	if o.warned():
 		list.append([o.zone_pos(o.next_id()), o.zone_name(o.next_id()), Color("ffd23c"), "%d 秒后" % int(ceil(o.moves_in()))])
 	var box := Rect2(Vector2(120, 140), Vector2(1280 - 330, 720 - 350))
