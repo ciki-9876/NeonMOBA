@@ -61,7 +61,14 @@ func build_plan() -> void:
 		for t in g.TABS:
 			g.open(str(t[0]))
 			check("tab %s has content" % t[1], g.body.get_child_count() > 0)
+			check("tab %s fits into the drawer" % t[1], g.body.get_combined_minimum_size().x <= g.W - 24.0, str(g.body.get_combined_minimum_size().x))
 		g.close())
+	# 待测: every item says since when it is there, the newest first
+	var days: Array = Checks.LIST.map(func(it): return str(it.get("date", "")))
+	var sorted_days := days.duplicate()
+	sorted_days.sort()
+	sorted_days.reverse()
+	check("every check has its date, newest first", days == sorted_days and days.all(func(x): return x.length() == 10 and x.begins_with("20")))
 	# 待测: every jump
 	for it in Checks.LIST:
 		if not str(it["go"]).begins_with("career_end"):
@@ -71,7 +78,7 @@ func build_plan() -> void:
 	plan.append(func() -> void:
 		g.open("check")
 		g._mark("cart", "bad")
-		check("a mark is kept", str(Checks.load_marks()["cart"]["mark"]) == "bad" and Checks.report(g.marks).contains("推车 · 长街：有问题"))
+		check("a mark is kept", str(Checks.load_marks()["cart"]["mark"]) == "bad" and Checks.report(g.marks).contains("推车 · 长街（2026-12-24）：有问题"))
 		g._mark("cart", "bad")
 		g.close())
 	# 对战 + 局内

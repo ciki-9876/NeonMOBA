@@ -49,6 +49,7 @@ var _pulse := 0.0            # burn, 灼热器 and the chase check work twice a 
 var skill_now := ""          # the skill whose effects are being worked out (right-click / ultimate bonuses)
 # what the auras of others give this hero in this step (match.gd _apply_auras)
 var aur := {"as": 0.0, "ms": 0.0, "def": 0.0, "res": 0.0}
+var load_slow := 0.0      # game/objectives/charge.gd
 var mire := 0.0
 var guard_by = null          # 守护电池 of a team mate: he takes guard_v of the damage
 var guard_v := 0.0
@@ -302,6 +303,8 @@ func move_speed() -> float:
 		ms *= 1.0 - slow_pct * sr
 	if mire > 0.0:
 		ms *= 1.0 - mire * sr
+	if load_slow > 0.0:                    # 充能战: he carries batteries
+		ms *= 1.0 - load_slow
 	return minf(ms, 550.0)
 
 ## physical defense right now (buffs, 破甲 debuff)
@@ -438,6 +441,8 @@ func recalc() -> void:
 					if spx.get(k) is Array:            # [how much, how long / how far]: the stronger one
 						if spx[k].is_empty() or float(spc[k][0]) > float(spx[k][0]): spx[k] = spc[k]
 					elif spx.has(k): spx[k] = maxf(float(spx[k]), float(spc[k]))
+	if (spx["frenzy"] as Array).is_empty():         # 狂热芯片 turned into one without stacks in the middle of a fight (a crate, the shop at home)
+		frenzy_n = 0
 	var base: Dictionary = def["stats"]
 	var melee: bool = bool(def["melee"])
 	var n := {}
@@ -900,23 +905,23 @@ func _tick_items(d: float) -> void:
 			burn = {}
 	var im: Array = x.get("immolate", [])
 	if not im.is_empty():
-		for u in g.foes_in(team, position, float(im[1])):
+		for u in g.blast(team, position, float(im[1])):
 			g.damage(self, u, float(im[0]) * 0.5, "heat", "magic")
 	chase_on = false
 	if float(x.get("chase", 0.0)) > 0.0 and ctl_move.length() > 0.1:
 		var f = g.nearest_foe(team, position, 1000.0)
-		chase_on = f != null and ctl_move.normalized().dot((f.position - position).normalized()) > 0.4
+		chase_on = f != null and f.is_hero and ctl_move.normalized().dot((f.position - position).normalized()) > 0.4
 
 ## next point to walk toward on the way to p: straight when the line is clear, otherwise the path
 func steer_point(p: Vector2) -> Vector2:
-	if g.terrain == null or not g.terrain.seg_blocked(position, p, radius):
+	if g.terrain == null or not g.terrain.walk_blocked(position, p, radius):
 		_path = PackedVector2Array()
 		return p
 	if _path.is_empty() or _path_goal.distance_to(p) > 48.0 or g.t - _path_t > 0.8:
 		_path = g.terrain.path(position, p, radius + 2.0, team == 1)
 		_path_goal = p
 		_path_t = g.t
-	while _path.size() > 1 and (position.distance_to(_path[0]) < 14.0 or not g.terrain.seg_blocked(position, _path[1], radius)):
+	while _path.size() > 1 and (position.distance_to(_path[0]) < 14.0 or not g.terrain.walk_blocked(position, _path[1], radius)):
 		_path.remove_at(0)
 	return _path[0] if not _path.is_empty() else p
 
@@ -971,7 +976,7 @@ func cast_point_total() -> float:
 func start_dash(to: Vector2, speed: float, cb: Callable) -> void:
 	var dest: Vector2 = g.clamp_pos(to, radius)
 	if g.terrain != null:
-		dest = g.terrain.sweep(position, dest, radius)   # dashes stop at walls and pillars
+		dest = g.terrain.sweep(position, dest, radius, true)   # dashes stop at walls and pillars
 	dash = {"to": dest, "speed": speed, "cb": cb}
 	atk_phase = 0
 	cast_t = -1.0

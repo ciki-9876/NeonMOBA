@@ -4,6 +4,7 @@ render_mode specular_disabled, cull_back;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D neon : filter_linear_mipmap;
 uniform float ext = 13.0;
+uniform float ratio = 1.0;      // height : width of the picture (the long maps are rectangles)
 uniform vec3 shade : source_color = vec3(0.50, 0.51, 0.58);
 uniform vec3 ally : source_color = vec3(0.31, 0.78, 1.0);
 uniform vec3 foe : source_color = vec3(1.0, 0.36, 0.46);
@@ -13,7 +14,7 @@ uniform float t = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 uv = wp.xz / (2.0 * ext) + 0.5;
+	vec2 uv = wp.xz / (2.0 * ext * vec2(1.0, ratio)) + 0.5;
 	vec3 c = texture(tex, uv).rgb * bright;
 	float n = texture(neon, uv).r;
 	float r = length(wp.xz);

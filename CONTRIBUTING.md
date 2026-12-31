@@ -27,6 +27,8 @@
 | 要做什么 | 改哪里 | 先读 | 跑什么测试 |
 |---|---|---|---|
 | 新英雄（玩法） | `heroes_db.gd`、`game/builds.gd`、`game/runes_db.gd`（招牌能力）、`game/league/draft.gd`（`HERO_PRIOR`，没测过填 0.0） | [新英雄制作规范](docs/新英雄制作规范.md)、[英雄设计体系](docs/design/英雄设计体系_3C.md) | `test_growth`、`test_items`、`test_preview`、`test_hit`、`sim_cli` |
+| 长局地图（给现有玩法加图） | `game/maps.gd`、`tools/hero3d/floor_long.py` 生成地面 | [地图制作规范](docs/地图制作规范.md) | `test_maps`（加 `--play 10`）、`smoke_gm` |
+| 新玩法（要先有用户确认的设计案） | `game/objectives/`、`view/modes/` | [地图制作规范](docs/地图制作规范.md)、[四种玩法设计案](docs/design/四种玩法设计案.md) | 同上，另写一个 `test_<玩法>` |
 | 装备 | `tools/gen_items.py`（不要手改 `items_db.gd`） | [装备分叉升级](docs/design/装备分叉升级.md) | `test_items`、`test_growth` |
 | 符文 | `game/runes_db.gd`（`RUNES` 和 `POOL`） | [养成重做](docs/design/养成重做.md) | `test_growth` |
 | 角色、战队 | `game/league/cast_db.gd` | [角色设计规范](docs/design/角色设计规范.md)、[台词风格方案](docs/design/台词风格方案.md) | `test_cast` |
@@ -47,7 +49,7 @@
 
 | 模块 | 原因 | 看哪份文档 |
 |---|---|---|
-| 赛制、回合经济、地图布局 | 已定：取消小回合，一局 = 一张图约 5–6 分钟，BO3、总决赛 BO5。代码还是旧赛制，新地图在原型阶段 | [长局与新地图设计案](docs/design/长局与新地图设计案.md)、[荒野乱斗模式调研](docs/design/荒野乱斗模式调研与借鉴.md) |
+| 赛制、回合经济、旧的六张图 | 已定：取消小回合，一局 = 一张图约 5–6 分钟，BO3、总决赛 BO5。四张长局地图已验收，只在 GM 测试台；生涯里还是旧赛制 | [长局与新地图设计案](docs/design/长局与新地图设计案.md)、[荒野乱斗模式调研](docs/design/荒野乱斗模式调研与借鉴.md) |
 | 剧情播放器和生涯接入 | `ui/story/play.gd` 由剧情开发会话一个人改；剧本还不能从生涯里触发，手机和大屏页面还写死在代码里。**写新戏、补机位、做人物和地点可以做，见第三节** | [剧情演绎制作规范](docs/design/剧情演绎制作规范.md) 第六节 |
 | 新手流程 | 剧情部分已换成新开篇；`tutorial*.gd` 里还留着教学提示、选拔赛、简化禁选，等对战接进开篇时一起搬 | [开篇流程案](docs/design/开篇流程案.md)、[开篇分镜](docs/design/开篇分镜_校际赛.md) |
 | 对战 AI | 「战术」待做 | [待决策事项](docs/design/待决策事项.md) D70 |

@@ -217,6 +217,7 @@ func _build_arena() -> void:
 	_pick_fx()
 	fine = null
 	fover = null
+	wall_n = []
 	if GameSettings.fine_art:
 		fover = FineOver.new()
 		fover.vw = self
@@ -237,13 +238,22 @@ func _build_arena() -> void:
 	if GameSettings.fine_art:              # maps without a painted ground yet (推车、乱战): the same quiet grey
 		for q in [["base", "35363b"], ["base2", "3b3c41"], ["seam", "6a675c"], ["shade", "7e8088"]]:
 			floor_mat.set_shader_parameter(q[0], Color(q[1]))
-	var fl := K.part(arena, K.disc(R + 0.55, 96), floor_mat)
+	var F: Vector2 = gm.terrain.field * U if gm.terrain != null else Vector2.ZERO
+	var ground: Mesh = K.disc(R + 0.55, 96)
+	if F != Vector2.ZERO:
+		ground = PlaneMesh.new()
+		ground.size = (F + Vector2(0.55, 0.55)) * 2.0
+	var fl := K.part(arena, ground, floor_mat)
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# platform edge
 	var trim := K.mat(Color("4a4390"), {"rim": 0.5, "gloss": 0.3})
-	K.part(arena, K.lathe([Vector2(R + 0.50, 0.0), Vector2(R + 0.58, 0.16), Vector2(R + 0.95, 0.16), Vector2(R + 1.05, 0.02), Vector2(R + 0.98, -0.5), Vector2(R + 0.55, -1.6)], 96), trim)
-	K.part(arena, K.torus(R + 0.77, 0.055, 120, 8), K.glow(Color("8f7dff"), 1.7), Vector3(0, 0.18, 0))
-	for tm in 2:
+	for sg in ([-1.0, 1.0] if F != Vector2.ZERO else []):
+		K.part(arena, K.rbox(Vector3(F.x * 2 + 2.0, 0.5, 0.5), 0.05), trim, Vector3(0, -0.09, sg * (F.y + 0.76)))
+		K.part(arena, K.rbox(Vector3(0.5, 0.5, F.y * 2 + 2.0), 0.05), K.glow(side_col(0 if sg < 0.0 else 1), 1.2), Vector3(sg * (F.x + 0.76), -0.09, 0))
+	if F == Vector2.ZERO:
+		K.part(arena, K.lathe([Vector2(R + 0.50, 0.0), Vector2(R + 0.58, 0.16), Vector2(R + 0.95, 0.16), Vector2(R + 1.05, 0.02), Vector2(R + 0.98, -0.5), Vector2(R + 0.55, -1.6)], 96), trim)
+		K.part(arena, K.torus(R + 0.77, 0.055, 120, 8), K.glow(Color("8f7dff"), 1.7), Vector3(0, 0.18, 0))
+	for tm in (2 if F == Vector2.ZERO else 0):
 		var a0: float = PI * 0.72 if tm == 0 else -PI * 0.28
 		K.part(arena, K.torus(R + 0.77, 0.075, 60, 8, a0, a0 + PI * 0.56), K.glow(side_col(tm), 2.2), Vector3(0, 0.185, 0))
 	_stands(R)
@@ -251,8 +261,13 @@ func _build_arena() -> void:
 	if t != null:
 		for pl in t.circles:
 			_pillar(p3(pl[0]), float(pl[1]) * U)
+		wall_n = []
 		for rc in t.rects:
 			_wall(rc)
+			if t.breaks.has(rc):
+				wall_n.append([rc, arena.get_child(-1)])
+		for rc in t.water:
+			K.part(arena, K.rbox(Vector3(rc.size.x * U, 0.05, rc.size.y * U), 0.02), K.mat(Color("2b7fa8"), {"rim": 0.0, "line": 0.6, "gloss": 0.6}), p3(rc.get_center(), 0.01))
 		for i in t.brush.size():
 			_brush(p3(t.brush[i][0]), float(t.brush[i][1]) * U, i)
 	for tm in 2:
@@ -260,7 +275,8 @@ func _build_arena() -> void:
 	match str(gm.rounds.obj.id):
 		"cart": _cart()
 		"throne": _throne()
-		_: _core()
+		"zone": _zone()
+		_: _core() if mv == null else mv.build()
 
 func _pillar(p: Vector3, r: float) -> void:
 	var n := K.pivot(arena, p)
@@ -282,7 +298,7 @@ func _wall(rc: Rect2) -> void:
 	K.part(n, K.rbox(s, 0.09), body, Vector3(0, 0.30, 0))
 	var along_x: bool = s.x >= s.z
 	var L: float = maxf(s.x, s.z)
-	var led := K.glow(Color("a48bff"), 1.8)
+	var led := K.glow(Color("ff9a3c") if gm.terrain.breaks.has(rc) else Color("a48bff"), 1.8)       # orange = an ultimate can smash it
 	K.part(n, K.rbox(Vector3(L - 0.35, 0.05, 0.07) if along_x else Vector3(0.07, 0.05, L - 0.35), 0.02), led, Vector3(0, 0.565, 0))
 	var k: int = maxi(2, int(L / 1.2))
 	for i in k + 1:
@@ -536,11 +552,118 @@ func _sync_throne(d: float) -> void:
 	drop_ring.set_shader_parameter("k", k if not down else clampf(maxf(float(o.drop["hold"][0]), float(o.drop["hold"][1])) / o.DROP_HOLD, 0.0, 1.0))
 	drop_ring.set_shader_parameter("col", Color("ffe08a") if by in [-1, 2] else side_col(by))
 
+## 移动据点: the lit circle in the colour of the side that scores, a column of light over it; the ring of the next one fills up while
+## it is announced. The five empty circles are painted on the ground
+var next_q: MeshInstance3D
+var next_mat: ShaderMaterial
+var next_beam: MeshInstance3D
+var zone_m: ShaderMaterial              # the column
+var _zone_at := Vector2.INF
+var _zone_pop := 1.0
+var wall_n: Array = []
+
+func _zone() -> void:
+	core_node = K.pivot(arena, p3(gm.rounds.obj.pos()))
+	var r: float = gm.rounds.obj.radius() * U
+	var q := MeshInstance3D.new()
+	q.mesh = _quad(r * 2.0)
+	core_mat = _area_mat(4, Color(1, 1, 1), r)
+	q.material_override = core_mat
+	q.position.y = 0.030
+	core_node.add_child(q)
+	core_beam = K.part(core_node, K.lathe([Vector2(r * 0.985, 0.9), Vector2(r * 0.985, 0.0)], 64), K.add_glow(Color(1.0, 0.86, 0.42, 0.05), 1.0))
+	core_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core_light = St.omni(w3, p3(gm.rounds.obj.pos(), 2.2), Color("ffe08a"), 0.9, 6.0)
+	core_light.light_cull_mask = 1
+	arena_lights.append(core_light)
+	next_q = MeshInstance3D.new()
+	next_q.mesh = _quad(r * 2.0)
+	next_mat = _area_mat(0, Color("ffd23c"), r)
+	next_mat.set_shader_parameter("boost", 0.85)
+	next_q.material_override = next_mat
+	next_q.visible = false
+	arena.add_child(next_q)
+	_zone_at = Vector2.INF
+
+func _sync_zone(d: float) -> void:
+	var o = gm.rounds.obj
+	if o.pos() != _zone_at:
+		_zone_at = o.pos()
+		_zone_pop = 0.0
+	_zone_pop = minf(1.0, _zone_pop + d * 2.2)
+	var e1: float = 1.0 - pow(1.0 - _zone_pop, 3.0)
+	core_node.position = p3(o.pos())
+	core_node.scale = Vector3.ONE * (0.25 + 0.75 * e1)
+	core_light.position = p3(o.pos(), 2.2)
+	var on: bool = o.is_open()
+	var c := Color("ffd23c")
+	if on and o.who == 2:
+		c = Color("fff3d0")
+	elif on and o.who >= 0:
+		c = side_col(o.who)
+	core_mat.set_shader_parameter("col", Color(c, 1.0 if on else 0.55))
+	core_mat.set_shader_parameter("t", tt * (2.2 if on and o.who in [0, 1] else 1.0) if on else 0.0)
+	core_mat.set_shader_parameter("k2", 0.0)
+	core_mat.set_shader_parameter("boost", 1.15 if fine != null else 1.5)
+	core_light.light_color = c
+	core_beam.material_override = K.add_glow(Color(c, 0.07 if on else 0.03), 1.0)
+	next_q.visible = o.warned()
+	if next_q.visible:
+		next_q.position = p3(o.zone_pos(o.next_id()), 0.032)
+		next_mat.set_shader_parameter("k", 1.0 - o.moves_in() / o.WARN)
+		next_mat.set_shader_parameter("t", tt)
+
+func _zone_state(o) -> String:
+	if o.rule != "any":
+		return "%d : %d" % [o.inside_n[_viewer()], o.inside_n[1 - _viewer()]]
+	match o.who:
+		-1: return "没人"
+		2: return "争夺中" if o.overtime else "双方得分"
+	return "我方得分" if o.who == _viewer() else "对手得分"
+
+## what the player has to know about the points, wherever he is: the head count under the lit one, the countdown at the next one,
+## an arrow at the edge of the screen when one of them is out of sight
+func _zone_words() -> void:
+	var o = gm.rounds.obj
+	var list := [[o.pos(), o.zone_name(o.zone_id()), Color("ffd23c") if o.who in [-1, 2] else side_col(o.who).lightened(0.2), _zone_state(o) if gm.rounds.phase == "live" else "", o.radius()]]
+	if o.warned():
+		list.append([o.zone_pos(o.next_id()), o.zone_name(o.next_id()), Color("ffd23c"), "%d 秒后" % int(ceil(o.moves_in())), o.radius()])
+	_mark_points(list)
+
+## [[place, its short name, colour, what goes on there, radius], ...]: a line under each circle in sight, an arrow at the edge for the others
+func _mark_points(list: Array) -> void:
+	var box := Rect2(Vector2(120, 140), Vector2(1280 - 330, 720 - 350))
+	for q in list:
+		var at: Vector2 = to_screen(q[0], 0.0)
+		if box.grow(60.0).has_point(at):
+			var low: Vector2 = to_screen(q[0] + Vector2(0, float(q[4])), 0.0) + Vector2(0, 26)
+			_label(low + Vector2(-90, 0), ("%s   %s" % [q[1], q[3]]).strip_edges(), 180, 20, q[2])
+			continue
+		var c: Vector2 = box.get_center()
+		var dv: Vector2 = at - c
+		var k: float = minf(box.size.x * 0.5 / maxf(absf(dv.x), 1.0), box.size.y * 0.5 / maxf(absf(dv.y), 1.0))
+		var p: Vector2 = c + dv * k
+		var dir: Vector2 = dv.normalized()
+		var tip: Vector2 = p + dir * 30.0
+		bars.draw_circle(p, 21.0, Color(0.06, 0.06, 0.08, 0.88))
+		bars.draw_arc(p, 21.0, 0, TAU, 32, q[2], 3.0)
+		bars.draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, tip + dir.orthogonal() * 9.0 - dir * 5.0, tip - dir.orthogonal() * 9.0 - dir * 5.0]), q[2])
+		_label(p + Vector2(-30, 6), str(q[1]), 60, 15, q[2])
+		if str(q[3]) != "":
+			_label(p + Vector2(-50, 40), str(q[3]), 100, 13, Color.WHITE)
+
 ## the venue around the platform: stands with a crowd and light sticks, big screens, light cones
 func _stands(R: float) -> void:
 	var rg := RandomNumberGenerator.new()
 	rg.seed = 4
-	K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), K.mat(Color("131418") if GameSettings.fine_art else Color("1d1842"), {"line": 0.0, "rim": 0.0}))
+	var F: Vector2 = gm.terrain.field * U if gm.terrain != null else Vector2.ZERO           # a long map: rows along the four sides
+	var bowl := K.mat(Color("131418") if GameSettings.fine_art else Color("1d1842"), {"line": 0.0, "rim": 0.0})
+	if F == Vector2.ZERO:
+		K.part(arena, K.lathe([Vector2(R + 3.2, -2.2), Vector2(R + 16.0, 3.4), Vector2(R + 16.2, -3.0)], 72), bowl)
+	else:
+		for sg in [-1.0, 1.0]:
+			K.part(arena, K.rbox(Vector3(F.x * 2 + 30.0, 0.2, 14.0), 0.02), bowl, Vector3(0, 0.55, sg * (F.y + 9.6)), Vector3(-23.6 * sg, 0, 0))
+			K.part(arena, K.rbox(Vector3(14.0, 0.2, F.y * 2 + 30.0), 0.02), bowl, Vector3(sg * (F.x + 9.6), 0.55, 0), Vector3(0, 0, 23.6 * sg))
 	# thousands of them, a few pixels each: as few triangles as the shape allows (measured on an M1: the first version cost 3 ms)
 	var body := K.loft([Vector3(0, 0, 0), Vector3(0, 0.34, 0)], [0.17, 0.13], 5, Vector3(0, 0, 1), 1)
 	var headm := K.ell(Vector3(0.14, 0.14, 0.14), 6, 4)
@@ -549,6 +672,17 @@ func _stands(R: float) -> void:
 	for ring in 9:
 		var rr: float = R + 3.9 + ring * 0.92
 		var y: float = -2.2 + (rr - R - 3.2) * 0.4375
+		if F != Vector2.ZERO:
+			var out: float = 3.9 + ring * 0.92
+			for sg in [-1.0, 1.0]:
+				for along in [true, false]:
+					var half: float = (F.x if along else F.y) + (out if along else 2.0)
+					for i in int(half * 2.0 / 0.66):
+						if rg.randf() < 0.86:
+							var o: float = -half + i * 0.66 + rg.randf_range(-0.05, 0.05)
+							var at := Vector3(o, y + 0.05, sg * (F.y + out)) if along else Vector3(sg * (F.x + out), y + 0.05, o)
+							pts.append(Transform3D(Basis(Vector3.UP, atan2(at.x, at.z) if not along else (0.0 if sg > 0.0 else PI)).scaled(Vector3.ONE * rg.randf_range(0.80, 1.0)), at))
+			continue
 		var n: int = int(TAU * rr / 0.66)
 		for i in n:
 			if rg.randf() < 0.86:
@@ -596,7 +730,7 @@ func _stands(R: float) -> void:
 		arena.add_child(mi2)
 	for a in [35.0, 145.0, 215.0, 325.0]:
 		var d := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
-		var n3 := K.pivot(arena, d * (R + 1.9) + Vector3(0, -0.4, 0))
+		var n3 := K.pivot(arena, (d * (R + 1.9) if F == Vector2.ZERO else Vector3(signf(d.x) * (F.x + 1.9), 0, signf(d.z) * (F.y + 1.9))) + Vector3(0, -0.4, 0))
 		n3.rotation.y = atan2(-d.x, -d.z)
 		var col: Color = ALLY if d.x < 0 else FOE
 		K.part(n3, K.rbox(Vector3(0.20, 3.2, 0.20), 0.05), K.mat(Color("2c2d33") if dark else Color("3b3672")), Vector3(0, 1.2, 0))
@@ -1112,6 +1246,10 @@ func _draw_bars() -> void:
 		_label(od + Vector2(-60, 0), (hd._short(gm.team_names[int(gm.rounds.orb["team"])]) + "的能量球") if hd.bc_watch else "救援能量球" if int(gm.rounds.orb["team"]) == _viewer() else "对手的能量球", 120, 13, Color("ffe08a"))
 	if gm.rounds.obj.id == "core" and gm.rounds.phase == "live" and gm.rounds.obj.is_open():
 		_core_share()
+	if gm.rounds.obj.id == "zone" and gm.rounds.phase != "post" and gm.state == C.S.PLAY:
+		_zone_words()
+	if mv != null and gm.rounds.phase != "post" and gm.state == C.S.PLAY:
+		mv.words()
 	if gm.rounds.obj.id == "throne" and not gm.rounds.obj.drop.is_empty():
 		var o2 = gm.rounds.obj
 		var dd: Vector2 = cam3.unproject_position(p3(o2.drop["pos"], 1.35)) / _s2()
@@ -1593,10 +1731,16 @@ func frame(delta: float) -> void:
 	_sync_memory()
 	fxl.step(delta)
 	var r = gm.rounds
-	if r.obj.id == "cart":
+	for e in wall_n:                     # smashed by an ultimate
+		(e[1] as Node3D).visible = gm.terrain.breaks.has(e[0])
+	if mv != null:
+		mv.sync(maxf(delta, 0.0001))
+	elif r.obj.id == "cart":
 		_sync_cart(maxf(delta, 0.0001))
 	elif r.obj.id == "throne":
 		_sync_throne(maxf(delta, 0.0001))
+	elif r.obj.id == "zone":
+		_sync_zone(maxf(delta, 0.0001))
 	else:
 		core_mat.set_shader_parameter("t", tt if r.obj.is_open() else 0.0)
 		core_mat.set_shader_parameter("k", r.obj.progress(_viewer()))

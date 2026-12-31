@@ -345,6 +345,36 @@ static func part(parent: Node3D, mesh: Mesh, m: Material, pos := Vector3.ZERO, r
 	parent.add_child(mi)
 	return mi
 
+## several meshes as one: [[mesh, Transform3D], ...]
+static func join(parts: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for q in parts:
+		st.append_from(q[0], 0, q[1])
+	return st.commit()
+
+## a model that is done: the parts of a node that share a material become one mesh (one draw call instead of ten); the nodes the view moves
+## (pivots, and parts with a name in keep) stay what they are, their own parts are joined the same way
+static func fuse(n: Node3D, keep := []) -> Node3D:
+	var by := {}
+	for c in n.get_children():
+		if c is MeshInstance3D and not str(c.name) in keep:
+			var key := "%d|%d" % [c.material_override.get_instance_id(), c.cast_shadow]
+			if not by.has(key):
+				by[key] = []
+			by[key].append(c)
+		elif c is Node3D and not c is MeshInstance3D and not c is Light3D:
+			fuse(c, keep)
+	for key in by:
+		var list: Array = by[key]
+		if list.size() < 2:
+			continue
+		var mi := part(n, join(list.map(func(c): return [c.mesh, c.transform])), list[0].material_override)
+		mi.cast_shadow = list[0].cast_shadow
+		for c in list:
+			n.remove_child(c)
+			c.free()
+	return n
+
 static func pivot(parent: Node3D, pos := Vector3.ZERO, rot := Vector3.ZERO, nm := "") -> Node3D:
 	var n := Node3D.new()
 	n.position = pos

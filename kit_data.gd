@@ -138,7 +138,7 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 				return [t]
 			return []
 		"enemies":
-			return g.foes_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
+			return g.blast(h.team, _center(e, ctx), val(e.get("r", 200.0)), str(ctx.get("s", "")))
 		"allies":
 			return g.allies_in(h.team, _center(e, ctx), val(e.get("r", 200.0)))
 		"all_allies":
@@ -292,12 +292,20 @@ func tick_world(d: float) -> void:
 			for k in n:
 				var p: Vector2 = p0 + dir * step * float(k + 1) / float(n)
 				if g.blocked_at(p):
+					if str(sh["ctx"].get("s", "")) == "r":
+						g.smash(p, 30.0)
 					done = true
 					break
 				for u in g.foes_in(h.team, p, float(sh["w"]) / 2.0):
 					if sh["hit"].has(u) or not g.touches(u, p, float(sh["w"]) / 2.0):
 						continue
 					sh["hit"][u] = true
+					if not u.is_hero and not u.is_structure():        # it goes on through a soldier: the plain damage, once
+						var c4: Dictionary = sh["ctx"].duplicate()
+						c4["target"] = u
+						for e in _plain(sh["then"]):
+							_do(e, c4)
+						continue
 					if u.is_hero:
 						if sh["hit"].size() == 1:
 							h.stat_add("shot_hit")
@@ -345,6 +353,16 @@ func tick_world(d: float) -> void:
 				if float(z["t"]) < float(z["dur"]):
 					keepz.append(z)
 		zones = keepz
+
+## what a shot does to the soldiers it flies through: its damage, as if it were meant for this one alone; nothing explodes
+func _plain(effects: Array) -> Array:
+	var out := []
+	for e in effects:
+		if str(e["do"]) == "damage" and str(e.get("on", "target")) in ["target", "enemies"]:
+			var x: Dictionary = (e as Dictionary).duplicate()
+			x["on"] = "target"
+			out.append(x)
+	return out
 
 ## true when an effect list only helps allies (heal / barrier / cleanse / buff): such areas are drawn mint, not by side
 func _heals(effects: Array) -> bool:

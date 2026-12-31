@@ -202,6 +202,8 @@ func update(d: float) -> void:
 	for u in foes:
 		if bool(u.is_hero):
 			foe_heroes.append(u)
+	if not g.mobs.is_empty():              # 双路推塔: a building nobody can hurt yet is no target
+		foes = foes.filter(func(u): return u.is_hero or not u.is_structure() or not g.rounds.obj.shielded(u))
 	var hpf: float = h.hp / h.max_hp
 	var was_retreating := retreating
 	_update_retreat(hpf, foe_heroes, brain)
@@ -228,8 +230,10 @@ func update(d: float) -> void:
 		_follow_protect(foes, foe_heroes, brain)
 		return
 	if g.rounds != null and g.rounds.obj.scored and target != null and not (_mark.get("id", "") == "focus" and target == _mark["unit"]) \
-			and target.position.distance_to(g.home_pos(1 - h.team)) < 420.0 * Tune.field and float(target.hp) > float(target.max_hp) * 0.25:
+			and target.position.distance_to(g.home_pos(1 - h.team)) < (420.0 if g.mobs.is_empty() else 200.0) * Tune.field and float(target.hp) > float(target.max_hp) * 0.25:
 		target = null            # 乱战: nobody is chased onto his fountain, the gold is in the middle
+	if _hold_zone(foes, foe_heroes, brain):
+		return
 	if not (_mark.get("id", "") == "focus" and target == _mark["unit"]) and _objective_leash(brain):
 		return
 	if target == null:
@@ -259,6 +263,36 @@ func meta(s: String) -> Dictionary:
 				keep.append(r)
 		m2["roles"] = keep
 	return m2
+
+## the long maps: everybody has a job at the objective and fights from there. 移动据点: team_ai.gd zone_post. The same
+## behaviour as the captain's order "占据点", unless the team waits for the others or runs
+func _hold_zone(foes: Array, foe_heroes: Array, brain) -> bool:
+	if g.rounds == null or not g.rounds.obj.has_method("post") or g.rounds.phase != "live" or brain == null or (brain.intent in ["regroup", "retreat"] and g.mobs.is_empty()) or _mark.get("id", "") == "focus":
+		return false
+	if g.rounds.obj.id != "zone":              # the other long maps: the rules hand out the jobs themselves (long.gd post)
+		var job: Dictionary = g.rounds.obj.post(brain, h)
+		if job.is_empty():
+			return false
+		if job.has("go"):
+			_hold_ground = true
+			if target != null and _reachable(target) and _try_skills(target, foes, brain):
+				return true
+			_guard(job["go"], target)
+		else:
+			_hold_area(job["centre"], job["at"], float(job["inner"]), float(job["zone"]), foes, foe_heroes, brain)
+		return true
+	var o: Dictionary = g.objective(h.team)
+	var r: float = g.rounds.obj.radius()
+	if g.rounds.obj.rule == "any":
+		# one in the circle is enough: the others stand where the opponents come from and at the side, and fight from there
+		var post: Array = brain.zone_post(h)
+		if str(post[0]) != "hold":
+			_hold_area(post[1], post[1], 200.0, 560.0, foes, foe_heroes, brain)
+			return true
+		_hold_area(post[2], post[1], r - 20.0, r + CORE_ZONE, foes, foe_heroes, brain)
+		return true
+	_hold_area(o["pos"], brain.slot(h), r - 20.0, r + CORE_ZONE, foes, foe_heroes, brain)
+	return true
 
 ## awareness (objective play, round mode): once the core is open, don't chase far away from it;
 ## walk back in when outside it. Returns true when it issued the order.
@@ -1334,6 +1368,6 @@ func _kite(u, d: float) -> void:
 		mv += dirn * 0.6
 	h.ctl_move = mv.limit_length(1.0)
 	# don't strafe into a wall
-	if g.terrain != null and g.terrain.blocked(h.position + h.ctl_move * 40.0, h.radius):
+	if g.terrain != null and g.terrain.no_ground(h.position + h.ctl_move * 40.0, h.radius):
 		_strafe = -_strafe
 		h.ctl_move = (dirn.orthogonal() * _strafe).limit_length(1.0)

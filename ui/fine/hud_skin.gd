@@ -9,6 +9,7 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 const INK := Color(0.055, 0.04, 0.15)          # behind words that lie on the fight itself, in every colour scheme
 const AKT := preload("res://ui/apps/ak.gd")
 const OVER := Color("fff8f0")
+const Maps := preload("res://game/maps.gd")
 var plate: Color                               # the scheme in use: plates, the words on them, the empty part of a bar, the breath below
 var ink: Color
 var inks: Color
@@ -603,13 +604,16 @@ func top(o: Control) -> void:
 			o.draw_colored_polygon(PackedVector2Array([Vector2(cx - 122, 0), Vector2(cx - 52, 0), Vector2(cx - 52, 56), Vector2(cx - 94, 56)]) if tm == 0 else PackedVector2Array([Vector2(cx + 52, 0), Vector2(cx + 122, 0), Vector2(cx + 94, 56), Vector2(cx + 52, 56)]), Color(cc.lerp(Color.WHITE, st), 0.85 * st))
 			var z: float = 1.0 + 0.9 * st * st
 			o.draw_set_transform(Vector2(x + 28, 27) * (1.0 - z), 0.0, Vector2.ONE * z)
-		o.draw_string(f, Vector2(x, 41), str(int(r.score[tm])), HORIZONTAL_ALIGNMENT_CENTER, 56, 40, TokW.side(tm, gm.viewer_team()).lightened(0.10) if not bool(P.skin()["light"]) else [Color("1177D6"), Color("DE3F55")][0 if tm == gm.viewer_team() else 1])
+		var three: bool = int(r.score[tm]) >= 100          # 移动据点 counts to 150
+		o.draw_string(f, Vector2(x - (4.0 if three else 0.0), 37 if three else 41), str(int(r.score[tm])), HORIZONTAL_ALIGNMENT_CENTER, 64 if three else 56, 29 if three else 40, TokW.side(tm, gm.viewer_team()).lightened(0.10) if not bool(P.skin()["light"]) else [Color("1177D6"), Color("DE3F55")][0 if tm == gm.viewer_team() else 1])
 		o.draw_set_transform(Vector2.ZERO)
 	var left: float = maxf(0.0, r.time_left())
 	var hot: bool = left < 10.5 and r.phase == "live"
 	o.draw_string(Tok.pixel, Vector2(cx - 60, 30), hd._fmt(left), HORIZONTAL_ALIGNMENT_CENTER, 120, 27 + (int(9.0 * tick) if hot else 0), (Color("ff6a6a") if not bool(P.skin()["light"]) else Color("d9162f")) if hot else ink)
 	o.draw_string(Tok.sans, Vector2(cx - 60, 48), "加时" if r.obj.scored and r.obj.overtime else "第 %d %s" % [int(r.round_n), r.obj.unit_word()], HORIZONTAL_ALIGNMENT_CENTER, 120, 13, inks)
-	if r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
+	if gm.vw != null and gm.vw.mv != null:
+		gm.vw.mv.bar(o, cx, 70.0)
+	elif r.phase == "live" and r.obj.is_open() and r.obj.id != "cart":
 		for tm in 2:
 			var c: Color = TokW.side(tm, gm.viewer_team())
 			var k: float = clampf(r.obj.progress(tm), 0.0, 1.0)
@@ -739,6 +743,15 @@ func minimap(m: Control, c: Vector2, k: float) -> bool:
 		map_tex = load(p) if ResourceLoader.exists(p) else null
 	if map_tex == null:
 		return false
+	if gm.terrain != null and gm.terrain.field != Vector2.ZERO:          # a long map: a plate of its shape, the picture shows a metre more on every side
+		var F: Vector2 = gm.terrain.field * k
+		var pad: float = 100.0 / float(Maps.MAPS[map_id]["field"].x) * F.x
+		m.draw_rect(Rect2(c - F, F * 2.0).grow(6.0), Color(INK, 0.6))
+		m.draw_rect(Rect2(c - F, F * 2.0).grow(4.0), plate)
+		var pic: Vector2 = map_tex.get_size()
+		var cut: Vector2 = pic * 0.5 * Vector2(pad / (F.x + pad), pad / (F.y + pad))
+		m.draw_texture_rect_region(map_tex, Rect2(c - F, F * 2.0), Rect2(cut, pic - cut * 2.0), Color(0.72, 0.72, 0.74))
+		return true
 	m.draw_circle(c + Vector2(0, 3), 92.0, Color(INK, 0.6))
 	m.draw_circle(c, 92.0, plate)
 	m.draw_circle(c, 88.5, INK)
