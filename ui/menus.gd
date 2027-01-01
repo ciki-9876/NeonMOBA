@@ -205,7 +205,7 @@ func open_page(id: String) -> void:
 	menu_main.visible = false
 	hd.center_lbl.text = ""
 	hd.sub_lbl.text = ""
-	vw.sfx("select", 1.2, -6.0)
+	vw.sfx("ui_swipe", 1.0, -8.0)
 	(pages[id] as Control).open()
 
 ## 3C experiment: standalone scene (exp3c/), Esc there comes back here
@@ -220,7 +220,7 @@ func _open_select(m: int) -> void:
 	hd.center_lbl.text = ""
 	_show_rule()
 	hd.sub_lbl.text = ""
-	vw.sfx("select", 1.2, -6.0)
+	vw.sfx("ui_swipe", 1.0, -8.0)
 
 ## the line under the title: how the chosen map is won
 func _show_rule() -> void:

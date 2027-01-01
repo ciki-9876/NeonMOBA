@@ -1,5 +1,5 @@
 extends "res://ui/menu_page.gd"
-## 设置: 画面 (full screen, shake, hit-stop), 声音 (three sliders), 数据 (save folder, delete saves). Everything saves at once.
+## 设置: 画面、声音、数据。Everything saves at once.
 
 const Save = preload("res://game/save.gd")
 const Meta = preload("res://game/league/meta.gd")
@@ -46,7 +46,14 @@ func build() -> void:
 	_slider(col, "music", "音乐", func() -> float: return GameSettings.music, func(v: float) -> void:
 		GameSettings.music = v
 		mnu.vw.apply_audio())
-	_slider(col, "sfx", "音效", func() -> float: return GameSettings.sfx, func(v: float) -> void: GameSettings.sfx = v)
+	_slider(col, "sfx", "音效总量", func() -> float: return GameSettings.sfx, func(v: float) -> void:
+		GameSettings.sfx = v
+		GameSettings.apply_audio())
+	var titles := {"UI": "界面音效", "Combat": "战斗音效", "Ambient": "试听环境声"}
+	for channel in titles:
+		_slider(col, channel, titles[channel], func() -> float: return GameSettings.levels[channel], func(v: float) -> void:
+			GameSettings.levels[channel] = v
+			GameSettings.apply_audio())
 
 	_section(col, "数据")
 	col.add_child(text("存档位置：" + ProjectSettings.globalize_path("user://"), "LabelHint", 740))
@@ -139,7 +146,10 @@ func _slider(col: VBoxContainer, key: String, label: String, get_v: Callable, se
 		(_pct[key] as Label).text = "%d%%" % int(v)
 		_save())
 	# a click on the bar plays a sample so the level can be judged
-	s.drag_ended.connect(func(_changed: bool) -> void: mnu.vw.sfx("select", 1.0, 0.0))
+	s.drag_ended.connect(func(_changed: bool) -> void:
+		if key != "music":
+			var channel := key if key in GameSettings.CHANNELS else "UI"
+			mnu.vw.audio.play_effect("select", [mnu.vw.SND["select"]], 1.0, -5.0, 0.0, channel))
 	row.add_child(s)
 	var pl := Kit.label("", "LabelBody")
 	pl.custom_minimum_size = Vector2(56, 0)

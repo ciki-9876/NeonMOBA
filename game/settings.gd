@@ -7,8 +7,10 @@ extends RefCounted
 static var path := "user://settings.cfg"       # tests point it elsewhere
 
 static var master := 1.0       # 0..1, the Master bus
-static var sfx := 1.0          # 0..1, on top of the per-sound volumes
+static var sfx := 1.0          # 0..1, shared trim for UI, combat and ambience
 static var music := 1.0        # 0..1
+const CHANNELS := ["UI", "Combat", "Ambient", "Voice", "Announcer"]
+static var levels := {"UI": 1.0, "Combat": 1.0, "Ambient": 1.0, "Voice": 1.0, "Announcer": 1.0}
 static var fullscreen := false
 static var classic_view := false   # the match drawn as 2D pixel art instead of the 3D toy view
 static var fine_art := true         # the new look (docs/design/美术样片.md), accepted 2026-12-29; off = the look before it
@@ -20,7 +22,7 @@ static var orders_used := false
 static var orders_hints := 0
 static var _loaded := false
 
-const MUSIC_BASE_DB := -11.0   # the music player's own level (view/presenter.gd), the slider scales it
+const MUSIC_BASE_DB := -11.0
 
 static func load_all() -> void:
 	if _loaded:
@@ -32,6 +34,8 @@ static func load_all() -> void:
 	master = clampf(float(cf.get_value("audio", "master", 1.0)), 0.0, 1.0)
 	sfx = clampf(float(cf.get_value("audio", "sfx", 1.0)), 0.0, 1.0)
 	music = clampf(float(cf.get_value("audio", "music", 1.0)), 0.0, 1.0)
+	for channel in CHANNELS:
+		levels[channel] = clampf(float(cf.get_value("audio", channel, 1.0)), 0.0, 1.0)
 	fullscreen = bool(cf.get_value("display", "fullscreen", false))
 	classic_view = bool(cf.get_value("display", "classic_view", false))
 	fine_art = bool(cf.get_value("display", "new_look", true))      # the old key "fine_art" held the off of the trial, nobody's choice: not read any more
@@ -46,6 +50,8 @@ static func save_all() -> void:
 	cf.set_value("audio", "master", master)
 	cf.set_value("audio", "sfx", sfx)
 	cf.set_value("audio", "music", music)
+	for channel in CHANNELS:
+		cf.set_value("audio", channel, levels[channel])
 	cf.set_value("display", "fullscreen", fullscreen)
 	cf.set_value("display", "classic_view", classic_view)
 	cf.set_value("display", "new_look", fine_art)
@@ -60,6 +66,8 @@ static func reset() -> void:
 	master = 1.0
 	sfx = 1.0
 	music = 1.0
+	for channel in CHANNELS:
+		levels[channel] = 1.0
 	fullscreen = false
 	classic_view = false
 	fine_art = true
@@ -76,15 +84,21 @@ static func reset() -> void:
 static func db(v: float) -> float:
 	return -80.0 if v <= 0.001 else linear_to_db(v)
 
-static func sfx_db() -> float:
-	return db(sfx)
-
-static func music_db() -> float:
-	return MUSIC_BASE_DB + db(music)
+static func apply_audio() -> void:
+	AudioServer.set_bus_volume_db(0, db(master))
+	for channel in ["Music"] + CHANNELS:
+		var i := AudioServer.get_bus_index(channel)
+		if i < 0:
+			continue
+		var gain := music if channel == "Music" else float(levels[channel])
+		if channel in ["UI", "Combat", "Ambient"]:
+			gain *= sfx
+		AudioServer.set_bus_volume_db(i, db(gain))
+		AudioServer.set_bus_mute(i, gain <= 0.001)
 
 ## master volume and window mode (the headless test runs have no window to change)
 static func apply() -> void:
-	AudioServer.set_bus_volume_db(0, db(master))
+	apply_audio()
 	if DisplayServer.get_name() == "headless":
 		return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED

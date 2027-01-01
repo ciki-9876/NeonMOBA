@@ -29,6 +29,8 @@ var inp: PlayerInputT
 var app: Node = null
 
 var SND := {}
+var ui_samples := {}
+const KIT_ACTIONS := ["hover", "click", "swipe", "confirm", "stamp", "lock"]
 ## cosmetic randomness only (never the match RNG, so watching a match cannot change its result)
 var rng := RandomNumberGenerator.new()
 var fade_grad: Gradient
@@ -47,22 +49,30 @@ const MODES := {"rails": preload("res://view/modes/rails_view.gd"), "charge": pr
 	"towers": preload("res://view/modes/towers_view.gd"), "crates": preload("res://view/modes/crates_view.gd")}
 var mv = null                # view/modes/: the picture of a long map's rules; null = drawn here and in view3d.gd
 var popups := 0
-var snd_cd := {}
 var _heal_label: LabelSettings
-var sfx_players: Array = []
-var sfx_i := 0
-var music: AudioStreamPlayer
+var audio := preload("res://view/audio_director.gd").new()
 func _load_view_assets() -> void:
-	for n in ["shoot", "hit", "explode", "boom", "pickup", "levelup", "hurt", "dash", "select", "zap", "warning", "music",
-			"attack", "ahit", "ahit_own", "ahit_crit", "lance", "blink", "nova", "chain", "singularity", "collapse", "learn", "deny", "slam",
+	for n in ["shoot", "hit", "explode", "boom", "pickup", "levelup", "hurt", "dash", "zap", "warning",
+			"attack", "ahit", "ahit_own", "ahit_crit", "lance", "blink", "nova", "chain", "singularity", "collapse", "learn", "slam",
 			"whistle", "silence", "mend", "fuse", "rune", "boss",
 			"aegis_w", "aegis_q", "aegis_r", "anchor_w", "anchor_w2", "anchor_q", "anchor_r1", "anchor_r", "frost_w", "frost_q", "frost_r", "rail_w", "rail_q", "rail_r",
 			"breakwater_w", "breakwater_q", "breakwater_r", "bedrock_w", "bedrock_q", "bedrock_r", "ember_w", "ember_q", "ember_r1", "ember_r", "cinderline_w", "cinderline_q", "cinderline_r",
 			"falcon_w", "falcon_q", "falcon_r", "downpour_w", "downpour_q", "downpour_r", "drift_w", "drift_q", "drift_r1", "drift_r", "blade_w", "blade_q", "blade_r", "blade_r2", "blade_e",
 			"lumen_w", "lumen_q", "lumen_r", "seer_w", "seer_q", "seer_r", "tide_w", "tide_q", "tide_r", "echo_w", "echo_q", "echo_r", "harborlight_w", "harborlight_q", "harborlight_r",
-			"banner_w", "banner_q", "banner_r", "hit_fire", "hit_ice", "hit_stone", "hit_bullet", "hit_star", "hit_sound", "hit_horn", "shield_up", "shield_break", "swing",
-			"ui_hover", "ui_click", "ui_confirm", "ui_swipe", "ui_ready", "ui_ult", "ui_stamp", "ui_coin", "ui_tick", "ui_hurt", "ui_lock", "ui_ban", "ui_swap", "ui_slam"]:
+			"banner_w", "banner_q", "banner_r", "hit_fire", "hit_ice", "hit_stone", "hit_bullet", "hit_star", "hit_sound", "hit_horn", "shield_up", "shield_break", "swing"]:
 		SND[n] = load("res://sfx/%s.wav" % n)
+	for action in KIT_ACTIONS:
+		var path := "res://sfx/m1/d_" + str(action)
+		var clips := [load(path + ".wav")]
+		if action in ["hover", "click"]:
+			clips.append(load(path + "2.wav"))
+		ui_samples["ui_" + str(action)] = clips
+	for action in ["ready", "ult", "coin", "tick", "hurt", "ban", "swap", "slam", "deny"]:
+		var key := "deny" if action == "deny" else "ui_" + str(action)
+		ui_samples[key] = [load("res://sfx/live/ui_%s.wav" % action)]
+	for key in ui_samples:
+		SND[key] = ui_samples[key][0]
+	SND["select"] = SND["ui_click"]
 	fade_grad = Gradient.new()
 	fade_grad.set_color(0, Color(1, 1, 1, 1))
 	fade_grad.set_color(1, Color(1, 1, 1, 0))
@@ -100,39 +110,32 @@ func _build_env() -> void:
 	RenderingServer.set_default_clear_color(Color(0.02, 0.015, 0.05))
 
 func _build_audio() -> void:
-	for i in 22:
-		var p := AudioStreamPlayer.new()
-		add_child(p)
-		sfx_players.append(p)
-	music = AudioStreamPlayer.new()
-	music.stream = SND["music"]
-	music.volume_db = GameSettings.music_db()
-	add_child(music)
-	music.finished.connect(music.play)
-	music.play()
+	add_child(audio)
 
 ## the settings page changes the music level while it plays
 func apply_audio() -> void:
-	if music != null:
-		music.volume_db = GameSettings.music_db()
+	GameSettings.apply_audio()
 
 func sfx(n: String, pitch := 1.0, vol := 0.0, min_gap := 0.0) -> void:
+	if audio.previewing or not audio.is_node_ready():
+		return
+	if n == "select":
+		n = "ui_click"
+		pitch = clampf(pitch, 0.95, 1.05)
+	if ui_samples.has(n):
+		if n == "ui_swipe":
+			pitch = minf(1.0, pitch)
+			min_gap = maxf(min_gap, 0.12)
+		elif n in ["ui_click", "ui_confirm"]:
+			min_gap = maxf(min_gap, 0.04)
+		audio.play_effect(n, ui_samples[n], pitch, vol, min_gap, "UI")
+		return
 	if gm.sfx_origin != Vector2.INF:
 		var dist := gm.sfx_origin.distance_to(cam.get_screen_center_position())
 		if dist > 1000.0 * Tune.field:
 			return
 		vol -= dist / (120.0 * Tune.field)
-	if min_gap > 0.0:
-		var now := Time.get_ticks_msec() / 1000.0
-		if snd_cd.get(n, 0.0) > now:
-			return
-		snd_cd[n] = now + min_gap
-	var p: AudioStreamPlayer = sfx_players[sfx_i]
-	sfx_i = (sfx_i + 1) % sfx_players.size()
-	p.stream = SND[n]
-	p.pitch_scale = pitch
-	p.volume_db = vol + GameSettings.sfx_db()
-	p.play()
+	audio.play_effect(n, [SND[n]], pitch, vol, min_gap)
 
 ## damage numbers, three tiers (A7): attacks small white, skills medium in the caster's role colour, crits large amber
 var _role_labels := {}

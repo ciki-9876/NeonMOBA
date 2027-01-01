@@ -327,7 +327,7 @@ func _move(d: int) -> void:
 			break
 	_paint()
 	if mnu.vw != null:
-		mnu.vw.sfx("select", 1.0, -14.0)
+		mnu.vw.sfx("ui_hover", 1.0, -12.0)
 
 func _activate(i: int) -> void:
 	if modal != null or i < 0 or i >= items.size() or not bool(items[i]["enabled"]):

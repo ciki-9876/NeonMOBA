@@ -93,13 +93,15 @@ func _sfx(n: String, pitch := 1.0, vol := 0.0) -> void:
 		app.vw.sfx(n, pitch, vol, 0.04)
 
 func _enter(b: BaseButton) -> void:
-	if not on() or b.disabled or not M.ok():
+	if b.disabled:
+		return
+	_sfx("ui_hover", rng.randf_range(0.95, 1.08), -12.0)
+	if not on() or not M.ok():
 		return
 	over = b
 	over_t = 0.0
 	_scale(b, 1.035, 0.13)
 	_set_sheen(b, "hover", 1.0, 0.18)
-	_sfx("ui_hover", rng.randf_range(0.95, 1.08), -15.0)
 
 func _leave(b: BaseButton) -> void:
 	if over == b:
@@ -117,9 +119,12 @@ func _up(b: BaseButton) -> void:
 		_scale(b, 1.035 if over == b else 1.0, 0.18)
 
 func _pressed(b: BaseButton) -> void:
+	# A navigation callback can already have hidden the button before this signal.
+	var big := main_one(b)
+	if not b.disabled:
+		_sfx("ui_confirm" if big else "ui_click", rng.randf_range(0.97, 1.04), -5.0 if big else -8.0)
 	if not on() or not M.ok() or not b.is_visible_in_tree():
 		return
-	var big := main_one(b)
 	var r := b.get_global_rect()
 	var at := b.get_global_mouse_position()
 	if not r.grow(6.0).has_point(at):
@@ -130,7 +135,6 @@ func _pressed(b: BaseButton) -> void:
 	if b.has_meta("sheen"):
 		(b.get_meta("sheen") as ShaderMaterial).set_shader_parameter("hit", 1.0)
 		_set_sheen(b, "hit", 0.0, 0.30)
-	_sfx("ui_confirm" if big else "ui_click", rng.randf_range(0.97, 1.04), -5.0 if big else -8.0)
 
 ## a ring and sparks at a point of the screen
 func burst(at: Vector2, big := false, col := Color.TRANSPARENT) -> void:
@@ -149,15 +153,17 @@ func word(at: Vector2, text: String, col: Color) -> void:
 # ============================================================ another page
 ## called after a page was built: `key` says which one it is; the same page again is only a refresh
 func page(key: String, body: Control, win: Control) -> void:
-	if not on() or key == here:
+	if key == here:
 		return
 	var first := here == ""
 	here = key
-	if not M.ok() or not win.is_visible_in_tree():
+	if not win.is_visible_in_tree():
+		return
+	_sfx("ui_swipe", 1.0, -8.0 if not first else -14.0)
+	if not on() or not M.ok():
 		return
 	wipe_r = win.get_global_rect()
 	wipe_t = 0.0
-	_sfx("ui_swipe", 1.0, -13.0 if not first else -20.0)
 	_cards.call_deferred(body)
 
 func _cards(body: Control) -> void:

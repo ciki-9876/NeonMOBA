@@ -171,6 +171,8 @@ func _show_fps(delta: float) -> void:
 		_worst = 0.0
 
 func _process(delta: float) -> void:
+	vw.audio.follow_scene(gm.state, lg.root.visible, lg.view == "series",
+		mnu.menu_arena.is_visible_in_tree(), lg.root.visible and lg.shell.playing())
 	if _fps != null and _fps.visible:
 		_show_fps(delta)
 	hd._update_fx_ui(delta)

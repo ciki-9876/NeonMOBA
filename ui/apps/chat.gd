@@ -333,7 +333,7 @@ func _send(pid: String, o: Dictionary) -> void:
 	Desk.talk(s, pid, str(o["topic"]), str(o["text"]))
 	lg._autosave()
 	if lg.hd.app != null and lg.hd.app.feel != null:
-		lg.hd.app.feel._sfx("ui_swipe", 1.3, -14.0)
+		lg.hd.app.feel._sfx("ui_swipe", 1.0, -10.0)
 	lg.refresh()
 
 func bubble(parent: Node, who: String, text: String, maxw := 0.0) -> void:

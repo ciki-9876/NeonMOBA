@@ -8,6 +8,7 @@ extends CanvasLayer
 ##   生涯     careers fast-forwarded to a point in time, and money / abilities / growth for them
 ##   赛事     the screens of a series, one by one
 ##   画面     view, sound, frame rate
+##   试听     compare UI kits and instrumental themes with the originals
 ##
 ## The player's own saves are never touched: everything that needs a career runs in the sandbox (Save.sandbox: other files
 ## for the career and for the memory archive). It ends when the main menu comes back. In a career of the player's own
@@ -40,7 +41,7 @@ const TutT = preload("res://game/story/tutorial.gd")
 const Checks = preload("res://game/gm_checks.gd")
 const CafeT = preload("res://game/league/cafe.gd")
 
-const TABS := [["check", "待测"], ["match", "对战"], ["live", "局内"], ["story", "剧情"], ["career", "生涯"], ["series", "赛事"], ["view", "画面"]]
+const TABS := [["check", "待测"], ["match", "对战"], ["live", "局内"], ["story", "剧情"], ["career", "生涯"], ["series", "赛事"], ["view", "画面"], ["audio", "试听"]]
 const W := 540.0
 
 ## the acts of the tutorial story: [label, index into TutDB.FLOW, prelife answers set before]
@@ -59,7 +60,8 @@ static func enabled() -> bool:
 var app
 var btn: Button
 var drawer: PanelContainer
-var tabs_box: HBoxContainer
+var tabs_box: HFlowContainer
+var audio_lab: Node
 var scroll: ScrollContainer
 var body: VBoxContainer
 var state_lbl: Label
@@ -116,8 +118,8 @@ func _ready() -> void:
 	state_lbl.clip_text = true
 	head.add_child(state_lbl)
 	head.add_child(Kit.button("关闭  Esc", "", close))
-	tabs_box = HBoxContainer.new()
-	tabs_box.add_theme_constant_override("separation", Tok.SP_4)
+	tabs_box = HFlowContainer.new()
+	tabs_box.add_theme_constant_override("h_separation", Tok.SP_4)
 	col.add_child(tabs_box)
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -171,14 +173,23 @@ func open(t := "") -> void:
 	refresh()
 
 func close() -> void:
+	_end_audio()
 	drawer.visible = false
 	btn.visible = true
 	if _held:
 		app.gm.paused = false
 		_held = false
 
+func _end_audio() -> void:
+	if is_instance_valid(audio_lab):
+		audio_lab.finish()
+		audio_lab.queue_free()
+		audio_lab = null
+
 func refresh() -> void:
+	_end_audio()
 	for c in tabs_box.get_children():
+		tabs_box.remove_child(c)
 		c.queue_free()
 	for c in body.get_children():
 		body.remove_child(c)
@@ -194,6 +205,10 @@ func refresh() -> void:
 		"career": _tab_career()
 		"series": _tab_series()
 		"view": _tab_view()
+		"audio":
+			audio_lab = preload("res://ui/gm_audio.gd").new()
+			add_child(audio_lab)
+			audio_lab.build(self)
 
 func _set_tab(t: String) -> void:
 	tab = t
@@ -384,6 +399,7 @@ func _go(what: String) -> void:
 		_career(what.substr(7))
 	else:
 		match what:
+			"audio": open("audio")
 			"look": _sample("fight")
 			"duel": _sample("draft")
 			"cart": _start_match({"map": ALL_MAPS.find("cart_street")})
@@ -1245,7 +1261,7 @@ func _tab_view() -> void:
 		if str(n) != "music":
 			_add(f, str(n), func() -> void:
 				app.gm.sfx_origin = Vector2.INF
-				app.vw.sfx(str(n), 1.0, 0.0, 0.0), "sfx/%s.wav" % n)
+				app.vw.sfx(str(n), 1.0, 0.0, 0.0), str(app.vw.SND[n].resource_path))
 	f = _section("别的页面")
 	for p in [["codex", "图鉴"], ["settings", "设置"], ["help", "操作说明"]]:
 		_add(f, str(p[1]), func() -> void:
