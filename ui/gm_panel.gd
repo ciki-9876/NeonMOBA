@@ -384,6 +384,7 @@ func _go(what: String) -> void:
 		_career(what.substr(7))
 	else:
 		match what:
+			"passives": _start_match({"hero": HeroesDB.ORDER.find("frost"), "mode": 0, "map": ALL_MAPS.find("core_open"), "trial_e": true})
 			"look": _sample("fight")
 			"duel": _sample("draft")
 			"cart": _start_match({"map": ALL_MAPS.find("cart_street")})
@@ -504,6 +505,11 @@ func _tab_match() -> void:
 		ob.item_selected.connect(func(i: int) -> void: opts[id] = i)
 		row.add_child(ob)
 	_add(v, "开打", _start_match, "", true, "ButtonPrimary")
+	var trial := HFlowContainer.new()
+	v.add_child(trial)
+	_add(trial, "新被动 · 同种子", _start_match.bind({"trial_e": true}))
+	_add(trial, "对照 · 关闭新版被动", _start_match.bind({"trial_e": false}))
+	v.add_child(_text("两局用相同设置和种子 216。对照仅关闭双方的 16 个新 E，漂移者和绯刃不变。局内页看次数与收益。", "LabelHint"))
 	v.add_child(_text("战斗空间（新数值已经是正式值；这里换档只影响从这里开的对局，会记住你的选择）", "LabelHint"))
 	_knobs(v)
 	var f := _section("常用")
@@ -528,7 +534,7 @@ func _start_match(over := {}) -> void:
 	o.merge(over, true)
 	var gm = app.gm
 	var hid: String = str(HeroesDB.ORDER[int(o["hero"])])
-	gm.reseed(-1)
+	gm.reseed(216 if o.has("trial_e") else -1)
 	var a := _team(hid)
 	var b := ["", "", ""]
 	gm._fill_random(b)
@@ -540,6 +546,8 @@ func _start_match(over := {}) -> void:
 		prof.append(l)
 	var mid: String = str(ALL_MAPS[int(o["map"])])
 	var setup := {"map": mid, "profiles": prof, "runes": [{}, {}], "hands": int(o["hands"]) == 1 and int(o["mode"]) == 0}
+	if o.has("trial_e"):
+		setup["trial_e"] = o["trial_e"]
 	setup["pace"] = pace.duplicate()
 	setup["zone_rule"] = ["any", "more"][int(o["zone"])]
 	setup["rewind"] = [0, 1, 99][int(o["rewind"])] if int(o["mode"]) == 0 else 0
@@ -614,7 +622,7 @@ func _parade(together: bool) -> void:
 
 func _launch(a: Array, b: Array, setup: Dictionary) -> void:
 	_reset_stage()
-	app.gm._start_rounds(a, b, 1, -1, setup)
+	app.gm._start_rounds(a, b, 1, 216 if setup.has("trial_e") else -1, setup)
 
 func _full_gear() -> void:
 	for h in app.gm.heroes:
@@ -645,6 +653,15 @@ func _tab_live() -> void:
 	var gm = app.gm
 	var r = gm.rounds
 	body.add_child(_text("打开这个面板时比赛是暂停的，关掉就继续。改动立刻生效。", "LabelHint"))
+	_section("被动记录 · 本局累计", "伤害按 E 归因，治疗只计实回，护盾只计新增。")
+	for u in gm.heroes:
+		if not u.sdef["e"].has("rule"):
+			continue
+		var status: String = "已关闭" if not u.kit.passive.enabled else "冷却 %.1f 秒" % u.kit.passive.remaining()
+		var st: Dictionary = u.stats
+		body.add_child(_text("%s %s · %s　%s　触发 %d 次\n伤害 %d　治疗 %d　护盾 %d　回蓝 %d　定身 %d　借潮 %d" % [
+			"我方" if u.team == gm.viewer_team() else "对方", u.def["short"], u.sdef["e"]["name"], status, st.get("e_proc", 0),
+			st.get("by_e", 0), st.get("e_heal", 0), st.get("e_shield", 0), st.get("e_mana", 0), st.get("e_root", 0), st.get("e_surf", 0)], "LabelHint"))
 	var f := _section("我")
 	_add(f, "无敌：%s" % _on(gm.god), func() -> void:
 		gm.god = not gm.god

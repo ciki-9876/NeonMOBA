@@ -1,7 +1,7 @@
 extends "res://kit_base.gd"
 const TokW := preload("res://ui/kit/tok_world.gd")
 ## Data-driven kit — the "skill effect assembly" system.
-## A hero using this kit has NO hero-specific code: every skill is a list of effect blocks in
+## Active skills are lists of effect blocks in
 ## heroes_db.gd, assembled from a small vocabulary. The same data also drives:
 ##   * the AI   (ai_meta() infers roles / aim / radius / damage / healing from the effects)
 ##   * tooltips (tip() writes the description from the effects)
@@ -20,7 +20,9 @@ const TokW := preload("res://ui/kit/tok_world.gd")
 ##   shot {speed, len, w, col, pierce, then:[...]}  (skillshot; "then" runs on each unit hit)
 ##   delay {t, r, col, then:[...]}                 zone {dur, tick, r, col, at, follow, each:[...]}
 ##   fx {kind: ring|burst, at, r, col}              sfx {name, pitch, vol}      shake {v}
-## Passive skill: "passive": {dr, regen, def, res, as, ms, aura: {id, v, r}}
+## E: rule + parameters + description. Legacy constant stats/auras still work for prototypes.
+const Passive = preload("res://game/passive.gd")
+var passive: Passive
 
 var shots: Array = []
 var zones: Array = []
@@ -28,11 +30,30 @@ var aura_t := 0.0
 var _meta_cache := {}
 var _chg := 0.0           # charge (0..1) of the cast being resolved; scaling dicts read it
 
+func setup(hero, game) -> void:
+	super.setup(hero, game)
+	passive = Passive.new(hero, game)
+
 func reset() -> void:
 	aura_t = 0.0
+	passive.reset()
+
+func on_attack_fire(_tgt, info: Dictionary) -> void:
+	if passive.rule not in Passive.ATTACK_RULES:
+		return
+	info["life"] = passive.life
+	if passive.rule == "strafe":
+		info["fire_pos"] = h.position
+
+func on_attack_hit(tgt, info: Dictionary) -> void:
+	passive.attack(tgt, info)
+
+func on_shield_broken(src) -> void:
+	passive.shield_broken(src)
 
 func round_reset() -> void:
 	reset()
+	passive.ready_at = 0.0
 	shots.clear()
 	zones.clear()
 
@@ -89,6 +110,10 @@ func stat_mods(n: Dictionary) -> void:
 		if p.has("res"): n["res"] = float(n["res"]) + val(p["res"])
 
 func tick(d: float) -> void:
+	if passive.rule != "":
+		if passive.fractured:
+			passive.tick()
+		return
 	aura_t -= d
 	if aura_t > 0.0:
 		return
@@ -111,13 +136,24 @@ func cast(s: String, tgt, pos: Vector2, chg := 0.0) -> void:
 		dir = (tgt.position - h.position).normalized()
 	if dir == Vector2.ZERO:
 		dir = Vector2.from_angle(h.face)
-	var ctx := {"s": s, "target": tgt, "pos": pos, "dir": dir, "origin": h.position, "charge": chg}
+	var ctx := {"s": s, "target": tgt, "pos": pos, "dir": dir, "origin": h.position, "charge": chg,
+		"life": passive.life, "memo": {}}
 	run(h.sdef[s].get("effects", []), ctx)
 
 # ------------------------------------------------------------ effect interpreter
 func run(effects: Array, ctx: Dictionary) -> void:
+	var events := {}
 	for e in effects:
-		_do(e, ctx)
+		_do(e, ctx, events)
+	if not events.is_empty():
+		passive.resolve(ctx, events)
+
+func _note(events: Dictionary, key: String, u) -> void:
+	if not u.is_hero or not passive.enabled or key not in passive.listens:
+		return
+	if not events.has(key):
+		events[key] = []
+	events[key].append(u)
 
 func _center(e: Dictionary, ctx: Dictionary) -> Vector2:
 	match str(e.get("at", "pos")):
@@ -157,7 +193,7 @@ func _units(e: Dictionary, ctx: Dictionary) -> Array:
 			return out
 	return []
 
-func _do(e: Dictionary, ctx: Dictionary) -> void:
+func _do(e: Dictionary, ctx: Dictionary, events: Dictionary) -> void:
 	_chg = float(ctx.get("charge", 0.0))
 	h.skill_now = str(ctx.get("s", ""))
 	var op: String = str(e["do"])
@@ -170,42 +206,56 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 					if bool(ctx.get("tele", false)) and u.is_hero:
 						u.stat_add("tele_taken")
 						h.stat_add("tele_hit")
-					g.damage(h, u, amt, str(e.get("kind", "skill")), str(e.get("dtype", "magic")), Vector2.ZERO)
+					var dealt: float = g.damage(h, u, amt, str(e.get("kind", "skill")), str(e.get("dtype", "magic")), Vector2.ZERO)
+					if dealt > 0.0:
+						_note(events, "damage", u)
 		"heal":
 			for u in _units(e, ctx):
 				if u.team == h.team:
+					var before: float = u.hp
 					g.heal(h, u, val(e.get("amt", 0.0)) + val(e.get("pct", 0.0)) * float(u.max_hp))
+					if u.hp > before and before * 100.0 < u.max_hp * h.sdef["e"].get("threshold", 0):
+						_note(events, "critical_heal", u)
 		"barrier":
 			for u in _units(e, ctx):
+				var before: float = u.barrier
 				u.add_barrier((val(e.get("amt", 0.0)) + val(e.get("amt_hp", 0.0)) * h.max_hp) * h.support_mult(), val(e.get("dur", 4.0)))
 				u.by["barrier"] = str(h.hid)
 				g.on_support(h, u)
+				_note(events, "barrier", u)
+				if u.barrier > before:
+					_note(events, "shield", u)
 		"stun":
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					u.stun = maxf(float(u.stun), val(e["dur"]) * cc)
 					h.note_cc(u)
+					_note(events, op, u)
 		"root":
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					u.add_buff("root", val(e["dur"]) * cc)
 					u.by["root"] = str(h.hid)
 					h.note_cc(u)
+					_note(events, op, u)
 		"slow":
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					u.slow = maxf(float(u.slow), val(e["dur"]) * cc)
 					u.slow_pct = val(e.get("pct", 0.3))
+					_note(events, op, u)
 		"silence":
 			for u in _units(e, ctx):
 				if u.team != h.team:
 					u.silence = maxf(float(u.silence), val(e["dur"]) * cc)
 					h.note_cc(u)
+					_note(events, op, u)
 		"taunt":
 			for u in _units(e, ctx):
 				if u.team != h.team and not bool(u.boss):
 					u.add_buff("taunt", val(e["dur"]) * cc, 0.0, h)
 					h.note_cc(u)
+					_note(events, op, u)
 		"banish":
 			for u in _units(e, ctx):
 				var bd: float = val(e["dur"])
@@ -215,10 +265,14 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 		"cleanse":
 			for u in _units(e, ctx):
 				if u.team == h.team:
+					if u.slow > 0.0 or u.silence > 0.0 or u.has_buff("root") or u.has_buff("taunt"):
+						_note(events, op, u)
 					u.cleanse(bool(e.get("strong", false)))
 		"buff":
 			for u in _units(e, ctx):
 				u.add_buff(str(e["id"]), val(e["dur"]), val(e.get("v", 0.0)))
+				if e["id"] == "haste":
+					_note(events, "haste", u)
 		"status":
 			for u in _units(e, ctx):
 				u.set(str(e["id"]), val(e["dur"]))
@@ -246,6 +300,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 					away = Vector2.LEFT * g.turn(u.team)     # exactly in the centre: back to his own side (never a fixed side of the screen)
 				var gap: float = (h.radius + float(u.radius) + 8.0) if to_caster else float(u.radius) * 0.6
 				g.displace(u, cpos + away * gap, val(e.get("speed", 1600.0)))
+				_note(events, op, u)
 				h.note_cc(u)
 		"shot":
 			h.stat_add("shot_fired")
@@ -275,6 +330,7 @@ func _do(e: Dictionary, ctx: Dictionary) -> void:
 			g.add_shake(float(e.get("v", 6.0)), h)
 
 func _after_dash(effects: Array, ctx: Dictionary) -> void:
+	ctx["travel"] = h.position.distance_to(ctx["origin"])
 	ctx["pos"] = h.position
 	ctx["origin"] = h.position
 	run(effects, ctx)
@@ -304,7 +360,7 @@ func tick_world(d: float) -> void:
 						var c4: Dictionary = sh["ctx"].duplicate()
 						c4["target"] = u
 						for e in _plain(sh["then"]):
-							_do(e, c4)
+							_do(e, c4, {})
 						continue
 					if u.is_hero:
 						if sh["hit"].size() == 1:
@@ -349,6 +405,7 @@ func tick_world(d: float) -> void:
 					z["acc"] = float(z["acc"]) - float(z["tick"])
 					var c4: Dictionary = z["ctx"].duplicate()
 					c4["pos"] = z["pos"]
+					c4["pulse"] = true
 					run(z["each"], c4)
 				if float(z["t"]) < float(z["dur"]):
 					keepz.append(z)
@@ -608,6 +665,8 @@ func tip(s: String) -> String:
 	var head := "%s %s（%s）\n" % [("右键" if s == "w" else s.to_upper()), st["name"], ("大招 · " if s == "r" else "") + typ_name]
 	if st["type"] == "passive":
 		head = "被动 %s%s\n" % [st["name"], "（大招）" if s == "r" else ""]      # no key: there is nothing to press
+	if st.has("rule"):
+		return head + fill_tip(st["description"])
 	if st.has("note"):
 		head += str(st["note"]) + "\n"
 	var body := ""

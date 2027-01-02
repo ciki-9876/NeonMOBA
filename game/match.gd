@@ -251,6 +251,9 @@ func _start_rounds(a: Array, b: Array, diff: int, match_seed := -1, setup := {})
 			var mods: Array = RunesDB.rune_mods(page, hid)
 			mods.append_array(Growth.mods_for(h.profile, hid))
 			h.apply_mods(mods)
+			# GM matched control. Applies equally to both sides, never to a hand-written kit.
+			if not setup.get("trial_e", true) and h.sdef["e"].has("rule"):
+				h.kit.passive.enabled = false
 			if h.ai != null:
 				h.ai.apply_profile(h.profile)
 				h.plan = rng.randi() % maxi(1, Builds.plans(hid).size())
@@ -849,6 +852,8 @@ func damage(src, tgt, amount: float, kind: String, dtype := "magic", kb := Vecto
 	if tgt.barrier > 0.0:
 		var absorbed: float = minf(a, tgt.barrier)
 		tgt.barrier -= absorbed
+		if tgt.barrier <= 0.0 and absorbed > 0.0:
+			tgt.kit.on_shield_broken(src)
 		a -= absorbed
 		if a <= 0.0:
 			tgt.flash = 0.04

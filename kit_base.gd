@@ -76,6 +76,10 @@ func on_attack_fire(_tgt, _info: Dictionary) -> void:
 func on_attack_hit(_tgt, _info: Dictionary) -> void:
 	pass
 
+## A hit depleted a barrier (before HP loss). Expiry does not fire this hook.
+func on_shield_broken(_src) -> void:
+	pass
+
 ## per-frame logic while the hero is alive
 func tick(_d: float) -> void:
 	pass
