@@ -73,6 +73,7 @@ var _held := false               # the match was paused by opening the drawer
 var _meta_real := ""
 var _busy: Control
 var _scene_group := 0
+var comparison  # Lazy GM-only switch. Normal matches never load the tactical scripts.
 
 func setup(a) -> void:
 	app = a
@@ -159,6 +160,8 @@ func toggle() -> void:
 func open(t := "") -> void:
 	if t != "":
 		tab = t
+	elif comparison != null and comparison.active():
+		tab = "r7_compare"
 	elif _playing():
 		tab = "live"
 	elif tab == "live":
@@ -188,6 +191,7 @@ func refresh() -> void:
 	state_lbl.text = "测试环境，不影响你的存档" if Save.sandbox else ("你自己的生涯" if _own_career() else "")
 	match tab:
 		"check": _tab_check()
+		"r7_compare": comparison.configure()
 		"match": _tab_match()
 		"live": _tab_live()
 		"story": _tab_story()
@@ -288,6 +292,8 @@ func _own_note() -> bool:
 
 ## whatever is on screen goes away: match, series, scene, tutorial, windows
 func _reset_stage() -> void:
+	if comparison != null and comparison.active():
+		app.gm._clear_world()  # also stop the comparison before non-match GM jumps
 	var lg = app.lg
 	var gm = app.gm
 	if is_instance_valid(parade):
@@ -384,6 +390,11 @@ func _go(what: String) -> void:
 		_career(what.substr(7))
 	else:
 		match what:
+			"r7_compare":
+				if comparison == null:
+					comparison = load("res://ui/gm_tactics.gd").new()
+					add_child(comparison)
+				_set_tab("r7_compare")
 			"look": _sample("fight")
 			"duel": _sample("draft")
 			"cart": _start_match({"map": ALL_MAPS.find("cart_street")})
