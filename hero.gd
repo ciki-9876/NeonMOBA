@@ -235,6 +235,7 @@ func _reset_state() -> void:
 	giant_n = 0
 	frenzy_n = 0
 	adapt_n = 0
+	adapt_t = 0.0
 	lifeline_used = false
 	blade_ready = false
 	rush_t = 0.0
@@ -317,8 +318,10 @@ func armor_val() -> float:
 ## magic resist points right now
 func mr_val() -> float:
 	var v: float = float(ST.get("res", 0.0)) + buff_v("res") + float(aur["res"])
-	if adapt_n > 0:
-		v += float(adapt_n) * float(sp()["adapt"][0])
+	if adapt_n > 0 and adapt_t > 0.0:
+		var effect: Array = sp().get("adapt", [])
+		if effect.size() >= 2:
+			v += float(mini(adapt_n, int(effect[1]))) * float(effect[0])
 	return v
 
 func dmg_taken_mult() -> float:
@@ -470,6 +473,14 @@ func recalc() -> void:
 	n["as"] = clampf(float(n["as"]), 20.0, 700.0)
 	n["ms"] = minf(550.0, float(n["ms"]))
 	ST = n
+	# A mid-fight upgrade may remove the passive. Keep only live, supported
+	# stacks across same-effect upgrades, without refreshing their timer.
+	var adapt: Array = sp().get("adapt", [])
+	if adapt.size() < 2 or adapt_t <= 0.0 or adapt_n <= 0:
+		adapt_n = 0
+		adapt_t = 0.0
+	else:
+		adapt_n = mini(adapt_n, int(adapt[1]))
 	max_hp = float(n["hp_max"])
 	mana_max = float(n["mana_max"])
 	hp = max_hp * hp_frac
@@ -883,7 +894,7 @@ func _tick_items(d: float) -> void:
 		if frenzy_t <= 0.0:
 			frenzy_n = 0
 	if adapt_n > 0:
-		adapt_t -= d
+		adapt_t = maxf(0.0, adapt_t - d)
 		if adapt_t <= 0.0:
 			adapt_n = 0
 	if spell_shield_used and spell_shield_cd > 0.0:

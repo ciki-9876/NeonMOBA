@@ -16,6 +16,8 @@ func check(name: String, ok: bool, detail := "") -> void:
 	print("%s %s%s" % ["ok  " if ok else "FAIL", name, ("  (" + detail + ")") if detail != "" else ""])
 
 func fresh(first := 0) -> void:
+	if gm.rounds != null:
+		gm.rounds.obj.r = null
 	gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": "crate_docks", "first": first})
 	for h in gm.heroes:
 		h.ai = null
@@ -43,6 +45,7 @@ func where() -> Array:
 	return out
 
 func play(mseed: int, turned: bool) -> Array:
+	gm.rounds.obj.r = null
 	gm.reseed(mseed)
 	var a := ["", "", ""]
 	var b := ["", "", ""]
@@ -168,6 +171,7 @@ func _initialize() -> void:
 		said.append(w)
 	check("no empty words and no %", said.all(func(s): return str(s).length() > 3 and not str(s).contains("%")), str(said.filter(func(s): return str(s).contains("%"))))
 	# ---- the AI and the packs
+	gm.rounds.obj.r = null
 	gm._start_rounds(["aegis", "ember", "tide"], ["frost", "rail", "lumen"], 1, 5, {"human": false, "map": "crate_docks"})
 	r = gm.rounds
 	o = r.obj
@@ -206,5 +210,8 @@ func _initialize() -> void:
 				apart.append(i * DT)
 				break
 	check("turned by 180° it is the same match", apart.size() <= 2 and (apart.is_empty() or float(apart.min()) > 20.0), str(apart))
+	gm.rounds.obj.r = null
+	gm._clear_world()
+	gm.free()
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

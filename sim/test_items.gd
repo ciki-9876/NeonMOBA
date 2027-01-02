@@ -43,9 +43,14 @@ func _initialize() -> void:
 	_skill_items()
 	_support_items()
 	_defence_items()
+	_adapt_transitions()
 	_hero_items()
 	_every_special_tested()
+	gm.rounds.obj.r = null
 	_whole_match()
+	gm.rounds.obj.r = null
+	gm._clear_world()
+	gm.free()
 	print("RESULT %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)
 
@@ -245,6 +250,7 @@ func _attack_items() -> void:
 	blade.inv = ["blade4b"]
 	blade.recalc()
 	check("贯星: a melee hero swings wider", near(float(blade.ST["arc"]), arc0 + num("blade4b", "arc_deg")), "%.0f -> %.0f" % [arc0, blade.ST["arc"]])
+	blade.trail.free()  # Standalone fixture, never added to the match scene.
 	blade.free()
 	clean()
 	wear(d, ["blade3c"])
@@ -550,6 +556,36 @@ func _defence_items() -> void:
 	ms = e.move_speed()
 	e._item_cast("q")
 	check("滑步靴: faster after a skill", near(e.move_speed(), minf(550.0, ms * (1.0 + num("boots3d", "cast_haste", 0)))), "%.0f -> %.0f" % [ms, e.move_speed()])
+
+func _adapt_transitions() -> void:
+	clean()
+	wear(e, ["coat2b"])
+	e.gold = 20000.0
+	for i in 3:
+		gm.damage(a, e, 10.0, "skill", "magic")
+	e._tick_items(0.5)
+	var remaining: float = e.adapt_t
+	check("coat2b is active before upgrade", e.adapt_n == 3 and remaining > 0)
+	check("supply upgrade to aura", gm.buy_for(e, "coat3d", false, true) == "")
+	check("lost passive clears both fields", e.adapt_n == 0 and e.adapt_t == 0.0)
+	var base: float = e.mr_val()
+	e.adapt_n = 3
+	e.adapt_t = 2.0
+	check("a stale counter cannot read an absent passive", near(e.mr_val(), base))
+	e.recalc()
+	check("first magic hit after replacement", gm.damage(a, e, 10.0, "skill", "magic") > 0.0 and e.adapt_n == 0)
+	wear(e, ["coat2b"])
+	gm.damage(a, e, 10.0, "skill", "magic")
+	e._tick_items(0.5)
+	remaining = e.adapt_t
+	check("same passive retains stacks without restarting timer",
+		gm.buy_for(e, "coat3c", false, true) == "" and e.adapt_n == 1 and e.adapt_t == remaining)
+	e._tick_items(remaining + 0.01)
+	check("expired passive clears stacks and timer", e.adapt_n == 0 and e.adapt_t == 0.0)
+	gm.damage(a, e, 10.0, "skill", "magic")
+	check("selling an active coat clears stacks", e.adapt_n == 1 and gm.sell_for(e, 0) > 0 and e.adapt_n == 0 and e.adapt_t == 0.0)
+	check("rebuy does not restore stacks", gm.buy_for(e, "coat2b", false, true) == "" and e.adapt_n == 0 and e.adapt_t == 0.0)
+	clean()
 
 # ------------------------------------------------------------ 英雄芯片
 func _hero_items() -> void:
