@@ -1,0 +1,51 @@
+{
+  "coach_00": {},
+  "coach_01": {
+    "advance": 5.5,
+    "escort": 0,
+    "health": 0.52,
+    "flex": 0.3
+  },
+  "coach_02": {
+    "advance": 8,
+    "escort": 0,
+    "health": 0.52,
+    "flex": 1.9
+  },
+  "coach_03": {
+    "advance": 5.5,
+    "escort": 660,
+    "health": 0.52,
+    "flex": 1.9
+  },
+  "coach_04": {
+    "advance": 8,
+    "escort": 660,
+    "health": 0.52,
+    "flex": 0.3
+  },
+  "coach_05": {
+    "advance": 5.5,
+    "escort": 0,
+    "health": 0.68,
+    "flex": 1.9
+  },
+  "coach_06": {
+    "advance": 8,
+    "escort": 0,
+    "health": 0.68,
+    "flex": 0.3
+  },
+  "coach_07": {
+    "advance": 5.5,
+    "escort": 660,
+    "health": 0.68,
+    "flex": 0.3
+  },
+  "coach_08": {
+    "advance": 8,
+    "escort": 660,
+    "health": 0.68,
+    "flex": 1.9
+  }
+}
