@@ -313,6 +313,9 @@ class Player extends Meter.HeroMeter:
 		return true
 
 static func attach(g,side: int,version: String) -> void:
+	if version=="r7_final":
+		load("res://sim/tactics/seventh.gd").attach(g,side,version)
+		return
 	if version=="r6":
 		load("res://sim/tactics/sixth.gd").attach(g,side)
 		return

@@ -18,14 +18,15 @@ def main():
     config_path = Path(__file__).with_name("weights.json")
     if config_path.exists():
         versions += tuple(json.loads(config_path.read_text()))
-    versions += ("r4","r5","r6")
+    versions += ("r4","r5","r6","r7_final")
     ap.add_argument("--policy", choices=versions, default="old")
     ap.add_argument("--against", choices=versions, default="old")
     ap.add_argument("--swap", action="store_true", help="replace A carry in both clips")
     ap.add_argument("--right", action="store_true", help="start with A on the right")
     ap.add_argument("--fork-at", type=int, help="switch from candidate after this live second")
     ap.add_argument("--quarter", type=int, default=1)
-    ap.add_argument("--pool", choices=(*POOLS,"r4","r5","r6"), default="dev")
+    ap.add_argument("--pool", choices=(*POOLS,"r4","r5","r6","r7"), default="dev")
+    ap.add_argument("--roster", type=Path, help="R7 trial inputs.json or its 500-pair roster")
     ap.add_argument("--seed", type=int, help="start with one exact schedule seed")
     ap.add_argument("--smoke", action="store_true", help="press controls headlessly and quit")
     ap.add_argument("--reference", type=Path, help="opponent version's batch directory")
@@ -34,7 +35,16 @@ def main():
     ap.add_argument("--bench", type=int, help="measure rendered frames for N seconds per clip")
     ap.add_argument("--capture", action="store_true", help="save a GM viewport after each timed clip")
     args = ap.parse_args()
-    if args.pool in ("r4","r5","r6"):
+    if args.pool=="r7":
+        if not args.roster:
+            ap.error("R7 requires --roster")
+        from fourth_run import verify
+        raw=json.loads(args.roster.read_bytes())
+        jobs=raw["roster"] if isinstance(raw,dict) else raw
+        verify(jobs)
+        if args.swap:
+            ap.error("This pool includes blade opponents without a legal melee swap")
+    elif args.pool in ("r4","r5","r6"):
         if args.pool=="r6":
             from sixth_run import draw
         elif args.pool=="r5":
